@@ -1,4 +1,4 @@
-name: Python tests
+name: Core tests
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - "engine/**"
       - "tests/**"
       - ".github/workflows/python-tests.yml"
+      - "spikes/**"
   pull_request:
     paths:
       - "engine/**"
@@ -25,3 +26,5 @@ jobs:
           python-version: "3.12"
       - name: Run standard-library tests
         run: python -m unittest discover -s tests -v
+      - name: Check Cybara smoke harness syntax
+        run: bash -n spikes/cybara/run-smoke.sh
