@@ -52,3 +52,12 @@ See:
 ## Evidence
 
 Use **PASS**, **FAIL**, **NOT VERIFIED**, and **SKIPPED** only for checks that actually ran or were deliberately not run. A source file, mock, or successful compile does not prove a complete user workflow.
+
+ 
+## Android runtime diagnostic
+
+A minimal native diagnostic app lives in `android/`. It is deliberately separate from the future product UI. The app tests the app-private bootstrap → Bionic PRoot → Debian ARM64 path before agent-runtime integration.
+
+The APK is built by the **Android runtime diagnostic APK** GitHub Actions workflow. The build downloads the pinned Termux ARM64 bootstrap and verifies its SHA-256 before packaging. The first on-device run requires network access to install PRoot-Distro and the Debian OCI rootfs; it can consume substantial storage and data.
+
+This diagnostic APK uses targetSdk 28 only for private sideload testing of app-private executable files. It is not the final distribution configuration. A successful APK build alone does not prove runtime compatibility; the final gate is a successful probe on the target Android device.
