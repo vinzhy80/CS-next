@@ -168,3 +168,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Local Bash syntax validation: **PASS** for both `prepare-proot.sh` and `install-debian-rootfs.sh` (`bash -n`).
 - GitHub Actions runs #15 and #16 both failed before runner allocation: each job returned `steps: []`, `runner_id: 0`, and empty `runner_name`. They do not contain test-step results.
 - **Still NOT VERIFIED:** package installation from the APK bootstrap, OCI pull, rootfs extraction on Android, PRoot execution of Debian ARM64, Cybara startup, APK build, or target-device behavior.
+
+## Debian rootfs provisioning refinement — 20 December 2026
+
+- Checked the current official PRoot-Distro documentation. The earlier concern that its installer cannot accept OCI image references was incorrect: current PRoot-Distro explicitly supports Docker/OCI registry images, ARM64 selection, and digest-pinned references.
+- Kept the existing digest-pinned image approach. The digest itself still needs a successful registry pull to prove it resolves and is available.
+- Hardened `install-debian-rootfs.sh` to install and verify the guest-side prerequisites required by the next Cybara smoke test: `ca-certificates`, `curl`, `coreutils`, and `procps`.
+- Guest packages are installed through PRoot-Distro's `login` command, rather than attempting to use host package paths inside the Debian filesystem.
+- This is a source-level change only. Bash syntax, OCI download, guest package installation, PRoot execution, and target-device behavior are not yet verified.
