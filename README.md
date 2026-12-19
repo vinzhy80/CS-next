@@ -47,6 +47,7 @@ See:
 - [Debian PRoot runtime smoke wrapper](spikes/android-runtime/run-debian-cybara-smoke.sh)
 - [Standalone Debian PRoot execution probe](spikes/android-runtime/run-debian-proot-probe.sh)
 - [Prepare and verify the Bionic PRoot host package](spikes/android-runtime/prepare-proot.sh)
+- [Install the digest-pinned Debian ARM64 rootfs](spikes/android-runtime/install-debian-rootfs.sh)
 
 ## Evidence
 
