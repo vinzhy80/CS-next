@@ -71,6 +71,7 @@ class MainActivity : Activity() {
         } else {
             appendLog("Bootstrap already present.")
         }
+        verifyBootstrap(prefix)
 
         val scriptNames = listOf(
             "prepare-proot.sh",
@@ -128,6 +129,26 @@ class MainActivity : Activity() {
         }
         val code = process.waitFor()
         check(code == 0) { "${script.name} exited with code $code" }
+    }
+
+    private fun verifyBootstrap(prefix: File) {
+        val requiredExecutables = listOf(
+            "bin/bash",
+            "bin/apt-get",
+            "bin/dpkg",
+            "bin/env"
+        )
+        requiredExecutables.forEach { relative ->
+            val file = File(prefix, relative)
+            check(file.isFile && file.canExecute()) {
+                "Bootstrap executable missing or not executable: ${file.absolutePath}"
+            }
+        }
+        val sources = File(prefix, "etc/apt/sources.list")
+        check(sources.isFile && sources.readText().isNotBlank()) {
+            "Bootstrap APT sources.list is missing or empty: ${sources.absolutePath}"
+        }
+        appendLog("Bootstrap preflight passed: Bash, APT, dpkg, env, and package sources.")
     }
 
     private fun installBootstrap(prefix: File) {
