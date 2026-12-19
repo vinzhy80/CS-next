@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local Workspace data and runtime state
+.cs-next/
+workspaces/
+data/
+runtime/
+logs/
+*.log
+*.tmp
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+.cxx/
+.externalNativeBuild/
+
+# Generated packages
+dist/
+*.apk
+*.aab
+*.apks
