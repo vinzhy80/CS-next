@@ -19,6 +19,20 @@ Android (Kotlin/Compose) manages the app lifecycle and private embedded runtime.
 
 This describes the target architecture, not a claim that every feature is implemented or verified.
 
+## Current local Workspace slice
+
+The first engine slice is stdlib-only and can be exercised without an AI provider or database:
+
+```bash
+python -m engine.workspace_cli create --name "Studio Utama" --description "Konten utama" --dna '{"audience":"creator","tone":"direct"}'
+python -m engine.workspace_cli list
+python -m engine.workspace_cli get <workspace-uuid>
+python -m engine.workspace_cli update-dna <workspace-uuid> --dna '{"audience":"creator","tone":"documentary"}'
+python -m unittest discover -s tests -v
+```
+
+Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes.
+
 ## Migration
 
 The previous implementation is in [vinzhy80/CS](https://github.com/vinzhy80/CS). Its backup is [vinzhy80/HH](https://github.com/vinzhy80/HH). Neither repository is modified by this project. Components are being reviewed and ported individually; historical plans and generated artifacts are not copied by default.
