@@ -200,3 +200,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Source change committed as `2d3d4f9f3f589bec00f1352e233aa301d7d20d42`.
 - GitHub's commit-to-workflow lookup returned no run for this commit at the time checked. No Kotlin/Gradle build result or APK artifact is available; local Android SDK/Gradle are not installed in the current validation environment.
 - The environment correction is source-reviewed only. Bootstrap extraction, APT, PRoot, Debian provisioning, and target-device execution remain NOT VERIFIED.
+
+
+## Android build toolchain alignment — 20 December 2026
+
+- Source review found the diagnostic project paired Kotlin Gradle Plugin 1.9.24 with Android Gradle Plugin 8.5.1 and Gradle 8.7. Kotlin's published compatibility table places KGP 1.9.20–1.9.25 below this AGP/Gradle combination.
+- Updated KGP to 2.0.21. Kotlin's published compatibility table lists KGP 2.0.20–2.0.21 as supporting Gradle through 8.8 and AGP through 8.5; AGP 8.5 uses Gradle 8.7 and JDK 17.
+- Change committed as `276e4781b7293fbb76393b242d863a1f6c574cd6`.
+- GitHub commit-to-workflow lookup still returns no run for the Android source commits. No Gradle build, APK artifact, or device execution has been verified. Do not treat version alignment as proof of a successful build.
