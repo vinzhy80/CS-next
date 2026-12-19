@@ -2,12 +2,14 @@
 
 **Snapshot:** 20 December 2026  
 **Repository:** `vinzhy80/CS-next`  
-**Latest recorded commit:** `b9ed8dce7d5560b105174934b354fd950399beb5`
+**Latest recorded commit:** `7a5d20e10a5420f815fb83fbc62cdf8b0b199f2b`
 
 ## Completed in CS-next
 
 - Private repository created; owner verified as `vinzhy80`.
-- Added project README, shared agent guidance, initial product/architecture decisions, migration map and status.
+- Added project README, shared agent guidance, product/architecture decisions, migration map and status.
+- Added `.gitignore` for secrets, local Workspace/runtime data, build output and generated APKs.
+- Added minimal Python package metadata with no runtime dependencies and a `csnext-workspace` CLI entry point.
 - Implemented the first local Workspace domain slice:
   - `engine/workspaces.py`: create, list, get and update DNA.
   - Workspace records use isolated UUID directories and atomic JSON persistence.
@@ -28,9 +30,9 @@
 
 ## Verification
 
-- Workspace implementation and CLI source are present.
-- Unit-test definitions are present.
-- **GitHub Actions execution: NOT VERIFIED**. The workflow was added, but no run was returned for its push commit at the time of this snapshot.
+- Workspace implementation, CLI, package metadata and test definitions are present.
+- **GitHub Actions execution: NOT VERIFIED**. No run was returned for the workflow push commit.
+- **Repository unit-test suite: NOT VERIFIED**. Test definitions have not yet been executed against the checked-out repository.
 - **CS-next build/APK/install/Android ARM64 runtime: NOT VERIFIED**.
 - **End-to-end Workspace UI flow: NOT IMPLEMENTED**.
 - Provider calls, research, media import, rendering, Gallery playback and export remain NOT VERIFIED in CS-next.
@@ -38,7 +40,7 @@
 
 ## Next implementation work
 
-1. Run the Workspace unit tests and correct any failures.
+1. Get the Workspace unit tests executing in a reliable no-cost runner and fix any failures.
 2. Add the native Android shell and connect it to the local Workspace service through an authenticated loopback Bridge.
 3. Continue mapping legacy UI, bootstrap, Bridge routes, Python CLI, provider router, media pipeline, render validation and tests.
 4. Port proven runtime and production components incrementally; do not copy old generated artifacts, stale instructions or Web/Vercel runtime assumptions.
