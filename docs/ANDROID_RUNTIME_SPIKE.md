@@ -187,3 +187,16 @@ A review against the upstream Termux PRoot source and man page confirmed that `-
 **Security qualification:** PRoot is not a security boundary or a VM. The Debian process runs with the Android app's real UID and can access paths available to that UID plus any explicitly bound host paths. The fake root identity does not grant Android root privileges. The wrapper is a process/runtime compatibility test only; it must not be used as justification to expose broad filesystem, shell, browser, or computer-use tools to the agent.
 
 The upstream PRoot-Distro documentation confirms ptrace syscall overhead, no real namespaces/cgroups/FUSE, and no full init/service-manager support. The first runtime profile must therefore remain a single foreground gateway process supervised by the Android foreground service, not systemd or detached daemons.
+
+
+## Android executable-code policy: critical targetSdk constraint
+
+A further Android platform check reveals a constraint that must be resolved before selecting the runtime packaging model:
+
+- Android 10's official behavior-change documentation states that apps targeting API 29 or later cannot directly `execve()` files from their writable app home directory. This is the W^X restriction; downloaded/extracted executables under `filesDir` are affected.
+- The legacy CS app explicitly uses `targetSdk = 28` for this reason. This is not an arbitrary old setting: it is directly connected to the chosen app-private executable-runtime design.
+- The current PRoot wrapper assumes both the Bionic PRoot executable and the Debian/Cybara files are executable from app-private storage. That assumption is only viable under the targetSdk/SELinux behavior actually present on the device. PRoot does not automatically bypass the host app's executable-file policy.
+- For a private sideloaded APK on the user's Android 13 device, retaining targetSdk 28 is a candidate compatibility strategy consistent with the legacy app's tested design, but it is not yet verified on the target device and has Android behavior/notification/background-service trade-offs. It must not be silently raised to 29+ while continuing to execute binaries from writable app data.
+- A modern-target alternative would require packaging executable code in APK-controlled native-library locations (or another supported loader/package architecture) and carefully handling the glibc Debian rootfs and dynamically loaded executables. That is a separate design, not a trivial Gradle setting.
+
+**Updated decision:** before writing the CS-next Android shell, make the APK delivery mode explicit: private sideloaded build can test the targetSdk 28 path first; a Play-distributed/modern-target build needs a different executable packaging strategy. Do not assume the two modes can share an identical runtime installer.
