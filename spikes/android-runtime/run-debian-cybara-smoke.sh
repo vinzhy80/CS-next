@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Run the Cybara gateway smoke test inside a Debian ARM64 rootfs via PRoot.
+# The host PRoot binary is expected to be an Android/Bionic executable from
+# CS's app-private runtime; this script does not require the Termux app.
+#
+# Required environment:
+#   PROOT_BIN       Host-side executable PRoot binary
+#   DEBIAN_ROOTFS   App-private Debian ARM64 rootfs directory
+#   CYBARA_PACKAGE App-private directory containing the Linux ARM64 sidecar
+#                   and its resource tree (binary named `cybara`)
+#   CS_DATA_DIR     App-private scratch directory for the mounted test script
+
+PROOT_BIN="${PROOT_BIN:-}"
+DEBIAN_ROOTFS="${DEBIAN_ROOTFS:-}"
+CYBARA_PACKAGE="${CYBARA_PACKAGE:-}"
+CS_DATA_DIR="${CS_DATA_DIR:-}"
+
+for pair in \
+  "PROOT_BIN:$PROOT_BIN" \
+  "DEBIAN_ROOTFS:$DEBIAN_ROOTFS" \
+  "CYBARA_PACKAGE:$CYBARA_PACKAGE" \
+  "CS_DATA_DIR:$CS_DATA_DIR"; do
+  name="${pair%%:*}"
+  value="${pair#*:}"
+  if [[ -z "$value" ]]; then
+    echo "$name is required" >&2
+    exit 2
+  fi
+done
+
+[[ -x "$PROOT_BIN" ]] || { echo "PROOT_BIN is not executable: $PROOT_BIN" >&2; exit 2; }
+[[ -d "$DEBIAN_ROOTFS" ]] || { echo "Debian rootfs is missing: $DEBIAN_ROOTFS" >&2; exit 2; }
+[[ -x "$CYBARA_PACKAGE/cybara" ]] || { echo "Cybara sidecar is missing or not executable: $CYBARA_PACKAGE/cybara" >&2; exit 2; }
+mkdir -p "$CS_DATA_DIR" "$DEBIAN_ROOTFS/mnt/csdata" "$DEBIAN_ROOTFS/opt/cybara"
+
+BASH_IN_GUEST="$DEBIAN_ROOTFS/bin/bash"
+GUEST_BASH=/bin/bash
+if [[ ! -x "$BASH_IN_GUEST" ]]; then
+  BASH_IN_GUEST="$DEBIAN_ROOTFS/usr/bin/bash"
+  GUEST_BASH=/usr/bin/bash
+fi
+[[ -x "$BASH_IN_GUEST" ]] || { echo "Debian rootfs must contain bash" >&2; exit 2; }
+[[ -x "$DEBIAN_ROOTFS/usr/bin/curl" ]] || { echo "Debian rootfs must contain curl" >&2; exit 2; }
+[[ -x "$DEBIAN_ROOTFS/usr/bin/env" ]] || { echo "Debian rootfs must contain /usr/bin/env" >&2; exit 2; }
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SMOKE_SOURCE="$SCRIPT_DIR/../cybara/run-smoke.sh"
+[[ -s "$SMOKE_SOURCE" ]] || { echo "Cybara smoke script not found: $SMOKE_SOURCE" >&2; exit 2; }
+cp "$SMOKE_SOURCE" "$CS_DATA_DIR/run-smoke.sh"
+chmod 700 "$CS_DATA_DIR/run-smoke.sh"
+
+PROOT_BIN="$(cd "$(dirname "$PROOT_BIN")" && pwd)/$(basename "$PROOT_BIN")"
+DEBIAN_ROOTFS="$(cd "$DEBIAN_ROOTFS" && pwd)"
+CYBARA_PACKAGE="$(cd "$CYBARA_PACKAGE" && pwd)"
+CS_DATA_DIR="$(cd "$CS_DATA_DIR" && pwd)"
+
+# Keep PRoot in the foreground. Android's foreground service must own and
+# supervise this process; do not use Cybara's daemon/detach mode here.
+exec "$PROOT_BIN" \
+  --kill-on-exit \
+  --link2symlink \
+  --change-id=0:0 \
+  --rootfs="$DEBIAN_ROOTFS" \
+  --cwd=/root \
+  --bind=/dev \
+  --bind=/proc \
+  --bind=/sys \
+  --bind="$CYBARA_PACKAGE:/opt/cybara" \
+  --bind="$CS_DATA_DIR:/mnt/csdata" \
+  /usr/bin/env -i \
+    HOME=/root \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
+    CYBARA_BIN=/opt/cybara/cybara \
+    CYBARA_RESOURCE_DIR=/opt/cybara \
+    CYBARA_TEST_PORT="${CYBARA_TEST_PORT:-4269}" \
+    KEEP_CYBARA_SMOKE_FILES=1 \
+    "$GUEST_BASH" /mnt/csdata/run-smoke.sh
