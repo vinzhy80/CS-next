@@ -44,6 +44,12 @@ fi
 [[ -x "$BASH_IN_GUEST" ]] || { echo "Debian rootfs must contain bash" >&2; exit 2; }
 [[ -x "$DEBIAN_ROOTFS/usr/bin/curl" ]] || { echo "Debian rootfs must contain curl" >&2; exit 2; }
 [[ -x "$DEBIAN_ROOTFS/usr/bin/env" ]] || { echo "Debian rootfs must contain /usr/bin/env" >&2; exit 2; }
+for utility in seq od tr mktemp sleep; do
+  [[ -x "$DEBIAN_ROOTFS/usr/bin/$utility" || -x "$DEBIAN_ROOTFS/bin/$utility" ]] || {
+    echo "Debian rootfs must contain core utility: $utility" >&2
+    exit 2
+  }
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SMOKE_SOURCE="$SCRIPT_DIR/../cybara/run-smoke.sh"
@@ -64,9 +70,10 @@ exec "$PROOT_BIN" \
   --change-id=0:0 \
   --rootfs="$DEBIAN_ROOTFS" \
   --cwd=/root \
-  --bind=/dev \
+  --bind=/dev/null:/dev/null \
+  --bind=/dev/zero:/dev/zero \
+  --bind=/dev/urandom:/dev/urandom \
   --bind=/proc \
-  --bind=/sys \
   --bind="$CYBARA_PACKAGE:/opt/cybara" \
   --bind="$CS_DATA_DIR:/mnt/csdata" \
   /usr/bin/env -i \
