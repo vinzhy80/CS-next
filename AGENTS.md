@@ -4,7 +4,7 @@ This repository is the active workspace for the next Content Studio implementati
 
 ## Product ownership
 
-- CS-next is one Content Studio product. Agent frameworks are internal implementation components, not a second user-facing app.
+- CS-next is one Content Studio product. Agent platforms/runtimes are internal capabilities, not a second user-facing app. Prefer integrating a mature ready-made runtime when it fits; do not build an equivalent system merely to preserve custom code.
 - Workspace owns its DNA, projects, references, research, media, outputs, and connected accounts.
 - DNA guides creative outputs; it does not block research, tools, engineering, or user overrides.
 - Research and source verification are available throughout the workflow.
@@ -13,8 +13,10 @@ This repository is the active workspace for the next Content Studio implementati
 ## Engineering
 
 - Preserve useful behavior from `vinzhy80/CS` only after inspecting its source, dependencies, runtime assumptions, and tests. Do not modify `CS` or `HH`.
+- Existing CS-next architecture and earlier decisions are revisable. Replace or remove components when a better solution has stronger evidence; continuity is not a requirement.
 - Prefer small, working vertical slices over disconnected screens or documentation-only milestones.
-- Reuse existing routing, provider, storage, and orchestration capabilities when they prove suitable. Do not add duplicate frameworks or routers without a demonstrated gap.
+- Evaluate ready-made agent runtimes/platforms before building custom orchestration. Cybara is the first integration-spike candidate; compare Hermes Agent. Pydantic AI is a fallback framework, not a default.
+- Existing routing, provider, storage, and orchestration code has no privileged status. Keep, replace, or remove it based on measured quality, portability, cost, and integration effort. Avoid duplicate layers only when they add no real value.
 - No mandatory paid service, silent paid fallback, or required on-device LLM.
 - Android target: native-feeling Compose UI plus private embedded Debian-compatible ARM64 runtime. Bridge must remain authenticated and loopback-only.
 - Keep UI compact, calm, and neutral. Do not introduce orange by default or generic dashboard styling.
