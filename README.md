@@ -42,6 +42,7 @@ See:
 - [Migration map](docs/MIGRATION_MAP.md)
 - [Current status](docs/STATUS.md)
 - [Agent platform evaluation](docs/AGENT_PLATFORM_EVALUATION.md)
+- [Android runtime spike evidence](docs/ANDROID_RUNTIME_SPIKE.md)
 
 ## Evidence
 
