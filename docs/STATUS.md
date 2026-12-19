@@ -2,7 +2,7 @@
 
 **Snapshot:** 20 December 2026  
 **Repository:** `vinzhy80/CS-next`  
-**Latest recorded commit:** `7a5d20e10a5420f815fb83fbc62cdf8b0b199f2b`
+**Latest implementation focus:** Agent runtime/platform integration assessment. See repository history for the current commit.
 
 ## Completed in CS-next
 
@@ -19,6 +19,9 @@
 - Added a lightweight Python unittest GitHub Actions workflow.
 - No legacy source files have been copied yet.
 - No changes made to `vinzhy80/CS` or `vinzhy80/HH`.
+- Added `docs/AGENT_PLATFORM_EVALUATION.md` with deeper source-based evaluation of Cybara, Hermes Agent, Pydantic AI, Dify/Langflow, and OpenHands.
+- Inspected Cybara's official API, mobile companion, production, configuration, security, and agent-runtime documentation. Confirmed its mobile app is a remote client, while the Bun gateway exposes REST and SSE/WebSocket interfaces and supports local authenticated operation.
+- Revised `docs/DECISIONS.md` and `AGENTS.md`: CS-next may adopt a ready-made agent runtime and replace its own orchestration if evidence supports it. Existing architecture is not protected from replacement.
 
 ## Legacy source inspection
 
@@ -37,13 +40,17 @@
 - **End-to-end Workspace UI flow: NOT IMPLEMENTED**.
 - Provider calls, research, media import, rendering, Gallery playback and export remain NOT VERIFIED in CS-next.
 - Provider free quota/availability and physical-device memory/lifecycle behavior remain NOT VERIFIED.
+- Bun/Cybara startup inside the intended embedded Debian ARM64 userspace remains NOT VERIFIED.
+- Cybara gateway integration with CS Workspace/DNA, one CS-owned tool, and the Android app lifecycle remains NOT VERIFIED.
+- Hermes runtime/browser compatibility on the target Android device remains NOT VERIFIED.
 
 ## Next implementation work
 
-1. Get the Workspace unit tests executing in a reliable no-cost runner and fix any failures.
-2. Add the native Android shell and connect it to the local Workspace service through an authenticated loopback Bridge.
-3. Continue mapping legacy UI, bootstrap, Bridge routes, Python CLI, provider router, media pipeline, render validation and tests.
-4. Port proven runtime and production components incrementally; do not copy old generated artifacts, stale instructions or Web/Vercel runtime assumptions.
-5. Build and install a debug APK as soon as the native app/runtime path is coherent, then validate on Android ARM64.
+1. Build a reproducible Cybara/Bun ARM64 runtime spike using the same Debian-compatible userspace strategy intended for CS-next; verify startup, SQLite, loopback API auth, SSE, shutdown, and process recovery.
+2. Test one provider-backed chat and one tool call, then inject a test Workspace/DNA context and a minimal CS-owned tool through the documented API/runtime extension points.
+3. Measure resource use and Android lifecycle behavior on the actual target device. Verify sandbox assumptions before exposing filesystem/process tools.
+4. Compare Hermes Agent on the same representative task and resource constraints.
+5. Select or reject a ready-made runtime based on evidence. Then build the native CS UI and adapter around the selected runtime rather than committing to a runtime prematurely.
+6. Execute the existing Workspace tests and continue the APK/runtime work; the agent evaluation does not block independent product implementation.
 
 This status is an evidence snapshot, not a rigid phase gate. Independent work may proceed when a particular validation path is unavailable.
