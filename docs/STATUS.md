@@ -191,3 +191,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Workflow run #2 is queued. It now explicitly installs Android SDK platform 34/build-tools 34.0.0 before invoking Gradle 8.7. No APK artifact is available yet.
 
 - Android diagnostic APK workflow run #2 also completed as failure before exposing any job steps. The job record has `steps: []`; its log download returns `BlobNotFound`. This is not evidence of a Gradle or Kotlin compilation failure because those steps were never surfaced. The workflow remains configured for another attempt, but repeated blind reruns are not useful until GitHub runner/log availability recovers.
+
+
+## Runtime launcher environment correction — 20 December 2026
+
+- Updated the Android diagnostic process launcher to establish the app-private Termux environment before starting the bootstrap Bash executable: `LD_LIBRARY_PATH`, `PREFIX`, `TERMUX_PREFIX`, `TERMUX__PREFIX`, `TERMUX__HOME`, `HOME`, `PATH`, and a dedicated PRoot temporary directory.
+- Explicitly removes inherited `LD_PRELOAD` before launching setup scripts so the Termux exec hook cannot interfere with PRoot's supervision of Debian/glibc processes.
+- Source change committed as `2d3d4f9f3f589bec00f1352e233aa301d7d20d42`.
+- GitHub's commit-to-workflow lookup returned no run for this commit at the time checked. No Kotlin/Gradle build result or APK artifact is available; local Android SDK/Gradle are not installed in the current validation environment.
+- The environment correction is source-reviewed only. Bootstrap extraction, APT, PRoot, Debian provisioning, and target-device execution remain NOT VERIFIED.
