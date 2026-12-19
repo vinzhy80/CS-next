@@ -13,6 +13,19 @@ set -Eeuo pipefail
 #   CS_DATA_DIR     App-private scratch directory for the mounted test script
 
 PROOT_BIN="${PROOT_BIN:-}"
+PROOT_PREFIX="${PROOT_PREFIX:-}"
+if [[ -n "$PROOT_PREFIX" ]]; then
+  PROOT_PREFIX="$(cd "$PROOT_PREFIX" && pwd)"
+  [[ -x "$PROOT_PREFIX/libexec/proot/loader" ]] || {
+    echo "PRoot loader missing under PROOT_PREFIX: $PROOT_PREFIX" >&2
+    exit 12
+  }
+  unset LD_PRELOAD
+  export LD_LIBRARY_PATH="$PROOT_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  export PROOT_LOADER="$PROOT_PREFIX/libexec/proot/loader"
+  export PROOT_TMP_DIR="${PROOT_TMP_DIR:-$PROOT_PREFIX/tmp/csnext-proot}"
+  mkdir -p "$PROOT_TMP_DIR"
+fi
 DEBIAN_ROOTFS="${DEBIAN_ROOTFS:-}"
 CYBARA_PACKAGE="${CYBARA_PACKAGE:-}"
 CS_DATA_DIR="${CS_DATA_DIR:-}"
