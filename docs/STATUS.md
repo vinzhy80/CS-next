@@ -100,3 +100,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - GitHub Actions run #5 also concluded `failure` with an empty steps list; downloading its job log returned `BlobNotFound`.
 - Three consecutive workflow jobs have failed without exposing step output. This is an unresolved runner/workflow execution problem, not evidence that the local test suite failed. The local source-snapshot result remains 9/9 passing.
 - Further blind reruns are paused. Resume CI diagnosis only when job-level logs or runner diagnostics are available; meanwhile keep local test evidence separate from GitHub Actions status.
+
+
+## Legacy Android runtime and Debian-host assessment — 20 December 2026
+
+- Read-only inspection of `vinzhy80/CS` confirms its existing APK already has useful Android lifecycle and Bridge patterns: Kotlin/Compose, app-private bootstrap extraction, foreground service, loopback Bridge, random per-install auth token, process supervision, and runtime health/setup state.
+- The legacy Linux userspace is explicitly Termux-derived/Bionic, not Debian. Its manager sets Termux paths and `LD_PRELOAD=libtermux-exec.so`; its first boot installs Node/Python/FFmpeg from Termux APT. Do not port this runtime wholesale into CS-next.
+- Reusable Android concepts are documented in `docs/ANDROID_RUNTIME_SPIKE.md`. The legacy `targetSdk 28` workaround and monolithic `LinuxRuntimeManager.kt` require review rather than direct copying.
+- Investigated the official PRoot-Distro approach: it can run Debian ARM64 userspace on Android without root, but incurs ptrace syscall overhead and lacks namespaces/cgroups/full init; processes must remain supervised in the foreground. This is a plausible way to run Cybara's glibc Linux ARM64 gateway while keeping the user-facing app native.
+- **Next executable spike:** minimal Bionic PRoot launcher + Debian ARM64 rootfs + Cybara gateway sidecar, with loopback auth and process supervision. Measure kernel compatibility, startup, RSS, filesystem overhead, stop/restart, and Android background behavior before committing to this route.
+- No files were changed in `vinzhy80/CS` or `vinzhy80/HH`.
