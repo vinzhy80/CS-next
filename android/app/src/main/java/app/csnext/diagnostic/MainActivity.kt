@@ -101,10 +101,27 @@ class MainActivity : Activity() {
 
     private fun runScript(script: File, env: Map<String, String>) {
         appendLog("\n> ${script.name}")
-        val process = ProcessBuilder(File(filesDir, "usr/bin/bash").absolutePath, script.absolutePath)
+        val prefix = File(filesDir, "usr")
+        val home = File(filesDir, "home")
+        val runtimeTmp = File(prefix, "tmp/csnext-proot")
+        runtimeTmp.mkdirs()
+        val process = ProcessBuilder(File(prefix, "bin/bash").absolutePath, script.absolutePath)
             .directory(filesDir)
             .redirectErrorStream(true)
-            .apply { environment().putAll(env) }
+            .apply {
+                environment().apply {
+                    putAll(env)
+                    put("PREFIX", prefix.absolutePath)
+                    put("TERMUX_PREFIX", prefix.absolutePath)
+                    put("TERMUX__PREFIX", prefix.absolutePath)
+                    put("TERMUX__HOME", home.absolutePath)
+                    put("HOME", home.absolutePath)
+                    put("PATH", "${prefix.absolutePath}/bin")
+                    put("LD_LIBRARY_PATH", "${prefix.absolutePath}/lib")
+                    put("TMPDIR", runtimeTmp.absolutePath)
+                    remove("LD_PRELOAD")
+                }
+            }
             .start()
         process.inputStream.bufferedReader().useLines { lines ->
             lines.forEach { appendLog(it) }
