@@ -27,7 +27,7 @@
 2. No paid provider may be invoked without explicit user opt-in and clear cost disclosure. Never silently fall back to paid inference.
 3. No required local LLM inference on the phone.
 4. Keep provider adapters replaceable and expose real provider configuration, capability, quota, and error state.
-5. Agent runtime/platform selection is **OPEN**. Evaluate ready-made agent platforms before defaulting to a framework. Cybara is the first integration-spike candidate; Hermes Agent is the comparison candidate. Pydantic AI remains a fallback for a thinner custom runtime, not the assumed default. Existing CS routing/orchestration is not privileged: retain, replace, or remove it based on measured capability and integration cost. No candidate is approved until Android ARM64, provider, Workspace-context, tool, approval, resource, and licensing checks have evidence.
+5. Agent runtime/platform selection is **OPEN**. Evaluate ready-made agent platforms before defaulting to a framework. Cybara and Hermes Agent are parallel integration-spike candidates: Cybara through its Bun/Linux ARM64 gateway, Hermes through its Android/Bionic package and gateway. Pydantic AI remains a fallback for a thinner custom runtime, not the assumed default. Existing CS routing/orchestration is not privileged: retain, replace, or remove it based on measured capability and integration cost. No candidate is approved until Android ARM64, provider, Workspace-context, tool, approval, resource, and licensing checks have evidence.
 
 ## UX
 
