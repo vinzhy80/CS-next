@@ -142,3 +142,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `spikes/android-runtime/run-debian-proot-probe.sh`, which tests only the Android/Bionic PRoot executable and Debian ARM64 rootfs before Cybara is introduced. It reports guest architecture and glibc, verifies `/proc`, and checks rootfs write access.
 - This isolates failures into host executable launch, ptrace/PRoot startup, guest architecture/ELF loader, and filesystem behavior; it does not need a Cybara package or provider credentials.
 - CI now syntax-checks all three shell scripts. Device execution remains NOT VERIFIED.
+
+
+## Latest CI observation — 20 December 2026
+
+- Workflow run #10 (after adding syntax checks for all three shell harnesses) also concluded `failure` with an empty steps list. Job-log retrieval returned `BlobNotFound` again.
+- No further blind reruns are planned. The GitHub Actions status remains unresolved at runner/job initialization level; no test-step failure is visible.
+- The PRoot probe and Cybara wrapper remain source artifacts only. Neither has been executed in Android app storage, and no Debian rootfs or Cybara sidecar has yet been built/downloaded for this repo.
