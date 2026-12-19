@@ -12,6 +12,7 @@ on:
       - "engine/**"
       - "tests/**"
       - ".github/workflows/python-tests.yml"
+      - "spikes/**"
 
 permissions:
   contents: read
