@@ -67,3 +67,10 @@ This status is an evidence snapshot, not a rigid phase gate. Independent work ma
 - Updated candidate order: Cybara is first for the Debian ARM64 runtime spike; Hermes is a custom Bionic rebuild/benchmark candidate only. No runtime is approved.
 - Added `docs/ANDROID_RUNTIME_SPIKE.md` with source evidence, constraints, test scope, and explicit verification boundaries.
 - **Still NOT VERIFIED:** any candidate running inside the intended embedded Debian userspace or on the target phone; provider calls; Workspace/DNA injection; RAM/storage/lifecycle behavior; APK integration.
+
+
+## Immediate next step
+
+The next executable target is the Cybara Linux ARM64 **gateway sidecar plus its required runtime resources**, not the desktop/mobile UI. Upstream `scripts/build-sidecar.ts` explicitly maps this target and stages its resources. Prepare a minimal CS-specific package profile that starts the gateway and verifies authenticated loopback API + SQLite first; leave browser, computer-use, Docker sandbox, LSP, messaging, and local embedding disabled until independently justified and measured.
+
+Hermes's existing Termux package no longer needs a relocation investigation: source inspection established that unchanged relocation is incompatible with its fixed prefix. Revisit Hermes only if a custom Bionic package build becomes a worthwhile separate path.
