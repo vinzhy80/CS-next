@@ -21,6 +21,7 @@
 - No changes made to `vinzhy80/CS` or `vinzhy80/HH`.
 - Added `docs/AGENT_PLATFORM_EVALUATION.md` with deeper source-based evaluation of Cybara, Hermes Agent, Pydantic AI, Dify/Langflow, and OpenHands.
 - Inspected Cybara's official API, mobile companion, production, configuration, security, and agent-runtime documentation. Confirmed its mobile app is a remote client, while the Bun gateway exposes REST and SSE/WebSocket interfaces and supports local authenticated operation.
+- Inspected Hermes Agent's current Android/Termux, platform support, gateway, API server, mobile, and browser documentation. Found an upstream Android aarch64/Bionic package path, but upstream currently warns that Termux is broken and only the canary channel is published. Promoted Hermes to a parallel integration candidate.
 - Revised `docs/DECISIONS.md` and `AGENTS.md`: CS-next may adopt a ready-made agent runtime and replace its own orchestration if evidence supports it. Existing architecture is not protected from replacement.
 
 ## Legacy source inspection
@@ -41,16 +42,18 @@
 - Provider calls, research, media import, rendering, Gallery playback and export remain NOT VERIFIED in CS-next.
 - Provider free quota/availability and physical-device memory/lifecycle behavior remain NOT VERIFIED.
 - Bun/Cybara startup inside the intended embedded Debian ARM64 userspace remains NOT VERIFIED.
+- Hermes Android/Bionic package relocation into CS app-private storage remains NOT VERIFIED; upstream's Termux package is currently flagged broken and Tier 2 best-effort.
+- Hermes gateway startup and browser/tool availability inside CS's Android runtime remain NOT VERIFIED.
 - Cybara gateway integration with CS Workspace/DNA, one CS-owned tool, and the Android app lifecycle remains NOT VERIFIED.
 - Hermes runtime/browser compatibility on the target Android device remains NOT VERIFIED.
 
 ## Next implementation work
 
-1. Build a reproducible Cybara/Bun ARM64 runtime spike using the same Debian-compatible userspace strategy intended for CS-next; verify startup, SQLite, loopback API auth, SSE, shutdown, and process recovery.
-2. Test one provider-backed chat and one tool call, then inject a test Workspace/DNA context and a minimal CS-owned tool through the documented API/runtime extension points.
-3. Measure resource use and Android lifecycle behavior on the actual target device. Verify sandbox assumptions before exposing filesystem/process tools.
-4. Compare Hermes Agent on the same representative task and resource constraints.
-5. Select or reject a ready-made runtime based on evidence. Then build the native CS UI and adapter around the selected runtime rather than committing to a runtime prematurely.
-6. Execute the existing Workspace tests and continue the APK/runtime work; the agent evaluation does not block independent product implementation.
+1. Inspect the Hermes Android APT package contents and install scripts, then determine whether its Bionic runtime can be relocated from the standard Termux prefix into CS app-private storage without requiring the Termux app.
+2. In parallel, run the Cybara Bun ARM64 gateway inside the intended Debian-compatible userspace; verify startup, SQLite, loopback API auth, SSE, shutdown, and process recovery.
+3. Test one provider-backed chat and one tool call on each candidate, then inject test Workspace/DNA context and a minimal CS-owned tool through documented extension points.
+4. Measure resource use and Android lifecycle behavior on the actual target device. Verify sandbox assumptions before exposing filesystem/process tools.
+5. Select or reject the ready-made runtime based on evidence. Then build the native CS UI and adapter around the selected runtime rather than committing to a runtime prematurely.
+6. Execute the existing Workspace tests and continue the APK/runtime work; agent evaluation does not block independent product implementation.
 
 This status is an evidence snapshot, not a rigid phase gate. Independent work may proceed when a particular validation path is unavailable.
