@@ -44,6 +44,7 @@ See:
 - [Agent platform evaluation](docs/AGENT_PLATFORM_EVALUATION.md)
 - [Android runtime spike evidence](docs/ANDROID_RUNTIME_SPIKE.md)
 - [Cybara gateway smoke harness](spikes/cybara/run-smoke.sh)
+- [Debian PRoot runtime smoke wrapper](spikes/android-runtime/run-debian-cybara-smoke.sh)
 
 ## Evidence
 
