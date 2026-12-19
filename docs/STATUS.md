@@ -93,3 +93,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - GitHub Actions run #2 and run #3 both concluded `failure`; the GitHub API returned no job steps and the job-log download returned `BlobNotFound`. Therefore the cause is **unresolved** and those runs do not establish whether the tests passed or failed on the runner.
 - A new workflow run (#5) was queued after the expanded tests. Its result is pending at this snapshot.
 - Do not label the repository CI as passing until a run exposes completed steps and a successful conclusion.
+
+
+## CI follow-up — 20 December 2026
+
+- GitHub Actions run #5 also concluded `failure` with an empty steps list; downloading its job log returned `BlobNotFound`.
+- Three consecutive workflow jobs have failed without exposing step output. This is an unresolved runner/workflow execution problem, not evidence that the local test suite failed. The local source-snapshot result remains 9/9 passing.
+- Further blind reruns are paused. Resume CI diagnosis only when job-level logs or runner diagnostics are available; meanwhile keep local test evidence separate from GitHub Actions status.
