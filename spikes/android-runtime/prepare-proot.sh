@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Install the Android/Bionic PRoot host package into CS's private Termux-style
+# prefix, then prove its executable and guest loader resolve from that prefix.
+# Run only after the pinned ARM64 bootstrap has been installed and apt sources
+# plus the Termux signing keyring are healthy.
+
+PREFIX="${PREFIX:-${TERMUX_PREFIX:-}}"
+[[ -n "$PREFIX" && -d "$PREFIX" ]] || {
+  echo "PREFIX must point to the installed app-private Bionic prefix" >&2
+  exit 2
+}
+PREFIX="$(cd "$PREFIX" && pwd)"
+APT_GET="${APT_GET:-$PREFIX/bin/apt-get}"
+PROOT_BIN="$PREFIX/bin/proot"
+PROOT_LOADER="$PREFIX/libexec/proot/loader"
+HOST_TMP="${PROOT_TMP_DIR:-${TMPDIR:-$PREFIX/tmp}/csnext-proot}"
+
+[[ -x "$APT_GET" ]] || { echo "apt-get not found in prefix: $APT_GET" >&2; exit 3; }
+mkdir -p "$HOST_TMP"
+
+# Termux's exec-preload rewrites execve paths for its own prefix. PRoot must
+# supervise Debian's glibc executables without that Termux-specific hook.
+unset LD_PRELOAD
+export PREFIX TERMUX_PREFIX="$PREFIX"
+export PATH="$PREFIX/bin:$PATH"
+export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export TMPDIR="$HOST_TMP"
+export PROOT_TMP_DIR="$HOST_TMP"
+
+"$APT_GET" update
+"$APT_GET" install -y --no-install-recommends proot
+
+[[ -x "$PROOT_BIN" ]] || { echo "PRoot package did not install $PROOT_BIN" >&2; exit 10; }
+[[ -x "$PROOT_LOADER" ]] || { echo "PRoot guest loader missing: $PROOT_LOADER" >&2; exit 11; }
+
+# PROOT_LOADER overrides the package's compile-time Termux-prefix default.
+export PROOT_LOADER
+"$PROOT_BIN" --help >/dev/null
+
+PROOT_VERSION="$("$PROOT_BIN" --version 2>&1 | head -n 1 || true)"
+PACKAGE_VERSION="$("$PREFIX/bin/dpkg-query" -W -f='${Version}' proot 2>/dev/null || true)"
+[[ -n "$PACKAGE_VERSION" ]] || PACKAGE_VERSION="unknown"
+printf 'PASS: PRoot host executable and loader are usable\n'
+printf 'prefix=%s\nproot=%s\npackage_version=%s\nloader=%s\n' \
+  "$PREFIX" "$PROOT_BIN" "$PACKAGE_VERSION" "$PROOT_LOADER"
+[[ -n "$PROOT_VERSION" ]] && printf 'version_output=%s\n' "$PROOT_VERSION"
+printf 'runtime_env: unset LD_PRELOAD; LD_LIBRARY_PATH=%s; PROOT_LOADER=%s; PROOT_TMP_DIR=%s\n' \
+  "$LD_LIBRARY_PATH" "$PROOT_LOADER" "$PROOT_TMP_DIR"
