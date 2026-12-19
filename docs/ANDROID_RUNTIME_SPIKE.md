@@ -222,3 +222,21 @@ Upstream source references:
 - https://github.com/termux/termux-packages/blob/master/packages/proot/build.sh
 - https://github.com/termux/proot/blob/master/src/execve/enter.c
 - https://github.com/termux/termux-packages/wiki/Termux-execution-environment
+
+### Relocated prefix invocation
+
+Both Android Debian wrappers now accept `PROOT_PREFIX`. When provided, they:
+- clear `LD_PRELOAD` so Termux's Bionic exec hook is not inherited by the Debian guest;
+- add `$PROOT_PREFIX/lib` to `LD_LIBRARY_PATH`;
+- set `PROOT_LOADER=$PROOT_PREFIX/libexec/proot/loader` to override the standard Termux-prefix default;
+- set a writable PRoot temporary directory under the app-private prefix.
+
+The expected invocation after `prepare-proot.sh` is:
+```bash
+PREFIX=/app-private/files/usr bash spikes/android-runtime/prepare-proot.sh
+PROOT_PREFIX=/app-private/files/usr \
+PROOT_BIN=/app-private/files/usr/bin/proot \
+DEBIAN_ROOTFS=/app-private/debian-rootfs \
+bash spikes/android-runtime/run-debian-proot-probe.sh
+```
+The paths above are placeholders for values supplied by the Android app; they are not actual device paths. The command sequence is documented, not yet executed.
