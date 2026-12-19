@@ -35,3 +35,6 @@ dist/
 *.apk
 *.aab
 *.apks
+
+# Downloaded build-time Android bootstrap asset
+android/app/src/main/assets/bootstrap-aarch64.zip
