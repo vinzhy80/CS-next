@@ -32,3 +32,4 @@ jobs:
           bash -n spikes/cybara/run-smoke.sh
           bash -n spikes/android-runtime/run-debian-cybara-smoke.sh
           bash -n spikes/android-runtime/run-debian-proot-probe.sh
+          bash -n spikes/android-runtime/prepare-proot.sh
