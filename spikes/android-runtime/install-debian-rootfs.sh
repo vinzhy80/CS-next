@@ -19,8 +19,8 @@ HOME_DIR="${CS_RUNTIME_HOME:-$(dirname "$PREFIX")/home}"
 CONTAINER_NAME="cs-debian"
 ROOTFS="$PREFIX/var/lib/proot-distro/containers/$CONTAINER_NAME/rootfs"
 
-# Debian bookworm image published 2026-12-18; the digest is the ARM64
-# architecture-specific OCI manifest digest, not a mutable tag-only pull.
+# Digest-pinned Debian 12 Bookworm ARM64 image. PRoot-Distro v5 accepts
+# Docker/OCI image references, including architecture-specific digest refs.
 DEBIAN_IMAGE='debian:bookworm-20261218@sha256:d56727949fb4f9227aeabd3a517e10b93351c379e59a05211c9a5242ee02a482'
 
 [[ -x "$APT_GET" ]] || { echo "apt-get not found in prefix: $APT_GET" >&2; exit 3; }
@@ -56,8 +56,27 @@ fi
   exit 21
 }
 [[ -x "$ROOTFS/usr/bin/env" ]] || { echo "Debian rootfs is missing /usr/bin/env" >&2; exit 22; }
+[[ -x "$ROOTFS/usr/bin/apt-get" ]] || { echo "Debian rootfs is missing apt-get" >&2; exit 23; }
 
-printf 'PASS: digest-pinned Debian ARM64 rootfs is installed\n'
+# The minimal official Debian image does not guarantee curl or all tools
+# needed by the subsequent Cybara smoke harness. Install them inside the
+# guest using PRoot-Distro's supported login path, not host package paths.
+if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" ]]; then
+  "$PD_BIN" login "$CONTAINER_NAME" -- \
+    /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
+  "$PD_BIN" login "$CONTAINER_NAME" -- \
+    /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
+      ca-certificates curl coreutils procps
+fi
+
+for utility in bash curl env seq od tr mktemp sleep; do
+  [[ -x "$ROOTFS/usr/bin/$utility" || -x "$ROOTFS/bin/$utility" ]] || {
+    echo "Debian rootfs is missing required utility: $utility" >&2
+    exit 24
+  }
+done
+
+printf 'PASS: digest-pinned Debian ARM64 rootfs and smoke prerequisites are installed\n'
 printf 'image=%s\nrootfs=%s\nproot=%s\n' "$DEBIAN_IMAGE" "$ROOTFS" "$PROOT_BIN"
 printf 'next: PROOT_PREFIX=%s PROOT_BIN=%s DEBIAN_ROOTFS=%s bash run-debian-proot-probe.sh\n' \
   "$PREFIX" "$PROOT_BIN" "$ROOTFS"
