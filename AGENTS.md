@@ -15,7 +15,7 @@ This repository is the active workspace for the next Content Studio implementati
 - Preserve useful behavior from `vinzhy80/CS` only after inspecting its source, dependencies, runtime assumptions, and tests. Do not modify `CS` or `HH`.
 - Existing CS-next architecture and earlier decisions are revisable. Replace or remove components when a better solution has stronger evidence; continuity is not a requirement.
 - Prefer small, working vertical slices over disconnected screens or documentation-only milestones.
-- Evaluate ready-made agent runtimes/platforms before building custom orchestration. Cybara is the first integration-spike candidate; compare Hermes Agent. Pydantic AI is a fallback framework, not a default.
+- Evaluate ready-made agent runtimes/platforms before building custom orchestration. Evaluate Cybara and Hermes Agent in parallel: Cybara via Bun/Linux ARM64, Hermes via its Android/Bionic package and gateway. Do not assume either is compatible until tested. Pydantic AI is a fallback framework, not a default.
 - Existing routing, provider, storage, and orchestration code has no privileged status. Keep, replace, or remove it based on measured quality, portability, cost, and integration effort. Avoid duplicate layers only when they add no real value.
 - No mandatory paid service, silent paid fallback, or required on-device LLM.
 - Android target: native-feeling Compose UI plus private embedded Debian-compatible ARM64 runtime. Bridge must remain authenticated and loopback-only.
