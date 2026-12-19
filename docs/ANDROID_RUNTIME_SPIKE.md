@@ -117,3 +117,18 @@ The upstream `scripts/build-sidecar.ts` is a more relevant reference than treati
 This makes the **gateway sidecar + explicitly selected resources** the right artifact to investigate for CS, rather than bundling Cybara's desktop/mobile GUI. It also means the true package is larger than one executable. A CS-specific packaging variant should measure and include only the dependencies needed for the enabled feature set, while preserving upstream license notices and dependency attribution.
 
 The build path is still GNU/Linux ARM64. It does not prove Android compatibility, and its resource set may include optional capabilities that CS will deliberately leave off. The initial test should start the gateway and validate authenticated API + SQLite before adding browser, CUA, LSP, or local embedding support.
+
+
+### Release workflow clarification
+
+A second pass over the current release workflow and `scripts/build-sidecar.ts` confirms that the project has an explicit Linux ARM64 sidecar target (`bun-linux-arm64` / `aarch64-unknown-linux-gnu`). The Linux ARM64 Tauri packaging job is marked best-effort (`continue-on-error`), so the presence of a matrix entry is not proof that every release publishes a usable ARM64 package.
+
+The sidecar build is more useful than the generic standalone CLI package for our integration:
+- It compiles the gateway server entry (`src/index.ts`).
+- It stages a platform-specific Bun sidecar and companion runtime assets.
+- It stages selected `node_modules`, including platform-specific ONNX native assets when available, Playwright packages, UI assets, plugins, browser extension, CUA driver, and other support files.
+- This package contract gives us a concrete starting point for a CS-specific, reduced-resource profile. It also confirms that the gateway executable alone is not the complete runtime package.
+
+The upstream desktop documentation describes Linux ARM64 as a custom/source packaging target rather than part of the normal documented Linux desktop release set. For CS, we should build or obtain the sidecar plus its resources, extract only the needed runtime into app-private storage, and omit optional desktop-only pieces after verifying they are not required by the enabled gateway path.
+
+This does not change the compatibility status: the artifact is GNU/Linux ARM64, not Android/Bionic, and it has not been run inside CS's embedded Debian userspace.
