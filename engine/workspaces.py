@@ -49,6 +49,8 @@ def _validate_name(value: Any) -> str:
     name = value.strip()
     if len(name) < 2 or len(name) > 80:
         raise WorkspaceError("Nama Workspace harus terdiri dari 2–80 karakter")
+    if "/" in name or "\\" in name or name in {".", ".."}:
+        raise WorkspaceError("Nama Workspace tidak boleh berisi pemisah direktori")
     if any(ord(char) < 32 or ord(char) == 127 for char in name):
         raise WorkspaceError("Nama Workspace mengandung karakter kontrol")
     return name
