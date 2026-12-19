@@ -146,7 +146,10 @@ Do not vendor the full platform or copy its UI yet. First create a disposable, r
 - PASS (source inspection only): Bun documents Linux ARM64 distributions; it does not document Android/Bionic as a supported platform.
 - NOT VERIFIED: Bun/Cybara startup inside CS-next's embedded Debian userspace on the target Android phone.
 - NOT VERIFIED: Cybara memory footprint, Android lifecycle behavior, tool sandboxing, and end-to-end CS Workspace integration.
-- NOT VERIFIED: Hermes embedded runtime/browser compatibility on the target Android phone.
+- PASS (source inspection only): Hermes publishes an Android aarch64/Bionic Termux package containing its core runtime dependencies and gateway entrypoint.
+- NOT VERIFIED: Hermes package relocation into CS app-private storage, because the upstream package assumes the standard Termux prefix.
+- NOT VERIFIED: Hermes stable Android operation; upstream currently labels Termux broken, provides only a canary package, and classifies Android support as Tier 2 best-effort.
+- NOT VERIFIED: Hermes browser availability on the target Android phone; its Android package does not bundle Chromium and expects system Chromium on PATH.
 
 Sources:
 - https://github.com/metaspartan/cybara
