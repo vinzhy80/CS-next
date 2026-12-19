@@ -82,3 +82,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Shell syntax check: **PASS** (`bash -n` on the same script content before commit).
 - Runtime execution: **NOT VERIFIED**. The script has not been run against a Cybara ARM64 sidecar or on the target Android device.
 - The harness does not make provider calls and does not claim to test agent quality, Workspace/DNA injection, browser automation, or RAM limits.
+
+
+## Workspace validation and CI investigation — 20 December 2026
+
+- Found and fixed a real validation gap: Workspace names previously accepted path separators even though the test suite expected traversal-like names to be rejected. The name validator now rejects `/`, `\\`, `.` and `..`.
+- Expanded invalid-name coverage to include POSIX-style and Windows-style path segments.
+- Executed the fetched repository source snapshot locally in Python 3.13.5: **9/9 Workspace unit tests PASS**.
+- Executed `bash -n` against the Cybara smoke harness in Bash 5.2.37: **PASS**.
+- GitHub Actions run #2 and run #3 both concluded `failure`; the GitHub API returned no job steps and the job-log download returned `BlobNotFound`. Therefore the cause is **unresolved** and those runs do not establish whether the tests passed or failed on the runner.
+- A new workflow run (#5) was queued after the expanded tests. Its result is pending at this snapshot.
+- Do not label the repository CI as passing until a run exposes completed steps and a successful conclusion.
