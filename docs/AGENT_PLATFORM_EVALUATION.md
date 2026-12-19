@@ -70,6 +70,73 @@ Sources:
 4. Do not install Cybara, Hermes, Dify, Langflow, and Pydantic AI together.
 5. Do not make the final selection until a real integration spike verifies: start/stop lifecycle, model/provider configuration, one CS-owned tool, Workspace/DNA context injection, structured results, approval flow, Android ARM64 startup, memory/storage, and no mandatory paid service.
 
+
+## Deeper integration findings — 20 December 2026
+
+### Cybara's actual integration shape
+
+The official source tree and production/mobile documentation clarify the architecture:
+
+- Cybara is a single Bun gateway/runtime with REST APIs and SSE/WebSocket status streams. Its documented API includes chat/session, agent, provider, skills, memory, MCP, task, browser, terminal, and system surfaces.
+- The mobile app is explicitly a remote API client. It does not bundle or manage the gateway. Its QR pairing issues revocable per-device tokens.
+- Cybara's production guide documents a remote-first mobile shell; Docker images are available for ARM64, but Docker/container support is not equivalent to running the gateway directly inside an Android app sandbox.
+- The runtime uses a local SQLite database and a configurable CYBARA_HOME; the API defaults to 127.0.0.1:4269 and supports bearer-token authentication.
+- The Linux ARM64 desktop/CLI artifacts are promising for a Debian-compatible userspace. Bun's official installation documentation lists Linux ARM64 binaries and Linux kernel requirements, but does not list Android/Bionic as a supported platform. Therefore the Debian userspace route is plausible but still unproven on the target phone.
+
+This suggests a concrete integration path worth testing: run the Cybara gateway as an app-private local service and use its REST/SSE API from the CS native UI. CS would retain its own Workspace, project, DNA, research/production UI and approval experience; a thin integration layer would map CS context/tools to Cybara agents and return structured work. Do not embed Cybara's mobile companion UI as the Content Studio UI.
+
+### Android-specific constraints
+
+- Bun's official support matrix documents Linux ARM64, glibc and musl distributions, but not Android/Bionic. A Debian-compatible userspace may supply glibc; it does not by itself prove kernel syscall, process lifecycle, filesystem, or Android background-execution compatibility.
+- Cybara documents sandbox runtime choices including Podman, Docker, remote, and Apple sandbox. Docker/Podman are not assumed available in a normal Android app sandbox. Any tools that depend on container isolation need to be disabled, replaced, or delegated to a suitable sandbox backend; do not silently run them unsandboxed.
+- Browser automation is another independent compatibility item. The platform's embedded browser and computer-use stack may carry substantial storage/RAM costs. Keep browser interaction optional and measure it separately from basic chat/tool execution.
+- The phone app must supervise the gateway lifecycle, bind only to loopback, protect the gateway key in app-private storage, and handle Android process death/restart cleanly.
+
+### Hermes browser/runtime observation
+
+Hermes documents a local Chromium browser path and explicitly notes that on Android/Termux it expects a system Chromium package where available. That means its browser feature is not automatically portable to the embedded Debian runtime either. It remains a useful comparison for agent quality, skills, memory, and task execution, but the browser path needs a separate Android feasibility test.
+
+### Updated candidate assessment
+
+| Candidate | Ready-made agent runtime | GUI | Android embedded path | Current assessment |
+|---|---|---|---|---|
+| Cybara | Yes | Web/Tauri, desktop, mobile companion | Bun gateway on Debian ARM64 is plausible, not verified | First integration spike |
+| Hermes Agent | Yes | CLI/TUI plus web/mobile/desktop surfaces | Python runtime may be adaptable; browser depends on Chromium availability | Benchmark in parallel |
+| Pydantic AI | No; framework | No built-in product GUI | Python dependency path likely easier to isolate, but agent product must be built | Fallback if runtime platforms do not fit |
+| Dify / Langflow | Agent/workflow builders | Yes, visual GUI | Server stack likely heavier and overlaps CS UI/workflow | Use only for a specific capability gap |
+| OpenHands | Coding-agent platform | Yes | Server/container-oriented and coding-focused | Not the general CS agent |
+
+## Next executable spike
+
+Do not vendor the full platform or copy its UI yet. First create a disposable, reproducible integration test outside the production app:
+
+1. Pin a Cybara release/commit and inspect its license, dependency tree, install scripts, and ARM64 release artifacts.
+2. Run the Bun ARM64 binary inside the same Debian-compatible userspace strategy intended for CS-next. Verify Bun version, kernel compatibility, filesystem writes, SQLite, and clean shutdown.
+3. Start the Cybara gateway on loopback with authentication enabled. Verify /api/health, authenticated API access, and SSE status.
+4. Configure a genuinely free provider or a BYOK provider, and verify one simple chat plus one tool call. Do not assume a provider catalog entry means the provider is free or operational.
+5. Add one minimal CS-owned tool and inject a test Workspace/DNA context through the documented API/runtime extension point.
+6. Measure idle/active RSS, startup time, storage growth, CPU, battery impact, and behavior after Android backgrounding/process death on the actual device.
+7. Verify approval behavior and sandbox policy. If isolation cannot be maintained on Android, disable risky process/file tools or delegate them; never quietly downgrade security.
+8. Only after these checks, decide whether to integrate Cybara directly, fork/adapt a small runtime layer, or select Hermes/Pydantic AI instead.
+
+## Evidence status
+
+- PASS (source inspection only): Cybara documents REST APIs, SSE/WebSocket, bearer-token authentication, configurable data directory, Linux ARM64 artifacts, and a remote-first mobile companion.
+- PASS (source inspection only): Bun documents Linux ARM64 distributions; it does not document Android/Bionic as a supported platform.
+- NOT VERIFIED: Bun/Cybara startup inside CS-next's embedded Debian userspace on the target Android phone.
+- NOT VERIFIED: Cybara memory footprint, Android lifecycle behavior, tool sandboxing, and end-to-end CS Workspace integration.
+- NOT VERIFIED: Hermes embedded runtime/browser compatibility on the target Android phone.
+
+Sources:
+- https://github.com/metaspartan/cybara
+- https://github.com/metaspartan/cybara/blob/main/apps/mobile/README.md
+- https://github.com/metaspartan/cybara/blob/main/docs/api.md
+- https://github.com/metaspartan/cybara/blob/main/docs/configuration.md
+- https://github.com/metaspartan/cybara/blob/main/docs/production.md
+- https://github.com/metaspartan/cybara/blob/main/docs/security.md
+- https://bun.sh/docs/installation
+- https://hermesagent.com/docs/user-guide/features/browser
+
 ## Non-decisions
 
 - No platform is approved for production.
