@@ -106,6 +106,27 @@ Hermes documents a local Chromium browser path and explicitly notes that on Andr
 | Dify / Langflow | Agent/workflow builders | Yes, visual GUI | Server stack likely heavier and overlaps CS UI/workflow | Use only for a specific capability gap |
 | OpenHands | Coding-agent platform | Yes | Server/container-oriented and coding-focused | Not the general CS agent |
 
+
+### New Android-native evidence for Hermes Agent
+
+The current official Hermes documentation changes the comparison materially:
+
+- Hermes publishes an Android/Termux APT package for aarch64 devices. It targets Android API 24 with Bionic-native wheels and includes Python, Node.js, npm, uv, ripgrep, FFmpeg, and a prebuilt TUI/runtime closure. This is a more direct Android-native execution path than assuming a glibc Linux binary will work on Android.
+- The package currently has an explicit upstream warning: **Termux is broken right now**, only the canary APT channel is published, and no stable Termux release exists yet. Android support is Tier 2 best-effort, not Tier 1.
+- The Hermes Android package does not include Electron, bundled Chromium, desktop computer-use tools, Docker, or Nemo relay. Browser automation requires a system Chromium package available on PATH; background processes can still be suspended or killed by Android.
+- Hermes has a gateway/Webapp architecture used by its desktop, mobile, CLI, and browser clients. It also documents an OpenAI-compatible API server. This offers integration surfaces for a custom CS UI, although the exact Workspace/DNA injection and tool-extension contract still needs verification.
+- Hermes Desktop is a separate Electron surface and is not the target for CS. Its runtime/gateway can be evaluated independently from the desktop UI.
+
+This makes Hermes a genuine parallel candidate for the Android runtime spike, not merely a benchmark. The Android-native Bionic package could potentially be adapted into CS's app-private runtime without installing Termux, but the upstream package currently assumes the standard Termux prefix. Relocation, package paths, Android permissions, process supervision, and license/dependency closure must be inspected before treating this as viable.
+
+### Release freshness
+
+At the 20 December 2026 review:
+- Hermes stable v1.0.7 was released 17 December, with a canary release dated 19 December.
+- The latest Cybara release found was v1.0.2596, dated 19 November.
+
+This is a recency observation only, not a quality or stability verdict. Hermes has more recent visible releases; Cybara still offers a promising Debian/Linux ARM64 gateway path.
+
 ## Next executable spike
 
 Do not vendor the full platform or copy its UI yet. First create a disposable, reproducible integration test outside the production app:
