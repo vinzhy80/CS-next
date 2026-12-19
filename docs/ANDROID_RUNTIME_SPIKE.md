@@ -178,3 +178,12 @@ Sources:
 - https://github.com/termux/proot-distro
 - https://bun.com/docs/installation
 - https://bun.com/docs/compiler/executables
+
+
+### PRoot wrapper hardening and source-verified contract
+
+A review against the upstream Termux PRoot source and man page confirmed that `--rootfs`, `--change-id`, `--kill-on-exit`, `--link2symlink`, `--cwd`, and `--bind` are supported by the Termux PRoot build. The wrapper has been narrowed to bind only `/dev/null`, `/dev/zero`, `/dev/urandom`, `/proc`, and the two explicit CS-owned package/scratch directories; it no longer binds the entire host `/dev` or `/sys`. It also checks for the core utilities used by the smoke harness before launch.
+
+**Security qualification:** PRoot is not a security boundary or a VM. The Debian process runs with the Android app's real UID and can access paths available to that UID plus any explicitly bound host paths. The fake root identity does not grant Android root privileges. The wrapper is a process/runtime compatibility test only; it must not be used as justification to expose broad filesystem, shell, browser, or computer-use tools to the agent.
+
+The upstream PRoot-Distro documentation confirms ptrace syscall overhead, no real namespaces/cgroups/FUSE, and no full init/service-manager support. The first runtime profile must therefore remain a single foreground gateway process supervised by the Android foreground service, not systemd or detached daemons.
