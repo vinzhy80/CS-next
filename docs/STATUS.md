@@ -189,3 +189,5 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 
 - Android diagnostic APK workflow run #1 was created but failed with no job steps exposed; the job log endpoint returned `BlobNotFound`, so there is no actionable build error to diagnose from that attempt.
 - Workflow run #2 is queued. It now explicitly installs Android SDK platform 34/build-tools 34.0.0 before invoking Gradle 8.7. No APK artifact is available yet.
+
+- Android diagnostic APK workflow run #2 also completed as failure before exposing any job steps. The job record has `steps: []`; its log download returns `BlobNotFound`. This is not evidence of a Gradle or Kotlin compilation failure because those steps were never surfaced. The workflow remains configured for another attempt, but repeated blind reruns are not useful until GitHub runner/log availability recovers.
