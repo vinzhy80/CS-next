@@ -49,7 +49,7 @@ class WorkspacePersistenceTests(unittest.TestCase):
             create_workspace("my studio")
 
     def test_rejects_invalid_names(self):
-        for value in ("", "x", "../escape", "two\nlines", 42):
+        for value in ("", "x", "../escape", "..\\escape", ".", "..", "two\nlines", 42):
             with self.subTest(value=value):
                 with self.assertRaises(WorkspaceError):
                     create_workspace(value)
