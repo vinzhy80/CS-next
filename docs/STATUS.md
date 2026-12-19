@@ -160,3 +160,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Local syntax check: **PASS** for `prepare-proot.sh` (`bash -n`). The modified Debian wrappers have not yet been independently executed.
 - Latest GitHub Actions run #14 failed before a runner was assigned: job response has `steps: []`, `runner_id: 0`, and an empty `runner_name`. This is not a test-step failure and provides no test result.
 - **Still NOT VERIFIED:** APT/keyring health on the actual APK bootstrap, package installation under the CS app UID, PRoot execution, Debian guest launch, and target-device behavior. No APK has been built and no device test has run.
+## Debian ARM64 rootfs provisioning — 20 December 2026
+
+- Added `spikes/android-runtime/install-debian-rootfs.sh`. It installs the official Termux `proot-distro` package internally and provisions a Debian 12 Bookworm ARM64 rootfs from the Docker Official Image using an architecture-specific OCI manifest digest (`debian:bookworm-20261218`).
+- The rootfs location follows the official PRoot-Distro layout: `$PREFIX/var/lib/proot-distro/containers/cs-debian/rootfs`. The script verifies Bash and `/usr/bin/env` before reporting success.
+- The image digest is pinned; this avoids relying on a mutable image tag. Provisioning still requires network access and a healthy Termux APT signing keyring.
+- Local Bash syntax validation: **PASS** for both `prepare-proot.sh` and `install-debian-rootfs.sh` (`bash -n`).
+- GitHub Actions runs #15 and #16 both failed before runner allocation: each job returned `steps: []`, `runner_id: 0`, and empty `runner_name`. They do not contain test-step results.
+- **Still NOT VERIFIED:** package installation from the APK bootstrap, OCI pull, rootfs extraction on Android, PRoot execution of Debian ARM64, Cybara startup, APK build, or target-device behavior.
