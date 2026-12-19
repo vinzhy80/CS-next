@@ -132,3 +132,49 @@ The sidecar build is more useful than the generic standalone CLI package for our
 The upstream desktop documentation describes Linux ARM64 as a custom/source packaging target rather than part of the normal documented Linux desktop release set. For CS, we should build or obtain the sidecar plus its resources, extract only the needed runtime into app-private storage, and omit optional desktop-only pieces after verifying they are not required by the enabled gateway path.
 
 This does not change the compatibility status: the artifact is GNU/Linux ARM64, not Android/Bionic, and it has not been run inside CS's embedded Debian userspace.
+
+
+## Legacy CS Android runtime: reusable lifecycle, different Linux userspace
+
+A read-only inspection of `vinzhy80/CS` confirms that the old APK already contains substantial Android runtime infrastructure. It must be treated as a source of reusable implementation patterns, not copied as a whole.
+
+What exists in the legacy repository:
+
+- The Android app uses Kotlin/Jetpack Compose and bundles a Termux ARM64 bootstrap inside the APK. It extracts the bootstrap to the app-private `filesDir/usr` prefix and uses `filesDir/home` for application/runtime data. A separate Termux app is not required.
+- `BootstrapInstaller.kt` handles bootstrap archive extraction, symlink relocation, shebang rewriting, APT configuration, and prefix health checks.
+- `LinuxRuntimeManager.kt` owns a loopback Bridge on port 18950, a random 256-bit per-install token in `noBackupFilesDir`, process launch, setup state, and runtime health. Its environment is explicitly Bionic/Termux-oriented: `PREFIX`, `TERMUX_PREFIX`, `LD_LIBRARY_PATH`, `LD_PRELOAD=libtermux-exec.so`, and Termux APT/DPKG paths.
+- `StudioForegroundService.kt` manages the long-running local service and a notification stop action. `MainActivity.kt` starts setup and the service.
+- The existing runtime document explicitly describes this as a Termux-derived ARM64 userspace, not Debian. First boot downloads and installs Node.js, Python/pip, CA certificates, and FFmpeg/FFprobe from Termux package repositories; the complete runtime is not offline-bundled.
+- The legacy Android Gradle configuration is ARM64-first but uses `targetSdk 28` as a workaround for executing binaries from app data. That value must not be copied into CS-next without a separate Android compatibility and security review.
+- `LinuxRuntimeManager.kt` is also a very large mixed file containing many product DTOs and Bridge API methods. It should not be ported wholesale as a runtime abstraction.
+
+Reusable ideas to extract after review: Android foreground-service lifecycle, explicit process ownership/shutdown, loopback-only authenticated Bridge, app-private token storage, bootstrap integrity checks, safe archive extraction, and resumable setup state. Do not carry over the Termux-specific package manager, Bionic preload environment, old target SDK, old UI, or monolithic manager without a clear reason.
+
+## Debian userspace route: PRoot is plausible, with material trade-offs
+
+The official Termux PRoot-Distro project documents running Debian/other Linux ARM64 userspaces on Android without root or a Docker daemon. It uses PRoot to emulate chroot/mount behavior by intercepting system calls through `ptrace`.
+
+This creates a possible bridge between the existing Android app-private runtime pattern and Cybara's GNU/Linux ARM64 binary:
+
+1. Keep only the minimal Android/Bionic host components needed to launch and supervise PRoot.
+2. Store a minimal Debian ARM64 root filesystem under CS app-private storage.
+3. Launch the Cybara Linux ARM64 gateway as a foreground child process inside that Debian rootfs.
+4. Keep the native CS UI and authenticated local Bridge outside the Debian rootfs; expose only the required loopback API.
+5. Do not launch Cybara in daemon/detach mode. Android owns the PRoot process lifecycle and restarts it deliberately after process death.
+
+Important limitations from upstream PRoot documentation:
+
+- Every guest syscall is intercepted by `ptrace`; filesystem-heavy work and package installation are noticeably slower.
+- PRoot does not provide real root, namespaces, cgroups, FUSE, or a working full init/service-manager environment.
+- A PRoot process cannot detach from the process it is tracing. The app must supervise the foreground process tree.
+- It cannot run nested inside another PRoot.
+- This is not equivalent to a VM or a kernel container.
+
+Bun's current official Linux documentation says it recommends kernel 5.6+, but can run on kernels as old as 3.10 with graceful fallback. Its Linux ARM64 build is a glibc target; the Debian rootfs supplies glibc. This is a compatibility hypothesis, not proof for the target phone. The device's actual kernel version, PRoot behavior, Bun startup, and Cybara process lifecycle must be measured on-device.
+
+**Updated runtime hypothesis:** a small Bionic host layer + minimal Debian ARM64 rootfs under PRoot + Cybara gateway sidecar is currently the most direct way to preserve the requested Debian userspace while reusing the legacy Android lifecycle concepts. It is not approved until the target-device spike passes and the overhead fits the practical 4 GB RAM budget.
+
+Sources:
+- https://github.com/termux/proot-distro
+- https://bun.com/docs/installation
+- https://bun.com/docs/compiler/executables
