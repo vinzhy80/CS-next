@@ -2,13 +2,20 @@
 
 **Snapshot:** 20 December 2026  
 **Repository:** `vinzhy80/CS-next`  
-**Baseline:** initial repository setup
+**Latest recorded commit:** `b9ed8dce7d5560b105174934b354fd950399beb5`
 
 ## Completed in CS-next
 
-- Private repository created and owner verified as `vinzhy80`.
-- Initial product direction, contributor handoff, migration map and evidence vocabulary recorded.
-- No legacy source has been copied yet.
+- Private repository created; owner verified as `vinzhy80`.
+- Added project README, shared agent guidance, initial product/architecture decisions, migration map and status.
+- Implemented the first local Workspace domain slice:
+  - `engine/workspaces.py`: create, list, get and update DNA.
+  - Workspace records use isolated UUID directories and atomic JSON persistence.
+  - Name validation, duplicate-name checks, bounded DNA size, ID validation and symlink/path checks are included.
+  - `engine/workspace_cli.py`: JSON CLI for create/list/get/update-dna.
+  - `tests/test_workspaces.py`: tests for persistence, isolation, duplicate names, invalid input, traversal and symlink rejection.
+- Added a lightweight Python unittest GitHub Actions workflow.
+- No legacy source files have been copied yet.
 - No changes made to `vinzhy80/CS` or `vinzhy80/HH`.
 
 ## Legacy source inspection
@@ -17,20 +24,24 @@
 - Read Product Constitution, System Architecture, Local Linux Runtime, and partial Source Inventory.
 - Inspected Android Gradle configuration, manifest, MainActivity, StudioCoreIntegrity, Bridge entrypoint and provider registry.
 - Confirmed substantial source exists, but this inspection is not a full code audit or runtime validation.
+- Important runtime finding: legacy Android packages a Termux-derived ARM64 userspace in app-private storage; it is not a separate Linux kernel/VM and first boot downloads additional packages.
 
-## Not verified
+## Verification
 
-- CS-next build, APK generation, APK installation and Android ARM64 runtime.
-- Legacy APK build on current source.
-- End-to-end Workspace persistence, provider calls, research, media import, rendering, Gallery playback and export.
-- Provider free quota/availability at runtime.
-- Physical-device memory and lifecycle behavior.
+- Workspace implementation and CLI source are present.
+- Unit-test definitions are present.
+- **GitHub Actions execution: NOT VERIFIED**. The workflow was added, but no run was returned for its push commit at the time of this snapshot.
+- **CS-next build/APK/install/Android ARM64 runtime: NOT VERIFIED**.
+- **End-to-end Workspace UI flow: NOT IMPLEMENTED**.
+- Provider calls, research, media import, rendering, Gallery playback and export remain NOT VERIFIED in CS-next.
+- Provider free quota/availability and physical-device memory/lifecycle behavior remain NOT VERIFIED.
 
-## Immediate engineering work
+## Next implementation work
 
-1. Complete source-level mapping of the native UI, runtime bootstrap, Bridge routes, Python CLI, workspace persistence, provider router, media pipeline, render validation and tests.
-2. Identify one complete vertical slice with reusable source and known test coverage.
-3. Port that slice into CS-next with dependencies and tests; run available local validation.
-4. Build and install a debug APK as soon as the ported runtime path is coherent, then validate on Android ARM64.
+1. Run the Workspace unit tests and correct any failures.
+2. Add the native Android shell and connect it to the local Workspace service through an authenticated loopback Bridge.
+3. Continue mapping legacy UI, bootstrap, Bridge routes, Python CLI, provider router, media pipeline, render validation and tests.
+4. Port proven runtime and production components incrementally; do not copy old generated artifacts, stale instructions or Web/Vercel runtime assumptions.
+5. Build and install a debug APK as soon as the native app/runtime path is coherent, then validate on Android ARM64.
 
 This status is an evidence snapshot, not a rigid phase gate. Independent work may proceed when a particular validation path is unavailable.
