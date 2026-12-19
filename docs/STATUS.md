@@ -110,3 +110,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Investigated the official PRoot-Distro approach: it can run Debian ARM64 userspace on Android without root, but incurs ptrace syscall overhead and lacks namespaces/cgroups/full init; processes must remain supervised in the foreground. This is a plausible way to run Cybara's glibc Linux ARM64 gateway while keeping the user-facing app native.
 - **Next executable spike:** minimal Bionic PRoot launcher + Debian ARM64 rootfs + Cybara gateway sidecar, with loopback auth and process supervision. Measure kernel compatibility, startup, RSS, filesystem overhead, stop/restart, and Android background behavior before committing to this route.
 - No files were changed in `vinzhy80/CS` or `vinzhy80/HH`.
+
+
+## Debian PRoot smoke wrapper — 20 December 2026
+
+- Added `spikes/android-runtime/run-debian-cybara-smoke.sh`. It runs the existing gateway smoke test inside an app-private Debian ARM64 rootfs through a host-side Android/Bionic PRoot executable, keeping PRoot in the foreground for Android service supervision.
+- Wrapper shell syntax check: **PASS** (`bash -n` on the same script content before commit).
+- Runtime execution: **NOT VERIFIED**. It requires a real Android/Bionic PRoot binary, Debian ARM64 rootfs, and Cybara sidecar resource package; none have been installed or executed on the target phone.
