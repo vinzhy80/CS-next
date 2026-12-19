@@ -117,3 +117,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `spikes/android-runtime/run-debian-cybara-smoke.sh`. It runs the existing gateway smoke test inside an app-private Debian ARM64 rootfs through a host-side Android/Bionic PRoot executable, keeping PRoot in the foreground for Android service supervision.
 - Wrapper shell syntax check: **PASS** (`bash -n` on the same script content before commit).
 - Runtime execution: **NOT VERIFIED**. It requires a real Android/Bionic PRoot binary, Debian ARM64 rootfs, and Cybara sidecar resource package; none have been installed or executed on the target phone.
+
+
+## PRoot wrapper hardening — 20 December 2026
+
+- Reviewed the PRoot invocation against the upstream Termux PRoot source and man page; the selected options are supported by that PRoot build.
+- Reduced host mounts: no whole `/dev` or `/sys` bind. The wrapper now exposes only null/zero/urandom device nodes, `/proc`, and the two explicit CS-owned package/scratch paths. Added checks for core utilities used by the smoke harness.
+- Updated CI to syntax-check both shell harnesses.
+- Reaffirmed that PRoot is not a security boundary: it runs under the Android app's real UID and fake root does not grant Android privileges. It cannot provide namespaces/cgroups/full init. Gateway stays foreground-supervised; no detached services.
+- Syntax validation still needs a new GitHub Actions result; Android/PRoot runtime remains untested.
