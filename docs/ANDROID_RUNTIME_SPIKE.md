@@ -200,3 +200,25 @@ A further Android platform check reveals a constraint that must be resolved befo
 - A modern-target alternative would require packaging executable code in APK-controlled native-library locations (or another supported loader/package architecture) and carefully handling the glibc Debian rootfs and dynamically loaded executables. That is a separate design, not a trivial Gradle setting.
 
 **Updated decision:** before writing the CS-next Android shell, make the APK delivery mode explicit: private sideloaded build can test the targetSdk 28 path first; a Play-distributed/modern-target build needs a different executable packaging strategy. Do not assume the two modes can share an identical runtime installer.
+
+
+## Bionic PRoot host preparation: package and loader contract
+
+The legacy CS bootstrap is a Termux-derived Bionic prefix with APT/DPKG. It does not prove that PRoot is already installed. The official Termux package recipe identifies PRoot's runtime dependencies as `libandroid-shmem` and `libtalloc`, and installs the unbundled guest loader under `$TERMUX_PREFIX/libexec/proot/loader`. The package build also compiles a Termux-prefix default for that loader path.
+
+The upstream PRoot source confirms that runtime `PROOT_LOADER` takes precedence over the compiled-in default. That makes a relocated app-private Termux prefix viable in principle, provided the app supplies the matching library path and the guest loader explicitly. The Termux execution documentation also explains why `LD_PRELOAD` must be cleared before PRoot launches Debian/glibc programs: Termux's `termux-exec` preload is specific to the Bionic host environment.
+
+A new preparation script, `spikes/android-runtime/prepare-proot.sh`, installs the official `proot` package through the bootstrap's signed APT repositories, verifies the host executable and loader exist, sets `PROOT_LOADER` to the relocated app-private path, clears `LD_PRELOAD`, and runs the PRoot help command as a first host-side smoke check. This is a package-manager installation path, not an APK-bundled binary yet; it requires network access during setup and a working Termux APT keyring.
+
+**Not yet proven:** the exact pinned bootstrap archive's package state, APT keyring freshness, PRoot launch under the CS app UID, Debian guest execution, and Android targetSdk executable policy. The preparation script must run inside the app's own process environment; a shell success on a desktop does not establish Android compatibility.
+
+The current test sequence is now:
+1. Install the existing Bionic bootstrap into app-private storage.
+2. Run `prepare-proot.sh` and capture package version, loader path, and host smoke result.
+3. Run `run-debian-proot-probe.sh` with `PROOT_BIN` pointing to the installed PRoot binary and with the relocated loader/library environment.
+4. Only after that passes, proceed to the Cybara gateway smoke test.
+
+Upstream source references:
+- https://github.com/termux/termux-packages/blob/master/packages/proot/build.sh
+- https://github.com/termux/proot/blob/master/src/execve/enter.c
+- https://github.com/termux/termux-packages/wiki/Termux-execution-environment
