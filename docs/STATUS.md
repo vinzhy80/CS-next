@@ -74,3 +74,11 @@ This status is an evidence snapshot, not a rigid phase gate. Independent work ma
 The next executable target is the Cybara Linux ARM64 **gateway sidecar plus its required runtime resources**, not the desktop/mobile UI. Upstream `scripts/build-sidecar.ts` explicitly maps this target and stages its resources. Prepare a minimal CS-specific package profile that starts the gateway and verifies authenticated loopback API + SQLite first; leave browser, computer-use, Docker sandbox, LSP, messaging, and local embedding disabled until independently justified and measured.
 
 Hermes's existing Termux package no longer needs a relocation investigation: source inspection established that unchanged relocation is incompatible with its fixed prefix. Revisit Hermes only if a custom Bionic package build becomes a worthwhile separate path.
+
+
+## Cybara smoke harness — 20 December 2026
+
+- Added `spikes/cybara/run-smoke.sh` to validate a built Linux ARM64 sidecar in the intended Debian-compatible userspace: authenticated loopback health, unauthenticated request rejection, sessions API, SQLite creation, SIGTERM shutdown, restart, and SQLite persistence.
+- Shell syntax check: **PASS** (`bash -n` on the same script content before commit).
+- Runtime execution: **NOT VERIFIED**. The script has not been run against a Cybara ARM64 sidecar or on the target Android device.
+- The harness does not make provider calls and does not claim to test agent quality, Workspace/DNA injection, browser automation, or RAM limits.
