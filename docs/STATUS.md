@@ -57,3 +57,13 @@
 6. Execute the existing Workspace tests and continue the APK/runtime work; agent evaluation does not block independent product implementation.
 
 This status is an evidence snapshot, not a rigid phase gate. Independent work may proceed when a particular validation path is unavailable.
+
+
+## Android runtime source inspection update — 20 December 2026
+
+- Inspected Hermes Termux package build, environment assembly, generated launchers, validation, and installation documentation. The published package is fixed to `/data/data/com.termux/files/usr`; its Python environment and launchers are assembled with absolute prefix paths. **Unchanged extraction into CS app-private storage is not a viable integration path.** A custom CS-prefix Bionic build would be a separate rebuild effort.
+- Confirmed the upstream Hermes Android guide currently warns that Termux is broken, only canary is published, and the package requires the standard Termux prefix.
+- Inspected Cybara's current package manifest, Linux ARM64 release workflow, standalone build script, packaging script, Dockerfile, production guide, and configuration. Cybara has a Linux ARM64 gateway build path and configurable private state/API auth, but its standalone build externalizes some optional dependencies and its full feature dependency set is broad.
+- Updated candidate order: Cybara is first for the Debian ARM64 runtime spike; Hermes is a custom Bionic rebuild/benchmark candidate only. No runtime is approved.
+- Added `docs/ANDROID_RUNTIME_SPIKE.md` with source evidence, constraints, test scope, and explicit verification boundaries.
+- **Still NOT VERIFIED:** any candidate running inside the intended embedded Debian userspace or on the target phone; provider calls; Workspace/DNA injection; RAM/storage/lifecycle behavior; APK integration.
