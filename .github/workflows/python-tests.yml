@@ -28,4 +28,6 @@ jobs:
       - name: Run standard-library tests
         run: python -m unittest discover -s tests -v
       - name: Check Cybara smoke harness syntax
-        run: bash -n spikes/cybara/run-smoke.sh
+        run: |
+          bash -n spikes/cybara/run-smoke.sh
+          bash -n spikes/android-runtime/run-debian-cybara-smoke.sh
