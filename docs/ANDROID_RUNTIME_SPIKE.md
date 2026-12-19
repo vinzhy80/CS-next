@@ -240,3 +240,16 @@ DEBIAN_ROOTFS=/app-private/debian-rootfs \
 bash spikes/android-runtime/run-debian-proot-probe.sh
 ```
 The paths above are placeholders for values supplied by the Android app; they are not actual device paths. The command sequence is documented, not yet executed.
+## Debian rootfs provisioning: pinned OCI image
+
+Added `spikes/android-runtime/install-debian-rootfs.sh`. It installs the official Termux `proot-distro` package into the app-private Bionic prefix and uses its OCI pull/extraction implementation to provision Debian 12 Bookworm ARM64. The image is pinned to the ARM64 architecture-specific manifest digest for `debian:bookworm-20261218` (`sha256:d56727949fb4f9227aeabd3a517e10b93351c379e59a05211c9a5242ee02a482`), rather than trusting a mutable tag alone.
+
+PRoot-Distro's current documentation supports Docker/OCI references pinned by digest and verifies the image document, architecture manifest, config, and layers. Its current Termux package recipe declares dependencies on `proot`, `python`, and `python-pip`; this is a nontrivial setup footprint, but Python is already part of the intended CS engine runtime. The app invokes it as an internal provisioning helper; the user does not install a separate Termux app.
+
+The expected rootfs path follows the official PRoot-Distro storage layout: `$PREFIX/var/lib/proot-distro/containers/cs-debian/rootfs`. The installer checks for Bash and `/usr/bin/env` before reporting success. It does not yet prove guest execution; the next step is to run the separate Debian PRoot probe against this rootfs.
+
+Image provenance and digest reference: https://docker.debian.net/ (Debian official image artifacts, 2026-12-18 snapshot).
+PRoot-Distro references:
+- https://github.com/termux/proot-distro/blob/master/README.md
+- https://github.com/termux/proot-distro/blob/master/proot_distro/paths.py
+- https://github.com/termux/termux-packages/blob/master/packages/proot-distro/build.sh
