@@ -9,7 +9,7 @@
 3. DNA describes identity, audience, voice, direction, visual language, and content standards. It informs creative decisions but does not globally restrict research, tools, engineering, or user overrides.
 4. The production flow connects brief/idea, research, reference analysis, concept/script, scene and asset planning, production/editing, quality control, Gallery, export, and user-approved publishing. Users may enter at the appropriate step; this is not a rigid wizard.
 5. Research, citations, and factual verification remain available throughout the workflow.
-6. The agent is an internal capability of CS. CS owns the UI, Workspace, DNA, context, memory, orchestration, and user experience.
+6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. A selected agent runtime may own execution, planning, memory, tool orchestration, and session management when it is demonstrably better; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve a custom architecture.
 
 ## Runtime and delivery
 
@@ -27,7 +27,7 @@
 2. No paid provider may be invoked without explicit user opt-in and clear cost disclosure. Never silently fall back to paid inference.
 3. No required local LLM inference on the phone.
 4. Keep provider adapters replaceable and expose real provider configuration, capability, quota, and error state.
-5. Agent framework selection is **OPEN**. Evaluate against existing CS orchestration and router before adopting anything. Pydantic AI is a candidate for a focused prototype, not an approved dependency. Avoid installing multiple overlapping frameworks.
+5. Agent runtime/platform selection is **OPEN**. Evaluate ready-made agent platforms before defaulting to a framework. Cybara is the first integration-spike candidate; Hermes Agent is the comparison candidate. Pydantic AI remains a fallback for a thinner custom runtime, not the assumed default. Existing CS routing/orchestration is not privileged: retain, replace, or remove it based on measured capability and integration cost. No candidate is approved until Android ARM64, provider, Workspace-context, tool, approval, resource, and licensing checks have evidence.
 
 ## UX
 
