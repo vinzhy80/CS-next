@@ -1,0 +1,33 @@
+# CS-next
+
+CS-next is the next-generation Content Studio: an Android-first, general-purpose content research and production workspace.
+
+## Product direction
+
+- One Content Studio application. Agent capabilities are internal services, not a separate product users must operate.
+- Each Workspace owns its DNA, projects, references, research, media, outputs, and connected accounts.
+- Research and source verification remain available throughout the creative workflow.
+- The user controls final review, export, and publishing approval.
+- Prefer free access and BYOK. No silent paid inference or infrastructure.
+- No required local LLM inference on Android.
+- Primary delivery target: installable Android APK with a private embedded Debian-compatible ARM64 userspace/runtime.
+- UI: compact, calm, native-feeling Android; neutral visual language, no orange by default.
+
+## Runtime shape
+
+Android (Kotlin/Compose) manages the app lifecycle and private embedded runtime. A loopback-only authenticated Bridge connects the native UI to the Python content engine. Workspace data and media remain in app-controlled local storage. Internet is used only for configured remote AI, research, and online media.
+
+This describes the target architecture, not a claim that every feature is implemented or verified.
+
+## Migration
+
+The previous implementation is in [vinzhy80/CS](https://github.com/vinzhy80/CS). Its backup is [vinzhy80/HH](https://github.com/vinzhy80/HH). Neither repository is modified by this project. Components are being reviewed and ported individually; historical plans and generated artifacts are not copied by default.
+
+See:
+- [Project decisions](docs/DECISIONS.md)
+- [Migration map](docs/MIGRATION_MAP.md)
+- [Current status](docs/STATUS.md)
+
+## Evidence
+
+Use **PASS**, **FAIL**, **NOT VERIFIED**, and **SKIPPED** only for checks that actually ran or were deliberately not run. A source file, mock, or successful compile does not prove a complete user workflow.
