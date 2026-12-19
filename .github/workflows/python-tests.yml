@@ -7,6 +7,7 @@ on:
       - "tests/**"
       - ".github/workflows/python-tests.yml"
       - "spikes/**"
+      - "android/scripts/**"
   pull_request:
     paths:
       - "engine/**"
@@ -34,3 +35,4 @@ jobs:
           bash -n spikes/android-runtime/run-debian-proot-probe.sh
           bash -n spikes/android-runtime/prepare-proot.sh
           bash -n spikes/android-runtime/install-debian-rootfs.sh
+          bash -n android/scripts/download-bootstrap.sh
