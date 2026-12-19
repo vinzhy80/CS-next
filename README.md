@@ -41,6 +41,7 @@ See:
 - [Project decisions](docs/DECISIONS.md)
 - [Migration map](docs/MIGRATION_MAP.md)
 - [Current status](docs/STATUS.md)
+- [Agent platform evaluation](docs/AGENT_PLATFORM_EVALUATION.md)
 
 ## Evidence
 
