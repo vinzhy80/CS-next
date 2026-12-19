@@ -176,3 +176,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Hardened `install-debian-rootfs.sh` to install and verify the guest-side prerequisites required by the next Cybara smoke test: `ca-certificates`, `curl`, `coreutils`, and `procps`.
 - Guest packages are installed through PRoot-Distro's `login` command, rather than attempting to use host package paths inside the Debian filesystem.
 - This is a source-level change only. Bash syntax, OCI download, guest package installation, PRoot execution, and target-device behavior are not yet verified.
+
+ 
+## Native Android diagnostic APK slice — 20 December 2026
+
+- Added a separate minimal Android application under `android/`, intentionally not a product UI or a port of the legacy Content Studio UI.
+- The diagnostic activity extracts the pinned ARM64 Termux bootstrap into app-private storage, relocates Termux shebangs and symlinks, configures APT, then runs the existing PRoot and Debian setup/probe scripts.
+- The APK uses `targetSdk 28` strictly for private sideload runtime investigation of app-private executable files. This is not approved as the final distribution target or Play Store configuration.
+- Added a CI workflow to download the bootstrap with SHA-256 verification, build the debug APK, and publish it as a short-lived workflow artifact.
+- Source has been committed, but no Android build has yet been observed. APK compilation, artifact creation, install, bootstrap package operations, Debian OCI pull, PRoot execution, and Poco F3 behavior remain NOT VERIFIED until the workflow and device tests complete.
+- The diagnostic APK is a throwaway runtime validation surface. It is not the final Content Studio application and does not yet include Cybara or product features.
