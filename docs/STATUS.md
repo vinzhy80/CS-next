@@ -135,3 +135,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The current PRoot wrapper's executable paths are viable only if the actual targetSdk/SELinux policy permits execution from the app-private data path. PRoot itself does not erase this restriction.
 - For the user's private sideloaded Android 13 target, targetSdk 28 is the first candidate to test, matching the legacy app's design. It remains unverified on the actual device. A modern-target/Play distribution needs a different packaging/loader architecture.
 - Before building the Android shell, preserve this as a delivery-mode decision. Do not silently set targetSdk 29+ and then expect app-private executable files to run.
+
+
+## Standalone PRoot execution probe — 20 December 2026
+
+- Added `spikes/android-runtime/run-debian-proot-probe.sh`, which tests only the Android/Bionic PRoot executable and Debian ARM64 rootfs before Cybara is introduced. It reports guest architecture and glibc, verifies `/proc`, and checks rootfs write access.
+- This isolates failures into host executable launch, ptrace/PRoot startup, guest architecture/ELF loader, and filesystem behavior; it does not need a Cybara package or provider credentials.
+- CI now syntax-checks all three shell scripts. Device execution remains NOT VERIFIED.
