@@ -30,7 +30,4 @@ android {
     }
 }
 
-dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-}
+// The diagnostic uses Android framework APIs only; no runtime libraries are required.
