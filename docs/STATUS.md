@@ -186,3 +186,6 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added a CI workflow to download the bootstrap with SHA-256 verification, build the debug APK, and publish it as a short-lived workflow artifact.
 - Source has been committed, but no Android build has yet been observed. APK compilation, artifact creation, install, bootstrap package operations, Debian OCI pull, PRoot execution, and Poco F3 behavior remain NOT VERIFIED until the workflow and device tests complete.
 - The diagnostic APK is a throwaway runtime validation surface. It is not the final Content Studio application and does not yet include Cybara or product features.
+
+- Android diagnostic APK workflow run #1 was created but failed with no job steps exposed; the job log endpoint returned `BlobNotFound`, so there is no actionable build error to diagnose from that attempt.
+- Workflow run #2 is queued. It now explicitly installs Android SDK platform 34/build-tools 34.0.0 before invoking Gradle 8.7. No APK artifact is available yet.
