@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Smoke-test a Cybara Linux ARM64 sidecar in a Debian-compatible userspace.
+# Usage: CYBARA_BIN=/absolute/path/to/cybara CYBARA_RESOURCE_DIR=/path/to/resources bash run-smoke.sh
+
+BIN="${CYBARA_BIN:-}"
+RESOURCES="${CYBARA_RESOURCE_DIR:-}"
+PORT="${CYBARA_TEST_PORT:-4269}"
+if [[ -z "$BIN" || ! -x "$BIN" ]]; then
+  echo "CYBARA_BIN must point to an executable Cybara sidecar" >&2
+  exit 2
+fi
+if [[ -z "$RESOURCES" ]]; then
+  RESOURCES="$(cd "$(dirname "$BIN")" && pwd)"
+fi
+if [[ ! -d "$RESOURCES" ]]; then
+  echo "CYBARA_RESOURCE_DIR does not exist: $RESOURCES" >&2
+  exit 2
+fi
+
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/csnext-cybara-smoke.XXXXXX")"
+export HOME="$ROOT/home"
+export CYBARA_HOME="$ROOT/cybara-home"
+export CYBARA_RESOURCE_DIR="$RESOURCES"
+export CYBARA_HOST=127.0.0.1
+export PORT
+export NODE_ENV=production
+export CYBARA_API_KEY="${CYBARA_API_KEY:-$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')}"
+mkdir -p "$HOME" "$CYBARA_HOME"
+
+PID=""
+BASE="http://127.0.0.1:${PORT}"
+LOG="$ROOT/gateway.log"
+cleanup() {
+  if [[ -n "$PID" ]] && kill -0 "$PID" 2>/dev/null; then
+    kill -TERM "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+  fi
+  if [[ "${KEEP_CYBARA_SMOKE_FILES:-0}" == "1" ]]; then
+    echo "Smoke files retained at: $ROOT"
+  else
+    rm -rf "$ROOT"
+  fi
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  echo "--- gateway log ---" >&2
+  cat "$LOG" >&2 2>/dev/null || true
+  exit 1
+}
+
+start_gateway() {
+  "$BIN" >"$LOG" 2>&1 &
+  PID=$!
+  for _ in $(seq 1 60); do
+    if ! kill -0 "$PID" 2>/dev/null; then
+      fail "gateway exited before becoming healthy"
+    fi
+    if curl --silent --show-error --fail \
+      -H "Authorization: Bearer $CYBARA_API_KEY" \
+      "$BASE/api/health" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  fail "gateway did not become healthy within 30 seconds"
+}
+
+stop_gateway() {
+  kill -TERM "$PID" 2>/dev/null || fail "could not send SIGTERM to gateway"
+  for _ in $(seq 1 40); do
+    if ! kill -0 "$PID" 2>/dev/null; then
+      STATUS=0
+      wait "$PID" || STATUS=$?
+      if [[ "$STATUS" != "0" && "$STATUS" != "143" ]]; then
+        fail "gateway exited with status $STATUS after SIGTERM"
+      fi
+      PID=""
+      return 0
+    fi
+    sleep 0.25
+  done
+  kill -KILL "$PID" 2>/dev/null || true
+  wait "$PID" 2>/dev/null || true
+  PID=""
+  fail "gateway did not stop after SIGTERM"
+}
+
+start_gateway
+
+UNAUTH_CODE="$(curl --silent --show-error -o "$ROOT/unauth.txt" -w '%{http_code}' "$BASE/api/health")"
+if [[ "$UNAUTH_CODE" == 2* ]]; then
+  fail "unauthenticated health request unexpectedly returned HTTP $UNAUTH_CODE"
+fi
+
+curl --silent --show-error --fail \
+  -H "Authorization: Bearer $CYBARA_API_KEY" \
+  "$BASE/api/sessions" >"$ROOT/sessions.json" || fail "authenticated sessions request failed"
+DB="$CYBARA_HOME/data/platform.db"
+[[ -s "$DB" ]] || fail "expected SQLite database was not created at $DB"
+
+echo "PASS: authenticated loopback health, auth rejection, sessions API, and SQLite creation"
+stop_gateway
+start_gateway
+curl --silent --show-error --fail \
+  -H "Authorization: Bearer $CYBARA_API_KEY" \
+  "$BASE/api/health" >/dev/null || fail "gateway did not recover after restart"
+[[ -s "$DB" ]] || fail "SQLite database did not persist across restart"
+echo "PASS: gateway restart and SQLite persistence"
+stop_gateway
