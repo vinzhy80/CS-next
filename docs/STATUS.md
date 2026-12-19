@@ -126,3 +126,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Updated CI to syntax-check both shell harnesses.
 - Reaffirmed that PRoot is not a security boundary: it runs under the Android app's real UID and fake root does not grant Android privileges. It cannot provide namespaces/cgroups/full init. Gateway stays foreground-supervised; no detached services.
 - Syntax validation still needs a new GitHub Actions result; Android/PRoot runtime remains untested.
+
+
+## Android W^X constraint — 20 December 2026
+
+- Verified Android 10 official behavior-change documentation: apps targeting API 29+ cannot directly execute binaries from their writable app home directory. This directly affects the proposed app-private PRoot + Debian rootfs + Cybara binary model.
+- Confirmed the legacy CS Gradle targetSdk 28 setting is intentional and tied to this restriction. It is a compatibility strategy, not a value to copy without considering distribution/security implications.
+- The current PRoot wrapper's executable paths are viable only if the actual targetSdk/SELinux policy permits execution from the app-private data path. PRoot itself does not erase this restriction.
+- For the user's private sideloaded Android 13 target, targetSdk 28 is the first candidate to test, matching the legacy app's design. It remains unverified on the actual device. A modern-target/Play distribution needs a different packaging/loader architecture.
+- Before building the Android shell, preserve this as a delivery-mode decision. Do not silently set targetSdk 29+ and then expect app-private executable files to run.
