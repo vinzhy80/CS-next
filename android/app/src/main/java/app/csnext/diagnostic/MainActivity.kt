@@ -3,7 +3,6 @@ package app.csnext.diagnostic
 import android.app.Activity
 import android.os.Bundle
 import android.system.Os
-import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
