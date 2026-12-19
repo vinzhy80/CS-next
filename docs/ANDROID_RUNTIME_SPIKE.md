@@ -102,3 +102,18 @@ Upstream references:
 - https://github.com/metaspartan/cybara/blob/main/.github/workflows/release.yml
 - https://github.com/metaspartan/cybara/blob/main/scripts/build-standalone-cli.ts
 - https://github.com/metaspartan/cybara/blob/main/docs/production.md
+
+
+## Cybara sidecar build path — additional source inspection
+
+The upstream `scripts/build-sidecar.ts` is a more relevant reference than treating the CLI release binary as a complete package:
+
+- It explicitly maps Linux ARM64 to Bun target `bun-linux-arm64` and Tauri target `aarch64-unknown-linux-gnu`.
+- It compiles the gateway entry `src/index.ts` as a standalone sidecar, then stages companion resources beside it.
+- Staged resources include a target-specific Bun runtime for language-server processes, bundled plugins, browser extension, `secp256k1.wasm`, selected `node_modules`, target-specific ONNX native assets when available, Playwright packages, and the built UI.
+- The official desktop documentation describes the same sidecar contract and says Linux ARM64 is a custom/source packaging target rather than a normal supported Linux desktop release.
+- The sidecar builder also stages a computer-use driver and a Docker browser sandbox context. Those features are not assumed usable inside an ordinary Android app sandbox and should not be enabled just because the files are present.
+
+This makes the **gateway sidecar + explicitly selected resources** the right artifact to investigate for CS, rather than bundling Cybara's desktop/mobile GUI. It also means the true package is larger than one executable. A CS-specific packaging variant should measure and include only the dependencies needed for the enabled feature set, while preserving upstream license notices and dependency attribution.
+
+The build path is still GNU/Linux ARM64. It does not prove Android compatibility, and its resource set may include optional capabilities that CS will deliberately leave off. The initial test should start the gateway and validate authenticated API + SQLite before adding browser, CUA, LSP, or local embedding support.
