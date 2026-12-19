@@ -149,3 +149,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Workflow run #10 (after adding syntax checks for all three shell harnesses) also concluded `failure` with an empty steps list. Job-log retrieval returned `BlobNotFound` again.
 - No further blind reruns are planned. The GitHub Actions status remains unresolved at runner/job initialization level; no test-step failure is visible.
 - The PRoot probe and Cybara wrapper remain source artifacts only. Neither has been executed in Android app storage, and no Debian rootfs or Cybara sidecar has yet been built/downloaded for this repo.
+
+## Bionic PRoot package preparation — 20 December 2026
+
+- Inspected the legacy CS ARM64 Termux bootstrap and installer read-only. The bootstrap is pinned and checksum-verified, but its presence does not prove that the separate `proot` package is installed.
+- Verified the official Termux PRoot package contract: runtime dependencies are `libandroid-shmem` and `libtalloc`; the guest loader is installed under `$PREFIX/libexec/proot/loader`. Upstream PRoot source confirms that runtime `PROOT_LOADER` overrides its compile-time default, which is important because the old package's default path points to the standard Termux prefix.
+- Added `spikes/android-runtime/prepare-proot.sh`: installs the official package from the bootstrap's signed APT repositories, clears Termux's `LD_PRELOAD` hook, sets the relocated library/loader/temp paths, and smoke-checks PRoot's host executable.
+- Updated both Debian probes to accept `PROOT_PREFIX` and configure the relocated loader environment before launching PRoot.
+- Added the installer to the README and shell syntax-check workflow.
+- Local syntax check: **PASS** for `prepare-proot.sh` (`bash -n`). The modified Debian wrappers have not yet been independently executed.
+- Latest GitHub Actions run #14 failed before a runner was assigned: job response has `steps: []`, `runner_id: 0`, and an empty `runner_name`. This is not a test-step failure and provides no test result.
+- **Still NOT VERIFIED:** APT/keyring health on the actual APK bootstrap, package installation under the CS app UID, PRoot execution, Debian guest launch, and target-device behavior. No APK has been built and no device test has run.
