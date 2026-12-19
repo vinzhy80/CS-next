@@ -43,6 +43,7 @@ See:
 - [Current status](docs/STATUS.md)
 - [Agent platform evaluation](docs/AGENT_PLATFORM_EVALUATION.md)
 - [Android runtime spike evidence](docs/ANDROID_RUNTIME_SPIKE.md)
+- [Cybara gateway smoke harness](spikes/cybara/run-smoke.sh)
 
 ## Evidence
 
