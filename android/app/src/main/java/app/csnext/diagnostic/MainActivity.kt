@@ -10,6 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
@@ -150,7 +151,9 @@ class MainActivity : Activity() {
                                     count = zip.read(buffer)
                                 }
                             }
+                            rewriteScriptShebang(file, prefix)
                             if (entry.name.startsWith("bin/") || entry.name.startsWith("libexec/") ||
+                                entry.name.startsWith("lib/apt/methods/") || entry.name.startsWith("lib/bash/") ||
                                 entry.name.contains("/bin/") || entry.name.endsWith(".so")) {
                                 Os.chmod(file.absolutePath, 448)
                             }
@@ -176,7 +179,7 @@ class MainActivity : Activity() {
 
     private fun safeEntry(root: File, name: String): File {
         require(name.isNotBlank() && !name.startsWith("/") && !name.contains('\\'))
-        require(name.split('/').none { it == ".." || it == "." })
+        require(name.split('/').none { it == ".." })
         val base = root.canonicalFile
         val result = File(base, name).canonicalFile
         require(result.path.startsWith(base.path + File.separator)) { "Archive path escapes staging: $name" }
@@ -185,12 +188,41 @@ class MainActivity : Activity() {
 
     private fun validateLinkTarget(root: File, link: File, target: String, prefix: File) {
         require(target.isNotBlank() && !target.contains('\\'))
-        val rootPath = root.canonicalFile.toPath()
-        val linkPath = link.absoluteFile.toPath()
+        val rootPath = root.canonicalPath.trimEnd(File.separatorChar) + File.separator
         if (File(target).isAbsolute) {
-            require(File(target).toPath().normalize().startsWith(prefix.absoluteFile.toPath().normalize()))
+            val normalized = File(target).canonicalPath
+            val finalPrefix = prefix.canonicalPath.trimEnd(File.separatorChar)
+            require(normalized == finalPrefix || normalized.startsWith(finalPrefix + File.separator))
         } else {
-            require(linkPath.parent.resolve(target).normalize().startsWith(rootPath))
+            val resolved = File(link.parentFile, target).canonicalPath
+            require(resolved.startsWith(rootPath))
+        }
+    }
+
+
+    private fun rewriteScriptShebang(file: File, prefix: File) {
+        val firstTwo = ByteArray(2)
+        RandomAccessFile(file, "r").use { raf ->
+            if (raf.read(firstTwo) != 2 || firstTwo[0] != '#'.code.toByte() || firstTwo[1] != '!'.code.toByte()) return
+        }
+        val bytes = file.readBytes()
+        val newline = bytes.indexOf(10)
+        val limit = if (newline >= 0) newline else bytes.size
+        require(limit <= 8192) { "Bootstrap script shebang exceeds 8192 bytes: ${file.name}" }
+        val oldLine = bytes.copyOfRange(0, limit).toString(Charsets.UTF_8)
+        val oldPrefix = "/data/data/com.termux/files/usr/"
+        var newLine = oldLine.replace(oldPrefix, prefix.absolutePath.trimEnd('/') + "/")
+        if (newLine.startsWith("#!/usr/bin/env ")) {
+            newLine = newLine.replaceFirst("#!/usr/bin/env ", "#${'!'}${prefix.absolutePath}/bin/env ")
+        } else if (newLine.startsWith("#!/usr/bin/")) {
+            newLine = newLine.replaceFirst("#!/usr/bin/", "#${'!'}${prefix.absolutePath}/bin/")
+        }
+        if (newLine != oldLine) {
+            val remainder = if (newline >= 0) bytes.copyOfRange(newline, bytes.size) else ByteArray(0)
+            file.outputStream().use { out ->
+                out.write(newLine.toByteArray(Charsets.UTF_8))
+                out.write(remainder)
+            }
         }
     }
 
