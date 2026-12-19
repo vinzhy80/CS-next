@@ -208,3 +208,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Updated KGP to 2.0.21. Kotlin's published compatibility table lists KGP 2.0.20–2.0.21 as supporting Gradle through 8.8 and AGP through 8.5; AGP 8.5 uses Gradle 8.7 and JDK 17.
 - Change committed as `276e4781b7293fbb76393b242d863a1f6c574cd6`.
 - GitHub commit-to-workflow lookup still returns no run for the Android source commits. No Gradle build, APK artifact, or device execution has been verified. Do not treat version alignment as proof of a successful build.
+
+
+## Android bootstrap preflight — 20 December 2026
+
+- Added a startup preflight after bootstrap extraction/reuse. It checks that Bash, APT, dpkg, and env exist and are executable, and that the APT source list is present and non-empty. This makes an incomplete or unusable bootstrap fail before package installation begins.
+- Source commit: `2e057f0e6e75748d8daa3ede426443df81205a7b`.
+- GitHub reports no workflow run associated with this commit. No Android build or APK artifact is available. Kotlin compilation and bootstrap checks remain NOT VERIFIED until the workflow runs and the diagnostic is installed on a device.
+- Rechecked the current official PRoot-Distro v5 documentation: its OCI install syntax supports `--name`, `--architecture aarch64`, and digest-pinned Docker/OCI references; its container layout is `$RUNTIME_DIR/containers/<name>/rootfs`. The current installer path and command shape match that contract.
