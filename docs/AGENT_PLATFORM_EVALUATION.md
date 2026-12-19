@@ -167,3 +167,15 @@ Sources:
 - No agent framework or runtime has been added as a dependency.
 - No claim is made that any candidate runs inside the CS-next APK.
 - Existing CS-next architecture is open to revision if evidence shows a better integration path.
+
+
+## Android package and artifact inspection — 20 December 2026
+
+The source-level inspection is recorded in [ANDROID_RUNTIME_SPIKE.md](ANDROID_RUNTIME_SPIKE.md) and supersedes any assumption that the Hermes Termux package can simply be relocated.
+
+- Hermes's official `.deb` is built around the absolute standard Termux prefix. Its package builder stages the Bionic Python/runtime and venv at that final path; generated maintainer scripts also use the Termux absolute shell path. Unchanged extraction into CS app-private storage is not viable. A custom prefix requires a dedicated Bionic rebuild/repackaging effort and device validation.
+- The upstream Hermes Termux guide currently warns that the package is broken, only canary is published, and the standard Termux prefix is required. The Android package also omits bundled Chromium, Electron, Docker, and desktop computer-use tools.
+- Cybara's inspected package manifest reports version 1.0.2628. Its release workflow defines a Linux ARM64 standalone build. The standalone build embeds UI assets but explicitly externalizes multiple optional packages; the complete runtime dependency closure must be checked rather than assuming a single binary is sufficient.
+- Cybara's normal Docker deployment includes root/UI dependencies and the built UI. Its mobile app remains a remote-first client, not an embedded runtime. Its configurable CYBARA_HOME, SQLite state, loopback host, and API-key authentication remain useful integration surfaces.
+- Updated recommendation: prioritize a minimal Cybara Linux ARM64 gateway test inside the planned Debian-compatible userspace. Keep Hermes as a comparison or custom Bionic packaging project. Neither is selected.
+
