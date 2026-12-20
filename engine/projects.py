@@ -193,5 +193,5 @@ def update_project(
             raise WorkspaceError(f"Status Project harus salah satu dari: {', '.join(sorted(PROJECT_STATUSES))}")
         record["status"] = status
     record["updated_at"] = _now()
-    _write_record(directory, record)
+    _write_project_record(directory, record)
     return record
