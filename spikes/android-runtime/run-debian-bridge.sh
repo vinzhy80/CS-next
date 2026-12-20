@@ -22,7 +22,10 @@ done
 [[ -f "$CS_ENGINE_DIR/engine/bridge.py" ]] || { echo "CS_ENGINE_DIR must contain engine/bridge.py" >&2; exit 2; }
 [[ -x "$DEBIAN_ROOTFS/usr/bin/python3" ]] || { echo "Debian guest Python 3 is missing; rerun install-debian-rootfs.sh" >&2; exit 2; }
 [[ "${#CSNEXT_BRIDGE_TOKEN}" -ge 32 ]] || { echo "Bridge token must contain at least 32 characters" >&2; exit 2; }
-[[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "Invalid Bridge port" >&2; exit 2; }
+[[ "$PORT" =~ ^[0-9]+$ ]] || { echo "Invalid Bridge port" >&2; exit 2; }
+PORT_NUM=$((10#$PORT))
+(( PORT_NUM >= 1024 && PORT_NUM <= 65535 )) || { echo "Invalid Bridge port" >&2; exit 2; }
+PORT="$PORT_NUM"
 
 if [[ -n "$PROOT_PREFIX" ]]; then
   PROOT_PREFIX="$(cd "$PROOT_PREFIX" && pwd)"
