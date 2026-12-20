@@ -100,6 +100,8 @@ class WorkspacePersistenceTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             patch_workspace_dna(created["id"], ["not", "object"])
         with self.assertRaises(WorkspaceError):
+            patch_workspace_dna(created["id"], {"invalid_number": float("nan")})
+        with self.assertRaises(WorkspaceError):
             patch_workspace_dna(created["id"], {"too_large": "x" * 33_000})
         self.assertEqual(get_workspace(created["id"])["dna"], {"keep": True})
 
