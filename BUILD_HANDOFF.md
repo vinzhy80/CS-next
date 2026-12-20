@@ -26,7 +26,7 @@ It does not yet contain the Content Studio UI, a local Bridge, Workspace screens
 
 ## Build assignment
 
-**APK work remains a current priority.** Build and validate the existing diagnostic Android project now; do not interpret the diagnostic/product distinction or the use of an external build agent as permission to ignore APK delivery. This APK is a runtime diagnostic, not yet the finished Content Studio product.
+**APK work is gated, not the current execution step.** Keep the diagnostic Android project as a technical validation target, but do not build it until the readiness conditions in [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) are met. This APK is a runtime diagnostic, not the finished Content Studio product. Do not trigger its GitHub Actions workflow.
 
 Build and validate the existing diagnostic Android project without changing product architecture:
 
