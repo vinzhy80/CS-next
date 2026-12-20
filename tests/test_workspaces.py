@@ -105,6 +105,15 @@ class WorkspacePersistenceTests(unittest.TestCase):
             patch_workspace_dna(created["id"], {"too_large": "x" * 33_000})
         self.assertEqual(get_workspace(created["id"])["dna"], {"keep": True})
 
+    def test_create_and_update_reject_non_finite_dna(self):
+        with self.assertRaises(WorkspaceError):
+            create_workspace("NaN DNA", dna={"score": float("nan")})
+        with self.assertRaises(WorkspaceError):
+            create_workspace("Infinite DNA", dna={"score": float("inf")})
+        created = create_workspace("Finite DNA")
+        with self.assertRaises(WorkspaceError):
+            update_workspace_dna(created["id"], {"score": float("nan")})
+        self.assertEqual(get_workspace(created["id"])["dna"], {})
 
 if __name__ == "__main__":
     unittest.main()
