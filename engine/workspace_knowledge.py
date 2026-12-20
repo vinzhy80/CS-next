@@ -15,6 +15,7 @@ from typing import Any
 
 from engine.projects import _project_dir, get_project
 from engine.file_lock import serialized_update
+from engine.evidence import capture_knowledge_snapshots
 from engine.research import get_research_item
 from engine.workspace_library import _tags, _text, get_workspace_reference
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
@@ -152,7 +153,7 @@ def create_workspace_knowledge(
         "title": _text(title, "Judul Knowledge", 160, required=True),
         "statement": _text(statement, "Pernyataan Knowledge", 10000, required=True),
         "category": _text(category, "Kategori Knowledge", 80, required=True),
-        "status": status, "source_reference_ids": sources,
+        "status": status, "source_reference_ids": sources,\n        "source_snapshots": capture_knowledge_snapshots(workspace_id, sources),
         "notes": _text(notes, "Catatan Knowledge", 5000), "tags": clean_tags,
         "provenance": clean_provenance,
         "created_at": _now(), "updated_at": _now(),
@@ -221,6 +222,7 @@ def update_workspace_knowledge(
         record["category"] = _text(category, "Kategori Knowledge", 80, required=True)
     if source_reference_ids is not None:
         record["source_reference_ids"] = _source_ids(workspace_id, source_reference_ids)
+        record["source_snapshots"] = capture_knowledge_snapshots(workspace_id, record["source_reference_ids"])
     if status is not None:
         if not isinstance(status, str) or status not in KNOWLEDGE_STATUSES:
             raise WorkspaceError("Status Knowledge tidak dikenal")
