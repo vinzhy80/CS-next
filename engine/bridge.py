@@ -173,6 +173,15 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(body)
 
+        def do_GET(self) -> None:
+            if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
+                self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
+                return
+            if self.path == "/v1/health":
+                self._send(200, {"ok": True, "service": "csnext-bridge", "ready": True})
+                return
+            self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
+
         def do_POST(self) -> None:
             if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
                 self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
