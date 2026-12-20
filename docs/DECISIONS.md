@@ -85,3 +85,8 @@ The old CS repository is evidence and a source of reusable components, not the n
 ## Android runtime packaging and target SDK
 
 The app-private Debian/PRoot/Cybara executable strategy is coupled to Android's W^X policy. Android 10+ blocks direct execution of files in writable app home directories for apps targeting API 29+. For the current private sideloaded Android 13 target, a targetSdk 28 build is the first compatibility path to test because the legacy CS app uses it for this exact reason. This is not a general recommendation for public Play distribution. A modern-target build requires a different executable packaging/loader design. Do not change targetSdk independently of the runtime packaging architecture.
+
+
+## Metadata updates must preserve unmentioned DNA fields
+
+Workspace DNA and Project creative overrides are extensible user-owned JSON objects. Existing full-replacement operations remain available for explicit replacement and compatibility. For partial edits, use `workspace.patch_dna` or `project.patch_overrides` with JSON Merge Patch semantics: nested objects merge recursively, `null` removes a key, and arrays/scalars replace. Never reconstruct and overwrite the full object from only the fields currently visible in a partial UI form.
