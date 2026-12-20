@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# End-to-end provider smoke test for a running Cybara gateway.
+# Run after run-smoke.sh has proved gateway startup/auth/SQLite.
+#
+# Required:
+#   CYBARA_API_KEY       Gateway bearer key
+#   CYBARA_PROVIDER      "groq" or "openrouter"
+#   CYBARA_PROVIDER_KEY Provider API key (never printed)
+#   CYBARA_MODEL         Exact currently available model ID
+#
+# Optional:
+#   CYBARA_BASE_URL      Override provider endpoint
+#   CYBARA_TEST_PORT     Gateway port (default 4269)
+#
+# This creates provider/agent records only inside the disposable CYBARA_HOME
+# used by the smoke harness. Never point this at a user's production data dir.
+
+: "${CYBARA_API_KEY:?Set CYBARA_API_KEY}"
+: "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER to groq or openrouter}"
+: "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY}"
+: "${CYBARA_MODEL:?Set CYBARA_MODEL to an exact available model ID}"
+
+case "$CYBARA_PROVIDER" in
+  groq)
+    DEFAULT_BASE_URL="https://api.groq.com/openai/v1"
+    ;;
+  openrouter)
+    DEFAULT_BASE_URL="https://openrouter.ai/api/v1"
+    ;;
+  *)
+    echo "Unsupported initial provider: $CYBARA_PROVIDER (use groq or openrouter)" >&2
+    exit 2
+    ;;
+esac
+
+BASE="http://127.0.0.1:${CYBARA_TEST_PORT:-4269}"
+PROVIDER_BASE_URL="${CYBARA_BASE_URL:-$DEFAULT_BASE_URL}"
+AUTH=(-H "Authorization: Bearer $CYBARA_API_KEY")
+JSON=(-H "Content-Type: application/json")
+
+request() {
+  local method="$1" path="$2" body="${3:-}" output="$4"
+  local args=(-sS -X "$method" "${AUTH[@]}" "${JSON[@]}" -o "$output" -w '%{http_code}')
+  [[ -z "$body" ]] || args+=(--data "$body")
+  local status
+  status="$(curl "${args[@]}" "$BASE$path")" || {
+    echo "FAIL: request transport error: $method $path" >&2
+    return 1
+  }
+  if [[ ! "$status" =~ ^2 ]]; then
+    echo "FAIL: $method $path returned HTTP $status" >&2
+    # Provider error bodies may contain request metadata; do not print secrets.
+    jq -c '{error: (.error // .message // "request failed")}' "$output" >&2 2>/dev/null || true
+    return 1
+  fi
+}
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/csnext-cybara-provider.XXXXXX")"
+cleanup() { rm -rf "$TMP"; }
+trap cleanup EXIT
+
+# Avoid creating duplicate providers when this script is re-run in the same
+# disposable CYBARA_HOME.
+request GET /api/providers "" "$TMP/providers.json"
+PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '.[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
+if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
+  jq -n \
+    --arg provider "$CYBARA_PROVIDER" \
+    --arg name "$CYBARA_PROVIDER" \
+    --arg api_key "$CYBARA_PROVIDER_KEY" \
+    --arg base_url "$PROVIDER_BASE_URL" \
+    '{provider:$provider,name:$name,api_key:$api_key,base_url:$base_url}' >"$TMP/provider.json"
+  request POST /api/providers "$(cat "$TMP/provider.json")" "$TMP/provider-created.json"
+  PROVIDER_ID="$(jq -r '.id // .provider.id // empty' "$TMP/provider-created.json")"
+fi
+[[ -n "$PROVIDER_ID" && "$PROVIDER_ID" != "null" ]] || {
+  echo "FAIL: Cybara did not return a provider ID; inspect the response schema before retrying" >&2
+  exit 1
+}
+
+request POST "/api/providers/$PROVIDER_ID/test" "" "$TMP/provider-test.json"
+jq -e '(.success == true) or (.ok == true) or (.status == "success")' "$TMP/provider-test.json" >/dev/null || {
+  echo "FAIL: provider test endpoint did not report success" >&2
+  jq -c '{success,ok,status,error,message}' "$TMP/provider-test.json" >&2 || true
+  exit 1
+}
+
+jq -n \
+  --arg name "CS-next provider smoke" \
+  --arg provider "$CYBARA_PROVIDER" \
+  --arg model "$CYBARA_MODEL" \
+  '{name:$name,type:"general",provider:$provider,model:$model}' >"$TMP/agent.json"
+request POST /api/agents "$(cat "$TMP/agent.json")" "$TMP/agent-created.json"
+AGENT_ID="$(jq -r '.id // .agent.id // empty' "$TMP/agent-created.json")"
+[[ -n "$AGENT_ID" && "$AGENT_ID" != "null" ]] || {
+  echo "FAIL: Cybara did not return an agent ID" >&2
+  exit 1
+}
+
+jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg message "Reply with exactly: CSNEXT_PROVIDER_SMOKE_OK" \
+  '{agentId:$agentId,message:$message}' >"$TMP/chat.json"
+request POST /api/chat "$(cat "$TMP/chat.json")" "$TMP/chat-response.json"
+jq -e '.. | strings | select(contains("CSNEXT_PROVIDER_SMOKE_OK"))' "$TMP/chat-response.json" >/dev/null || {
+  echo "FAIL: provider-backed chat did not return the expected marker" >&2
+  jq -c '{error,message,agent}' "$TMP/chat-response.json" >&2 || true
+  exit 1
+}
+
+echo "PASS: provider test and provider-backed agent chat"
+echo "provider=$CYBARA_PROVIDER"
+echo "model=$CYBARA_MODEL"
+echo "provider_id=$PROVIDER_ID"
+echo "agent_id=$AGENT_ID"
