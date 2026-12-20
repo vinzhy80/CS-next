@@ -123,6 +123,9 @@ def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]
     if method == "notifications/initialized" or method.startswith("notifications/"):
         return None
     if method == "initialize":
+        params = message.get("params")
+        if not isinstance(params, dict) or not isinstance(params.get("protocolVersion"), str):
+            return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "initialize requires params.protocolVersion"}}
         return {"jsonrpc": "2.0", "id": request_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO}}
     if method == "ping":
         return {"jsonrpc": "2.0", "id": request_id, "result": {}}
