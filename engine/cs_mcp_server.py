@@ -168,7 +168,7 @@ def main() -> None:
         line = sys.stdin.buffer.readline(max_message_bytes + 1)
         if not line:
             break
-        if len(line) > max_message_bytes and not line.endswith(b"\n"):
+        if len(line) > max_message_bytes:
             print("cs-next MCP request rejected: message exceeds 2 MiB", file=sys.stderr, flush=True)
             while line and not line.endswith(b"\n"):
                 line = sys.stdin.buffer.readline(max_message_bytes + 1)
