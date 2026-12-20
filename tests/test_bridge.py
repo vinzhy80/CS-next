@@ -169,6 +169,56 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([item["id"] for item in listing["data"]["projects"]], [project_id])
 
+    def test_partial_metadata_patch_operations_through_http(self):
+        status, created = self.request({
+            "action": "workspace.create",
+            "input": {"name": "Patch HTTP", "dna": {
+                "voice": "direct", "audience": {"region": "ID", "age": "adult"},
+                "custom": {"retain": True},
+            }},
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        workspace_id = created["data"]["id"]
+
+        status, patched = self.request({
+            "action": "workspace.patch_dna",
+            "input": {"workspace_id": workspace_id, "patch": {
+                "audience": {"region": "SEA"}, "new_rule": "cite sources",
+            }},
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(patched["data"]["dna"], {
+            "voice": "direct", "audience": {"region": "SEA", "age": "adult"},
+            "custom": {"retain": True}, "new_rule": "cite sources",
+        })
+
+        status, project = self.request({
+            "action": "project.create",
+            "input": {"workspace_id": workspace_id, "title": "Patch Project",
+                "creative_overrides": {"format": "vertical", "rules": {"captions": True, "tone": "calm"}}},
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        project_id = project["data"]["id"]
+
+        status, patched_project = self.request({
+            "action": "project.patch_overrides",
+            "input": {"workspace_id": workspace_id, "project_id": project_id,
+                "patch": {"rules": {"tone": "neutral"}, "new_flag": True}},
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(patched_project["data"]["creative_overrides"], {
+            "format": "vertical", "rules": {"captions": True, "tone": "neutral"},
+            "new_flag": True,
+        })
+
+        status, removed = self.request({
+            "action": "project.patch_overrides",
+            "input": {"workspace_id": workspace_id, "project_id": project_id,
+                "patch": {"rules": {"captions": None}}},
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(removed["data"]["creative_overrides"]["rules"], {"tone": "neutral"})
+
     def test_workspace_media_library_and_project_links_through_http(self):
         def post(action, payload):
             status, response = self.request(
