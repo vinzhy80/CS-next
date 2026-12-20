@@ -17,7 +17,7 @@ from engine.projects import get_project
 from engine.references import list_references
 from engine.research import list_research_items
 from engine.workspace_knowledge import list_project_knowledge
-from engine.workspace_library import list_project_reference_links
+from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
 from engine.workspaces import WorkspaceError, get_workspace
 
@@ -96,6 +96,66 @@ def build_agent_context(
         json.dumps(project.get("creative_overrides", {}), ensure_ascii=False),
     ))
     query_terms = _tokens(query_material)
+
+    # A linked Workspace Knowledge item may cite Workspace sources that are
+    # not independently linked to this Project. Include those sources as
+    # provenance for the Knowledge record without granting general Project access.
+    known_reference_ids = {item.get("id") for item in references}
+    for linked_knowledge in knowledge:
+        for reference_id in linked_knowledge["knowledge"].get("source_reference_ids", []):
+            if reference_id in known_reference_ids:
+                continue
+            source = get_workspace_reference(workspace_id, reference_id)
+            source["source_scope"] = "workspace_knowledge_source"
+            references.append(source)
+            known_reference_ids.add(reference_id)
+
+    reference_fields = (
+        "id", "title", "source_url", "source_type", "creator", "notes",
+        "tags", "status", "analysis", "source_scope", "linked_at", "created_at", "updated_at",
+    )
+    selected_research = _select(research, (
+        "id", "claim", "assessment", "reference_ids", "verdict",
+        "limitations", "created_at", "updated_at",
+    ), query_terms)
+    selected_knowledge = _select([item["knowledge"] for item in knowledge], (
+        "id", "title", "statement", "category", "status",
+        "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
+    ), query_terms)
+    required_reference_ids = {
+        reference_id
+        for item in selected_research
+        for reference_id in item.get("reference_ids", [])
+    }
+    required_reference_ids.update(
+        reference_id
+        for item in selected_knowledge
+        for reference_id in item.get("source_reference_ids", [])
+    )
+    required_references = [item for item in references if item.get("id") in required_reference_ids]
+    selected_references = _select(required_references, reference_fields, query_terms)
+    selected_reference_ids = {item.get("id") for item in selected_references}
+    if len(selected_references) < MAX_RECORDS_PER_KIND:
+        optional_references = [
+            item for item in references
+            if item.get("id") not in selected_reference_ids
+        ]
+        selected_references.extend(
+            _select(optional_references, reference_fields, query_terms)[
+                :MAX_RECORDS_PER_KIND - len(selected_references)
+            ]
+        )
+        selected_reference_ids = {item.get("id") for item in selected_references}
+    for item in selected_research:
+        item["missing_reference_ids"] = [
+            reference_id for reference_id in item.get("reference_ids", [])
+            if reference_id not in selected_reference_ids
+        ]
+    for item in selected_knowledge:
+        item["missing_source_reference_ids"] = [
+            reference_id for reference_id in item.get("source_reference_ids", [])
+            if reference_id not in selected_reference_ids
+        ]
     try:
         legacy_planning = get_plan(workspace_id, project_id)
     except WorkspaceError as exc:
@@ -132,18 +192,9 @@ def build_agent_context(
             "workspace_dna_defaults",
         ],
         "dna_mutation_policy": "Project overrides never modify Workspace DNA",
-        "references": _select(references, (
-            "id", "title", "source_url", "source_type", "creator", "notes",
-            "tags", "status", "analysis", "source_scope", "linked_at", "created_at", "updated_at",
-        ), query_terms),
-        "research": _select(research, (
-            "id", "claim", "assessment", "reference_ids", "verdict",
-            "limitations", "created_at", "updated_at",
-        ), query_terms),
-        "workspace_knowledge": _select([item["knowledge"] for item in knowledge], (
-            "id", "title", "statement", "category", "status",
-            "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
-        ), query_terms),
+        "references": selected_references,
+        "research": selected_research,
+        "workspace_knowledge": selected_knowledge,
         "planning": planning,
         "legacy_planning_compatibility": {
             "available": bool(legacy_planning is not None and stored_artifacts),
