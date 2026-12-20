@@ -1,0 +1,104 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.projects import create_project
+from engine.references import create_reference
+from engine.research import create_research_item
+from engine.planning import create_plan, get_plan, update_plan
+from engine.workspaces import WorkspaceError, create_workspace
+
+
+class PlanningPersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name) / "workspaces"
+        self.env = patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": str(self.root)})
+        self.env.start()
+        self.workspace = create_workspace("Planning Lab")
+        self.project = create_project(self.workspace["id"], "Launch Video")
+        self.reference = create_reference(self.workspace["id"], self.project["id"], "Source")
+        self.research = create_research_item(
+            self.workspace["id"], self.project["id"], "Verified claim",
+            reference_ids=[self.reference["id"]], verdict="supported",
+        )
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_create_and_read_full_plan(self):
+        plan = create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "A surprising origin story", "hook": "It started as a failure", "duration_seconds": 45},
+            script=[{"label": "Hook", "text": "It started as a failure."}],
+            scenes=[{
+                "title": "Opening", "narration": "It started as a failure.",
+                "visual_direction": "Fast archival montage", "duration_seconds": 5,
+                "reference_ids": [self.reference["id"]], "research_ids": [self.research["id"]],
+            }],
+        )
+        loaded = get_plan(self.workspace["id"], self.project["id"])
+        self.assertEqual(loaded["concept"]["angle"], "A surprising origin story")
+        self.assertEqual(loaded["script"][0]["label"], "Hook")
+        self.assertEqual(loaded["scenes"][0]["research_ids"], [self.research["id"]])
+        self.assertEqual(plan["project_id"], self.project["id"])
+
+    def test_create_plan_only_once(self):
+        create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"})
+        with self.assertRaises(WorkspaceError):
+            create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Second angle"})
+
+    def test_update_only_supplied_sections(self):
+        create_plan(self.workspace["id"], self.project["id"], concept={"angle": "First"})
+        updated = update_plan(
+            self.workspace["id"], self.project["id"],
+            script=[{"text": "A complete line."}],
+        )
+        self.assertEqual(updated["concept"]["angle"], "First")
+        self.assertEqual(updated["script"][0]["text"], "A complete line.")
+
+    def test_scene_cannot_link_reference_from_another_project(self):
+        other = create_project(self.workspace["id"], "Other video")
+        foreign = create_reference(self.workspace["id"], other["id"], "Foreign source")
+        with self.assertRaises(WorkspaceError):
+            create_plan(
+                self.workspace["id"], self.project["id"], concept={"angle": "Angle"},
+                scenes=[{"title": "Scene", "reference_ids": [foreign["id"]]}],
+            )
+
+    def test_scene_cannot_link_research_from_another_project(self):
+        other = create_project(self.workspace["id"], "Other video")
+        foreign = create_research_item(self.workspace["id"], other["id"], "Other claim")
+        with self.assertRaises(WorkspaceError):
+            create_plan(
+                self.workspace["id"], self.project["id"], concept={"angle": "Angle"},
+                scenes=[{"title": "Scene", "research_ids": [foreign["id"]]}],
+            )
+
+    def test_rejects_unknown_concept_fields(self):
+        with self.assertRaises(WorkspaceError):
+            create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle", "trend_score": 99})
+
+    def test_rejects_invalid_duration_and_empty_script(self):
+        with self.assertRaises(WorkspaceError):
+            create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle", "duration_seconds": True})
+        with self.assertRaises(WorkspaceError):
+            create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"}, script=[{"text": " "}])
+
+    def test_update_requires_a_change(self):
+        create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"})
+        with self.assertRaises(WorkspaceError):
+            update_plan(self.workspace["id"], self.project["id"])
+
+    def test_planning_is_project_scoped(self):
+        create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"})
+        other = create_project(self.workspace["id"], "Other")
+        with self.assertRaises(WorkspaceError):
+            get_plan(self.workspace["id"], other["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
