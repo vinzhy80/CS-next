@@ -84,11 +84,43 @@ See:
 - [Current status](docs/STATUS.md)
 - [Agent platform evaluation](docs/AGENT_PLATFORM_EVALUATION.md)
 - [Android runtime spike evidence](docs/ANDROID_RUNTIME_SPIKE.md)
+- [Cybara Linux ARM64 download + checksum verifier](spikes/cybara/download-linux-arm64.sh)
 - [Cybara gateway smoke harness](spikes/cybara/run-smoke.sh)
+- [Cybara provider-backed chat smoke](spikes/cybara/run-provider-smoke.sh)
 - [Debian PRoot runtime smoke wrapper](spikes/android-runtime/run-debian-cybara-smoke.sh)
 - [Standalone Debian PRoot execution probe](spikes/android-runtime/run-debian-proot-probe.sh)
 - [Prepare and verify the Bionic PRoot host package](spikes/android-runtime/prepare-proot.sh)
 - [Install the digest-pinned Debian ARM64 rootfs](spikes/android-runtime/install-debian-rootfs.sh)
+
+## Selected agent runtime: Cybara
+
+Cybara is the selected agent platform for CS-next. The pinned Linux ARM64 CLI/gateway artifact is fetched and checksum-verified inside the Debian guest (not executed directly by Android/Bionic). The current pinned release is v1.0.2628; the binary is approximately 204 MB, so runtime storage must be budgeted before download.
+
+The smoke sequence, after the app-private Bionic prefix and Debian ARM64 rootfs are provisioned:
+
+```bash
+CYBARA_PACKAGE_DIR="/app-private/cybara" bash spikes/cybara/download-linux-arm64.sh
+
+PROOT_PREFIX="/app-private/usr" \
+PROOT_BIN="/app-private/usr/bin/proot" \
+DEBIAN_ROOTFS="/app-private/usr/var/lib/proot-distro/containers/cs-debian/rootfs" \
+CYBARA_PACKAGE="/app-private/cybara" \
+CS_DATA_DIR="/app-private/cs-data" \
+bash spikes/android-runtime/run-debian-cybara-smoke.sh
+```
+
+To include a real provider-backed request, set a valid provider key and a currently available model explicitly:
+
+```bash
+CYBARA_PROVIDER="openrouter" \
+CYBARA_PROVIDER_KEY="$OPENROUTER_API_KEY" \
+CYBARA_MODEL="provider/model:free" \
+PROOT_PREFIX="..." PROOT_BIN="..." DEBIAN_ROOTFS="..." \
+CYBARA_PACKAGE="..." CS_DATA_DIR="..." \
+bash spikes/android-runtime/run-debian-cybara-smoke.sh
+```
+
+The provider test uses disposable Cybara state created by the smoke harness. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. Groq model free-tier eligibility and current quota must be confirmed from the account/provider before running. Do not place provider keys in committed files or APK resources.
 
 ## Evidence
 
