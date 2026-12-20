@@ -57,9 +57,14 @@ class ContentManagementTests(unittest.TestCase):
         self.assertEqual(updated["body"], "Original")
         self.assertEqual(updated["status"], "in_review")
 
-    def test_reject_unknown_content_type(self):
+    def test_accept_custom_content_type(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Custom format", content_type="interactive_map")
+        self.assertEqual(item["content_type"], "interactive_map")
+        self.assertEqual(len(list_contents(self.workspace["id"], self.project["id"], content_type="interactive_map")), 1)
+
+    def test_reject_malformed_custom_content_type(self):
         with self.assertRaises(WorkspaceError):
-            create_content(self.workspace["id"], self.project["id"], "Unknown", content_type="teleport")
+            create_content(self.workspace["id"], self.project["id"], "Invalid", content_type="not a valid type")
 
     def test_reject_invalid_media_asset_id(self):
         with self.assertRaises(WorkspaceError):
