@@ -226,3 +226,13 @@ The following source changes have been applied after the audit:
 - Publication records marked published now require a timestamp and a recorded post URL or external post ID. Their verification field is user_reported, never platform-confirmed; the system still does not upload or verify a post.
 
 Tests were added or updated for these rules. **Execution remains NOT VERIFIED** until the repository test suite completes successfully in a real runner. The Workspace reference library migration is additive; existing Project-local records are not automatically migrated.
+
+
+## Implementation follow-up — persistent workflow jobs (2026-12-20)
+
+- Added a Project-scoped Job record as the durable execution ledger. It is distinct from Project status: a Project can contain many jobs, and a job can be retried or await approval without rewriting the Project lifecycle.
+- Job states: queued → running → succeeded/failed/cancelled, with running → waiting_approval → queued for a human-approved continuation. Failed jobs may be re-queued within a three-attempt limit.
+- Job records preserve structured input, checkpoint, result/error, attempt count, creator, and lifecycle timestamps. They are stored under the owning Project and written atomically.
+- Authenticated Bridge exposes create/list/get/transition operations. No agent execution is triggered by creating or transitioning a Job.
+- Remaining engineering risks before production use: concurrent worker claiming is not serialized with a lease/compare-and-swap; process-crash recovery and stale-running reconciliation are not implemented; cancellation is a persisted state only and does not signal a running process; no Cybara adapter or human-facing job UI exists.
+- Tests have been authored for persistence, lifecycle, retries, isolation, invalid input, and Bridge dispatch, but **execution is NOT VERIFIED**.
