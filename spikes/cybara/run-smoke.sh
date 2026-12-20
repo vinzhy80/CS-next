@@ -91,6 +91,15 @@ stop_gateway() {
 
 start_gateway
 
+if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA_MODEL:-}" ]]; then
+  : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER}"
+  : "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY}"
+  : "${CYBARA_MODEL:?Set CYBARA_MODEL}"
+  PROVIDER_SMOKE="$(dirname "${BASH_SOURCE[0]}")/run-provider-smoke.sh"
+  [[ -s "$PROVIDER_SMOKE" ]] || fail "provider smoke script is missing"
+  bash "$PROVIDER_SMOKE" || fail "provider-backed chat smoke failed"
+fi
+
 UNAUTH_CODE="$(curl --silent --show-error -o "$ROOT/unauth.txt" -w '%{http_code}' "$BASE/api/health")"
 if [[ "$UNAUTH_CODE" == 2* ]]; then
   fail "unauthenticated health request unexpectedly returned HTTP $UNAUTH_CODE"
