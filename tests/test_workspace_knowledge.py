@@ -77,11 +77,15 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         )
         update_research_item(
             self.workspace["id"], self.project["id"], self.research["id"],
-            assessment="Research revised after Knowledge curation",
+            assessment="Research revised after Knowledge curation", verdict="contradicted",
         )
         still_pinned = get_workspace_knowledge(self.workspace["id"], knowledge["id"])
         self.assertEqual(still_pinned["provenance_snapshot"]["content_sha256"], pinned_research["content_sha256"])
         self.assertEqual(still_pinned["provenance_snapshot"]["research"]["assessment"], "Evidence supports the claim")
+        metadata_edit = update_workspace_knowledge(
+            self.workspace["id"], knowledge["id"], title="Still accepted from pinned evidence",
+        )
+        self.assertEqual(metadata_edit["status"], "accepted")
         self.assertEqual(still_pinned["source_snapshots"][0]["source"]["title"], "Primary source")
         self.assertEqual(still_pinned["source_snapshots"][0]["content_sha256"], original["content_sha256"])
         refreshed = update_workspace_knowledge(
