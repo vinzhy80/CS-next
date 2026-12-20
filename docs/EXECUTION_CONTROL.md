@@ -7,8 +7,7 @@
 - Repository: `vinzhy80/CS-next`
 - Branch: `main`
 - Product: one Android-first Content Studio with an app-private Debian-compatible runtime.
-- Do not create another repository, move the product to Vercel/Replit, or modify legacy `CS` / backup `HH`.
-- Do not use GitHub Actions. Run tests locally in an available coding environment and report the actual command, exit code, and output.
+- Keep all product work, implementation, and verification within this repository. Use available verification methods (local tests or GitHub Actions) when they provide useful evidence; diagnose failures rather than treating a tool as categorically forbidden.
 - Do not build an APK until the readiness gate in section 5 is met.
 
 If this document conflicts with an older handoff, follow this document and the latest explicit owner decision.
@@ -164,7 +163,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Do not reopen settled platform selection without a concrete failed acceptance test or material new evidence.
 - Do not add a second agent runtime in parallel.
 - Do not add paid services or paid inference fallback.
-- Do not use GitHub Actions.
+- Use GitHub Actions when useful for verification; a runner-initialization failure is infrastructure evidence, not a test failure.
 - Do not expand scope while a release-critical blocker remains.
 - If an instruction conflicts with the owner’s latest explicit decision, stop and record the conflict before changing code.
 - Update `docs/STATUS.md` only with source-backed implementation status and execution evidence. Keep planned, implemented, tested, and device-verified states separate.
