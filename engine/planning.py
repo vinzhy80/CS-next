@@ -11,6 +11,7 @@ from typing import Any
 from engine.projects import _project_dir, get_project
 from engine.references import get_reference
 from engine.research import get_research_item
+from engine.workspace_library import get_workspace_reference, is_reference_linked
 from engine.workspaces import WorkspaceError, _now
 
 
@@ -44,7 +45,12 @@ def _id_list(workspace_id: str, project_id: str, value: Any, kind: str) -> list[
         if normalized in result:
             continue
         if kind == "Reference":
-            get_reference(workspace_id, project_id, normalized)
+            try:
+                get_reference(workspace_id, project_id, normalized)
+            except WorkspaceError:
+                if not is_reference_linked(workspace_id, project_id, normalized):
+                    raise WorkspaceError("Reference harus berasal dari Project atau Workspace Reference Library yang tertaut")
+                get_workspace_reference(workspace_id, normalized)
         else:
             get_research_item(workspace_id, project_id, normalized)
         result.append(normalized)
