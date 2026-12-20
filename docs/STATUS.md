@@ -4,7 +4,7 @@
 **Repository:** `vinzhy80/CS-next`  
 **Latest implementation focus:** Workspace-owned reference, media, and knowledge libraries; Project links; Gallery index; and relevance-ranked agent context. This is domain foundation work, not an APK/runtime completion claim.
 
-**Current work-order authority:** Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md). Historical "Next implementation work", candidate-order notes, and old APK/CI references below are evidence of prior decisions, not instructions to bypass the current stages. GitHub Actions are not to be triggered. APK build remains gated until the documented system and end-to-end readiness conditions pass.
+**Current work-order authority:** Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md). Historical "Next implementation work", candidate-order notes, and old APK/CI references below are evidence of prior decisions, not instructions to bypass the current stages. Use local tests or GitHub Actions when they provide useful verification evidence; diagnose runner initialization failures rather than treating GitHub Actions as categorically forbidden. APK build remains gated until the documented system and end-to-end readiness conditions pass.
 
 ## Completed in CS-next
 
@@ -741,3 +741,11 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 ## Research pipeline audit — 2026-12-20
 
 The detailed source-level findings and proposed implementation contract are recorded in [RESEARCH_PIPELINE_AUDIT.md](RESEARCH_PIPELINE_AUDIT.md). The current Research module is a claim/Reference metadata ledger only. It does not discover sources, fetch or extract external content, assess source quality, map claims to quotations and precise locators, or independently verify facts. Stored verdict labels are assessments, not proof. Evidence snapshots currently hash selected Reference metadata rather than complete external source content. Agent context now carries this limitation explicitly so downstream generation cannot misrepresent a stored verdict or metadata snapshot as fact-checking. Research remains an open high-priority gap; no live research adapter or verification engine is claimed implemented.
+
+
+## Research assessment-state correction — 20 December 2026
+
+- New Research records now carry `verification_state: assessment_only`. Existing records are surfaced to agent context with the same state even if the stored field is absent.
+- Existing verdict labels (`supported`, `contradicted`, `mixed`) remain backward-compatible assessment labels; they must not be interpreted as independent verification or fact-check completion.
+- Added regression assertions in `tests/test_research.py` for create and update behavior.
+- GitHub Actions Core tests run #426 was queued after these commits. Its result has not yet been observed; no test pass is claimed.
