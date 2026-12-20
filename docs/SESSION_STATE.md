@@ -128,3 +128,13 @@ Append a dated entry containing:
 - **Commits:** `47e980b7b913fac971a422b9f17786132536a630` (`AGENTS.md`); `9363f6afe977419d2858222c28fe7f19909a4045` (`docs/EXECUTION_CONTROL.md`).
 - **Remaining:** no Codespace has been created or tested from this session. The next proof must establish repository access, Python environment, dependency installation and one focused test using a real shell. Freebuff capability for the Android task remains an assignment pending actual logs/evidence; Limrun is paid and requires owner approval.
 - **Next action:** run the Codespaces + Codex CLI proof task in the actual environment; only after it returns a passing command log should core feature work and the unexecuted test backlog be routed there.
+
+
+### 2026-12-20 — Capability-based AI developer delivery plan
+- **Task:** organize the remaining CS-next work around the real capabilities and boundaries of ChatGPT repository access, Codex terminal execution, Cybara runtime integration, and Freebuff Android implementation.
+- **Changes:** created `docs/AI_DEVELOPER_DELIVERY_PLAN.md`. It defines the target normal-user workflow, work ownership, ordered stages A–G, acceptance evidence, known incomplete areas, and an immediate queue. Explicitly reserves the Codespaces/Codex environment-proof task for Codex; ChatGPT must not take it. It also prevents GitHub Actions, unapproved paid services, false test claims, and treating Jobs as proof of media output.
+- **Evidence:** GitHub create-file operation returned commit `4a91b93b9030098f5641d16397c56f4ab84fad6d` for the delivery plan. This confirms repository write acknowledgement; read-back and runtime behavior are not yet verified.
+- **Tests/build:** NOT RUN. No terminal or device task was performed. GitHub Actions: NOT RUN.
+- **Commit:** `4a91b93b9030098f5641d16397c56f4ab84fad6d` (delivery plan). Session-state append pending.
+- **Remaining:** the plan is a task-routing and acceptance contract, not implementation of the remaining product. Codex must perform its reserved environment proof. Research DNS-rebinding safety, source quality/independence, complete production/edit/QC, runtime integration and Android APK remain unverified/incomplete.
+- **Next action:** ChatGPT continues source-only review of Research source-capture transport and either makes a bounded safe correction or prepares an exact Codex task; do not run the Codex environment proof.
