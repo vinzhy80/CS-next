@@ -66,7 +66,7 @@ if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
   "$PD_BIN" login "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
-      ca-certificates curl coreutils procps
+      ca-certificates curl coreutils procps jq
 fi
 
 for utility in bash curl env seq od tr mktemp sleep; do
