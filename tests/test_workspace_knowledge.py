@@ -1,0 +1,101 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.projects import create_project
+from engine.references import create_reference
+from engine.research import create_research_item
+from engine.workspace_knowledge import (
+    create_workspace_knowledge, get_workspace_knowledge,
+    link_knowledge_to_project, list_project_knowledge,
+    list_workspace_knowledge, unlink_knowledge_from_project,
+    update_workspace_knowledge,
+)
+from engine.workspaces import WorkspaceError, create_workspace
+
+
+class WorkspaceKnowledgeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": str(Path(self.temp.name) / "workspaces")})
+        self.env.start()
+        self.workspace = create_workspace("Knowledge Lab")
+        self.project = create_project(self.workspace["id"], "Research Project")
+        self.other_project = create_project(self.workspace["id"], "Second Project")
+        self.reference = create_reference(
+            self.workspace["id"], self.project["id"], "Primary source",
+            source_url="https://example.org/source",
+        )
+        self.research = create_research_item(
+            self.workspace["id"], self.project["id"], "A sourced claim",
+            assessment="Evidence supports the claim",
+            reference_ids=[self.reference["id"]], verdict="supported",
+        )
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_knowledge_is_curated_and_reusable_across_projects(self):
+        knowledge = create_workspace_knowledge(
+            self.workspace["id"], "Verified finding", "The sourced finding.",
+            source_reference_ids=[self.reference["id"]], status="accepted",
+            provenance={"project_id": self.project["id"], "research_id": self.research["id"]},
+            tags=["verified"],
+        )
+        linked = link_knowledge_to_project(
+            self.workspace["id"], self.other_project["id"], knowledge["id"]
+        )
+        self.assertEqual(linked["knowledge"]["id"], knowledge["id"])
+        self.assertEqual(
+            list_project_knowledge(self.workspace["id"], self.other_project["id"])[0]["knowledge"]["statement"],
+            "The sourced finding.",
+        )
+        self.assertEqual(get_workspace_knowledge(self.workspace["id"], knowledge["id"])["status"], "accepted")
+        self.assertEqual(len(list_workspace_knowledge(self.workspace["id"], status="accepted")), 1)
+
+    def test_accepted_knowledge_requires_workspace_reference_sources(self):
+        with self.assertRaisesRegex(WorkspaceError, "wajib memiliki sumber"):
+            create_workspace_knowledge(
+                self.workspace["id"], "Unsupported", "No sources",
+                source_reference_ids=[], status="accepted",
+            )
+
+    def test_research_provenance_requires_all_research_sources(self):
+        with self.assertRaisesRegex(WorkspaceError, "semua Referensi Research"):
+            create_workspace_knowledge(
+                self.workspace["id"], "Incomplete provenance", "Finding",
+                source_reference_ids=[],
+                provenance={"project_id": self.project["id"], "research_id": self.research["id"]},
+            )
+
+    def test_knowledge_update_preserves_source_requirements(self):
+        knowledge = create_workspace_knowledge(
+            self.workspace["id"], "Candidate", "Finding",
+            source_reference_ids=[self.reference["id"]],
+        )
+        updated = update_workspace_knowledge(
+            self.workspace["id"], knowledge["id"], status="accepted", title="Accepted finding"
+        )
+        self.assertEqual(updated["status"], "accepted")
+        self.assertEqual(updated["title"], "Accepted finding")
+        with self.assertRaises(WorkspaceError):
+            update_workspace_knowledge(
+                self.workspace["id"], knowledge["id"], source_reference_ids=[]
+            )
+
+    def test_unlink_removes_only_project_link(self):
+        knowledge = create_workspace_knowledge(
+            self.workspace["id"], "Reusable", "Finding",
+            source_reference_ids=[self.reference["id"]],
+        )
+        link_knowledge_to_project(self.workspace["id"], self.other_project["id"], knowledge["id"])
+        unlink_knowledge_from_project(self.workspace["id"], self.other_project["id"], knowledge["id"])
+        self.assertEqual(list_project_knowledge(self.workspace["id"], self.other_project["id"]), [])
+        self.assertEqual(get_workspace_knowledge(self.workspace["id"], knowledge["id"])["id"], knowledge["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
