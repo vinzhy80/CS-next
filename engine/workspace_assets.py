@@ -146,7 +146,7 @@ def import_workspace_asset(
     workspace_id: str, source_path: str, title: str, *, asset_type: str,
     description: str = "", tags: list[str] | None = None,
 ) -> dict[str, Any]:
-    if asset_type not in ASSET_TYPES:
+    if not isinstance(asset_type, str) or asset_type not in ASSET_TYPES:
         raise WorkspaceError("Jenis Media Asset tidak dikenal")
     clean_title = _text(title, "Nama Media Asset", 240, required=True)
     clean_description = _text(description, "Deskripsi Media Asset", 4000)
@@ -248,6 +248,8 @@ def link_asset_to_project(workspace_id: str, project_id: str, asset_id: str) -> 
     if not root.is_dir() or root.resolve(strict=True).parent != project:
         raise WorkspaceError("Lokasi tautan Media tidak aman")
     path = root.resolve(strict=True) / f"{asset_id}.json"
+    if path.is_symlink():
+        raise WorkspaceError("Tautan Media Asset tidak aman")
     link = {
         "schema_version": 1, "workspace_id": workspace_id,
         "project_id": project_id, "asset_id": asset_id, "linked_at": _now(),
