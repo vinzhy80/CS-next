@@ -1,4 +1,5 @@
 """Persistent workflow job lifecycle tests."""
+import multiprocessing
 import os
 import tempfile
 import unittest
@@ -11,6 +12,15 @@ from engine.bridge import CAPABILITIES, dispatch
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 
+
+
+
+def _claim_job_process(workspace_id, project_id, job_id, worker_id, result_queue):
+    try:
+        claim = claim_job(workspace_id, project_id, job_id, worker_id)
+        result_queue.put(("claimed", claim["worker_id"]))
+    except WorkspaceError:
+        result_queue.put(("rejected", worker_id))
 
 class WorkflowJobTests(unittest.TestCase):
     def setUp(self):
@@ -172,6 +182,29 @@ class WorkflowJobTests(unittest.TestCase):
         self.assertEqual(claimed_done["status"], "succeeded")
         self.assertEqual(claimed_done["outputs"][0]["asset_id"], claimed_asset["id"])
 
+
+    def test_two_processes_cannot_claim_the_same_job(self):
+        job = self.create(title="Concurrent claim")
+        context = multiprocessing.get_context("spawn")
+        results = context.Queue()
+        workers = [
+            context.Process(
+                target=_claim_job_process,
+                args=(
+                    self.workspace["id"], self.project["id"], job["id"],
+                    f"worker-{index}", results,
+                ),
+            )
+            for index in range(2)
+        ]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(15)
+        outcomes = [results.get(timeout=2) for _ in range(2)]
+        self.assertTrue(all(worker.exitcode == 0 for worker in workers))
+        self.assertEqual(sum(result[0] == "claimed" for result in outcomes), 1)
+        self.assertEqual(get_job(self.workspace["id"], self.project["id"], job["id"])["status"], "running")
 
     def test_worker_claim_heartbeat_and_finish_requires_valid_lease(self):
         job = self.create()
