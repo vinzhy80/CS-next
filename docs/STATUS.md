@@ -4,6 +4,8 @@
 **Repository:** `vinzhy80/CS-next`  
 **Latest implementation focus:** Workspace-owned reference, media, and knowledge libraries; Project links; Gallery index; and relevance-ranked agent context. This is domain foundation work, not an APK/runtime completion claim.
 
+**Current work-order authority:** Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md). Historical "Next implementation work", candidate-order notes, and old APK/CI references below are evidence of prior decisions, not instructions to bypass the current stages. GitHub Actions are not to be triggered. APK build remains gated until the documented system and end-to-end readiness conditions pass.
+
 ## Completed in CS-next
 
 - Private repository created; owner verified as `vinzhy80`.
