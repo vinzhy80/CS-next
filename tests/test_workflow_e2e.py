@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.assets import get_asset, import_asset
-from engine.content import add_publication, get_content
+from engine.content import add_publication, create_content, get_content
 from engine.planning import create_plan, get_plan
 from engine.projects import create_project, get_project, update_project
 from engine.references import create_reference, get_reference
@@ -76,7 +76,7 @@ class ContentWorkflowEndToEndTests(unittest.TestCase):
             workspace["id"], project["id"], str(source_media),
             "Opening footage", asset_type="video",
         )
-        content = __import__("engine.content", fromlist=["create_content"]).create_content(
+        content = create_content(
             workspace["id"], project["id"], "Launch Story Cut",
             content_type="short_video",
             body="Approved narration and production notes.",
