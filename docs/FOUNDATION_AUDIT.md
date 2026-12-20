@@ -207,4 +207,16 @@ Research, references and agent help remain callable throughout; the stages are n
 
 This audit inspected the current repository tree and source for Workspace, Project, Reference, Research, Planning, Media Asset, Content, Agent Context, Bridge, product decisions, flexible content model, and acceptance criteria. It did not execute the Python test suite, run Android/PRoot, start Cybara, call a provider, or test a physical device. Findings about missing source-level modules are based on the inspected repository tree; runtime behavior remains unverified.
 
-**Bottom line:** retain Workspace, DNA, Project, Reference, Research, Concept, Script, Scene Plan, Media Asset, Content and Publication as distinct concepts where their responsibilities differ. Correct their ownership and relationships. Add the missing production, task, version, Gallery, account and export capabilities only where they have a clear job. The current issue is not “too many names”; it is incomplete boundaries and missing handoffs.
+**Bottom line:** retain Workspace, DNA, Project, Reference, Research, Concept, Script, Scene Plan, Media Asset, Content and Publication as distinct concepts where their responsibilities differ. Correct their ownership and relationships. Add the missing production, task, version, Gallery, account and export capabilities only where they have a clear job. The current issue is not “too many names”; it is incomplete boundaries and missing handoffs.\n\n## Implementation follow-up (2026-12-20)
+
+The following source changes have been applied after the audit:
+
+- New content type validation is consistent across create, update, and list filters. The starter vocabulary is not used as a closed allowlist.
+- Agent context now states the creative precedence explicitly: safety/platform constraints, current user instruction, Project brief/override, then Workspace DNA defaults. Project overrides are scoped and do not mutate DNA.
+- New references created through the existing Project reference API are stored canonically in the Workspace reference library and linked to the active Project. The same Workspace reference can be linked to multiple Projects without copying its source record.
+- Workspace reference library CRUD and Project link/unlink operations are exposed through the authenticated Bridge.
+- Legacy Project-local reference records remain readable and are not moved or deleted. They are treated as compatibility records; new records use the Workspace library.
+- A Reference cannot enter analyzed status without a persisted, non-empty JSON analysis artifact.
+- Publication records marked published now require a timestamp and a recorded post URL or external post ID. Their verification field is user_reported, never platform-confirmed; the system still does not upload or verify a post.
+
+Tests were added or updated for these rules. **Execution remains NOT VERIFIED** until the repository test suite completes successfully in a real runner. The Workspace reference library migration is additive; existing Project-local records are not automatically migrated.\n
