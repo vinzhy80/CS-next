@@ -75,13 +75,13 @@ def _write(directory: Path, path: Path, record: dict[str, Any]) -> None:
         fd, temporary = tempfile.mkstemp(prefix=".artifact-", suffix=".tmp", dir=directory)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             fd = None
-            json.dump(record, stream, ensure_ascii=False, indent=2)
+            json.dump(record, stream, ensure_ascii=False, indent=2, allow_nan=False)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
         temporary = None
-    except OSError as exc:
-        raise WorkspaceError("Gagal menyimpan Artifact") from exc
+    except (OSError, TypeError, ValueError, RecursionError) as exc:
+        raise WorkspaceError("Gagal menyimpan Artifact: data tidak valid atau penyimpanan gagal") from exc
     finally:
         if fd is not None:
             os.close(fd)
