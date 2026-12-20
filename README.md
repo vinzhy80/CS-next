@@ -45,6 +45,29 @@ python -m unittest discover -s tests -v
 Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References and research evidence records are scoped to a Project; verified research verdicts require at least one Reference from that same Project. Each Project can also hold one editable planning document containing its concept, script sections, and scene plan. Scene-level source links are validated against References and Research records in that same Project. Project content records cover articles, blog posts, newsletters, videos (short/long), audio/podcasts, social posts/threads, carousels, stories, images, thumbnails, infographics, and captions. Each content record can carry platform-specific variants, media asset IDs, workflow status, and publication history for multiple platform/account targets. Publication tracking is metadata only; it does not upload or schedule posts.
 
 
+## Local app Bridge (initial integration layer)
+
+The Python Bridge exposes the existing Workspace/Project/Reference/Research/Planning/Media metadata/Content/Publication-record operations to a native app over authenticated loopback HTTP.
+
+Start it inside the app-private runtime:
+
+```bash
+export CSNEXT_BRIDGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+csnext-bridge
+```
+
+The service binds only to `127.0.0.1:8765`. The Android host and Debian PRoot guest share the device loopback network; the future Android runtime manager must generate the token, pass it through a private process environment, and deliver it to the native client through app-private IPC/secure storage. Do not hardcode the token or put it in an APK resource.
+
+Requests use `POST /v1/execute`, `Authorization: Bearer <token>`, and a JSON body:
+
+```json
+{"action":"workspace.create","input":{"name":"Studio Utama","dna":{"tone":"direct"}}}
+```
+
+Actions are explicitly allowlisted in `engine/bridge.py`; unknown actions are rejected. Request bodies are limited to 256 KiB. The Bridge does not expose shell execution, arbitrary filesystem access, raw provider credentials, media file-path import, or actual publishing. Android document-picker content-URI staging must be implemented before media import is exposed to the UI.
+
+This is a source implementation, not yet a verified Android-to-runtime connection. See [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) for the human, machine, device, and end-to-end release gates.
+
 ## Content and publication records
 
 Content is stored per Project, independent of its original Concept/Script/Scene planning record. Supported types include articles, blog posts, newsletters, short/long videos, audio/podcasts, social posts, threads, carousels, stories, images, thumbnails, infographics, captions, and other deliverables.
