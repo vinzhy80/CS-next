@@ -183,3 +183,14 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Verify a Reference cannot be unlinked while cited by Project Research, and can be unlinked after Research no longer cites it.
 - Remaining limitation: source Reference content is mutable under a stable ID. A later task must decide and implement immutable Reference revisions/snapshots before claiming historical Research or Knowledge evidence is frozen.
 - These tests and target Debian `flock` behavior are not yet verified.
+
+
+### Evidence snapshot acceptance
+- Run focused Research and Workspace Knowledge snapshot tests, then the full test suite.
+- Verify a Reference edit does not alter a previously captured Research or Knowledge source snapshot.
+- Verify Research/Knowledge source snapshots change only when the caller explicitly supplies a replacement source-ID list.
+- Verify Knowledge pins the exact originating Research assessment/verdict and remains unchanged if that Research record is later revised.
+- Verify agent context flags legacy records with missing snapshots and corrupted snapshots with invalid digests; it must not present either as fully pinned evidence.
+- Test context-size limits with large Reference analysis snapshots. The context builder must fail clearly rather than silently omit required evidence.
+- SHA-256 is an integrity digest, not a publisher signature or trusted timestamp. Do not claim authenticity or legal chain-of-custody guarantees.
+- All implementation tests remain unexecuted; Android/Debian runtime behavior is unverified.
