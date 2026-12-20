@@ -259,7 +259,7 @@ def list_assets(workspace_id: str, project_id: str, *, asset_type: str | None = 
                 continue
     from engine.workspace_assets import list_project_asset_links
     for linked in list_project_asset_links(workspace_id, project_id):
-        record = {**linked["asset"], "project_id": project_id}
+        record = {**linked["asset"], "project_id": project_id, "source_scope": "workspace_library", "linked_at": linked.get("linked_at", "")}
         if asset_type is None or record.get("asset_type") == asset_type:
             if not any(item.get("id") == record["id"] for item in records):
                 records.append(record)
