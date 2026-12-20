@@ -403,3 +403,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `spikes/android-runtime/run-debian-bridge.sh`. It validates the PRoot/rootfs/engine inputs and token, binds the engine and data directories separately, then runs `python3 -m engine.bridge` in the foreground on loopback. The foreground design is intended for Android lifecycle supervision rather than an unmanaged daemon.
 - Added shell syntax checking for the new launcher and documented the runtime invocation and readiness contract.
 - The Android app still does not extract/package the engine, generate and securely hand off the token, supervise this process as a foreground service, or connect its UI to the Bridge. The script has not run inside Debian/PRoot or on an Android device. Runtime compatibility remains **NOT VERIFIED**.
+
+
+## Latest implementation and verification snapshot — 20 December 2026
+
+- Added authenticated Bridge readiness `GET /v1/health` and added a test for both authenticated and unauthenticated access.
+- Added Workspace-aware agent context assembly and exposed it as the internal Bridge action `agent.context`. Context is bounded, scoped to one Workspace/Project, includes source/research/planning evidence, separates the current instruction, and excludes private managed media paths.
+- Added tests for DNA and Project brief injection, evidence inclusion, cross-Workspace isolation, required user instruction, and media path privacy.
+- Added the Debian foreground Bridge launcher and corrected the Debian rootfs prerequisite list to install Python 3. The launcher requires a 32+ character app-generated token and keeps the server in the foreground for future Android process supervision.
+- GitHub Actions runs #94, #96, #97, and #98 failed with job `steps: null` and no job logs. The Android diagnostic workflow run #17 failed with the same empty-job condition. These results do not show test, shell syntax, Gradle, or APK build execution. No passing verification is claimed.
+- Current implementation still lacks the Android product UI, engine asset extraction/packaging, secure token lifecycle, Android foreground runtime supervisor, live Bridge connection, Cybara agent/session adapter, provider/model settings, real provider-backed tool workflow, document-picker import, media rendering/editing/QC, export, and publishing integration.
+- The current state is an implementation foundation, not a usable Content Studio release. APK build remains blocked until executable verification is restored and the missing product/runtime paths are implemented and tested.
