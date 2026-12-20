@@ -135,6 +135,13 @@ def create_artifact(
         raise WorkspaceError("Script tidak boleh memiliki induk Script")
     if artifact_type == "scene_plan" and not normalized_script:
         raise WorkspaceError("Scene Plan harus terhubung ke Script")
+    if artifact_type == "scene_plan":
+        parent_script = get_artifact(workspace_id, project_id, normalized_script)
+        parent_concept = parent_script.get("concept_id")
+        if normalized_concept is None:
+            normalized_concept = parent_concept
+        elif parent_concept is not None and normalized_concept != parent_concept:
+            raise WorkspaceError("Concept Scene Plan harus konsisten dengan Concept induk Script")
     now = _now()
     record = {
         "schema_version": 1, "id": str(uuid.uuid4()),
@@ -224,6 +231,13 @@ def update_artifact(
         record["script_id"] = _linked_artifact(workspace_id, project_id, script_id, "script")
     if record["artifact_type"] == "scene_plan" and not record.get("script_id"):
         raise WorkspaceError("Scene Plan harus tetap terhubung ke Script")
+    if record["artifact_type"] == "scene_plan":
+        parent_script = get_artifact(workspace_id, project_id, record["script_id"])
+        parent_concept = parent_script.get("concept_id")
+        if parent_concept is not None and record.get("concept_id") not in {None, parent_concept}:
+            raise WorkspaceError("Concept Scene Plan harus konsisten dengan Concept induk Script")
+        if record.get("concept_id") is None:
+            record["concept_id"] = parent_concept
     record["version"] += 1
     record["updated_at"] = _now()
     _write(directory, path, record)
