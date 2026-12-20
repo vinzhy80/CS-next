@@ -16,7 +16,7 @@ from engine.workspace_library import create_workspace_reference, link_reference_
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
 from engine.planning import create_plan
 from engine.assets import import_asset
-from engine.artifacts import create_artifact, transition_artifact
+from engine.artifacts import create_artifact, transition_artifact, update_artifact
 from engine.workspaces import WorkspaceError
 
 
@@ -144,6 +144,56 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(scene_context["script_version"], 1)
 
 
+
+
+    def test_scene_plan_context_uses_exact_pinned_script_version(self):
+        update_artifact(
+            self.workspace_id, self.project_id, self.script["id"],
+            data=[{"label": "Hook", "text": "New current Script text"}],
+        )
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Continue the existing scene plan.",
+        )
+        script = next(
+            item for item in result["context"]["creative_artifacts"]
+            if item["id"] == self.script["id"]
+        )
+        scene = next(
+            item for item in result["context"]["creative_artifacts"]
+            if item["artifact_type"] == "scene_plan"
+        )
+        self.assertEqual(script["version"], 2)
+        self.assertEqual(script["data"][0]["text"], "New current Script text")
+        self.assertEqual(scene["script_version"], 1)
+        self.assertEqual(scene["pinned_script_snapshot"]["version"], 1)
+        self.assertEqual(
+            scene["pinned_script_snapshot"]["data"][0]["text"],
+            "Kalimat pembuka independen",
+        )
+
+    def test_rejected_parent_removes_dependent_script_and_scene_from_agent_context(self):
+        concept = create_artifact(
+            self.workspace_id, self.project_id, "concept", "Parent concept",
+            {"angle": "Rejected parent"},
+        )
+        script = create_artifact(
+            self.workspace_id, self.project_id, "script", "Child script",
+            [{"label": "Hook", "text": "Dependent script"}], concept_id=concept["id"],
+        )
+        scene = create_artifact(
+            self.workspace_id, self.project_id, "scene_plan", "Child scene",
+            [{"title": "Opening"}], concept_id=concept["id"], script_id=script["id"],
+        )
+        transition_artifact(self.workspace_id, self.project_id, concept["id"], "rejected")
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Develop an active creative direction.",
+        )
+        ids = {item["id"] for item in result["context"]["creative_artifacts"]}
+        self.assertNotIn(concept["id"], ids)
+        self.assertNotIn(script["id"], ids)
+        self.assertNotIn(scene["id"], ids)
 
     def test_rejected_and_archived_artifacts_are_not_active_agent_context(self):
         rejected = create_artifact(
