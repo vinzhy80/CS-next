@@ -9,6 +9,11 @@ import os
 import re
 import tempfile
 import uuid
+import hashlib
+import secrets
+import threading
+from datetime import datetime, timedelta, timezone
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +31,35 @@ TRANSITIONS = {
     "cancelled": set(),
 }
 MAX_JSON_BYTES = 64_000
+_JOB_LOCK = threading.RLock()
+
+
+def _serialized(function):
+    """Serialize Job mutations within the single Bridge process.
+
+    This is deliberately not advertised as cross-process locking.
+    """
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        with _JOB_LOCK:
+            return function(*args, **kwargs)
+    return wrapped
+
+
+def _lease_time(seconds: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat(timespec="seconds")
+
+
+def _lease_is_live(record: dict[str, Any]) -> bool:
+    value = record.get("lease_expires_at")
+    if not isinstance(value, str):
+        return False
+    try:
+        expires = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return expires > datetime.now(timezone.utc)
+    except ValueError:
+        return False
+
 
 
 def _json_object(value: Any, field: str) -> dict[str, Any]:
@@ -116,6 +150,7 @@ def _write(path: Path, record: dict[str, Any]) -> None:
                 pass
 
 
+@_serialized
 def create_job(
     workspace_id: str, project_id: str, job_type: str, *,
     title: str, input_data: dict[str, Any] | None = None,
@@ -177,6 +212,7 @@ def list_jobs(
     return sorted(records, key=lambda item: item.get("created_at", ""), reverse=True)
 
 
+@_serialized
 def transition_job(
     workspace_id: str, project_id: str, job_id: str, status: str, *,
     checkpoint: dict[str, Any] | None = None,
@@ -217,6 +253,7 @@ def transition_job(
     return record
 
 
+@_serialized
 def complete_job_with_outputs(
     workspace_id: str, project_id: str, job_id: str, output_asset_ids: list[str], *,
     result: dict[str, Any] | None = None,
@@ -261,6 +298,110 @@ def complete_job_with_outputs(
     now = _now()
     record["status"] = "succeeded"
     record["finished_at"] = now
+    record["updated_at"] = now
+    _write(path, record)
+    return record
+
+
+@_serialized
+def claim_job(
+    workspace_id: str, project_id: str, job_id: str, worker_id: str, *, lease_seconds: int = 120,
+) -> dict[str, Any]:
+    """Claim one queued Job for a worker in this Bridge process.
+
+    The bearer lease token is returned once; only its SHA-256 digest is persisted.
+    """
+    clean_worker = _text(worker_id, "Worker ID", 120, True)
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 900:
+        raise WorkspaceError("Lease harus antara 30 dan 900 detik")
+    path = _job_path(workspace_id, project_id, job_id)
+    record = get_job(workspace_id, project_id, job_id)
+    if record.get("status") != "queued":
+        raise WorkspaceError("Hanya Job queued yang dapat di-claim")
+    if record.get("attempt", 0) >= record.get("max_attempts", 3):
+        raise WorkspaceError("Batas percobaan Job telah tercapai")
+    token = secrets.token_urlsafe(32)
+    now = _now()
+    record.update({
+        "status": "running", "attempt": record.get("attempt", 0) + 1,
+        "worker_id": clean_worker, "lease_token_sha256": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        "lease_expires_at": _lease_time(lease_seconds), "lease_heartbeat_at": now,
+        "started_at": now, "finished_at": None, "updated_at": now, "error": None,
+    })
+    _write(path, record)
+    response = dict(record)
+    response.pop("lease_token_sha256", None)
+    response["lease_token"] = token
+    return response
+
+
+@_serialized
+def heartbeat_job(
+    workspace_id: str, project_id: str, job_id: str, worker_id: str, lease_token: str, *, lease_seconds: int = 120,
+) -> dict[str, Any]:
+    clean_worker = _text(worker_id, "Worker ID", 120, True)
+    if not isinstance(lease_token, str) or not lease_token:
+        raise WorkspaceError("Lease token tidak valid")
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 900:
+        raise WorkspaceError("Lease harus antara 30 dan 900 detik")
+    path = _job_path(workspace_id, project_id, job_id)
+    record = get_job(workspace_id, project_id, job_id)
+    digest = hashlib.sha256(lease_token.encode("utf-8")).hexdigest()
+    if (record.get("status") != "running" or record.get("worker_id") != clean_worker
+            or not hmac_compare(record.get("lease_token_sha256", ""), digest)
+            or not _lease_is_live(record)):
+        raise WorkspaceError("Lease Job tidak valid atau sudah kedaluwarsa")
+    now = _now()
+    record["lease_expires_at"] = _lease_time(lease_seconds)
+    record["lease_heartbeat_at"] = now
+    record["updated_at"] = now
+    _write(path, record)
+    record.pop("lease_token_sha256", None)
+    return record
+
+
+def hmac_compare(left: str, right: str) -> bool:
+    import hmac
+    return isinstance(left, str) and hmac.compare_digest(left, right)
+
+
+@_serialized
+def finish_claimed_job(
+    workspace_id: str, project_id: str, job_id: str, worker_id: str, lease_token: str, *,
+    result: dict[str, Any] | None = None, error: str | None = None, retryable: bool = False,
+    checkpoint: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Finish a worker claim; failure may be requeued within the attempt limit."""
+    clean_worker = _text(worker_id, "Worker ID", 120, True)
+    if not isinstance(lease_token, str) or not lease_token:
+        raise WorkspaceError("Lease token tidak valid")
+    path = _job_path(workspace_id, project_id, job_id)
+    record = get_job(workspace_id, project_id, job_id)
+    digest = hashlib.sha256(lease_token.encode("utf-8")).hexdigest()
+    if (record.get("status") != "running" or record.get("worker_id") != clean_worker
+            or not hmac_compare(record.get("lease_token_sha256", ""), digest)
+            or not _lease_is_live(record)):
+        raise WorkspaceError("Lease Job tidak valid atau sudah kedaluwarsa")
+    if checkpoint is not None:
+        record["checkpoint"] = _json_object(checkpoint, "Checkpoint Job")
+    if result is not None:
+        record["result"] = _json_object(result, "Hasil Job")
+    if error is not None:
+        record["error"] = _text(error, "Error Job", 4_000)
+    now = _now()
+    if error is None:
+        record["status"] = "succeeded"
+        record["finished_at"] = now
+    elif retryable and record.get("attempt", 0) < record.get("max_attempts", 3):
+        record["status"] = "queued"
+        record["finished_at"] = None
+    else:
+        record["status"] = "failed"
+        record["finished_at"] = now
+    record["worker_id"] = None
+    record["lease_token_sha256"] = None
+    record["lease_expires_at"] = None
+    record["lease_heartbeat_at"] = None
     record["updated_at"] = now
     _write(path, record)
     return record
