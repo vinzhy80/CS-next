@@ -1,4 +1,4 @@
-"""JSON CLI for local Workspace operations: python -m engine.workspace_cli."""
+"""JSON CLI for local Workspace, Project, Reference, and Research operations."""
 from __future__ import annotations
 
 import argparse
@@ -38,7 +38,7 @@ def _json_list(raw: str) -> list:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="csnext-workspace")
+    parser = argparse.ArgumentParser(prog="csnext")
     commands = parser.add_subparsers(dest="command", required=True)
 
     create = commands.add_parser("create", help="Buat Workspace baru")
