@@ -434,3 +434,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added Bridge tests for capability disclosure and a full HTTP workflow: Workspace/DNA → Project → Reference → Research → Planning → Content → publication record → agent-context assembly → persisted read-back.
 - The new tests have been committed but have not been executed in a working runner. They remain **NOT VERIFIED**. The repository's recent Actions jobs have failed before exposing execution steps; no pass is claimed.
 - This improves the machine/client contract and verifies the intended path in test definitions. It does not add the Android client, Cybara execution adapter, provider settings, media processing, export, or actual publishing. APK build remains blocked.
+
+
+## Persistent workflow job foundation — 20 December 2026
+
+- Added `engine/jobs.py`: Project-scoped persistent jobs with queued, running, waiting_approval, succeeded, failed, and cancelled states.
+- Jobs retain structured input, checkpoint, result/error, attempt count, timestamps, and creator metadata. JSON writes are atomic and job paths are constrained beneath the owning Project.
+- Explicit lifecycle transitions reject invalid terminal-state changes. Failed jobs may be re-queued within a three-attempt limit; waiting-approval jobs may be returned to the queue after human approval.
+- Added authenticated Bridge operations: `job.create`, `job.list`, `job.get`, and `job.transition`. The capability map advertises persistent job tracking.
+- Added `tests/test_jobs.py` for lifecycle persistence, retry limits, terminal transitions, filtering, invalid payloads, project isolation, and Bridge dispatch.
+- **Important boundary:** this is a job ledger/state machine only. It does not start a worker, execute Cybara, call an AI provider, run research, render media, or publish content. A scheduler/worker lease, crash recovery policy, cancellation signaling, and Cybara task adapter remain NOT IMPLEMENTED.
+- **Test execution: NOT VERIFIED.** Test source was committed, but no test runner was executed in this session. No GitHub Actions workflow was triggered.
