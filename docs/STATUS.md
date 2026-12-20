@@ -359,3 +359,9 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The OpenRouter path refuses model IDs without the `:free` suffix. The Groq path requires an explicit free-tier confirmation flag. These gates reduce accidental paid use but do not replace checking provider account terms and quotas.
 - The test includes a synthetic Workspace DNA marker in the agent system prompt and verifies the built-in todo tool plus persisted session plan. This proves only Cybara's runtime behavior under a supplied prompt; the production CS Workspace/DNA adapter remains unimplemented and unverified.
 - Source-only changes. Shell syntax, provider calls, key cleanup, agent/tool execution, and Android runtime remain **NOT VERIFIED**.
+
+
+## Latest runner observation — 20 December 2026
+
+- Core tests run #85 (head `5f2da09965e5fccf11a5a4d54b3dd24dbd38d860`) and Android diagnostic build run #15 (head `8b25b18909ef8bde6e8c1fb5d6c0ee1eeb874ad5`) both concluded **failure** with `steps: null` and no job logs.
+- The repeated empty-job failures do not establish a syntax, unit-test, or APK-build result. Do not mark the new Cybara scripts or Android diagnostic APK as passing based on these runs.
