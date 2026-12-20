@@ -126,7 +126,9 @@ class AgentContextTests(unittest.TestCase):
             ],
         )
         self.assertIn("never mutates Workspace DNA", result["context"]["dna_mutation_policy"])
-        self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
+        self.assertIsNone(result["context"]["planning"])
+        self.assertEqual(result["context"]["legacy_planning_compatibility"]["canonical_source"], "creative_artifacts")
+        self.assertTrue(result["context"]["legacy_planning_compatibility"]["available"])
         self.assertEqual(len(result["context"]["creative_artifacts"]), 3)
         script_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "script")
         self.assertEqual(script_context["concept_id"], self.concept["id"])
