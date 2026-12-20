@@ -41,7 +41,7 @@ from engine.planning import (
 from engine.projects import create_project, get_project, list_projects, update_project
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.workspace_library import (
-    create_workspace_reference, get_workspace_reference, list_workspace_references,
+    create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
     link_reference_to_project, unlink_reference_from_project, update_workspace_reference,
 )
 from engine.research import (
@@ -161,7 +161,15 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
 
     if action == "reference.list":
-        return {"references": list_references(w, p)}
+        references = list_references(w, p)
+        known_ids = {item.get("id") for item in references}
+        for linked in list_project_reference_links(w, p):
+            reference = dict(linked["reference"])
+            reference["source_scope"] = "workspace_library"
+            reference["linked_at"] = linked.get("linked_at", "")
+            if reference.get("id") not in known_ids:
+                references.append(reference)
+        return {"references": references}
     if action == "reference.create":
         return create_reference(
             w, p, data.get("title"), source_url=data.get("source_url", ""),
