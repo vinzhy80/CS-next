@@ -227,3 +227,12 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. Source readback only; no terminal runtime or GitHub Actions.
 - **Remaining:** run regression and concurrency tests in Codex terminal; review account archival behavior and media-library link lifecycle.
 - **Next action:** continue lifecycle audit for Workspace media references and content asset integrity.
+
+### 2026-12-20 — Protect Workspace Media Library links used by Content
+- **Task:** prevent unlinking shared Workspace media that an active Project Content record still references.
+- **Finding:** unlink_asset_from_project removed the Project link without checking Content.media_asset_ids. This left existing Content records pointing to media that the Project could no longer resolve, breaking downstream handoff and file verification.
+- **Changes:** unlink now scans the Project's canonical Content records under the same Project media-link lock used by Content create/update. It refuses unlink while any Content references the asset. Once the Content reference is removed, unlink succeeds; the Workspace-owned media file remains intact. Added a regression test for both blocked and successful lifecycle transitions.
+- **Evidence:** GitHub write acknowledgements: aa0f1f444b1ce79506506271a94f3dee3721d2f9 (engine/workspace_assets.py) and 6784ad428a48c07b7460dcb0d99586bbce03c9d1 (tests/test_workspace_assets.py).
+- **Tests/build:** NOT RUN. Source readback still required; no terminal runtime or GitHub Actions.
+- **Remaining:** Codex terminal must run account/media unlink regression and concurrency tests. Continue reviewing media asset deletion/import integrity and source capture boundary ownership.
+- **Next action:** read back the latest media unlink change, then continue the media lifecycle audit.
