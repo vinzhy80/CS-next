@@ -158,19 +158,34 @@ def parse_args(argv: list[str] | None = None) -> set[tuple[str, str]]:
 
 def main() -> None:
     allowed_scopes = parse_args()
-    for line in sys.stdin:
+    max_message_bytes = 2 * 1024 * 1024
+    while True:
+        line = sys.stdin.buffer.readline(max_message_bytes + 1)
+        if not line:
+            break
+        if len(line) > max_message_bytes and not line.endswith(b"\n"):
+            print("cs-next MCP request rejected: message exceeds 2 MiB", file=sys.stderr, flush=True)
+            while line and not line.endswith(b"\n"):
+                line = sys.stdin.buffer.readline(max_message_bytes + 1)
+            continue
         message: Any = None
         try:
             message = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}) + "\n")
+            sys.stdout.flush()
+            continue
+        try:
             response = handle_message(message, allowed_scopes)
             if response is not None:
                 sys.stdout.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n")
                 sys.stdout.flush()
         except Exception as exc:
-            # Diagnostics must never contaminate the stdio JSON-RPC channel.
             print(f"cs-next MCP request failed: {type(exc).__name__}", file=sys.stderr, flush=True)
             request_id = message.get("id") if isinstance(message, dict) else None
-            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32603, "message": "Internal server error"}}) + "\n")
-            sys.stdout.flush()
+            if request_id is not None:
+                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32603, "message": "Internal server error"}}) + "\n")
+                sys.stdout.flush()
+
 if __name__ == "__main__":
     main()
