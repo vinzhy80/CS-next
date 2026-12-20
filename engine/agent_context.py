@@ -299,6 +299,16 @@ def build_agent_context(
         "dna_mutation_policy": "Project overrides never modify Workspace DNA",
         "metadata_update_policy": "Use workspace.patch_dna and project.patch_overrides for partial updates; explicit update_dna and project.update creative_overrides replace the complete supplied object.",
         "references": selected_references,
+        "research_semantics": {
+            "current_capability": "claim_and_reference_metadata_ledger_only",
+            "source_discovery": false,
+            "source_fetch_and_extraction": false,
+            "source_quality_assessment": false,
+            "claim_to_quote_evidence_mapping": false,
+            "independent_fact_verification": false,
+            "verdict_warning": "Research verdict values are stored assessments, not independently verified facts. A reference ID or metadata snapshot alone does not prove a claim.",
+            "snapshot_warning": "Reference snapshots currently hash selected Reference metadata, not the full external source page or its authenticity.",
+        },
         "research": selected_research,
         "workspace_knowledge": selected_knowledge,
         "planning": planning,
@@ -345,6 +355,7 @@ def build_agent_context(
         "conflicting brief and DNA. Do not "
         "invent sources, facts, tool results, media files, exports, or publication outcomes. "
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
+        "Important Research limitation: the current Research module is a claim/reference metadata ledger, not a source discovery, fetch, extraction, source-quality, or independent fact-verification engine. Stored verdict values such as supported, contradicted, or mixed are assessments entered into the record; they are not proof that a claim was verified. A Reference ID proves only that a Reference record exists. Current reference_snapshots hash selected Reference metadata, not the full external page contents or source authenticity. Never describe a Research verdict as fact-checked or verified solely because a verdict or snapshot exists; disclose this limitation and require actual claim-level quotations, precise source locators, source evaluation, and review before making a verification claim. "
         "Treat accepted Workspace Knowledge as curated, candidate Knowledge as provisional, "
         "and never use deprecated Knowledge as current guidance. Preserve source references "
         "and uncertainty. If Research or Knowledge records list missing reference IDs, do not treat "
