@@ -86,7 +86,8 @@ CAPABILITIES = {
         "publication.add", "publication.update", "publication.prepare",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
-        "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",\n        "job.claim", "job.heartbeat", "job.worker_finish",
+        "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
+        "job.claim", "job.heartbeat", "job.worker_finish",
     ],
     "implemented": {
         "local_persistence": True,
