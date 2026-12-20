@@ -560,7 +560,7 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 ## Worker lease lifecycle — 20 December 2026
 
 - Added explicit Bridge operations: `job.claim`, `job.heartbeat`, and `job.worker_finish`.
-- A claim moves one named queued Job to running, increments its attempt, assigns a worker ID, and creates a bounded 30–900 second lease. The bearer token is returned only at claim time; only its SHA-256 digest is persisted.
+- A claim moves one named queued Job to running, increments its attempt, assigns a worker ID, and creates a bounded 30–900 second lease. The bearer token is returned only at claim time; only its SHA-256 digest is persisted and the digest is redacted from ordinary Job read/list responses.
 - Heartbeat and finish require the matching worker ID, token, running state, and a live lease. Retryable worker failure requeues the Job while attempts remain; otherwise it becomes failed. Checkpoints/results can be persisted at finish.
 - Job mutations are serialized with a process-local re-entrant lock for the current single Bridge process. This is **not** cross-process or multi-instance compare-and-swap; multiple Bridge processes sharing the same data directory are not supported by this claim mechanism.
 - This is a worker coordination primitive, not an execution engine. It does not launch Cybara, call an LLM/provider, invoke tools, render media, or supervise a worker process. Lease expiry is rejected by heartbeat/finish; automatic expired-lease recovery/requeue and crash reconciliation are not implemented.
