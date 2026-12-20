@@ -17,7 +17,7 @@ from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
-from engine.research import list_research_items
+from engine.research import list_research_items, get_research_review_state
 from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
@@ -141,7 +141,7 @@ def build_agent_context(
     )
     selected_research = _select(research, (
         "id", "claim", "assessment", "reference_ids", "verdict", "verification_state",
-        "limitations", "reference_snapshots", "created_at", "updated_at",
+        "limitations", "reference_snapshots", "captures", "evidence", "human_review", "created_at", "updated_at",
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
@@ -150,6 +150,36 @@ def build_agent_context(
     for item in selected_research:
         # Older records lack this field; never infer verification from their verdict.
         item["verification_state"] = "assessment_only"
+        review_state = get_research_review_state(item)
+        item["human_review_state"] = review_state
+        review = item.get("human_review") if review_state == "current" else None
+        item["human_review"] = review
+        # Do not send entire captured pages to the model. Pass capture identity,
+        # digest and metadata plus exact claim excerpts with stable locators.
+        item["source_captures"] = [
+            {
+                key: capture.get(key)
+                for key in (
+                    "reference_id", "reference_title", "requested_url", "final_url",
+                    "http_status", "content_type", "title", "text_sha256",
+                    "body_bytes", "captured_at", "duration_ms", "capture_state",
+                    "verification_state",
+                )
+                if key in capture
+            }
+            for capture in item.pop("captures", [])
+        ]
+        item["claim_evidence"] = [
+            {
+                key: evidence.get(key)
+                for key in (
+                    "id", "reference_id", "relation", "quote", "locator",
+                    "source_text_sha256", "created_at",
+                )
+                if key in evidence
+            }
+            for evidence in item.pop("evidence", [])
+        ]
         snapshots = item.get("reference_snapshots", [])
         valid_ids = {
             snapshot.get("reference_id") for snapshot in snapshots
@@ -302,12 +332,14 @@ def build_agent_context(
         "metadata_update_policy": "Use workspace.patch_dna and project.patch_overrides for partial updates; explicit update_dna and project.update creative_overrides replace the complete supplied object.",
         "references": selected_references,
         "research_semantics": {
-            "current_capability": "claim_and_reference_metadata_ledger_only",
+            "current_capability": "bounded_source_capture_claim_evidence_and_human_review",
             "source_discovery": false,
-            "source_fetch_and_extraction": false,
+            "source_fetch_and_extraction": true,
             "source_quality_assessment": false,
-            "claim_to_quote_evidence_mapping": false,
+            "claim_to_quote_evidence_mapping": true,
+            "human_review": true,
             "independent_fact_verification": false,
+            "verification_policy": "Human review records an editorial decision on a specific evidence revision; it does not independently establish factual truth. verification_state remains assessment_only.",
             "verdict_warning": "Research verdict values are stored assessments, not independently verified facts. A reference ID or metadata snapshot alone does not prove a claim.",
             "snapshot_warning": "Reference snapshots currently hash selected Reference metadata, not the full external source page or its authenticity.",
         },
@@ -357,7 +389,7 @@ def build_agent_context(
         "conflicting brief and DNA. Do not "
         "invent sources, facts, tool results, media files, exports, or publication outcomes. "
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
-        "Important Research limitation: the current Research module is a claim/reference metadata ledger, not a source discovery, fetch, extraction, source-quality, or independent fact-verification engine. Stored verdict values such as supported, contradicted, or mixed are assessments entered into the record; they are not proof that a claim was verified. A Reference ID proves only that a Reference record exists. Current reference_snapshots hash selected Reference metadata, not the full external page contents or source authenticity. Never describe a Research verdict as fact-checked or verified solely because a verdict or snapshot exists; disclose this limitation and require actual claim-level quotations, precise source locators, source evaluation, and review before making a verification claim. "
+        "Research can fetch bounded public textual HTTP(S) sources and attach exact captured excerpts to individual claims with text-offset locators and source digests. Agent context receives capture metadata and evidence excerpts, not full captured page bodies. Human review is pinned to an evidence revision; only a current review is exposed as current, and stale review decisions must not be relied on. These capabilities do not include source discovery, source-quality/independence assessment, or independent fact verification. Stored verdict values remain assessments. A human accepted decision is an editorial review outcome, not proof of factual truth. Keep verification_state as assessment_only and never describe a claim as independently verified based only on verdict, capture, evidence, or human review. "
         "Treat accepted Workspace Knowledge as curated, candidate Knowledge as provisional, "
         "and never use deprecated Knowledge as current guidance. Preserve source references "
         "and uncertainty. If Research or Knowledge records list missing reference IDs, do not treat "
