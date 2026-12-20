@@ -12,6 +12,7 @@ from typing import Any
 from engine.assets import list_assets
 from engine.artifacts import get_artifact_version, list_artifacts
 from engine.content import list_contents
+from engine.evidence import is_snapshot_valid
 from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
@@ -146,6 +147,42 @@ def build_agent_context(
         "id", "title", "statement", "category", "status",
         "source_reference_ids", "source_snapshots", "notes", "tags", "provenance", "created_at", "updated_at",
     ), query_terms)
+    for item in selected_research:
+        snapshots = item.get("reference_snapshots", [])
+        valid_ids = {
+            snapshot.get("reference_id") for snapshot in snapshots
+            if is_snapshot_valid(snapshot)
+        }
+        invalid_ids = {
+            snapshot.get("reference_id") for snapshot in snapshots
+            if not is_snapshot_valid(snapshot)
+        }
+        item["missing_reference_snapshot_ids"] = [
+            reference_id for reference_id in item.get("reference_ids", [])
+            if reference_id not in valid_ids and reference_id not in invalid_ids
+        ]
+        item["invalid_reference_snapshot_ids"] = [
+            reference_id for reference_id in item.get("reference_ids", [])
+            if reference_id in invalid_ids
+        ]
+    for item in selected_knowledge:
+        snapshots = item.get("source_snapshots", [])
+        valid_ids = {
+            snapshot.get("reference_id") for snapshot in snapshots
+            if is_snapshot_valid(snapshot)
+        }
+        invalid_ids = {
+            snapshot.get("reference_id") for snapshot in snapshots
+            if not is_snapshot_valid(snapshot)
+        }
+        item["missing_source_snapshot_ids"] = [
+            reference_id for reference_id in item.get("source_reference_ids", [])
+            if reference_id not in valid_ids and reference_id not in invalid_ids
+        ]
+        item["invalid_source_snapshot_ids"] = [
+            reference_id for reference_id in item.get("source_reference_ids", [])
+            if reference_id in invalid_ids
+        ]
     selected_jobs = _select(jobs, (
         "id", "type", "title", "status", "input", "checkpoint", "result",
         "outputs", "error", "attempt", "max_attempts", "created_at",
