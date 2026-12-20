@@ -1,3 +1,4 @@
+import multiprocessing
 import os
 import tempfile
 import unittest
@@ -13,6 +14,18 @@ from engine.content import (
 )
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
+
+
+
+def _add_publication_process(workspace_id, project_id, content_id, worker_id, result_queue):
+    try:
+        publication = add_publication(
+            workspace_id, project_id, content_id,
+            platform="Instagram", account_label=worker_id, status="draft",
+        )
+        result_queue.put(("ok", publication["id"]))
+    except Exception as exc:
+        result_queue.put(("error", str(exc)))
 
 
 class ContentManagementTests(unittest.TestCase):
@@ -207,6 +220,37 @@ class ContentManagementTests(unittest.TestCase):
                 content_type="video", media_asset_ids=[asset["id"]],
             )
             self.assertEqual(item["media_asset_ids"], [asset["id"]])
+
+    def test_concurrent_publication_appends_do_not_overwrite_each_other(self):
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Concurrent post",
+            content_type="social_post",
+        )
+        context = multiprocessing.get_context("spawn")
+        results = context.Queue()
+        workers = [
+            context.Process(
+                target=_add_publication_process,
+                args=(
+                    self.workspace["id"], self.project["id"], item["id"],
+                    f"account-{index}", results,
+                ),
+            )
+            for index in range(2)
+        ]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(15)
+        outcomes = [results.get(timeout=2) for _ in range(2)]
+        self.assertTrue(all(worker.exitcode == 0 for worker in workers))
+        self.assertTrue(all(outcome[0] == "ok" for outcome in outcomes), outcomes)
+        loaded = get_content(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(len(loaded["publications"]), 2)
+        self.assertEqual(
+            {publication["account_label"] for publication in loaded["publications"]},
+            {"account-0", "account-1"},
+        )
 
     def test_publication_tracking_without_claiming_to_publish(self):
         item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
