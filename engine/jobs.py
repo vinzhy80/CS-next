@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
+from engine.assets import get_asset
 from engine.workspaces import WorkspaceError, _now
 
 STATUSES = frozenset({"queued", "running", "waiting_approval", "succeeded", "failed", "cancelled"})
@@ -131,7 +132,7 @@ def create_job(
         "schema_version": 1, "id": str(uuid.uuid4()),
         "workspace_id": workspace_id, "project_id": project_id,
         "type": clean_type, "title": clean_title, "status": "queued",
-        "input": payload, "checkpoint": {}, "result": None, "error": None,
+        "input": payload, "checkpoint": {}, "result": None, "outputs": [], "error": None,
         "created_by": clean_creator, "attempt": 0, "max_attempts": 3,
         "created_at": now, "updated_at": now,
         "started_at": None, "finished_at": None,
@@ -211,6 +212,55 @@ def transition_job(
         record["result"] = None
     elif status in {"succeeded", "failed", "cancelled"}:
         record["finished_at"] = now
+    record["updated_at"] = now
+    _write(path, record)
+    return record
+
+
+def complete_job_with_outputs(
+    workspace_id: str, project_id: str, job_id: str, output_asset_ids: list[str], *,
+    result: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Complete a running job after every output is an imported, verified Project-visible asset.
+
+    This records provenance; it does not render, transcode, or import files itself.
+    """
+    if not isinstance(output_asset_ids, list) or len(output_asset_ids) > 100:
+        raise WorkspaceError("Output Job harus berupa daftar maksimal 100 Media Asset")
+    if not output_asset_ids:
+        raise WorkspaceError("Job produksi harus memiliki minimal satu Media Asset output")
+    seen = set()
+    outputs = []
+    for asset_id in output_asset_ids:
+        if not isinstance(asset_id, str):
+            raise WorkspaceError("ID Media Asset output tidak valid")
+        key = asset_id.lower()
+        if key in seen:
+            raise WorkspaceError("Media Asset output tidak boleh duplikat")
+        seen.add(key)
+        asset = get_asset(workspace_id, project_id, key, verify_file=True)
+        outputs.append({
+            "asset_id": key,
+            "title": asset.get("title", ""),
+            "asset_type": asset.get("asset_type", ""),
+            "file_name": asset.get("file_name", ""),
+            "mime_type": asset.get("mime_type", ""),
+            "size_bytes": asset.get("size_bytes", 0),
+            "sha256": asset.get("sha256", ""),
+            "source_scope": asset.get("source_scope", "project"),
+        })
+    path = _job_path(workspace_id, project_id, job_id)
+    record = get_job(workspace_id, project_id, job_id)
+    if record.get("status") != "running":
+        raise WorkspaceError("Hanya Job berstatus running yang dapat diselesaikan dengan output")
+    if record.get("outputs"):
+        raise WorkspaceError("Output Job sudah pernah dicatat")
+    if result is not None:
+        record["result"] = _json_object(result, "Hasil Job")
+    record["outputs"] = outputs
+    now = _now()
+    record["status"] = "succeeded"
+    record["finished_at"] = now
     record["updated_at"] = now
     _write(path, record)
     return record
