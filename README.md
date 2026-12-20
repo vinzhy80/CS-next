@@ -91,6 +91,8 @@ bash spikes/android-runtime/run-debian-bridge.sh
 
 The engine directory must contain the `engine/` Python package. The launcher mounts engine code read-only by convention and data separately, then runs the Bridge in the foreground on loopback. The Android service must supervise this process, securely generate/pass the token, and wait for authenticated `GET /v1/health` before showing the app as ready. This launcher has not yet been executed inside Android/PRoot.
 
+The authenticated `GET /v1/capabilities` endpoint lists the Bridge operations and explicitly marks product systems that are not implemented. `GET /v1/health` reports `bridge_ready`; it also reports `product_ready: false` while the complete Content Studio workflow is unfinished. Bridge availability must never be presented as overall product readiness.
+
 ## Content and publication records
 
 Content is stored per Project, independent of its original Concept/Script/Scene planning record. Supported types include articles, blog posts, newsletters, short/long videos, audio/podcasts, social posts, threads, carousels, stories, images, thumbnails, infographics, captions, and other deliverables.
