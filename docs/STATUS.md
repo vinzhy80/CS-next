@@ -671,3 +671,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Platform changes remain allowed before the account is used by a publication record.
 - Added regression tests for both cases in `tests/test_workspace_accounts.py`. Tests are authored, not executed.
 - This is a source-level invariant guard, not a cross-process transaction. Concurrent publication writes and account updates still require a later storage-locking/transaction design.
+
+
+### Cross-process Workspace/Project metadata update serialization — 20 December 2026
+- Added `engine/file_lock.py` with Linux `fcntl.flock` advisory exclusive locking and `O_NOFOLLOW` lock-file opening; verifies the lock file is a regular file.
+- Workspace DNA replacement and partial-patch read/modify/write operations now share a Workspace-scoped lock.
+- Project metadata updates and creative-override partial patches now share a Project-scoped lock.
+- This closes the known lost-update window among these cooperating CS-next mutation entry points across separate processes. It does not serialize every JSON record in the application: Content, Research, Artifacts, Jobs, social accounts, publication records and Media metadata still need their own record-level concurrency design.
+- The lock is advisory and only coordinates processes using this helper. It is not a sandbox or security boundary against other processes running under the same Android app UID. It relies on Linux/POSIX `flock`, appropriate to the planned Debian runtime; Android target runtime compatibility remains unverified.
+- Added a multiprocessing regression test using four independent spawned processes and a symlink lock-file rejection test in `tests/test_file_lock.py`. Tests are authored, not executed.
