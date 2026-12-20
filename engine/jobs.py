@@ -176,13 +176,23 @@ def create_job(
     return record
 
 
-def get_job(workspace_id: str, project_id: str, job_id: str) -> dict[str, Any]:
+def _get_job_record(workspace_id: str, project_id: str, job_id: str) -> dict[str, Any]:
     record = _read(_job_path(workspace_id, project_id, job_id))
     if (record.get("workspace_id"), record.get("project_id"), record.get("id")) != (
         workspace_id, project_id, job_id.lower()
     ):
         raise WorkspaceError("Job tidak cocok dengan Project")
     return record
+
+
+def _public_job(record: dict[str, Any]) -> dict[str, Any]:
+    result = dict(record)
+    result.pop("lease_token_sha256", None)
+    return result
+
+
+def get_job(workspace_id: str, project_id: str, job_id: str) -> dict[str, Any]:
+    return _public_job(_get_job_record(workspace_id, project_id, job_id))
 
 
 def list_jobs(
@@ -223,7 +233,7 @@ def transition_job(
     if not isinstance(status, str) or status not in STATUSES:
         raise WorkspaceError("Status Job tidak valid")
     path = _job_path(workspace_id, project_id, job_id)
-    record = get_job(workspace_id, project_id, job_id)
+    record = _get_job_record(workspace_id, project_id, job_id)
     current = record["status"]
     if status not in TRANSITIONS.get(current, set()):
         raise WorkspaceError(f"Transisi Job tidak diizinkan: {current} -> {status}")
