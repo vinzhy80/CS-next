@@ -8,7 +8,7 @@ from engine.artifacts import list_artifacts
 from engine.planning import create_plan, get_plan
 from engine.planning_migration import migrate_legacy_planning
 from engine.projects import create_project
-from engine.workspaces import create_workspace
+from engine.workspaces import WorkspaceError, create_workspace
 
 
 class PlanningMigrationTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class PlanningMigrationTests(unittest.TestCase):
             self.workspace["id"], self.project["id"],
             concept={"angle": "Changed snapshot"},
         )
-        with self.assertRaisesRegex(Exception, "Planning berubah"):
+        with self.assertRaisesRegex(WorkspaceError, "Planning berubah"):
             self.migrate()
 
     def test_migration_manifest_is_project_scoped(self):
