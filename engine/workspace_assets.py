@@ -10,6 +10,7 @@ import json
 import mimetypes
 import os
 import re
+import stat
 import tempfile
 import uuid
 from pathlib import Path
@@ -111,7 +112,7 @@ def get_workspace_asset(workspace_id: str, asset_id: str, *, verify_file: bool =
         try:
             fd = os.open(file_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             metadata = os.fstat(fd)
-            if not __import__("stat").S_ISREG(metadata.st_mode):
+            if not stat.S_ISREG(metadata.st_mode):
                 raise WorkspaceError("File Media Asset harus berupa file reguler")
             if metadata.st_size != record.get("size_bytes"):
                 raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
