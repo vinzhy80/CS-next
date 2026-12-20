@@ -1,0 +1,120 @@
+# CS-next Stage 0 — Initial Readiness Audit
+
+**Date:** 20 December 2026  
+**Repository:** `vinzhy80/CS-next`  
+**Branch:** `main`  
+**Audit type:** source/documentation inspection through the connected GitHub repository. This is not an executed test, runtime, or device audit.
+
+## Executive result
+
+**Stage 0: IN PROGRESS. CS-next is not ready for APK build.**
+
+The repository contains substantial domain foundations and a read-only MCP server, but it does not yet contain a verified, user-operable Content Studio workflow. The main gap is not another data model: it is the missing execution path connecting a human request, Cybara, CS tools, real production/editing capabilities, verified media outputs, and the Android UI.
+
+No test suite, Cybara runtime, provider request, Android runtime, or APK build was executed during this audit.
+
+## Evidence vocabulary
+
+- **SOURCE PRESENT:** implementation or interface exists in the repository.
+- **SOURCE GAP:** required behavior is absent or incomplete in inspected source/docs.
+- **NOT VERIFIED:** execution evidence is unavailable.
+- **CONFLICT:** repository instructions disagree and need one authoritative resolution.
+
+## Findings by perspective
+
+### 1. Ordinary human user
+
+| Area | Finding | Status / consequence |
+|---|---|---|
+| First-use experience | The Android app is described as a runtime diagnostic, not a finished Content Studio UI. No complete Workspace-to-output interface is evidenced. | SOURCE GAP — ordinary users cannot operate the product end-to-end. |
+| Workspace and DNA | Workspace DNA and Project creative overrides are persisted as JSON. The inspected update operations replace the supplied object rather than providing a documented merge/patch operation. | SOURCE PRESENT with UX/data-preservation risk — a partial editor submission could remove fields it did not include. |
+| Research | Project Research records claims, assessments, and reference IDs. The inspected engine is a persistence/validation layer, not a live source discovery, extraction, or fact-verification service. | SOURCE GAP — research execution needs a real source adapter and evidence workflow. |
+| Media import | Bridge import requires a file staged under the dedicated import directory. Android Storage Access Framework/content-URI staging is documented as not implemented. | SOURCE GAP — user-selected Android media cannot yet enter through a finished native flow. |
+| Production/editing | Job and Asset records can track imported outputs, but do not generate, edit, transcode, preview, or export media. | SOURCE GAP — no real content production path. |
+| Gallery | Gallery is a read-only metadata index; it is not a playback, editing, or export surface. | SOURCE PRESENT, product UI and media experience absent. |
+| Publishing | Manual handoff validates metadata and attached media references. It does not create a ZIP/binary bundle, upload, or schedule a post. | SOURCE PRESENT, manual delivery still requires external human handling. |
+| Approval/progress | Job statuses and handoff flags exist in the domain layer. No complete human-facing approval/progress UI is evidenced. | SOURCE GAP. |
+
+### 2. Agent and machine
+
+| Area | Finding | Status / consequence |
+|---|---|---|
+| Agent runtime | Cybara is the selected platform, but its gateway has not been launched in the intended Debian runtime through the CS integration. | NOT VERIFIED. |
+| CS MCP | Five read-only tools exist: context, research, references, artifacts, and Gallery. No mutation, Job creation, production, approval, or publishing tools are exposed. | SOURCE PRESENT but insufficient for a full agent workflow. |
+| MCP scope | Each MCP process uses an explicit Workspace/Project allowlist. Project switching requires restarting/reconfiguring the scoped process. | SOURCE PRESENT; lifecycle adapter is missing. |
+| Job execution | Job persistence and worker lease operations exist. No production worker process or Cybara-to-Job execution adapter is evidenced. | SOURCE GAP. |
+| Lease recovery | Expired leases are rejected by heartbeat/finish, but automatic expiry recovery/requeue and crash reconciliation are not implemented. Job locking is process-local. | SOURCE GAP; single Bridge process assumption must be enforced. |
+| Provider/model | Provider settings, provider-backed CS inference, quota enforcement, and no-paid-fallback behavior are not implemented/verified in the CS integration. | SOURCE GAP / NOT VERIFIED. |
+| Tool execution proof | A model response must not be confused with a real CS tool call. The current MCP server has a subprocess test definition, but no Cybara discovery/call evidence. | NOT VERIFIED. |
+
+### 3. Developer and Android device
+
+| Area | Finding | Status / consequence |
+|---|---|---|
+| Automated tests | Test definitions exist across the domain and MCP modules, but the repository test suite has not been executed in a usable checkout. | NOT VERIFIED. |
+| Android runtime | Debian/PRoot/Cybara scripts and a diagnostic Android project exist. No target-device runtime result is recorded. | NOT VERIFIED. |
+| Runtime supervisor | Android foreground service ownership, readiness gating, crash/restart recovery, and secure token handoff to the native UI are not evidenced as a complete product integration. | SOURCE GAP / NOT VERIFIED. |
+| Resource budget | Cybara Linux ARM64 artifact is about 204 MB; actual RAM, storage, startup, thermal, battery, and lifecycle measurements on the target phone are absent. | NOT VERIFIED. |
+| Security boundary | PRoot is not a VM or security boundary. Debian processes share the Android app UID. Broad shell/filesystem/browser/computer-use access must remain disabled unless separately constrained and justified. | ARCHITECTURAL CONSTRAINT. |
+| Delivery mode | The current targetSdk 28 approach is a private sideload diagnostic compatibility path, not a public distribution solution. A modern-target executable strategy is unresolved. | OPEN DESIGN CONSTRAINT. |
+
+## Cross-cutting risks and required treatment
+
+### R1 — No executable end-to-end vertical slice
+**Priority: Critical.** Domain records, MCP read access, and worker leases do not create a working agent. Implement one narrow workflow first and prove every transition with actual outputs.
+
+Required sequence:
+1. User creates/selects Workspace and Project.
+2. CS assembles DNA, brief, research, and references.
+3. Cybara receives bounded context and invokes an actual CS tool.
+4. CS persists a real artifact/Job transition.
+5. Production worker creates or obtains a real media file.
+6. CS imports and checksum-verifies the file.
+7. Editing/QC produces inspectable output and evidence.
+8. Human reviews and prepares a manual publication handoff.
+
+Do not mark this complete using mocked tool calls or synthetic Job status alone.
+
+### R2 — Workspace DNA and Project override update contract
+**Priority: High.** Current update methods replace the complete JSON object. Shared agent guidance says unknown user-defined metadata must be preserved during updates and migrations. Define explicit semantics before UI implementation:
+- retain a full-replacement operation only when the caller intentionally supplies the complete object;
+- add a patch/merge operation for partial editor updates;
+- define how users explicitly remove a key;
+- test unknown nested fields and concurrent edit behavior.
+
+Do not silently change the existing operation's semantics without checking compatibility.
+
+### R3 — Research is currently a record layer, not a research engine
+**Priority: High.** Add source discovery/fetch/extraction adapters, provenance, timestamping, claim-to-source mapping, and evidence assessment. Treat web content as untrusted input. Keep model-generated claims separate from verified source evidence.
+
+### R4 — Static MCP access is not an execution adapter
+**Priority: High.** Design a narrow Cybara integration adapter that manages scoped MCP child lifecycle, creates/inspects Jobs, maps tool calls to explicit CS operations, and returns structured results. Do not expose generic Bridge dispatch or shell access. Any future write tool needs authorization, approval, idempotency, and audit semantics.
+
+### R5 — Android import and process lifecycle are product blockers
+**Priority: High.** Implement SAF URI staging, file-size/type validation, cancellation, cleanup, and secure Bridge transfer. The Android service must supervise PRoot and Cybara, detect readiness, and recover from process death without duplicating or corrupting Jobs.
+
+### R6 — Output pipeline does not exist yet
+**Priority: Critical.** Production, editing, QC, and export need real engines/adapters and observable evidence. A stored media asset is not proof of rendering; a QC status is not proof unless its checks and results are recorded.
+
+### R7 — Build and test evidence missing
+**Priority: Critical.** Run the full Python suite in a real coding environment and capture exact command, revision, environment, exit code, and test summary. Do not use GitHub Actions. Then test Cybara and Android in the intended environment.
+
+## Documentation conflicts found and corrected
+
+- Removed the stale “Benchmark in parallel” Hermes row; Cybara remains the sole selected runtime.
+- README now marks the diagnostic APK GitHub Actions workflow as deferred and not to be triggered.
+- BUILD_HANDOFF now states the APK readiness gate and excludes GitHub Actions from the current work.
+- STATUS now points to EXECUTION_CONTROL as the authoritative work order; older next-step notes are historical.
+
+## Stage 0 exit checklist
+
+- [x] Identify current repository and branch authority.
+- [x] Establish one work-order document and platform ownership.
+- [x] Correct the discovered Hermes / APK / GitHub Actions instruction conflicts.
+- [x] Record source-level gaps from human, agent, and developer/device perspectives.
+- [ ] Inspect every core module and its tests for boundary/contract mismatches.
+- [ ] Run the full Python test suite in an available coding environment.
+- [ ] Reconcile the source audit with actual test failures and runtime constraints.
+- [ ] Produce a bounded Stage 1 task packet for the coding environment.
+
+**Stage 0 is not complete.** The unchecked items require additional source inspection and execution evidence. APK build remains blocked by the readiness gate in [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md).
