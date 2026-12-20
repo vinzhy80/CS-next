@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -114,6 +116,26 @@ class CSMCPServerTests(unittest.TestCase):
     def test_unknown_tool_returns_json_rpc_method_error(self):
         response = handle_message({"jsonrpc": "2.0", "id": 7, "method": "tools/unknown"}, self.scopes)
         self.assertEqual(response["error"]["code"], -32601)
+    def test_stdio_subprocess_initializes_lists_tools_and_reads_context(self):
+        requests = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "stdio-test", "version": "1"}}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "cs.get_context", "arguments": {"workspace_id": self.workspace_id, "project_id": self.project_id, "current_instruction": "Verify the child process data root"}}},
+        ]
+        payload = "\n".join(json.dumps(item) for item in requests) + "\n"
+        completed = subprocess.run(
+            [sys.executable, "-m", "engine.cs_mcp_server", "--workspaces-dir", self.temp.name, "--allow-scope", f"{self.workspace_id}:{self.project_id}"],
+            input=payload, text=True, capture_output=True, timeout=15,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        responses = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+        self.assertEqual([item.get('id') for item in responses], [1, 2, 3])
+        self.assertEqual(responses[0]['result']['serverInfo']['name'], 'cs-next-readonly')
+        tool_names = {item['name'] for item in responses[1]['result']['tools']}
+        self.assertEqual(tool_names, {item['name'] for item in TOOLS})
+        context = json.loads(responses[2]['result']['content'][0]['text'])
+        self.assertEqual(context['workspace']['id'], self.workspace_id)
+        self.assertEqual(context['project']['id'], self.project_id)
     def test_server_exposes_no_mutation_or_shell_tools(self):
         names = {item["name"] for item in TOOLS}
         self.assertTrue(names)
