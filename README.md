@@ -36,10 +36,13 @@ python -m engine.workspace_cli create-reference <workspace-uuid> <project-uuid> 
 python -m engine.workspace_cli list-references <workspace-uuid> <project-uuid>
 python -m engine.workspace_cli create-research <workspace-uuid> <project-uuid> --claim "The claim to verify" --references '["<reference-uuid>"]' --verdict supported --assessment "The cited source supports this claim."
 python -m engine.workspace_cli list-research <workspace-uuid> <project-uuid>
+python -m engine.workspace_cli create-plan <workspace-uuid> <project-uuid> --concept '{"angle":"A fresh angle","hook":"An unexpected opening","duration_seconds":45}' --script '[{"label":"Hook","text":"Opening narration"}]' --scenes '[{"title":"Opening","narration":"Opening narration","visual_direction":"Archival montage","duration_seconds":5,"reference_ids":["<reference-uuid>"],"research_ids":["<research-uuid>"]}]'
+python -m engine.workspace_cli get-plan <workspace-uuid> <project-uuid>
+python -m engine.workspace_cli update-plan <workspace-uuid> <project-uuid> --script '[{"label":"Hook","text":"Revised narration"}]'
 python -m unittest discover -s tests -v
 ```
 
-Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References and research evidence records are scoped to a Project; verified research verdicts require at least one Reference from that same Project.
+Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References and research evidence records are scoped to a Project; verified research verdicts require at least one Reference from that same Project. Each Project can also hold one editable planning document containing its concept, script sections, and scene plan. Scene-level source links are validated against References and Research records in that same Project.
 
 ## Migration
 
