@@ -248,9 +248,18 @@ def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file:
         if file_path.stat().st_size != record.get("size_bytes"):
             raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
         digest = hashlib.sha256()
-        with file_path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
+        try:
+            file_fd = os.open(file_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(file_fd, "rb") as stream:
+                metadata = os.fstat(stream.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size != record.get("size_bytes"):
+                    raise WorkspaceError("File Media Asset tidak cocok dengan metadata")
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        except WorkspaceError:
+            raise
+        except OSError as exc:
+            raise WorkspaceError("File Media Asset tidak dapat dibuka dengan aman") from exc
         if digest.hexdigest() != record.get("sha256"):
             raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
     return record
