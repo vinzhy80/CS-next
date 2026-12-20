@@ -230,6 +230,9 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
     published_at = _aware_datetime(value.get("published_at", ""), "Waktu publikasi")
     post_url = _url(value.get("post_url", ""), "URL postingan")
     external_post_id = _text(value.get("external_post_id", ""), "ID postingan eksternal", 240)
+    account_id = value.get("account_id")
+    if account_id is not None and (not isinstance(account_id, str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", account_id, re.I)):
+        raise WorkspaceError("ID Akun publikasi tidak valid")
     if status == "published" and not published_at:
         raise WorkspaceError("Publikasi berstatus published harus memiliki published_at")
     if status == "published" and not (post_url or external_post_id):
@@ -237,6 +240,7 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
     return {
         "id": publication_id or str(uuid.uuid4()),
         "platform": _text(value.get("platform", ""), "Platform publikasi", 80, required=True),
+        "account_id": account_id.lower() if account_id else None,
         "account_label": _text(value.get("account_label", ""), "Akun publikasi", 120),
         "status": status,
         "scheduled_at": _aware_datetime(value.get("scheduled_at", ""), "Waktu jadwal"),
@@ -404,8 +408,18 @@ def add_publication(
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != content_id.lower():
         raise WorkspaceError("Content tidak cocok dengan Project")
+    resolved_label = account_label
+    if account_id is not None:
+        if not is_account_linked(workspace_id, project_id, account_id):
+            raise WorkspaceError("Akun publikasi harus tertaut ke Project aktif")
+        account = get_workspace_account(workspace_id, account_id)
+        if account.get("status") != "active":
+            raise WorkspaceError("Akun publikasi tidak aktif")
+        if account.get("platform", "").casefold() != str(platform).casefold():
+            raise WorkspaceError("Platform publikasi tidak cocok dengan platform Akun")
+        resolved_label = account.get("handle") or account.get("display_name", "")
     publication = _publication({
-        "platform": platform, "account_id": account_id, "account_label": account_label, "status": status,
+        "platform": platform, "account_id": account_id, "account_label": resolved_label, "status": status,
         "scheduled_at": scheduled_at, "published_at": published_at,
         "post_url": post_url, "external_post_id": external_post_id, "notes": notes,
     })
@@ -433,11 +447,11 @@ def update_publication(
     if current is None:
         raise WorkspaceError("Publication tidak ditemukan")
     merged = {key: current[key] for key in (
-        "platform", "account_label", "status", "scheduled_at", "published_at",
+        "platform", "account_id", "account_label", "status", "scheduled_at", "published_at",
         "post_url", "external_post_id", "notes",
     )}
     for key, value in {
-        "platform": platform, "account_label": account_label, "status": status,
+        "platform": platform, "account_id": account_id, "account_label": account_label, "status": status,
         "scheduled_at": scheduled_at, "published_at": published_at,
         "post_url": post_url, "external_post_id": external_post_id, "notes": notes,
     }.items():
