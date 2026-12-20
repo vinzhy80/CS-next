@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.jobs import create_job, get_job, list_jobs, transition_job, complete_job_with_outputs
+from engine.jobs import (create_job, get_job, list_jobs, transition_job, complete_job_with_outputs, claim_job, heartbeat_job, finish_claimed_job)
 from engine.assets import import_asset
 from engine.bridge import CAPABILITIES, dispatch
 from engine.projects import create_project
@@ -152,6 +152,57 @@ class WorkflowJobTests(unittest.TestCase):
             "id": job["id"], "output_asset_ids": [asset["id"]],
         })
         self.assertEqual(done["outputs"][0]["asset_id"], asset["id"])
+
+
+    def test_worker_claim_heartbeat_and_finish_requires_valid_lease(self):
+        job = self.create()
+        claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-a", lease_seconds=60)
+        self.assertEqual(claim["status"], "running")
+        self.assertEqual(claim["attempt"], 1)
+        self.assertNotIn("lease_token_sha256", claim)
+        renewed = heartbeat_job(
+            self.workspace["id"], self.project["id"], job["id"], "worker-a", claim["lease_token"],
+            lease_seconds=90,
+        )
+        self.assertEqual(renewed["worker_id"], "worker-a")
+        with self.assertRaises(WorkspaceError):
+            heartbeat_job(self.workspace["id"], self.project["id"], job["id"], "worker-b", claim["lease_token"])
+        done = finish_claimed_job(
+            self.workspace["id"], self.project["id"], job["id"], "worker-a", claim["lease_token"],
+            result={"summary": "research complete"}, checkpoint={"phase": "done"},
+        )
+        self.assertEqual(done["status"], "succeeded")
+        self.assertIsNone(done["lease_expires_at"])
+        with self.assertRaises(WorkspaceError):
+            finish_claimed_job(
+                self.workspace["id"], self.project["id"], job["id"], "worker-a", claim["lease_token"],
+            )
+
+    def test_worker_retry_requeues_with_attempt_count_preserved(self):
+        job = self.create()
+        claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-a")
+        queued = finish_claimed_job(
+            self.workspace["id"], self.project["id"], job["id"], "worker-a", claim["lease_token"],
+            error="temporary failure", retryable=True,
+        )
+        self.assertEqual(queued["status"], "queued")
+        next_claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-b")
+        self.assertEqual(next_claim["attempt"], 2)
+
+    def test_bridge_exposes_worker_lease_operations(self):
+        job = self.create()
+        base = {"workspace_id": self.workspace["id"], "project_id": self.project["id"], "id": job["id"]}
+        claim = dispatch("job.claim", {**base, "worker_id": "bridge-worker"})
+        renewed = dispatch("job.heartbeat", {
+            **base, "worker_id": "bridge-worker", "lease_token": claim["lease_token"],
+        })
+        done = dispatch("job.worker_finish", {
+            **base, "worker_id": "bridge-worker", "lease_token": claim["lease_token"],
+            "result": {"ok": True},
+        })
+        self.assertIsNotNone(renewed["lease_expires_at"])
+        self.assertEqual(done["status"], "succeeded")
+        self.assertIn("job.claim", CAPABILITIES["domain_operations"])
 
 if __name__ == "__main__":
     unittest.main()
