@@ -11,6 +11,16 @@
 5. Research, citations, and factual verification remain available throughout the workflow.
 6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. The selected agent runtime owns agent execution, planning, memory, tool orchestration, and session management where its capabilities fit; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve custom architecture.
 
+## Domain ownership and status semantics
+
+1. Workspace is the canonical owner of reusable reference records. A Project stores a link to a Workspace reference, not a duplicate copy. A reference can be linked to multiple Projects in the same Workspace.
+2. New Project reference creation creates a Workspace-owned record and links it to that Project. The Workspace library is independently browsable; Projects receive only the references explicitly linked to them.
+3. Existing Project-local reference files remain readable as legacy records. They are not moved or deleted automatically. Any future migration must be additive, idempotent, and preserve IDs, source metadata, and Research links.
+4. Research claims and assessments remain Project-scoped work products. A Reference is a source object; Research is a claim/evidence assessment. Do not merge the two.
+5. A Reference status of analyzed is valid only when a non-empty persisted analysis artifact exists.
+6. Project and Content statuses are user/workflow markers, not proof that an agent executed a stage or that an output passed objective QC.
+7. A Publication status of published means the user recorded a published result with a timestamp and post URL or external post ID. Its verification value is user_reported. It is not platform-confirmed and does not imply that CS uploaded or scheduled anything.
+
 ## Runtime and delivery
 
 1. Primary target is an installable Android APK.
