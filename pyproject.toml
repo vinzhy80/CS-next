@@ -10,6 +10,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
+csnext = "engine.workspace_cli:main"
 csnext-workspace = "engine.workspace_cli:main"
 
 [tool.setuptools.packages.find]
