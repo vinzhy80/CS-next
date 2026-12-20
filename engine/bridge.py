@@ -1,0 +1,230 @@
+"""Authenticated loopback HTTP bridge for the Android CS-next client.
+
+The bridge exposes existing local domain operations; it does not pretend to
+provide AI generation, media rendering, or remote publishing.
+"""
+from __future__ import annotations
+
+import hmac
+import ipaddress
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable
+
+from engine.assets import get_asset, list_assets
+from engine.content import (
+    add_publication, create_content, get_content, list_contents,
+    update_content, update_publication,
+)
+from engine.planning import create_plan, get_plan, update_plan
+from engine.projects import create_project, get_project, list_projects, update_project
+from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.research import (
+    create_research_item, get_research_item, list_research_items,
+    update_research_item,
+)
+from engine.workspaces import (
+    WorkspaceError, create_workspace, get_workspace, list_workspaces,
+    update_workspace_dna,
+)
+
+MAX_BODY_BYTES = 256 * 1024
+
+
+def dispatch(action: str, data: dict[str, Any]) -> Any:
+    """Execute one explicitly allowlisted domain operation."""
+    if not isinstance(action, str) or not isinstance(data, dict):
+        raise WorkspaceError("Action dan input harus berupa objek yang valid")
+
+    w = data.get("workspace_id")
+    p = data.get("project_id")
+    item = data.get("id")
+
+    if action == "workspace.list":
+        return {"workspaces": list_workspaces()}
+    if action == "workspace.create":
+        return create_workspace(data.get("name"), data.get("description", ""), data.get("dna", {}))
+    if action == "workspace.get":
+        return get_workspace(w)
+    if action == "workspace.update_dna":
+        return update_workspace_dna(w, data.get("dna"))
+
+    if action == "project.list":
+        return {"projects": list_projects(w)}
+    if action == "project.create":
+        return create_project(w, data.get("title"), data.get("brief", ""))
+    if action == "project.get":
+        return get_project(w, p)
+    if action == "project.update":
+        return update_project(w, p, title=data.get("title"), brief=data.get("brief"), status=data.get("status"))
+
+    if action == "reference.list":
+        return {"references": list_references(w, p)}
+    if action == "reference.create":
+        return create_reference(
+            w, p, data.get("title"), source_url=data.get("source_url", ""),
+            source_type=data.get("source_type", "website"), creator=data.get("creator", ""),
+            notes=data.get("notes", ""), tags=data.get("tags", []),
+        )
+    if action == "reference.get":
+        return get_reference(w, p, item)
+    if action == "reference.update":
+        return update_reference(
+            w, p, item, title=data.get("title"), source_url=data.get("source_url"),
+            source_type=data.get("source_type"), creator=data.get("creator"),
+            notes=data.get("notes"), tags=data.get("tags"), status=data.get("status"),
+        )
+
+    if action == "research.list":
+        return {"research": list_research_items(w, p)}
+    if action == "research.create":
+        return create_research_item(
+            w, p, data.get("claim"), assessment=data.get("assessment", ""),
+            reference_ids=data.get("reference_ids", []), verdict=data.get("verdict", "unverified"),
+            limitations=data.get("limitations", ""),
+        )
+    if action == "research.get":
+        return get_research_item(w, p, item)
+    if action == "research.update":
+        return update_research_item(
+            w, p, item, claim=data.get("claim"), assessment=data.get("assessment"),
+            reference_ids=data.get("reference_ids"), verdict=data.get("verdict"),
+            limitations=data.get("limitations"),
+        )
+
+    if action == "planning.get":
+        return get_plan(w, p)
+    if action == "planning.create":
+        return create_plan(
+            w, p, concept=data.get("concept", {}),
+            script=data.get("script", []), scenes=data.get("scenes", []),
+        )
+    if action == "planning.update":
+        return update_plan(
+            w, p, concept=data.get("concept"), script=data.get("script"),
+            scenes=data.get("scenes"),
+        )
+
+    if action == "media.list":
+        return {"assets": list_assets(w, p, asset_type=data.get("asset_type"))}
+    if action == "media.get":
+        return get_asset(w, p, item, verify_file=bool(data.get("verify_file", False)))
+
+    if action == "content.list":
+        return {"content": list_contents(w, p, content_type=data.get("content_type"), status=data.get("status"))}
+    if action == "content.create":
+        return create_content(
+            w, p, data.get("title"), content_type=data.get("content_type"),
+            body=data.get("body", ""), summary=data.get("summary", ""),
+            status=data.get("status", "draft"), language=data.get("language", "id"),
+            tags=data.get("tags", []), media_asset_ids=data.get("media_asset_ids", []),
+            platform_variants=data.get("platform_variants", []),
+        )
+    if action == "content.get":
+        return get_content(w, p, item)
+    if action == "content.update":
+        return update_content(
+            w, p, item, title=data.get("title"), content_type=data.get("content_type"),
+            body=data.get("body"), summary=data.get("summary"), status=data.get("status"),
+            language=data.get("language"), tags=data.get("tags"),
+            media_asset_ids=data.get("media_asset_ids"),
+            platform_variants=data.get("platform_variants"),
+        )
+
+    if action == "publication.add":
+        return add_publication(
+            w, p, item, platform=data.get("platform"), account_label=data.get("account_label", ""),
+            status=data.get("status", "draft"), scheduled_at=data.get("scheduled_at", ""),
+            published_at=data.get("published_at", ""), post_url=data.get("post_url", ""),
+            external_post_id=data.get("external_post_id", ""), notes=data.get("notes", ""),
+        )
+    if action == "publication.update":
+        return update_publication(
+            w, p, item, data.get("publication_id"), platform=data.get("platform"),
+            account_label=data.get("account_label"), status=data.get("status"),
+            scheduled_at=data.get("scheduled_at"), published_at=data.get("published_at"),
+            post_url=data.get("post_url"), external_post_id=data.get("external_post_id"),
+            notes=data.get("notes"),
+        )
+
+    raise LookupError("Action tidak dikenal")
+
+
+def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
+    if not isinstance(token, str) or len(token) < 32:
+        raise ValueError("CSNEXT_BRIDGE_TOKEN harus berisi minimal 32 karakter")
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "CSNextBridge/1"
+        sys_version = ""
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            # Avoid logging request bodies, credentials, or user content.
+            return
+
+        def _send(self, status: int, payload: dict[str, Any]) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self) -> None:
+            if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
+                self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
+                return
+            if self.path != "/v1/execute":
+                self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
+                return
+            if self.headers.get_content_type() != "application/json":
+                self._send(415, {"ok": False, "error": "Content-Type harus application/json"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                self._send(400, {"ok": False, "error": "Content-Length tidak valid"})
+                return
+            if length < 1 or length > MAX_BODY_BYTES:
+                self._send(413, {"ok": False, "error": "Ukuran permintaan tidak diizinkan"})
+                return
+            try:
+                raw = self.rfile.read(length)
+                request = json.loads(raw.decode("utf-8"))
+                if not isinstance(request, dict) or set(request) - {"action", "input"}:
+                    raise ValueError("Bentuk permintaan tidak valid")
+                result = dispatch(request.get("action"), request.get("input", {}))
+                self._send(200, {"ok": True, "data": result})
+            except LookupError as exc:
+                self._send(404, {"ok": False, "error": str(exc)})
+            except (UnicodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+                self._send(400, {"ok": False, "error": str(exc)})
+            except Exception:
+                # Do not expose filesystem paths, stack traces, or internal state.
+                self._send(500, {"ok": False, "error": "Operasi gagal karena kesalahan internal"})
+
+    return Handler
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+    address = ipaddress.ip_address(host)
+    if not address.is_loopback:
+        raise ValueError("Bridge hanya boleh bind ke alamat loopback")
+    token = os.environ.get("CSNEXT_BRIDGE_TOKEN", "")
+    handler = make_handler(token)
+    server = ThreadingHTTPServer((str(address), int(port)), handler)
+    server.daemon_threads = True
+    try:
+        server.serve_forever(poll_interval=0.25)
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    serve(
+        os.environ.get("CSNEXT_BRIDGE_HOST", "127.0.0.1"),
+        int(os.environ.get("CSNEXT_BRIDGE_PORT", "8765")),
+    )
