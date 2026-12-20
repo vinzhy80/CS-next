@@ -229,6 +229,7 @@ class BridgeTests(unittest.TestCase):
             "data": [{"title": "Opening", "visual_direction": "Archival montage"}],
         })
         self.assertEqual(scenes["script_id"], script["id"])
+        self.assertEqual(scenes["script_version"], 1)
         self.assertEqual(
             len(post("artifact.list", {"workspace_id": wid, "project_id": pid})["artifacts"]),
             3,
