@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from engine.assets import list_assets
+from engine.artifacts import list_artifacts
 from engine.content import list_contents
 from engine.planning import get_plan
 from engine.projects import get_project
@@ -67,6 +68,7 @@ def build_agent_context(
     ]
     assets = list_assets(workspace_id, project_id)
     contents = list_contents(workspace_id, project_id)
+    artifacts = list_artifacts(workspace_id, project_id)
     query_material = " ".join((
         current_instruction, project.get("title", ""), project.get("brief", ""),
         json.dumps(workspace.get("dna", {}), ensure_ascii=False),
@@ -118,6 +120,10 @@ def build_agent_context(
             "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
         ), query_terms),
         "planning": planning,
+        "creative_artifacts": _select(artifacts, (
+            "id", "artifact_type", "title", "status", "version", "data",
+            "concept_id", "script_id", "created_at", "updated_at",
+        ), query_terms),
         "media_assets": _select(assets, (
             "id", "title", "asset_type", "description", "tags", "size_bytes",
             "mime_type", "sha256", "created_at",
@@ -132,6 +138,7 @@ def build_agent_context(
             "workspace_knowledge": max(0, len(knowledge) - MAX_RECORDS_PER_KIND),
             "media_assets": max(0, len(assets) - MAX_RECORDS_PER_KIND),
             "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),
+            "creative_artifacts": max(0, len(artifacts) - MAX_RECORDS_PER_KIND),
         },
     }
 
