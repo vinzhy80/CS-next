@@ -136,6 +136,11 @@ class ProjectPersistenceTests(unittest.TestCase):
             {"keep": True},
         )
 
+    def test_create_rejects_non_finite_project_overrides(self):
+        with self.assertRaises(WorkspaceError):
+            create_project(self.workspace["id"], "NaN overrides", creative_overrides={"score": float("nan")})
+        with self.assertRaises(WorkspaceError):
+            create_project(self.workspace["id"], "Infinite overrides", creative_overrides={"score": float("inf")})
 
 if __name__ == "__main__":
     unittest.main()
