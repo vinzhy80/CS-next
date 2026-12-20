@@ -397,6 +397,27 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(context_job["outputs"], [])
         self.assertIsNone(context_job["error"])
 
+    def test_failed_research_capture_attempt_is_exposed_without_source_payload(self):
+        with patch("engine.source_capture.capture_source", side_effect=ValueError("Source timed out")):
+            with self.assertRaises(WorkspaceError):
+                dispatch("research.capture_source", {
+                    "workspace_id": self.workspace_id,
+                    "project_id": self.project_id,
+                    "id": self.research["id"],
+                    "reference_id": self.reference["id"],
+                })
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Review source capture status.",
+        )
+        research = next(
+            item for item in result["context"]["research"]
+            if item["id"] == self.research["id"]
+        )
+        self.assertEqual(research["capture_attempts"][-1]["state"], "failed")
+        self.assertIn("timed out", research["capture_attempts"][-1]["error"])
+        self.assertEqual(research["source_captures"], [])
+        self.assertEqual(research["claim_evidence"], [])
     def test_research_capture_evidence_and_human_review_reach_agent_context_and_bridge(self):
         source_text = "Introductory text. The report confirms the stated result. Closing text."
         captured = {
