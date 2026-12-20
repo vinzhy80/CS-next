@@ -252,7 +252,7 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 
 ## Latest repository verification snapshot — 20 December 2026
 
-- Latest `main` HEAD at this snapshot: `53bb1e4b44fe0e864a90278d53c1828d91826003`.
+- Source tree audit was performed at `53bb1e4b44fe0e864a90278d53c1828d91826003`; this status entry is a later documentation-only update.
 - Root tree contains only the intended Android diagnostic, domain engine, tests, runtime spikes, and current documentation; no generated APK, bootstrap archive, old PWA/Vercel application, or legacy CS/HH source has been copied into the tree.
 - Branches: `main` only. Open issues: 0. Open pull requests: 0.
 - Core test workflow runs #25–#33, including commits adding Reference and Research modules, all show failure before a runner was assigned. Latest run #33 again reports `runner_id: 0`, empty runner name, and no steps. Therefore the new Reference/Research tests have not run in CI; do not infer their result.
