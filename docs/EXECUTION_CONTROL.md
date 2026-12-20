@@ -195,3 +195,6 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Test context-size limits with large Reference analysis snapshots. The context builder must fail clearly rather than silently omit required evidence.
 - SHA-256 is an integrity digest, not a publisher signature or trusted timestamp. Do not claim authenticity or legal chain-of-custody guarantees.
 - All implementation tests remain unexecuted; Android/Debian runtime behavior is unverified.
+
+
+Stage 1 Research validation must use [docs/RESEARCH_PIPELINE_AUDIT.md](RESEARCH_PIPELINE_AUDIT.md) as the acceptance contract. Verify that the existing Research CRUD path does not claim discovery/fetch/extraction/quality assessment/claim-level evidence verification; confirm the `research_semantics` warning reaches the Agent; and keep Research marked incomplete until source acquisition, immutable source-content capture, claim-to-evidence mapping, source-quality assessment, conflict handling, and reviewable verification are implemented and tested. A `supported` verdict with only a Reference ID must never be treated as independently verified fact.
