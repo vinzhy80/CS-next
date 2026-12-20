@@ -35,9 +35,9 @@ AUTH=(-H "Authorization: Bearer $CYBARA_API_KEY")
 JSON=(-H "Content-Type: application/json")
 
 request() {
-  local method="$1" path="$2" body="${3:-}" output="$4"
+  local method="$1" path="$2" body_file="${3:-}" output="$4"
   local args=(-sS -X "$method" "${AUTH[@]}" "${JSON[@]}" -o "$output" -w '%{http_code}')
-  [[ -z "$body" ]] || args+=(--data "$body")
+  [[ -z "$body_file" ]] || args+=(--data-binary "@$body_file")
   local status
   status="$(curl "${args[@]}" "$BASE$path")" || {
     echo "FAIL: request transport error: $method $path" >&2
@@ -60,12 +60,9 @@ trap cleanup EXIT
 request GET /api/providers "" "$TMP/providers.json"
 PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '(.providers // .)[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
 if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
-  jq -n \
-    --arg provider "$CYBARA_PROVIDER" \
-    --arg name "$CYBARA_PROVIDER" \
-    --arg api_key "$CYBARA_PROVIDER_KEY" \
-    '{provider:$provider,name:$name,api_key:$api_key}' >"$TMP/provider.json"
-  request POST /api/providers "$(cat "$TMP/provider.json")" "$TMP/provider-created.json"
+  jq -n '{provider:env.CYBARA_PROVIDER,name:env.CYBARA_PROVIDER,api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
+  chmod 600 "$TMP/provider.json"
+  request POST /api/providers "$TMP/provider.json" "$TMP/provider-created.json"
   PROVIDER_ID="$(jq -r '.id // .provider.id // .data.id // empty' "$TMP/provider-created.json")"
 fi
 [[ -n "$PROVIDER_ID" && "$PROVIDER_ID" != "null" ]] || {
@@ -85,7 +82,7 @@ jq -n \
   --arg provider "$CYBARA_PROVIDER" \
   --arg model "$CYBARA_MODEL" \
   '{name:$name,type:"research",provider:$provider,model:$model}' >"$TMP/agent.json"
-request POST /api/agents "$(cat "$TMP/agent.json")" "$TMP/agent-created.json"
+request POST /api/agents "$TMP/agent.json" "$TMP/agent-created.json"
 AGENT_ID="$(jq -r '.id // .agent.id // empty' "$TMP/agent-created.json")"
 [[ -n "$AGENT_ID" && "$AGENT_ID" != "null" ]] || {
   echo "FAIL: Cybara did not return an agent ID" >&2
@@ -96,7 +93,7 @@ jq -n \
   --arg agentId "$AGENT_ID" \
   --arg message "Reply with exactly: CSNEXT_PROVIDER_SMOKE_OK" \
   '{agentId:$agentId,message:$message}' >"$TMP/chat.json"
-request POST /api/chat "$(cat "$TMP/chat.json")" "$TMP/chat-response.json"
+request POST /api/chat "$TMP/chat.json" "$TMP/chat-response.json"
 jq -e '.. | strings | select(contains("CSNEXT_PROVIDER_SMOKE_OK"))' "$TMP/chat-response.json" >/dev/null || {
   echo "FAIL: provider-backed chat did not return the expected marker" >&2
   jq -c '{error,message,agent}' "$TMP/chat-response.json" >&2 || true
