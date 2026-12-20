@@ -59,7 +59,19 @@ python -m engine.workspace_cli add-publication <workspace-uuid> <project-uuid> <
 python -m engine.workspace_cli update-publication <workspace-uuid> <project-uuid> <content-uuid> <publication-uuid> --status published --published-at "2026-12-21T10:02:00+07:00" --url "https://www.instagram.com/p/example/"
 ```
 
-Publication records can track multiple accounts and platforms for one content item. The commands do not perform uploads, scheduling, or API publishing; a human/operator records the outcome. Media asset IDs are reserved for linkage to the Media Library and are not yet validated against an asset registry.
+Publication records can track multiple accounts and platforms for one content item. The commands do not perform uploads, scheduling, or API publishing; a human/operator records the outcome. Media asset IDs are validated against the Project Media Library. Files imported into the library are copied into managed Project storage and receive SHA-256 checksums.
+
+
+Media Library commands:
+
+```bash
+python -m engine.workspace_cli import-asset <workspace-uuid> <project-uuid> --source "/path/to/footage.mp4" --title "Main footage" --type video
+python -m engine.workspace_cli list-assets <workspace-uuid> <project-uuid>
+python -m engine.workspace_cli list-assets <workspace-uuid> <project-uuid> --type image
+python -m engine.workspace_cli get-asset <workspace-uuid> <project-uuid> <asset-uuid> --verify-file
+```
+
+Import copies the selected file into Project-managed storage; it does not modify the original. File integrity can be checked against the stored SHA-256 checksum. The current CLI takes a filesystem path; Android document-picker integration, previews, transcoding, and streaming playback are not implemented yet.
 
 ## Migration
 
