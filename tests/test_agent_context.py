@@ -52,10 +52,15 @@ class AgentContextTests(unittest.TestCase):
             assessment="Penilaian berdasarkan sumber primer",
             reference_ids=[self.reference["id"], self.workspace_reference["id"]], verdict="supported",
         )
+        knowledge_research = create_research_item(
+            self.workspace_id, self.project_id, "Curated knowledge claim",
+            assessment="Evidence is supported by the canonical Workspace reference",
+            reference_ids=[self.workspace_reference["id"]], verdict="supported",
+        )
         knowledge = create_workspace_knowledge(
             self.workspace_id, "Temuan terkurasi", "Fakta yang dapat digunakan ulang.",
             source_reference_ids=[self.workspace_reference["id"]], status="accepted",
-            provenance={"project_id": self.project_id, "research_id": research["id"]},
+            provenance={"project_id": self.project_id, "research_id": knowledge_research["id"]},
         )
         link_knowledge_to_project(self.workspace_id, self.project_id, knowledge["id"])
         create_plan(
@@ -135,6 +140,26 @@ class AgentContextTests(unittest.TestCase):
         scene_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "scene_plan")
         self.assertEqual(scene_context["script_id"], self.script["id"])
         self.assertEqual(scene_context["script_version"], 1)
+
+
+    def test_legacy_planning_remains_available_when_no_artifacts_exist(self):
+        project = create_project(self.workspace_id, "Legacy only")
+        create_plan(
+            self.workspace_id, project["id"],
+            concept={"angle": "Legacy concept"},
+            script=[{"label": "Hook", "text": "Legacy script"}],
+            scenes=[],
+        )
+        result = build_agent_context(
+            self.workspace_id, project["id"],
+            current_instruction="Continue the legacy project.",
+        )
+        self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Legacy concept")
+        self.assertEqual(
+            result["context"]["legacy_planning_compatibility"]["canonical_source"],
+            "legacy_planning",
+        )
+        self.assertFalse(result["context"]["legacy_planning_compatibility"]["available"])
 
     def test_context_excludes_deprecated_workspace_knowledge(self):
         knowledge = create_workspace_knowledge(
