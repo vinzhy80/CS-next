@@ -343,3 +343,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 
 - Core tests workflow run #65 was triggered by the Cybara harness syntax-check update. It concluded **failure**, but the job returned `steps: null` and no job logs. As with earlier runs, no runner step executed visibly; this does not provide a shell syntax verdict.
 - The new provider/download harnesses are therefore **NOT VERIFIED** by CI. No local shell execution was available in this session. The scripts have been reviewed against the documented Cybara REST API and release metadata, but that is source review only.
+
+
+## Latest CI observation — Cybara runtime harness
+
+- Core tests run #77 and Android diagnostic build run #14 were triggered by the Cybara smoke-wrapper update. Both concluded **failure** with `steps: null` and no job logs. This repeats the repository's runner-initialization problem; neither run provides a shell syntax or APK build verdict.
+- The provider smoke harness now validates the discovered provider model ID, refuses OpenRouter models without the `:free` suffix, requires an explicit Groq free-tier confirmation, pins the agent to the selected provider account with no fallback provider, verifies a synthetic Workspace DNA marker, invokes the built-in todo tool, and checks the persisted session plan.
+- All of those checks remain **NOT VERIFIED** until executed against the downloaded Cybara ARM64 binary in the target Debian/Android runtime with a valid provider key/model.
