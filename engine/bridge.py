@@ -15,7 +15,7 @@ from typing import Any, Callable
 from engine.agent_context import build_agent_context
 from engine.artifacts import (
     create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
-    list_artifacts, transition_artifact, update_artifact,
+    list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
 )
 from engine.jobs import create_job, get_job, list_jobs, transition_job
 from engine.assets import get_asset, list_assets
@@ -68,6 +68,7 @@ CAPABILITIES = {
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
+        "artifact.version.restore",
         "media.list", "media.get",
         "workspace_media.list", "workspace_media.get", "workspace_media.import",
         "project.media.link", "project.media.unlink",
@@ -291,6 +292,9 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return {"versions": list_artifact_versions(w, p, item)}
     if action == "artifact.version.get":
         return get_artifact_version(w, p, item, data.get("version"))
+
+    if action == "artifact.version.restore":
+        return restore_artifact_version(w, p, item, data.get("version"))
 
     if action == "media.list":
         return {"assets": list_assets(w, p, asset_type=data.get("asset_type"))}
