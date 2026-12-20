@@ -184,15 +184,16 @@ def get_reference(workspace_id: str, project_id: str, reference_id: str) -> dict
 def list_references(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
     root = _root(workspace_id, project_id)
     records = []
-    for path in root.glob("*.json") if root.exists() else ():
-        if path.is_symlink() or not path.is_file():
-            continue
-        try:
-            record = _read(path)
-            if record.get("workspace_id") == workspace_id and record.get("project_id") == project_id and record.get("id") == path.stem:
-                records.append(record)
-        except (OSError, WorkspaceError):
-            continue
+    if root.exists():
+        for path in root.glob("*.json"):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                record = _read(path)
+                if record.get("workspace_id") == workspace_id and record.get("project_id") == project_id and record.get("id") == path.stem:
+                    records.append(record)
+            except (OSError, WorkspaceError):
+                continue
     known = {item.get("id") for item in records}
     for link in list_project_reference_links(workspace_id, project_id):
         shared = link["reference"]
