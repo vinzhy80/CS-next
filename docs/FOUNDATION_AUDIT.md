@@ -10,7 +10,7 @@ The current domain modules are a useful persistence prototype, but they do not y
 
 The most important correction is not to add more modules indiscriminately. It is to define ownership, relationships, lifecycle, and handoffs so every concept has one job and other modules reference it rather than duplicate it.
 
-**Current readiness:** foundational data prototype; not a complete product workflow. The source contains CRUD and validation for several records, but no user-facing product UI, production executor, full agent runtime adapter, version lineage, Gallery, connected-account model, media editing/rendering, export pipeline, or actual publishing integration.
+**Current readiness:** expanded foundational data prototype; not a complete product workflow. The source now includes Workspace Reference/Knowledge/Media libraries, explicit Project links, a read-only Gallery index, and relevance-ranked context assembly. It still has no user-facing product UI, production executor, full agent runtime adapter, version lineage, user-facing Gallery, connected-account model, media editing/rendering, export pipeline, or actual publishing integration.
 
 ## 1. Ownership model: recommended target
 
