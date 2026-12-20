@@ -176,3 +176,10 @@ Source review found that `restore_artifact_version` checked `artifact_type` agai
 - Asset import currently writes the immutable media file and then its metadata record; Job completion verifies imported Asset checksum/size before recording output provenance. No Asset deletion operation was found in the inspected Project Asset module, so the previously feared delete-vs-completion race is not currently an exposed API path. Cross-record atomicity is still not guaranteed: a process crash can leave an imported file without metadata, or a verified Asset can become unavailable after Job completion if external filesystem damage occurs.
 - Workspace Library link/unlink and publication account identity changes are not yet part of one shared transaction lock. This remains an open race to resolve before multi-process publication use.
 - Content concurrency tests are authored, not executed.
+
+
+### Workspace Media link ↔ Content reference serialization — 20 December 2026
+- Project-scoped `.media-link-update.lock` now serializes `link_asset_to_project` and `unlink_asset_from_project` against `create_content` and `update_content`.
+- This closes the validation-to-write race where Content could pass the linked-Workspace-Asset check while another process unlinked that Asset before Content was saved.
+- Content/Publication record locks remain separate and consistently nested after the Project media-link lock where both are needed. Publication-only mutations do not acquire the media-link lock, avoiding unnecessary serialization.
+- This is cooperative advisory locking, not a transaction spanning arbitrary external filesystem changes. The lock order and behavior still require multiprocessing tests in the target Debian runtime.
