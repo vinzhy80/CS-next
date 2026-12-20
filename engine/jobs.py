@@ -392,6 +392,40 @@ def heartbeat_job(
     return record
 
 
+@_serialized
+def recover_expired_job(workspace_id: str, project_id: str, job_id: str) -> dict[str, Any]:
+    """Explicitly recover a worker Job only after its persisted lease has expired.
+
+    Recovery invalidates the old token. It requeues while attempts remain;
+    otherwise it marks the Job failed. This is not an automatic scheduler.
+    """
+    path = _job_path(workspace_id, project_id, job_id)
+    record = _get_job_record(workspace_id, project_id, job_id)
+    if record.get("status") != "running" or not record.get("lease_token_sha256") or not record.get("worker_id"):
+        raise WorkspaceError("Pemulihan hanya berlaku untuk Job running yang memiliki lease worker")
+    if _lease_is_live(record):
+        raise WorkspaceError("Lease worker masih aktif; Job belum dapat dipulihkan")
+    now = _now()
+    previous_worker = record.get("worker_id")
+    record["recovery_count"] = int(record.get("recovery_count", 0)) + 1
+    record["last_recovered_at"] = now
+    record["last_worker_id"] = previous_worker
+    record["worker_id"] = None
+    record["lease_token_sha256"] = None
+    record["lease_expires_at"] = None
+    record["lease_heartbeat_at"] = None
+    record["error"] = "Worker lease expired; Job recovered without confirmation of external side effects."
+    if record.get("attempt", 0) < record.get("max_attempts", 3):
+        record["status"] = "queued"
+        record["finished_at"] = None
+    else:
+        record["status"] = "failed"
+        record["finished_at"] = now
+    record["updated_at"] = now
+    _write(path, record)
+    return _public_job(record)
+
+
 def hmac_compare(left: str, right: str) -> bool:
     import hmac
     return isinstance(left, str) and hmac.compare_digest(left, right)
