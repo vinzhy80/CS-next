@@ -452,6 +452,6 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Planning records now have a stable ID and monotonically increasing revision number.
 - Before an edit, the previous Concept, Script, and Scene Plan are retained as an immutable snapshot. The latest 50 prior revisions are retained; older revisions are intentionally pruned to bound local storage.
 - Added Bridge operations to list revisions, inspect a specific snapshot, and restore a snapshot. Restore creates a new revision instead of deleting or rewriting intervening work.
-- Existing Planning JSON without revision metadata remains readable; its first subsequent edit starts revision tracking from revision 1.
+- Existing Planning JSON without revision metadata is migrated additively on first read: it receives a stable ID, revision 1, and an empty history without changing its Concept, Script, or Scene data.
 - Added unit and Bridge integration test definitions for revision snapshots, bounded retention, restore semantics, and API exposure.
 - **Test execution: NOT VERIFIED.** No test runner or GitHub Actions workflow was executed. This is version history for the combined Planning record, not yet independent Concept candidate management or a canonical Script-to-Content artifact lineage.
