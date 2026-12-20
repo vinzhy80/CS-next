@@ -184,9 +184,12 @@ def build_agent_context(
             if reference_id in invalid_ids
         ]
         provenance_snapshot = item.get("provenance_snapshot")
+        provenance = item.get("provenance") or {}
         item["provenance_snapshot_valid"] = (
             is_provenance_snapshot_valid(provenance_snapshot)
-            if provenance_snapshot is not None else False
+            and provenance_snapshot.get("research", {}).get("id") == provenance.get("research_id")
+            and provenance_snapshot.get("research", {}).get("project_id") == provenance.get("project_id")
+            if provenance_snapshot is not None else None
         )
     selected_jobs = _select(jobs, (
         "id", "type", "title", "status", "input", "checkpoint", "result",
