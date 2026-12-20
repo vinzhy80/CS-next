@@ -81,6 +81,10 @@ class WorkflowJobTests(unittest.TestCase):
         job = self.create()
         with self.assertRaises(WorkspaceError):
             transition_job(self.workspace["id"], self.project["id"], job["id"], "unknown")
+        with self.assertRaises(WorkspaceError):
+            transition_job(self.workspace["id"], self.project["id"], job["id"], [])
+        with self.assertRaises(WorkspaceError):
+            list_jobs(self.workspace["id"], self.project["id"], status=[])
 
     def test_bridge_exposes_persistent_job_operations(self):
         self.assertIn("job.create", CAPABILITIES["domain_operations"])
