@@ -14,6 +14,7 @@ from engine.research import create_research_item
 from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
 from engine.planning import create_plan
 from engine.assets import import_asset
+from engine.artifacts import create_artifact
 from engine.workspaces import WorkspaceError
 
 
@@ -54,6 +55,20 @@ class AgentContextTests(unittest.TestCase):
             concept={"angle": "Sudut pandang project"},
             script=[{"label": "Hook", "text": "Pembuka"}],
             scenes=[],
+        )
+        concept = create_artifact(
+            self.workspace_id, self.project_id, "concept", "Kandidat konsep",
+            {"angle": "Sudut kreatif independen"},
+        )
+        script = create_artifact(
+            self.workspace_id, self.project_id, "script", "Naskah kandidat",
+            [{"label": "Hook", "text": "Kalimat pembuka independen"}],
+            concept_id=concept["id"],
+        )
+        create_artifact(
+            self.workspace_id, self.project_id, "scene_plan", "Rencana scene",
+            [{"title": "Pembuka", "visual_direction": "Montase arsip"}],
+            concept_id=concept["id"], script_id=script["id"],
         )
 
     def tearDown(self):
@@ -97,6 +112,11 @@ class AgentContextTests(unittest.TestCase):
         )
         self.assertIn("never mutates Workspace DNA", result["context"]["dna_mutation_policy"])
         self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
+        self.assertEqual(len(result["context"]["creative_artifacts"]), 3)
+        script_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "script")
+        self.assertEqual(script_context["concept_id"], concept["id"])
+        scene_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "scene_plan")
+        self.assertEqual(scene_context["script_id"], script["id"])
 
     def test_context_excludes_deprecated_workspace_knowledge(self):
         knowledge = create_workspace_knowledge(
