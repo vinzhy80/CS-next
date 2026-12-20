@@ -395,3 +395,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `agent.context` to the authenticated Bridge. Added tests for DNA/brief/source inclusion, cross-Workspace isolation, required user instruction, and private media path exclusion.
 - This is context preparation only. No Cybara chat call, model inference, tool execution, provider selection, or user-visible agent session is wired yet.
 - Core tests run #94 (head `802eb4d427167ce660a8d8d10c87cf2f8aaa86ae`) failed before exposing any steps or job logs (`steps: null`, `logs_url: null`). The test suite, Bridge, and context builder remain **NOT VERIFIED** by execution.
+
+
+## Embedded Python Bridge runtime preparation — 20 December 2026
+
+- Updated the Debian rootfs installer to install and verify `python3`; the prior guest package list did not include Python, so the CS Python engine could not have started inside the intended guest.
+- Added `spikes/android-runtime/run-debian-bridge.sh`. It validates the PRoot/rootfs/engine inputs and token, binds the engine and data directories separately, then runs `python3 -m engine.bridge` in the foreground on loopback. The foreground design is intended for Android lifecycle supervision rather than an unmanaged daemon.
+- Added shell syntax checking for the new launcher and documented the runtime invocation and readiness contract.
+- The Android app still does not extract/package the engine, generate and securely hand off the token, supervise this process as a foreground service, or connect its UI to the Bridge. The script has not run inside Debian/PRoot or on an Android device. Runtime compatibility remains **NOT VERIFIED**.
