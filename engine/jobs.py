@@ -234,6 +234,8 @@ def transition_job(
         raise WorkspaceError("Status Job tidak valid")
     path = _job_path(workspace_id, project_id, job_id)
     record = _get_job_record(workspace_id, project_id, job_id)
+    if record.get("lease_token_sha256") or record.get("worker_id"):
+        raise WorkspaceError("Job sedang dipegang worker; gunakan operasi worker dengan lease yang valid")
     current = record["status"]
     if status not in TRANSITIONS.get(current, set()):
         raise WorkspaceError(f"Transisi Job tidak diizinkan: {current} -> {status}")
@@ -267,10 +269,13 @@ def transition_job(
 def complete_job_with_outputs(
     workspace_id: str, project_id: str, job_id: str, output_asset_ids: list[str], *,
     result: dict[str, Any] | None = None,
+    worker_id: str | None = None, lease_token: str | None = None,
 ) -> dict[str, Any]:
     """Complete a running job after every output is an imported, verified Project-visible asset.
 
-    This records provenance; it does not render, transcode, or import files itself.
+    Claimed Jobs require the matching worker ID and live lease token. Unclaimed
+    manually-running Jobs retain the legacy completion path. This records
+    provenance; it does not render, transcode, or import files itself.
     """
     if not isinstance(output_asset_ids, list) or len(output_asset_ids) > 100:
         raise WorkspaceError("Output Job harus berupa daftar maksimal 100 Media Asset")
@@ -300,6 +305,18 @@ def complete_job_with_outputs(
     record = _get_job_record(workspace_id, project_id, job_id)
     if record.get("status") != "running":
         raise WorkspaceError("Hanya Job berstatus running yang dapat diselesaikan dengan output")
+    has_lease = bool(record.get("lease_token_sha256") or record.get("worker_id"))
+    if has_lease:
+        clean_worker = _text(worker_id, "Worker ID", 120, True)
+        if not isinstance(lease_token, str) or not lease_token:
+            raise WorkspaceError("Lease token tidak valid")
+        digest = hashlib.sha256(lease_token.encode("utf-8")).hexdigest()
+        if (record.get("worker_id") != clean_worker
+                or not hmac_compare(record.get("lease_token_sha256", ""), digest)
+                or not _lease_is_live(record)):
+            raise WorkspaceError("Lease Job tidak valid atau sudah kedaluwarsa")
+    elif worker_id is not None or lease_token is not None:
+        raise WorkspaceError("Job ini tidak memiliki lease worker aktif")
     if record.get("outputs"):
         raise WorkspaceError("Output Job sudah pernah dicatat")
     if result is not None:
@@ -309,6 +326,11 @@ def complete_job_with_outputs(
     record["status"] = "succeeded"
     record["finished_at"] = now
     record["updated_at"] = now
+    if has_lease:
+        record["worker_id"] = None
+        record["lease_token_sha256"] = None
+        record["lease_expires_at"] = None
+        record["lease_heartbeat_at"] = None
     _write(path, record)
     return _public_job(record)
 
