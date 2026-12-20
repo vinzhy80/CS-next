@@ -155,6 +155,7 @@ def create_reference(
     source_url: str = "", source_type: str = "website",
     creator: str = "", notes: str = "", tags: list[str] | None = None,
 ) -> dict[str, Any]:
+    get_project(workspace_id, project_id)
     record = create_workspace_reference(
         workspace_id, title, source_url=source_url, source_type=source_type,
         creator=creator, notes=notes, tags=tags, analysis=None,
