@@ -19,6 +19,8 @@ from engine.projects import _project_dir, get_project
 from engine.assets import get_asset
 from engine.workspaces import WorkspaceError, _now
 
+# Suggested built-in labels for UI discovery only. Validation intentionally accepts
+# user-defined labels through _content_type(); do not use this set as an allowlist.
 CONTENT_TYPES = frozenset({
     "article", "blog_post", "newsletter", "video", "short_video", "long_video",
     "audio", "podcast", "social_post", "social_thread", "carousel", "story",
