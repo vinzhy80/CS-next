@@ -646,3 +646,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Corrected `restore_artifact_version` to check Artifact `status` (not `artifact_type`) before allowing restoration of retained versions.
 - Added a regression test asserting archived Artifact restore is rejected and its status remains unchanged.
 - Test definition only; execution remains pending.
+
+## Expired Job lease recovery and Media import hardening — 20 December 2026
+
+- Added explicit `job.recover_expired` domain/Bridge operation. It only accepts a `running` Job with worker lease metadata whose expiry has passed; a live lease or unclaimed manually-running Job is rejected.
+- Recovery invalidates the previous lease token, records recovery count/time and previous worker identity, then requeues while attempts remain or marks the Job failed at the attempt limit. It does not run automatically and does not prove that an interrupted worker had no external side effects; downstream work must remain idempotent/reconciled.
+- Added test definitions for live-lease rejection, unclaimed Job rejection, stale-token invalidation, requeue, attempt exhaustion, and Bridge exposure. Tests are **NOT EXECUTED**.
+- Hardened Media import to copy from a single opened file descriptor with `O_NOFOLLOW`, require a regular file via `fstat`, and use the descriptor for the entire copy. This removes the check-then-reopen path race. The import still accepts a backend filesystem staging path; Android SAF URI staging is not implemented.
+- Inspected publication tracking: a `published` record requires a timezone-aware timestamp plus URL or external post ID, and is explicitly labelled `user_reported`. It is not platform-verified. No change was needed in this pass.
+- No tests, runtime, Cybara, Android, or APK build were executed. No GitHub Actions workflow was used.
