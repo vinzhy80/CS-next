@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
+from engine.workspaces import _workspace_dir
 from engine.file_lock import serialized_update
 from engine.assets import get_asset
 from engine.workspace_assets import get_workspace_asset, is_asset_linked
@@ -405,6 +406,7 @@ def update_content(
 
 
 @serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
 def add_publication(
     workspace_id: str, project_id: str, content_id: str, *,
     platform: str, account_id: str | None = None, account_label: str = "", status: str = "draft",
@@ -437,6 +439,7 @@ def add_publication(
 
 
 @serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
 def update_publication(
     workspace_id: str, project_id: str, content_id: str, publication_id: str, *,
     platform: str | None = None, account_id: str | None = None, account_label: str | None = None,
