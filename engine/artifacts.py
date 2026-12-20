@@ -124,6 +124,7 @@ def create_artifact(
     workspace_id: str, project_id: str, artifact_type: str, title: str, data: Any,
     *, concept_id: str | None = None, script_id: str | None = None,
     script_version: int | None = None, artifact_id: str | None = None,
+    migration_source_id: str | None = None,
 ) -> dict[str, Any]:
     if artifact_id is not None and (not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", artifact_id, re.I)):
         raise WorkspaceError("ID Artifact tidak valid")
@@ -165,6 +166,7 @@ def create_artifact(
         "data": _payload(workspace_id, project_id, artifact_type, data),
         "concept_id": normalized_concept, "script_id": normalized_script,
         "script_version": normalized_script_version,
+        "migration_source_id": migration_source_id,
         "created_at": now, "updated_at": now,
     }
     _write(directory, target, record)
