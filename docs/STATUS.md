@@ -385,3 +385,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `tests/test_bridge.py` for bearer-token rejection, unknown-action rejection, token length validation, and a real HTTP Workspace → Project → Project-list flow. Added the `csnext-bridge` runner entry point and documented startup/API usage in README.
 - Important boundary: this Bridge is not the Android client, runtime lifecycle manager, Cybara adapter, provider settings, document-picker import, media processor, export engine, or publishing integration. Those remain NOT IMPLEMENTED/NOT VERIFIED. The API implementation itself is also NOT VERIFIED until the test suite runs successfully; the previously observed GitHub Actions runner initialization failures remain unresolved.
 - APK build remains blocked. Next implementation slice: make the Android app and embedded runtime own Bridge startup/token handoff, then integrate Cybara with active Workspace DNA and Project context. Continue to test from a first-time user's task flow rather than treating API coverage as product readiness.
+
+
+## Workspace-aware agent context — 20 December 2026
+
+- Added `engine/agent_context.py` to assemble one validated Workspace and Project into a bounded agent context. It includes arbitrary Workspace DNA fields, Project brief, reference and research evidence, planning, and selected media/content metadata.
+- The current user instruction is carried separately from the system context so explicit current instructions can take precedence over DNA preferences.
+- Context assembly is limited to 30 recent records per category and 48,000 characters by default. Private managed media filesystem paths and full media file contents are not sent to the model context.
+- Added `agent.context` to the authenticated Bridge. Added tests for DNA/brief/source inclusion, cross-Workspace isolation, required user instruction, and private media path exclusion.
+- This is context preparation only. No Cybara chat call, model inference, tool execution, provider selection, or user-visible agent session is wired yet.
+- Core tests run #94 (head `802eb4d427167ce660a8d8d10c87cf2f8aaa86ae`) failed before exposing any steps or job logs (`steps: null`, `logs_url: null`). The test suite, Bridge, and context builder remain **NOT VERIFIED** by execution.
