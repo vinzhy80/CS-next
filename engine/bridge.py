@@ -157,6 +157,20 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             result=data.get("result"),
         )
 
+    if action == "job.claim":
+        return claim_job(w, p, item, data.get("worker_id"), lease_seconds=data.get("lease_seconds", 120))
+    if action == "job.heartbeat":
+        return heartbeat_job(
+            w, p, item, data.get("worker_id"), data.get("lease_token"),
+            lease_seconds=data.get("lease_seconds", 120),
+        )
+    if action == "job.worker_finish":
+        return finish_claimed_job(
+            w, p, item, data.get("worker_id"), data.get("lease_token"),
+            result=data.get("result"), error=data.get("error"),
+            retryable=data.get("retryable", False), checkpoint=data.get("checkpoint"),
+        )
+
     if action == "workspace_account.create":
         return create_workspace_account(
             w, data.get("platform"), data.get("display_name"),
