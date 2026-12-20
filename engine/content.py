@@ -204,13 +204,13 @@ def _write(root: Path, path: Path, record: dict[str, Any]) -> None:
         fd, temporary = tempfile.mkstemp(prefix=".content-", suffix=".tmp", dir=root)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             fd = None
-            json.dump(record, stream, ensure_ascii=False, indent=2)
+            json.dump(record, stream, ensure_ascii=False, indent=2, allow_nan=False)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
         temporary = None
-    except OSError as exc:
-        raise WorkspaceError("Gagal menyimpan Content") from exc
+    except (OSError, TypeError, ValueError, RecursionError) as exc:
+        raise WorkspaceError("Gagal menyimpan Content: data tidak valid atau penyimpanan gagal") from exc
     finally:
         if fd is not None:
             os.close(fd)
@@ -230,11 +230,14 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
         raise WorkspaceError("Publication record tidak valid")
     status = _enum(value.get("status", "draft"), PUBLICATION_STATUSES, "Status publikasi")
     published_at = _aware_datetime(value.get("published_at", ""), "Waktu publikasi")
+    scheduled_at = _aware_datetime(value.get("scheduled_at", ""), "Waktu jadwal")
     post_url = _url(value.get("post_url", ""), "URL postingan")
     external_post_id = _text(value.get("external_post_id", ""), "ID postingan eksternal", 240)
     account_id = value.get("account_id")
     if account_id is not None and (not isinstance(account_id, str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", account_id, re.I)):
         raise WorkspaceError("ID Akun publikasi tidak valid")
+    if status == "scheduled" and not scheduled_at:
+        raise WorkspaceError("Publikasi berstatus scheduled harus memiliki scheduled_at")
     if status == "published" and not published_at:
         raise WorkspaceError("Publikasi berstatus published harus memiliki published_at")
     if status == "published" and not (post_url or external_post_id):
@@ -245,7 +248,7 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
         "account_id": account_id.lower() if account_id else None,
         "account_label": _text(value.get("account_label", ""), "Akun publikasi", 120),
         "status": status,
-        "scheduled_at": _aware_datetime(value.get("scheduled_at", ""), "Waktu jadwal"),
+        "scheduled_at": scheduled_at,
         "published_at": published_at,
         "post_url": post_url,
         "external_post_id": external_post_id,
