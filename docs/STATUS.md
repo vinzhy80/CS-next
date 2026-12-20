@@ -596,3 +596,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Extended MCP tests to cover malformed enum/filter types in addition to unexpected argument keys, oversized Project IDs, and unknown method responses.
 - Added direct links to Cybara's official API and CLI references in the integration contract. The documented registration interface remains `name`, `command`, and `args`; no undocumented environment field is assumed.
 - Test execution and live Cybara compatibility remain **NOT VERIFIED**. The current work improves the CS-side input boundary and integration documentation only.
+
+
+## Cybara MCP child-process data-root configuration — 20 December 2026
+
+- Added `--workspaces-dir ABSOLUTE_DIRECTORY` to `engine.cs_mcp_server`. Cybara's documented MCP registration accepts command arguments but does not document arbitrary per-server environment injection; the child can now receive the app-private Workspace data root directly through its supported `args` list.
+- The option requires an absolute, existing, non-symlink directory and sets `CSNEXT_WORKSPACES_DIR` inside the MCP child before CS domain operations. No credentials or bearer tokens belong in command-line arguments.
+- Added test definitions for applying an explicit data root and rejecting relative/missing paths. Updated the Cybara integration guide with the registration argument.
+- The Python import environment still must make the installed CS-next package available to the child process. Actual Cybara process launch, registration, tool discovery, tool invocation, and Android runtime behavior remain **NOT VERIFIED**. Tests remain authored but unexecuted; no GitHub Actions workflow was used.
