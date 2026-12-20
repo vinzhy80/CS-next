@@ -24,6 +24,8 @@ It does not yet contain the Content Studio UI, a local Bridge, Workspace screens
 
 ## Build assignment
 
+**APK work remains a current priority.** Build and validate the existing diagnostic Android project now; do not interpret the diagnostic/product distinction or the use of an external build agent as permission to ignore APK delivery. This APK is a runtime diagnostic, not yet the finished Content Studio product.
+
 Build and validate the existing diagnostic Android project without changing product architecture:
 
 - Gradle project: `android/`
@@ -78,7 +80,7 @@ Do not:
 - replace the diagnostic with a generic web/PWA app;
 - introduce orange styling or generic dashboard UI;
 - add paid APIs or silently invoke paid inference;
-- select Cybara or Hermes without runtime evidence;
+- Cybara is the selected agent runtime for CS-next. Continue its Debian ARM64 sidecar integration; do not reopen platform selection without a concrete blocker or material new evidence. Runtime compatibility remains unverified until the device smoke test passes.
 - copy legacy CS/HH code wholesale;
 - rewrite Workspace/Project domain code as part of a build-only task;
 - claim the finished Content Studio exists because the diagnostic APK installs.
@@ -93,7 +95,7 @@ If a source defect blocks the build, make the smallest focused fix, explain it, 
 - `docs/MIGRATION_MAP.md` — legacy component dispositions.
 - `docs/STATUS.md` — evidence-based implementation status.
 - `docs/ANDROID_RUNTIME_SPIKE.md` — Android/PRoot technical constraints.
-- `docs/AGENT_PLATFORM_EVALUATION.md` — Cybara/Hermes evaluation; neither is approved yet.
+- `docs/AGENT_PLATFORM_EVALUATION.md` — source-based platform evaluation; Cybara is selected, while runtime compatibility remains unverified.
 
 If this handoff conflicts with a newer explicit decision in those files or from the owner, follow the newer decision and update this document.
 
