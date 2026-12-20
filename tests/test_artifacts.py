@@ -59,6 +59,15 @@ class CreativeArtifactTests(unittest.TestCase):
         )
         self.assertEqual(scenes["script_id"], script["id"])
         self.assertEqual(scenes["concept_id"], concept["id"])
+        self.assertEqual(scenes["script_version"], 1)
+        revised_script = update_artifact(
+            self.workspace["id"], self.project["id"], script["id"],
+            data=[{"label": "Hook", "text": "A later revision."}],
+        )
+        self.assertEqual(revised_script["version"], 2)
+        self.assertEqual(get_artifact(
+            self.workspace["id"], self.project["id"], scenes["id"]
+        )["script_version"], 1)
         self.assertEqual(
             list_artifacts(self.workspace["id"], self.project["id"], artifact_type="scene_plan", script_id=script["id"])[0]["id"],
             scenes["id"],
