@@ -712,3 +712,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added multiprocessing regression tests for concurrent Research partial updates and concurrent Artifact title/data revisions. The tests are authored, not executed.
 - Scene Plans continue to reference an exact Script version; they do not silently follow later Script edits. Script versions referenced by Scene Plans and Content remain protected by the existing history-retention scan.
 - These are cooperative advisory locks, not multi-record database transactions. Other future writers must use the same lock contract. Runtime flock, multiprocessing tests, and Android/Debian behavior remain unverified.
+
+### Social Account ↔ Publication cross-process consistency — 20 December 2026
+- Added one Workspace-scoped `.social-accounts-update.lock` shared by account creation/update, Project account link/unlink, and account-backed Publication add/update. Publication operations acquire the Workspace account lock before the Content-record lock; account updates use the same Workspace lock while checking publication history.
+- This closes the previously documented race where an account platform/status change could overlap a new Publication and leave the Publication platform inconsistent with canonical account identity. The allowed concurrent outcome is serialized: either Publication is recorded first and an incompatible platform change is rejected, or the platform change wins and the incompatible Publication is rejected.
+- Account unlink now performs its Publication-reference guard inside the same Workspace lock, not only in the Bridge precheck. This prevents a concurrent Publication from slipping between the guard and unlink.
+- Added a multiprocessing regression test for concurrent Publication creation and account platform change. Test is authored, not executed.
+- Locking is cooperative and Workspace-wide for account-backed publication mutations; it is not a general database transaction. Account metadata that does not affect platform/status is serialized too, favoring correctness over parallel write throughput.
+- The target Debian/Android `flock` behavior and all tests remain unverified.
