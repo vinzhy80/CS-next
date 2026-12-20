@@ -6,11 +6,11 @@
 
 ## Executive conclusion
 
-The current domain modules are a useful persistence prototype, but they do not yet form a coherent Content Studio information architecture. Workspace and Project are both useful concepts, but the implementation's ownership boundaries conflict with the product decision that Workspace owns reusable DNA, references, research/knowledge, media, outputs, and Gallery while Projects are production work units.
+The current domain modules form a substantial persistence foundation, but they do not yet form a usable Content Studio workflow. Workspace and Project are both necessary and must have distinct ownership: Workspace owns DNA, reusable Reference/Knowledge/Media libraries, social-account identities, and the Gallery index; each Project owns its brief, working Research ledger, creative artifacts/plans, Jobs, deliverables, publication records, and approvals. Projects link reusable Workspace resources instead of duplicating canonical records. Earlier audit notes below describe the state at that time; later implementation updates supersede them where explicitly stated.
 
 The most important correction is not to add more modules indiscriminately. It is to define ownership, relationships, lifecycle, and handoffs so every concept has one job and other modules reference it rather than duplicate it.
 
-**Current readiness:** expanded foundational data prototype; not a complete product workflow. The source now includes Workspace Reference/Knowledge/Media libraries, explicit Project links, a read-only Gallery index, and relevance-ranked context assembly. It still has no user-facing product UI, production executor, full agent runtime adapter, version lineage, user-facing Gallery, connected-account model, media editing/rendering, export pipeline, or actual publishing integration.
+**Current readiness:** expanded domain foundation, not a complete product workflow. Source now includes Workspace Reference/Knowledge/Media libraries and links, Workspace social-account registry, independent Concept/Script/Scene Plan artifacts with version lineage, persistent Jobs and worker-lease primitives, bounded Agent context, a read-only Gallery index, a manual publication handoff, and a scoped read-only CS MCP server. It still lacks a finished user-facing Content Studio UI, a verified Cybara execution adapter, live research/source-fetch execution, a production worker, real media editing/rendering/QC/export, Android SAF import, and remote publishing. Tests and runtime/device behavior remain unverified.
 
 ## 1. Ownership model: recommended target
 
