@@ -212,7 +212,7 @@ This audit inspected the current repository tree and source for Workspace, Proje
 The following source changes have been applied after the audit:
 
 - New content type validation is consistent across create, update, and list filters. The starter vocabulary is not used as a closed allowlist.
-- Agent context now states the creative precedence explicitly: safety/platform constraints, current user instruction, Project brief/override, then Workspace DNA defaults. Project overrides are scoped and do not mutate DNA.
+- Agent context now states the creative precedence explicitly: safety/platform constraints, current user instruction, Project brief/override, then Workspace DNA defaults. Project overrides are scoped and do not mutate DNA. Projects now persist an optional extensible creative_overrides JSON object, and the Bridge/context expose it.
 - New references created through the existing Project reference API are stored canonically in the Workspace reference library and linked to the active Project. The same Workspace reference can be linked to multiple Projects without copying its source record.
 - Workspace reference library CRUD and Project link/unlink operations are exposed through the authenticated Bridge.
 - Legacy Project-local reference records remain readable and are not moved or deleted. They are treated as compatibility records; new records use the Workspace library.
