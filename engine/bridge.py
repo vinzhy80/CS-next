@@ -14,6 +14,10 @@ from typing import Any, Callable
 
 from engine.agent_context import build_agent_context
 from engine.assets import get_asset, list_assets
+from engine.workspace_assets import (
+    get_workspace_asset, import_workspace_asset, list_workspace_assets,
+    link_asset_to_project, unlink_asset_from_project,
+)
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
@@ -46,6 +50,8 @@ CAPABILITIES = {
         "research.list", "research.create", "research.get", "research.update",
         "planning.get", "planning.create", "planning.update",
         "media.list", "media.get",
+        "workspace_media.list", "workspace_media.get", "workspace_media.import",
+        "project.media.link", "project.media.unlink",
         "content.list", "content.create", "content.get", "content.update",
         "publication.add", "publication.update", "agent.context",
     ],
@@ -55,6 +61,8 @@ CAPABILITIES = {
         "workspace_scoped_agent_context": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
+        "workspace_media_library": True,
+        "project_media_linking": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -185,6 +193,26 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return {"assets": list_assets(w, p, asset_type=data.get("asset_type"))}
     if action == "media.get":
         return get_asset(w, p, item, verify_file=bool(data.get("verify_file", False)))
+    if action == "workspace_media.list":
+        return {"assets": list_workspace_assets(w, asset_type=data.get("asset_type"))}
+    if action == "workspace_media.get":
+        return get_workspace_asset(w, item, verify_file=bool(data.get("verify_file", False)))
+    if action == "workspace_media.import":
+        return import_workspace_asset(
+            w, data.get("source_path"), data.get("title"),
+            asset_type=data.get("asset_type"), description=data.get("description", ""),
+            tags=data.get("tags", []),
+        )
+    if action == "project.media.link":
+        return link_asset_to_project(w, p, item)
+    if action == "project.media.unlink":
+        for content_item in list_contents(w, p):
+            if item in content_item.get("media_asset_ids", []):
+                raise WorkspaceError(
+                    "Media Asset masih dipakai Content; lepaskan dari Content sebelum unlink"
+                )
+        unlink_asset_from_project(w, p, item)
+        return {"unlinked": True, "asset_id": item}
 
     if action == "content.list":
         return {"content": list_contents(w, p, content_type=data.get("content_type"), status=data.get("status"))}
