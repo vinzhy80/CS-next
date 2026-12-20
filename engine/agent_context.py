@@ -130,7 +130,8 @@ def build_agent_context(
         ), query_terms),
         "content_deliverables": _select(contents, (
             "id", "title", "content_type", "summary", "status", "language",
-            "tags", "media_asset_ids", "platform_variants", "created_at", "updated_at",
+            "tags", "media_asset_ids", "platform_variants", "source_artifact_id",
+            "source_artifact_version", "created_at", "updated_at",
         ), query_terms),
         "omitted_record_counts": {
             "references": max(0, len(references) - MAX_RECORDS_PER_KIND),
