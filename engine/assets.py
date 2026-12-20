@@ -212,7 +212,7 @@ def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file:
         from engine.workspace_assets import get_workspace_asset, is_asset_linked
         if not is_asset_linked(workspace_id, project_id, asset_id):
             raise legacy_error
-        return {**get_workspace_asset(workspace_id, asset_id, verify_file=verify_file), "project_id": project_id}
+        return {**get_workspace_asset(workspace_id, asset_id, verify_file=verify_file), "project_id": project_id, "source_scope": "workspace_library"}
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != asset_id.lower():
         raise WorkspaceError("Media Asset tidak cocok dengan Project")
