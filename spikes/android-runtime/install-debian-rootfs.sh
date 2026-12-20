@@ -69,7 +69,7 @@ if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS
       ca-certificates curl coreutils procps jq
 fi
 
-for utility in bash curl env seq od tr mktemp sleep; do
+for utility in bash curl env jq seq od tr mktemp sleep; do
   [[ -x "$ROOTFS/usr/bin/$utility" || -x "$ROOTFS/bin/$utility" ]] || {
     echo "Debian rootfs is missing required utility: $utility" >&2
     exit 24
