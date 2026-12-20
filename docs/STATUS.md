@@ -638,3 +638,5 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added RFC 7396-style JSON Merge Patch support in `engine/json_patch.py`. New Bridge operations: `workspace.patch_dna` and `project.patch_overrides`. Nested objects merge recursively; `null` explicitly removes a key; arrays/scalars replace; unknown fields not mentioned in the patch are preserved. The resulting object remains capped at 32 KB.
 - Agent context now states that partial changes must use the patch operations and that full-object replacement must be intentional.
 - Added unit test definitions for nested preservation, unknown-field preservation, explicit deletion, invalid patch rejection, size limits, and HTTP Bridge round-trip. **Tests have not been executed.**
+
+- Follow-up hardening: the merge-patch helper now rejects non-standard JSON numeric values such as NaN (`allow_nan=False`); Workspace and Project test definitions cover this rejection. Still not executed.
