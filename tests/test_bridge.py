@@ -18,7 +18,11 @@ class BridgeTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.previous_data_dir = os.environ.get("CSNEXT_WORKSPACES_DIR")
+        self.previous_import_dir = os.environ.get("CSNEXT_IMPORT_DIR")
         os.environ["CSNEXT_WORKSPACES_DIR"] = self.temp.name
+        self.import_dir = Path(self.temp.name) / "import-staging"
+        self.import_dir.mkdir()
+        os.environ["CSNEXT_IMPORT_DIR"] = str(self.import_dir)
         self.token = "test-token-that-is-long-enough-for-bridge"
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.token))
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -33,6 +37,10 @@ class BridgeTests(unittest.TestCase):
             os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
         else:
             os.environ["CSNEXT_WORKSPACES_DIR"] = self.previous_data_dir
+        if self.previous_import_dir is None:
+            os.environ.pop("CSNEXT_IMPORT_DIR", None)
+        else:
+            os.environ["CSNEXT_IMPORT_DIR"] = self.previous_import_dir
         self.temp.cleanup()
 
     def request(self, payload, *, token=None):
@@ -126,10 +134,21 @@ class BridgeTests(unittest.TestCase):
             self.assertTrue(response["ok"], response)
             return response["data"]
 
-        source = Path(self.temp.name) / "shared.mp4"
+        source = self.import_dir / "shared.mp4"
         source.write_bytes(b"bridge-shared-media")
+        outside = Path(self.temp.name) / "outside.mp4"
+        outside.write_bytes(b"must-not-be-imported")
         workspace = post("workspace.create", {"name": "Media Workspace"})
         wid = workspace["id"]
+        status, rejected_import = self.request({
+            "action": "workspace_media.import",
+            "input": {
+                "workspace_id": wid, "source_path": str(outside),
+                "title": "Outside", "asset_type": "video",
+            },
+        }, token=self.token)
+        self.assertEqual(status, 400)
+        self.assertIn("di luar direktori staging", rejected_import["error"])
         project_a = post("project.create", {"workspace_id": wid, "title": "Project A"})
         project_b = post("project.create", {"workspace_id": wid, "title": "Project B"})
         asset = post("workspace_media.import", {
