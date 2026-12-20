@@ -21,7 +21,7 @@
 - No changes made to `vinzhy80/CS` or `vinzhy80/HH`.
 - Added `docs/AGENT_PLATFORM_EVALUATION.md` with deeper source-based evaluation of Cybara, Hermes Agent, Pydantic AI, Dify/Langflow, and OpenHands.
 - Inspected Cybara's official API, mobile companion, production, configuration, security, and agent-runtime documentation. Confirmed its mobile app is a remote client, while the Bun gateway exposes REST and SSE/WebSocket interfaces and supports local authenticated operation.
-- Inspected Hermes Agent's current Android/Termux, platform support, gateway, API server, mobile, and browser documentation. Found an upstream Android aarch64/Bionic package path, but upstream currently warns that Termux is broken and only the canary channel is published. Promoted Hermes to a parallel integration candidate.
+- Inspected Hermes Agent's current Android/Termux, platform support, gateway, API server, mobile, and browser documentation. Its Android aarch64/Bionic package is Tier 2 best-effort, uses a fixed Termux prefix, and upstream warns that Android background processes may be terminated. Hermes was not selected.
 - Revised `docs/DECISIONS.md` and `AGENTS.md`: CS-next may adopt a ready-made agent runtime and replace its own orchestration if evidence supports it. Existing architecture is not protected from replacement.
 
 ## Legacy source inspection
@@ -49,12 +49,12 @@
 
 ## Next implementation work
 
-1. Inspect the Hermes Android APT package contents and install scripts, then determine whether its Bionic runtime can be relocated from the standard Termux prefix into CS app-private storage without requiring the Termux app.
-2. In parallel, run the Cybara Bun ARM64 gateway inside the intended Debian-compatible userspace; verify startup, SQLite, loopback API auth, SSE, shutdown, and process recovery.
-3. Test one provider-backed chat and one tool call on each candidate, then inject test Workspace/DNA context and a minimal CS-owned tool through documented extension points.
+1. Continue only with the selected Cybara Linux ARM64 gateway/sidecar inside the intended Debian-compatible userspace; verify startup, SQLite persistence, authenticated loopback API, SSE, shutdown, restart, and recovery.
+2. Validate provider-backed chat and tool calling using currently free Groq API-tier and OpenRouter free-model options; verify account eligibility, current quotas, model tool-calling support, and that no paid fallback can occur.
+3. Inject CS Workspace/DNA context and one CS-owned tool through documented Cybara extension points; verify approval and data-boundary behavior.
 4. Measure resource use and Android lifecycle behavior on the actual target device. Verify sandbox assumptions before exposing filesystem/process tools.
-5. Select or reject the ready-made runtime based on evidence. Then build the native CS UI and adapter around the selected runtime rather than committing to a runtime prematurely.
-6. Execute the existing Workspace tests and continue the APK/runtime work; agent evaluation does not block independent product implementation.
+5. Build the CS adapter and product integration around Cybara after the sidecar contract is proven. Do not restart platform selection absent a concrete blocker or material new evidence.
+6. Continue independent Content Studio domain/UI work; APK build remains delegated. Execute tests when usable runner/local evidence is available.
 
 This status is an evidence snapshot, not a rigid phase gate. Independent work may proceed when a particular validation path is unavailable.
 
@@ -319,3 +319,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `docs/FLEXIBLE_CONTENT_MODEL.md` and linked it from README. It separates Workspace DNA, Project brief, content type, format, platform/account, workflow, and deliverables; explicitly prohibits treating examples/presets as mandatory.
 - Still missing: native DNA editor; Workspace-to-Project-to-deliverable inheritance and override resolution; agent context assembly; user-defined workflow builder; deliverable/asset relationship graph and revision lineage; per-format specs/validation; automated reference/style analysis and research orchestration; actual editing/rendering/QC; connected accounts, publishing, and analytics.
 - This is a source/documentation correction, not a complete implementation of those missing systems. Full test execution and Android runtime remain **NOT VERIFIED**.
+
+
+## Agent platform decision — 20 December 2026
+
+- **Selected: Cybara** as the single agent platform/runtime target for CS-next. This is an architectural selection, not a claim that the runtime has passed device integration.
+- Cybara provides a ready-made self-hosted agent runtime with sessions, tools, skills, MCP, sub-agents, browser capabilities, provider routing, and a Linux ARM64/Bun distribution path.
+- Cybara itself is MIT/free to self-host; model inference is not inherently free. Initial no-cost provider paths to validate are Groq's free API tier and OpenRouter's currently available free models. Quotas, eligibility, and model availability must be checked at configuration/use time. No silent paid fallback.
+- Hermes Agent and OpenClaw are not parallel implementation candidates. Reopen the selection only if Cybara fails a concrete acceptance test or material new evidence changes the trade-off.
+- Remaining proof: Cybara sidecar in the embedded Debian ARM64 userspace; provider-backed chat/tool calling; CS Workspace/DNA injection; authenticated Bridge; process lifecycle; actual-device resource use. All remain **NOT VERIFIED** until executed.
