@@ -107,5 +107,68 @@ class BridgeTests(unittest.TestCase):
             make_handler("short")
 
 
+    def test_complete_content_workflow_through_http_and_persistence(self):
+        def post(action, payload):
+            status, response = self.request(
+                {"action": action, "input": payload}, token=self.token
+            )
+            self.assertEqual(status, 200, response)
+            self.assertTrue(response["ok"], response)
+            return response["data"]
+
+        workspace = post("workspace.create", {
+            "name": "Studio E2E", "dna": {"voice": "jelas", "audience": "umum"}
+        })
+        wid = workspace["id"]
+        project = post("project.create", {
+            "workspace_id": wid, "title": "Video E2E", "brief": "Buat video berbasis bukti"
+        })
+        pid = project["id"]
+
+        reference = post("reference.create", {
+            "workspace_id": wid, "project_id": pid,
+            "title": "Laporan sumber", "source_url": "https://example.org/report",
+            "source_type": "article", "notes": "Sumber untuk klaim utama",
+        })
+        research = post("research.create", {
+            "workspace_id": wid, "project_id": pid,
+            "claim": "Klaim yang diverifikasi",
+            "assessment": "Didukung oleh laporan sumber",
+            "reference_ids": [reference["id"]], "verdict": "supported",
+        })
+        plan = post("planning.create", {
+            "workspace_id": wid, "project_id": pid,
+            "concept": {"angle": "Penjelasan berbasis bukti"},
+            "script": [{"label": "Hook", "text": "Pertanyaan pembuka"}],
+            "scenes": [{"title": "Pembuka", "description": "Tampilkan konteks"}],
+        })
+        content = post("content.create", {
+            "workspace_id": wid, "project_id": pid,
+            "title": "Naskah video E2E", "content_type": "video",
+            "body": "Naskah yang dapat ditinjau pengguna",
+            "status": "draft",
+            "platform_variants": [{"platform": "YouTube", "format": "16:9"}],
+        })
+        publication = post("publication.add", {
+            "workspace_id": wid, "project_id": pid, "id": content["id"],
+            "platform": "YouTube", "account_label": "Akun utama", "status": "draft",
+        })
+
+        context = post("agent.context", {
+            "workspace_id": wid, "project_id": pid,
+            "current_instruction": "Tinjau naskah berdasarkan sumber dan DNA.",
+        })
+        self.assertEqual(context["context"]["workspace"]["dna"]["voice"], "jelas")
+        self.assertEqual(context["context"]["research"][0]["id"], research["id"])
+        self.assertEqual(context["context"]["planning"]["id"], plan["id"])
+        self.assertEqual(context["context"]["content_deliverables"][0]["id"], content["id"])
+
+        # Re-read through the public Bridge API to verify persisted records.
+        self.assertEqual(post("reference.list", {"workspace_id": wid, "project_id": pid})["references"][0]["id"], reference["id"])
+        self.assertEqual(post("research.list", {"workspace_id": wid, "project_id": pid})["research"][0]["id"], research["id"])
+        self.assertEqual(post("content.get", {"workspace_id": wid, "project_id": pid, "id": content["id"]})["id"], content["id"])
+        self.assertEqual(post("content.get", {"workspace_id": wid, "project_id": pid, "id": content["id"]})["publications"][0]["id"], publication["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
