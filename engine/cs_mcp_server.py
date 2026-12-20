@@ -124,14 +124,14 @@ def main() -> None:
             message = json.loads(line)
             response = handle_message(message, allowed_scopes)
             if response is not None:
-                sys.stdout.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\\n")
+                sys.stdout.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n")
                 sys.stdout.flush()
         except Exception as exc:
             # Diagnostics must never contaminate the stdio JSON-RPC channel.
             print(f"cs-next MCP request failed: {type(exc).__name__}", file=sys.stderr, flush=True)
             try:
                 request_id = message.get("id") if isinstance(message, dict) else None
-                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32603, "message": "Internal server error"}}) + "\\n")
+                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32603, "message": "Internal server error"}}) + "\n")
                 sys.stdout.flush()
             except Exception:
                 continue
