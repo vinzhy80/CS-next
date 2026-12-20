@@ -11,6 +11,14 @@
 5. Research, citations, and factual verification remain available throughout the workflow.
 6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. The selected agent runtime owns agent execution, planning, memory, tool orchestration, and session management where its capabilities fit; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve custom architecture.
 
+## Workspace Gallery semantics
+
+1. Gallery is a read-only index/view over canonical Project Content deliverables and Project-visible media assets.
+2. Gallery does not copy files, duplicate Content records, or become a second storage system.
+3. Each Gallery item retains its Workspace ID, Project ID, resource type, and canonical resource ID so the client can open the owning record.
+4. Gallery may filter by Project, resource type, and text search. It must not expose full Content bodies in index responses.
+5. Export packages and rendered final outputs are not implied by a Gallery entry. A listed asset is only a stored media asset; a listed Content record is only the editorial deliverable currently persisted.
+
 ## Workspace media ownership
 
 1. Workspace owns canonical reusable media files and their metadata in the Workspace Media Library.
