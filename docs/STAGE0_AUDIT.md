@@ -200,3 +200,12 @@ Source review found that `restore_artifact_version` checked `artifact_type` agai
 - Locking is cooperative and Workspace-wide for account-backed publication mutations; it is not a general database transaction. Account metadata that does not affect platform/status is serialized too, favoring correctness over parallel write throughput.
 - The target Debian/Android `flock` behavior and all tests remain unverified.
 Additional regression coverage: `tests/test_workspace_accounts.py` now also races Publication creation against direct account unlink. The expected serialized outcome is either Publication succeeds and unlink is rejected, or unlink succeeds and Publication is rejected because the account is no longer linked. Test authored, not executed.
+
+### Reference ↔ Research ↔ Workspace Knowledge consistency — 20 December 2026
+- Workspace Reference Library updates now serialize under Workspace `.reference-knowledge-update.lock`.
+- Research create/update operations acquire that Workspace lock before the Project `.research-update.lock`; Project Reference link/unlink uses the same lock order. This prevents a Research source validation from racing a Project unlink.
+- A Project Reference cannot be unlinked while any Research record in that Project still cites it. The user/agent must first revise the Research source list; unlink then succeeds.
+- Workspace Knowledge create/update shares the Workspace lock, so provenance validation and source-list edits cannot overlap Reference updates or Research mutations.
+- No Reference delete operation exists in the inspected source. Updating a Reference remains allowed and preserves its ID, but Research and Knowledge currently store source IDs rather than immutable Reference-version snapshots. Historical evidence content can therefore change when the canonical Reference is edited. This is a remaining provenance limitation, not a completed evidence-freezing design.
+- Added a deterministic regression test for unlink protection and release after Research source removal in `tests/test_references.py`. The test and the full suite are authored but not executed.
+- Locking is cooperative advisory `flock`; target Debian behavior and multiprocessing races remain unverified.
