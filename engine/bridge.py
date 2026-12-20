@@ -19,6 +19,11 @@ from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, list_workspace_assets,
     link_asset_to_project, unlink_asset_from_project,
 )
+from engine.workspace_knowledge import (
+    create_workspace_knowledge, get_workspace_knowledge, list_workspace_knowledge,
+    update_workspace_knowledge, link_knowledge_to_project,
+    unlink_knowledge_from_project, list_project_knowledge,
+)
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
@@ -48,6 +53,8 @@ CAPABILITIES = {
         "reference.list", "reference.create", "reference.get", "reference.update",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
         "project.reference.link", "project.reference.unlink",
+        "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
+        "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
         "planning.get", "planning.create", "planning.update",
         "media.list", "media.get",
@@ -66,6 +73,8 @@ CAPABILITIES = {
         "workspace_media_library": True,
         "project_media_linking": True,
         "workspace_gallery_index": True,
+        "workspace_knowledge_library": True,
+        "project_knowledge_linking": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -154,13 +163,43 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "project.reference.link":
         return link_reference_to_project(w, p, item)
     if action == "project.reference.unlink":
+        normalized_id = item.lower() if isinstance(item, str) else item
         for research_item in list_research_items(w, p):
-            if item in research_item.get("reference_ids", []):
+            if normalized_id in [value.lower() for value in research_item.get("reference_ids", []) if isinstance(value, str)]:
                 raise WorkspaceError(
                     "Referensi masih dipakai Research; ganti atau lepaskan bukti Research sebelum unlink"
                 )
         unlink_reference_from_project(w, p, item)
-        return {"unlinked": True, "reference_id": item}
+        return {"unlinked": True, "reference_id": normalized_id}
+
+    if action == "workspace_knowledge.list":
+        return {"knowledge": list_workspace_knowledge(
+            w, status=data.get("status"), category=data.get("category")
+        )}
+    if action == "workspace_knowledge.create":
+        return create_workspace_knowledge(
+            w, data.get("title"), data.get("statement"),
+            source_reference_ids=data.get("source_reference_ids", []),
+            category=data.get("category", "general"), status=data.get("status", "candidate"),
+            notes=data.get("notes", ""), tags=data.get("tags", []),
+            provenance=data.get("provenance"),
+        )
+    if action == "workspace_knowledge.get":
+        return get_workspace_knowledge(w, item)
+    if action == "workspace_knowledge.update":
+        return update_workspace_knowledge(
+            w, item, title=data.get("title"), statement=data.get("statement"),
+            category=data.get("category"), status=data.get("status"),
+            source_reference_ids=data.get("source_reference_ids"),
+            notes=data.get("notes"), tags=data.get("tags"),
+        )
+    if action == "project.knowledge.list":
+        return {"knowledge": list_project_knowledge(w, p)}
+    if action == "project.knowledge.link":
+        return link_knowledge_to_project(w, p, item)
+    if action == "project.knowledge.unlink":
+        unlink_knowledge_from_project(w, p, item)
+        return {"unlinked": True, "knowledge_id": item}
 
     if action == "research.list":
         return {"research": list_research_items(w, p)}
