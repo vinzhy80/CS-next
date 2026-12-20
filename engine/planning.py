@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -186,7 +187,8 @@ def create_plan(
         raise WorkspaceError("Planning sudah ada; gunakan update_plan")
     now = _now()
     record = {
-        "schema_version": 1, "workspace_id": workspace_id, "project_id": project_id,
+        "schema_version": 1, "id": str(uuid.uuid4()),
+        "workspace_id": workspace_id, "project_id": project_id,
         "revision": 1, "history": [],
         "concept": _concept(concept), "script": _script([] if script is None else script),
         "scenes": _scenes(workspace_id, project_id, [] if scenes is None else scenes),
