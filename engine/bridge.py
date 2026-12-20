@@ -92,11 +92,17 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "project.list":
         return {"projects": list_projects(w)}
     if action == "project.create":
-        return create_project(w, data.get("title"), data.get("brief", ""))
+        return create_project(
+            w, data.get("title"), data.get("brief", ""),
+            creative_overrides=data.get("creative_overrides", {}),
+        )
     if action == "project.get":
         return get_project(w, p)
     if action == "project.update":
-        return update_project(w, p, title=data.get("title"), brief=data.get("brief"), status=data.get("status"))
+        return update_project(
+            w, p, title=data.get("title"), brief=data.get("brief"),
+            status=data.get("status"), creative_overrides=data.get("creative_overrides"),
+        )
 
     if action == "reference.list":
         return {"references": list_references(w, p)}
