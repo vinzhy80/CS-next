@@ -91,7 +91,7 @@ stop_gateway() {
 
 start_gateway
 
-if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA_PROVIDER_KEY_FILE:-}" || -n "${CYBARA_MODEL:-}" ]]; then
+if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA_MODEL:-}" ]]; then
   : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER}"
   : "${CYBARA_MODEL:?Set CYBARA_MODEL}"
   if [[ -z "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
