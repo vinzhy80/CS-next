@@ -29,7 +29,10 @@ from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
 )
-from engine.planning import create_plan, get_plan, update_plan
+from engine.planning import (
+    create_plan, get_plan, get_plan_revision, list_plan_revisions,
+    restore_plan_revision, update_plan,
+)
 from engine.projects import create_project, get_project, list_projects, update_project
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.workspace_library import (
@@ -58,6 +61,7 @@ CAPABILITIES = {
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
         "planning.get", "planning.create", "planning.update",
+        "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "media.list", "media.get",
         "workspace_media.list", "workspace_media.get", "workspace_media.import",
         "project.media.link", "project.media.unlink",
@@ -249,6 +253,12 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, concept=data.get("concept"), script=data.get("script"),
             scenes=data.get("scenes"),
         )
+    if action == "planning.revisions.list":
+        return {"revisions": list_plan_revisions(w, p)}
+    if action == "planning.revision.get":
+        return get_plan_revision(w, p, data.get("revision"))
+    if action == "planning.revision.restore":
+        return restore_plan_revision(w, p, data.get("revision"))
 
     if action == "media.list":
         return {"assets": list_assets(w, p, asset_type=data.get("asset_type"))}
