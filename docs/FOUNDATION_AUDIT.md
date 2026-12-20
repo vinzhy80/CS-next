@@ -274,3 +274,9 @@ Scene Plans now pin an exact Script artifact version. The Scene Plan's Concept r
 - Independent artifacts are canonical for Agent context once present. The legacy Planning aggregate is not injected alongside them, preventing stale duplicate instructions. Legacy Planning remains the fallback only for Projects that have no artifact records.
 - Rejected and archived artifacts are excluded from the active Agent context. Workspace Knowledge remains curated and source-bound; its accepted status requires canonical Workspace reference sources and, when provenance is supplied, supported or mixed Research.
 - Verification boundary: tests were authored/updated but not executed. No runtime, APK, worker, provider/model execution, media rendering, export, or remote publishing is verified.
+
+### Agent context lineage and evidence closure
+
+- Bounded context selection prioritizes source references cited by selected Research and linked Workspace Knowledge. Missing source IDs are exposed explicitly if the reference limit prevents inclusion.
+- Selected Scene Plans include the exact pinned Script snapshot, not only the Script's latest mutable data. Required parent Concept/Script records are included as lineage dependencies.
+- Rejected/archived artifacts and children whose required parents are rejected, archived, or missing are excluded from active Agent context; persisted records are not deleted.
