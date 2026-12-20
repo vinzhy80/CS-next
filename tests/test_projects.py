@@ -55,6 +55,24 @@ class ProjectPersistenceTests(unittest.TestCase):
         self.assertEqual(loaded["status"], "research")
         self.assertEqual(updated["id"], project["id"])
 
+    def test_project_creative_overrides_are_scoped_and_persisted(self):
+        project = create_project(
+            self.workspace["id"], "Override",
+            creative_overrides={"voice": "direct", "format": "vertical"},
+        )
+        other = create_project(self.workspace["id"], "No override")
+        updated = update_project(
+            self.workspace["id"], project["id"],
+            creative_overrides={"voice": "calm", "custom_rule": ["a", "b"]},
+        )
+        self.assertEqual(updated["creative_overrides"]["voice"], "calm")
+        self.assertEqual(get_project(self.workspace["id"], project["id"])["creative_overrides"]["custom_rule"], ["a", "b"])
+        self.assertEqual(get_project(self.workspace["id"], other["id"]).get("creative_overrides", {}), {})
+
+    def test_project_creative_overrides_must_be_json_object(self):
+        with self.assertRaises(WorkspaceError):
+            create_project(self.workspace["id"], "Invalid overrides", creative_overrides=["not", "object"])
+
     def test_invalid_status_rejected(self):
         project = create_project(self.workspace["id"], "Draft")
         with self.assertRaisesRegex(WorkspaceError, "Status Project"):
