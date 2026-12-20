@@ -252,6 +252,7 @@ def build_agent_context(
             "workspace_dna_defaults",
         ],
         "dna_mutation_policy": "Project overrides never modify Workspace DNA",
+        "metadata_update_policy": "Use workspace.patch_dna and project.patch_overrides for partial updates; explicit update_dna and project.update creative_overrides replace the complete supplied object.",
         "references": selected_references,
         "research": selected_research,
         "workspace_knowledge": selected_knowledge,
@@ -295,7 +296,7 @@ def build_agent_context(
         "creative conflicts in this order: safety and platform constraints, explicit "
         "current user instruction, explicit Project brief or Project override, then "
         "Workspace DNA defaults. A Project override applies only to that Project and "
-        "never mutates Workspace DNA. The current instruction takes precedence over "
+        "never mutates Workspace DNA. Use the dedicated partial-patch operations when changing selected DNA or override fields; do not replace the complete object unless the user explicitly intends a full replacement. In JSON Merge Patch, null removes a key and arrays replace the previous array. The current instruction takes precedence over "
         "conflicting brief and DNA. Do not "
         "invent sources, facts, tool results, media files, exports, or publication outcomes. "
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
