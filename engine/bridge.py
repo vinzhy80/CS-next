@@ -376,8 +376,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return {"unlinked": True, "asset_id": normalized_id}
     if action == "gallery.list":
         return {"items": list_gallery_items(
-            w, project_id=p, item_type=data.get("item_type"), search=data.get("search", "")
-        )}
+            w, project_id=data.get("project_id"), item_type=data.get("item_type"),\n            search=data.get("search", ""), publication_status=data.get("publication_status")\n        )}
 
     if action == "content.list":
         return {"content": list_contents(w, p, content_type=data.get("content_type"), status=data.get("status"))}
