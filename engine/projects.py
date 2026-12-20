@@ -10,6 +10,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from engine.file_lock import serialized_update
+
 from engine.workspaces import WorkspaceError, _read_record, _workspace_dir, _now
 
 PROJECT_STATUSES = frozenset({"draft", "research", "concept", "production", "review", "ready", "archived"})
@@ -186,6 +188,7 @@ def list_projects(workspace_id: str) -> list[dict[str, Any]]:
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".project-update.lock")
 def update_project(
     workspace_id: str, project_id: str, *, title: str | None = None,
     brief: str | None = None, status: str | None = None,
@@ -223,6 +226,7 @@ def update_project(
     return record
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".project-update.lock")
 def patch_project_creative_overrides(
     workspace_id: str, project_id: str, patch: dict[str, Any],
 ) -> dict[str, Any]:
