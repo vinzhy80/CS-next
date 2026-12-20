@@ -1,0 +1,109 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.content import (
+    add_publication, create_content, get_content, list_contents,
+    update_content, update_publication,
+)
+from engine.projects import create_project
+from engine.workspaces import WorkspaceError, create_workspace
+
+
+class ContentManagementTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name) / "workspaces"
+        self.env = patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": str(self.root)})
+        self.env.start()
+        self.workspace = create_workspace("Content Lab")
+        self.project = create_project(self.workspace["id"], "Campaign")
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_create_video_with_platform_variants(self):
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Launch film",
+            content_type="video", body="Full narration and production brief",
+            platform_variants=[
+                {"platform": "YouTube", "format": "16:9", "title": "Launch film", "body": "Description"},
+                {"platform": "TikTok", "format": "9:16", "caption": "Watch this"},
+            ],
+        )
+        loaded = get_content(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(loaded["content_type"], "video")
+        self.assertEqual(len(loaded["platform_variants"]), 2)
+
+    def test_create_social_post_and_caption_content_types(self):
+        post = create_content(self.workspace["id"], self.project["id"], "Launch post", content_type="social_post")
+        caption = create_content(self.workspace["id"], self.project["id"], "Video caption", content_type="caption")
+        self.assertEqual(post["content_type"], "social_post")
+        self.assertEqual(caption["content_type"], "caption")
+
+    def test_filter_by_type_and_status(self):
+        create_content(self.workspace["id"], self.project["id"], "Article", content_type="article", status="draft")
+        create_content(self.workspace["id"], self.project["id"], "Reel", content_type="short_video", status="approved")
+        self.assertEqual(len(list_contents(self.workspace["id"], self.project["id"], content_type="article")), 1)
+        self.assertEqual(len(list_contents(self.workspace["id"], self.project["id"], status="approved")), 1)
+
+    def test_update_preserves_unsupplied_fields(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post", body="Original")
+        updated = update_content(self.workspace["id"], self.project["id"], item["id"], status="in_review")
+        self.assertEqual(updated["body"], "Original")
+        self.assertEqual(updated["status"], "in_review")
+
+    def test_reject_unknown_content_type(self):
+        with self.assertRaises(WorkspaceError):
+            create_content(self.workspace["id"], self.project["id"], "Unknown", content_type="teleport")
+
+    def test_reject_invalid_media_asset_id(self):
+        with self.assertRaises(WorkspaceError):
+            create_content(self.workspace["id"], self.project["id"], "Image", content_type="image", media_asset_ids=["../../secret"])
+
+    def test_reject_variant_duplicate_platform_format(self):
+        with self.assertRaises(WorkspaceError):
+            create_content(
+                self.workspace["id"], self.project["id"], "Post", content_type="social_post",
+                platform_variants=[
+                    {"platform": "Instagram", "format": "Reel"},
+                    {"platform": "instagram", "format": "reel"},
+                ],
+            )
+
+    def test_publication_tracking_without_claiming_to_publish(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
+        publication = add_publication(
+            self.workspace["id"], self.project["id"], item["id"],
+            platform="Instagram", account_label="Brand Main", status="scheduled",
+            scheduled_at="2026-12-21T10:00:00+07:00",
+        )
+        updated = update_publication(
+            self.workspace["id"], self.project["id"], item["id"], publication["id"],
+            status="published", published_at="2026-12-21T10:02:00+07:00",
+            post_url="https://www.instagram.com/p/example/",
+        )
+        loaded = get_content(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(updated["status"], "published")
+        self.assertEqual(loaded["publications"][0]["post_url"], "https://www.instagram.com/p/example/")
+
+    def test_published_requires_timezone_aware_timestamp(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
+        with self.assertRaises(WorkspaceError):
+            add_publication(
+                self.workspace["id"], self.project["id"], item["id"],
+                platform="Instagram", status="published", published_at="2026-12-21T10:00:00",
+            )
+
+    def test_publication_records_are_content_scoped(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
+        other_project = create_project(self.workspace["id"], "Other campaign")
+        with self.assertRaises(WorkspaceError):
+            add_publication(self.workspace["id"], other_project["id"], item["id"], platform="YouTube")
+
+
+if __name__ == "__main__":
+    unittest.main()
