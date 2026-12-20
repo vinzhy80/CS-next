@@ -291,3 +291,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 
 - Core tests run #39 (ID `50561088278`), triggered by the new `tests/test_content.py`, concluded failure. The job has no exposed steps (`steps: null`); no runner output or test log was available.
 - This is not a code-level test result. Content module tests remain **NOT VERIFIED**. No test pass is claimed.
+
+
+## Media Library — 20 December 2026
+
+- Added `engine/assets.py` for Project-scoped media assets: image, video, audio, document, subtitle, project_file, and other.
+- `import_asset` copies a user-selected local file into managed Project storage without modifying the original. Metadata records include original filename, MIME type, size, SHA-256, tags, and managed relative path. Import rejects symlink sources, empty files, and files larger than 20 GiB.
+- `get_asset(..., verify_file=True)` verifies managed file existence, size, and SHA-256. Assets cannot be read across Project boundaries.
+- Content records now validate every linked media asset ID against the Media Library in the same Project. Added CLI commands `import-asset`, `list-assets`, and `get-asset --verify-file`.
+- Added 10 Media Library tests and 2 additional Content-to-Asset relationship tests. Total test definitions are now 67 across Workspace, Project, Reference, Research, Planning, Content, and Asset modules. Execution remains **NOT VERIFIED** until CI exposes test steps or a complete local run is available.
+- This is a Python filesystem engine, not yet connected to Android's document picker, UI, media preview/player, thumbnail generation, video/audio transcoding, streaming, or production renderer. The 20 GiB upper bound is a validation ceiling, not a claim that the target phone can comfortably store or process files of that size.
