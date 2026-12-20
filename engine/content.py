@@ -270,6 +270,7 @@ def _script_source(
     return artifact["id"], selected_version
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.media-link-update.lock')
 def create_content(
     workspace_id: str, project_id: str, title: str, *, content_type: str,
     body: str = "", summary: str = "", status: str = "draft",
@@ -345,6 +346,7 @@ def list_contents(
 
 
 @serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.media-link-update.lock')
 def update_content(
     workspace_id: str, project_id: str, content_id: str, *,
     title: str | None = None, content_type: str | None = None,
