@@ -1,17 +1,17 @@
 # Android Agent Runtime Spike — Evidence Update
 
 **Snapshot:** 20 December 2026  
-**Scope:** Source-level feasibility assessment only. No package was installed and no Android device execution was performed.
+**Scope:** Cybara is selected as the agent platform. This document records source-level feasibility and the current execution harness; Android device execution remains pending.
 
 ## Decision status
 
-No agent runtime is selected. The source inspection changes the implementation order:
+**Cybara is the selected agent platform/runtime for CS-next.** Hermes is not a parallel implementation candidate. Do not reopen platform selection unless Cybara fails a concrete acceptance test or material new evidence changes the trade-off.
 
-1. Test Cybara's Linux ARM64 gateway inside the intended Debian-compatible userspace first.
-2. Treat Hermes as a possible custom Android/Bionic rebuild, not as a package that can simply be extracted into CS app storage.
-3. Do not vendor either platform until the minimal runtime, integration, licensing, and resource checks pass.
+The current implementation target is Cybara's Linux ARM64 gateway/CLI inside the app-private Debian-compatible userspace. Provider inference remains separate from platform licensing: Cybara is free to self-host, while model access depends on each provider's current quota, eligibility, and terms.
 
-## Hermes Agent: the published Termux package is prefix-bound
+## Hermes Agent: alternative inspected, not selected
+
+ the published Termux package is prefix-bound
 
 The official Termux package is not a relocatable Linux application bundle.
 
@@ -44,7 +44,7 @@ Relevant evidence:
 - The production guide confirms the mobile app is remote-first and connects to a separately running gateway. It is not an embedded runtime.
 - Cybara supports a configurable `CYBARA_HOME`, SQLite state, loopback binding, and API-key authentication. These are useful integration properties for a CS-owned native UI and local service.
 
-**Assessment:** Cybara is the first candidate to test in the Debian-compatible ARM64 userspace because its upstream Linux ARM64 release/build path is closer to the selected runtime strategy. This is a test priority, not a compatibility claim. Bun's Linux ARM64 artifact still needs to be exercised in the exact app-private Debian userspace and under Android's process/lifecycle constraints.
+**Assessment:** Cybara is selected for CS-next. Its Linux ARM64 release/build path matches the intended Debian-compatible userspace better than Hermes's fixed-prefix Termux package. This selection is not a compatibility or performance claim. Bun's Linux ARM64 artifact still needs to be exercised in the exact app-private Debian userspace and under Android's process/lifecycle constraints.
 
 ## Minimal test scope
 
@@ -253,3 +253,12 @@ PRoot-Distro references:
 - https://github.com/termux/proot-distro/blob/master/README.md
 - https://github.com/termux/proot-distro/blob/master/proot_distro/paths.py
 - https://github.com/termux/termux-packages/blob/master/packages/proot-distro/build.sh
+
+## Cybara decision and execution harness — 20 December 2026
+
+- Cybara is the single selected agent platform for CS-next. Earlier candidate-comparison text in this document is historical evidence only; it does not reopen the decision.
+- Pinned the inspected Linux ARM64 CLI release artifact at Cybara v1.0.2628. GitHub Release metadata reports SHA-256 `d3db648a9abb19c6a1d19e81b70163daefc46974fec5d0bbfd138e5939a1eede` and an artifact size of approximately 204 MB. This is a large download and must be included in storage budgeting.
+- Added `spikes/cybara/download-linux-arm64.sh` to download the pinned artifact into an app-private package directory, verify SHA-256, check available storage, and report the binary version.
+- Added `spikes/cybara/run-provider-smoke.sh` to configure/test a Groq or OpenRouter provider, create a disposable research agent, and verify a provider-backed chat response. It accepts a model ID explicitly; it does not assume a model is free or available.
+- Wired the optional provider test into the existing Debian/PRoot smoke harness and added jq to Debian guest prerequisites. Provider credentials are never printed by the harness.
+- These files are committed source artifacts only. The binary has not been downloaded into the target device, and no Cybara gateway/provider call has been executed in the intended Android runtime. Download, checksum on device, provider-backed chat, tool call, Workspace/DNA injection, process lifecycle, and resource use remain **NOT VERIFIED**.
