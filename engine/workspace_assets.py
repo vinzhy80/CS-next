@@ -194,7 +194,7 @@ def import_workspace_asset(
                 raise WorkspaceError("File sumber berada di luar direktori staging impor") from exc
         source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         source_metadata = os.fstat(source_fd)
-        if not __import__("stat").S_ISREG(source_metadata.st_mode):
+        if not stat.S_ISREG(source_metadata.st_mode):
             raise WorkspaceError("File sumber harus berupa file reguler")
         size = source_metadata.st_size
     except WorkspaceError:
