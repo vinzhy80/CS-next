@@ -106,6 +106,11 @@ Do not silently change the existing operation's semantics without checking compa
 - BUILD_HANDOFF now states the APK readiness gate and excludes GitHub Actions from the current work.
 - STATUS now points to EXECUTION_CONTROL as the authoritative work order; older next-step notes are historical.
 
+## Additional source finding and correction
+
+- Found and corrected a worker-lease bypass: legacy Job transitions and verified-output completion could previously mutate a worker-claimed Job without the lease token. The legacy transition now rejects claimed Jobs; verified output completion validates worker identity and a live lease when the Job is claimed. Tests were added, but execution remains NOT VERIFIED.
+- Clarified that the Workspace owns reusable libraries and account identities while Projects own working Research, artifacts, Jobs, deliverables, publication records, and approvals. Corrected the stale top-level summaries in AGENTS.md, DECISIONS.md, and FOUNDATION_AUDIT.md to match the current domain ownership model.
+
 ## Stage 0 exit checklist
 
 - [x] Identify current repository and branch authority.
