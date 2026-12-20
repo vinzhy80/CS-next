@@ -227,3 +227,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added 9 project persistence tests and documented CLI usage in README.
 - Local focused test run: **9/9 PASS** using a temporary Workspace storage shim to exercise the Project module. This is not a run against the complete checked-out repository or its real Workspace module; full repository test suite and GitHub Actions remain **NOT VERIFIED**.
 - Project UI, references/research records, media, production, Gallery, export, provider integration, and Android Bridge remain **NOT IMPLEMENTED / NOT VERIFIED**.
+
+
+## Repository handoff and CI evidence refresh — 20 December 2026
+
+- Added root-level `BUILD_HANDOFF.md` to scope the separate Android build assignment. It explicitly identifies `android/` as a runtime diagnostic APK, not the finished Content Studio app, and records toolchain versions, targetSdk 28/W^X constraint, runtime boundaries, and the evidence required from the build agent.
+- Linked the handoff from README and instructed Android build agents in AGENTS.md to read it.
+- Repository audit at this revision: private repository `vinzhy80/CS-next`, default branch `main`, one branch (`main`), no open issues, and no pull requests. Legacy `CS` and backup `HH` remain separate and untouched.
+- Latest observed Core tests runs #19–#24 (commits from `d3a609e` through `b6c0748`) all concluded **failure**. The run #24 job record explicitly reports `runner_id: 0`, empty `runner_name`, and `steps: []`; the log endpoint returns `BlobNotFound`. This is a GitHub Actions runner/log infrastructure failure with no test-step verdict. Do not report the suite as passing or failing at code level from these records.
+- Android diagnostic workflow runs #1–#7 also concluded failure without exposed build steps/logs. No APK artifact, Android installation, PRoot execution, Debian guest execution, or target-device test has been verified.
+- Current product implementation remains intentionally limited: Workspace persistence and Project persistence/CLI exist; there is no product UI, Reference/Research engine, media workflow, rendering/editing pipeline, Gallery, provider settings, integrated agent runtime, or publishing workflow yet. These are not build tasks and must not be marked complete merely because the diagnostic build is delegated.
