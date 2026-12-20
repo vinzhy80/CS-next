@@ -34,8 +34,6 @@ Install CS-next into the same Debian guest Python environment used by the app ru
 ```bash
 python3 -m pip install --no-deps /path/to/CS-next
 
-export CSNEXT_WORKSPACES_DIR=/app-private/cs-data/workspaces
-
 python3 -m engine.cs_mcp_server \
   --workspaces-dir /app-private/cs-data/workspaces \
   --allow-scope WORKSPACE_UUID:PROJECT_UUID
