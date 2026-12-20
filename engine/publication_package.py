@@ -65,6 +65,8 @@ def prepare_manual_publication(
         })
 
     warnings = []
+    if content.get("status") != "approved":
+        warnings.append("content_not_approved")
     if account is None:
         warnings.append("target_account_not_selected")
     if not media:
