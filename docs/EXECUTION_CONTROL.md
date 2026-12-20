@@ -181,7 +181,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Run `tests/test_references.py::ReferencePersistenceTests::test_concurrent_research_source_removal_and_reference_unlink_are_serialized`; only the serializable outcomes are valid: unlink is blocked before Research releases the source, or unlink succeeds after source removal.
 - Verify lock order is Workspace `.reference-knowledge-update.lock` before Project `.research-update.lock`; all Research create/update, Project Reference link/unlink, Workspace Reference update, and Workspace Knowledge create/update paths must follow the shared contract.
 - Verify a Reference cannot be unlinked while cited by Project Research, and can be unlinked after Research no longer cites it.
-- Remaining limitation: source Reference content is mutable under a stable ID. A later task must decide and implement immutable Reference revisions/snapshots before claiming historical Research or Knowledge evidence is frozen.
+- Source snapshot implementation is now present: Research and Knowledge retain point-in-time source snapshots, and Knowledge pins its originating Research assessment. Acceptance still requires executing the focused tests/full suite and verifying large-context behavior and target Debian filesystem/locking semantics. SHA-256 is an integrity digest, not a publisher signature.
 - These tests and target Debian `flock` behavior are not yet verified.
 
 
