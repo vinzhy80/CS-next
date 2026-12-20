@@ -105,6 +105,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("planning.revision.restore", payload["data"]["domain_operations"])
         self.assertIn("artifact.create", payload["data"]["domain_operations"])
         self.assertIn("artifact.versions.list", payload["data"]["domain_operations"])
+        self.assertIn("artifact.version.restore", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
@@ -241,6 +242,11 @@ class BridgeTests(unittest.TestCase):
             "workspace_id": wid, "project_id": pid, "id": script["id"], "version": 1,
         })
         self.assertEqual(old_version["data"][0]["text"], "A factual opening line.")
+        restored_script = post("artifact.version.restore", {
+            "workspace_id": wid, "project_id": pid, "id": script["id"], "version": 1,
+        })
+        self.assertEqual(restored_script["version"], 3)
+        self.assertEqual(restored_script["data"][0]["text"], "A factual opening line.")
         script_deliverable = post("content.create", {
             "workspace_id": wid, "project_id": pid, "title": "Canonical script",
             "content_type": "script", "source_artifact_id": script["id"],
