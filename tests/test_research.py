@@ -1,3 +1,4 @@
+import multiprocessing
 import os
 import tempfile
 import unittest
@@ -8,6 +9,14 @@ from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import create_research_item, get_research_item, list_research_items, update_research_item
 from engine.workspaces import WorkspaceError, create_workspace
+
+
+def _research_update_process(workspace_id, project_id, research_id, field, value, result_queue):
+    try:
+        update_research_item(workspace_id, project_id, research_id, **{field: value})
+        result_queue.put(("ok", field))
+    except Exception as exc:
+        result_queue.put(("error", str(exc)))
 
 
 class ResearchPersistenceTests(unittest.TestCase):
@@ -81,6 +90,31 @@ class ResearchPersistenceTests(unittest.TestCase):
     def test_empty_research_list(self):
         other = create_project(self.workspace["id"], "Empty research")
         self.assertEqual(list_research_items(self.workspace["id"], other["id"]), [])
+
+    def test_concurrent_partial_updates_do_not_lose_fields(self):
+        item = create_research_item(self.workspace["id"], self.project["id"], "Claim")
+        context = multiprocessing.get_context("spawn")
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_research_update_process, args=(
+                self.workspace["id"], self.project["id"], item["id"],
+                "assessment", "Evidence reviewed", queue,
+            )),
+            context.Process(target=_research_update_process, args=(
+                self.workspace["id"], self.project["id"], item["id"],
+                "limitations", "Only one source", queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(15)
+            self.assertEqual(process.exitcode, 0)
+        results = [queue.get(timeout=2) for _ in processes]
+        self.assertTrue(all(result[0] == "ok" for result in results), results)
+        saved = get_research_item(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(saved["assessment"], "Evidence reviewed")
+        self.assertEqual(saved["limitations"], "Only one source")
 
     def test_research_is_project_scoped(self):
         other = create_project(self.workspace["id"], "Other")
