@@ -37,7 +37,7 @@
 4. Project-local media assets created by older code remain readable as legacy records. New shared media imports use the Workspace library.
 5. Content may reference a shared Workspace asset only when it is linked to the same Project. This prevents accidental cross-Project use.
 6. The Project media list includes legacy local assets plus explicitly linked Workspace assets. The Workspace media list shows the complete reusable library.
-7. Android Storage Access Framework/content-URI import is not implemented yet. The current import operation accepts a local filesystem path and must not be advertised as a native Android picker.
+7. Bridge media imports accept only files beneath the dedicated CSNEXT_IMPORT_DIR staging root. The Debian launcher mounts an app-private staging directory at /mnt/csimport. Android Storage Access Framework/content-URI integration must copy an explicitly user-selected file into this directory; it is not implemented yet and must not be advertised as a native picker.
 
 ## Domain ownership and status semantics
 
