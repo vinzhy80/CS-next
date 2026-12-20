@@ -13,7 +13,9 @@ CS-next is the next-generation Content Studio: an Android-first, general-purpose
 - Primary delivery target: installable Android APK with a private embedded Debian-compatible ARM64 userspace/runtime.
 - UI: compact, calm, native-feeling Android; neutral visual language, no orange by default.
 
-See [Flexible Content Model](docs/FLEXIBLE_CONTENT_MODEL.md) for the rules governing Workspace DNA, niche/style/story flexibility, extensible content types, deliverables, and workflow behavior. Built-in types and workflow examples are starting points, not limits.\n\n## Runtime shape
+See [Flexible Content Model](docs/FLEXIBLE_CONTENT_MODEL.md) for the rules governing Workspace DNA, niche/style/story flexibility, extensible content types, deliverables, and workflow behavior. Built-in types and workflow examples are starting points, not limits.
+
+## Runtime shape
 
 Android (Kotlin/Compose) manages the app lifecycle and private embedded runtime. A loopback-only authenticated Bridge connects the native UI to the Python content engine. Workspace data and media remain in app-controlled local storage. Internet is used only for configured remote AI, research, and online media.
 
