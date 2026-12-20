@@ -216,3 +216,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Source commit: `2e057f0e6e75748d8daa3ede426443df81205a7b`.
 - GitHub reports no workflow run associated with this commit. No Android build or APK artifact is available. Kotlin compilation and bootstrap checks remain NOT VERIFIED until the workflow runs and the diagnostic is installed on a device.
 - Rechecked the current official PRoot-Distro v5 documentation: its OCI install syntax supports `--name`, `--architecture aarch64`, and digest-pinned Docker/OCI references; its container layout is `$RUNTIME_DIR/containers/<name>/rootfs`. The current installer path and command shape match that contract.
+
+
+## Workspace-scoped Project engine — 20 December 2026
+
+- Added `engine/projects.py`: create, list, read, and update content Projects within one owning Workspace.
+- Project records have independent UUIDs and atomic JSON persistence under `<workspace>/projects/<project-id>/project.json`; project operations verify Workspace ownership and reject symlinked project directories.
+- Added title/brief validation, case-insensitive duplicate-title checks within a Workspace, and explicit workflow statuses: draft, research, concept, production, review, ready, archived.
+- Extended `engine.workspace_cli` with `create-project`, `list-projects`, `get-project`, and `update-project`.
+- Added 9 project persistence tests and documented CLI usage in README.
+- Local focused test run: **9/9 PASS** using a temporary Workspace storage shim to exercise the Project module. This is not a run against the complete checked-out repository or its real Workspace module; full repository test suite and GitHub Actions remain **NOT VERIFIED**.
+- Project UI, references/research records, media, production, Gallery, export, provider integration, and Android Bridge remain **NOT IMPLEMENTED / NOT VERIFIED**.
