@@ -115,6 +115,8 @@ def _provenance(workspace_id: str, value: Any, source_ids: list[str]) -> dict[st
     if not isinstance(value, dict) or set(value) != {"project_id", "research_id"}:
         raise WorkspaceError("Provenance harus berisi project_id dan research_id")
     project_id = value.get("project_id")
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise WorkspaceError("Project provenance wajib memiliki ID Project")
     research_id = _id(value.get("research_id"), "ID Research")
     research = get_research_item(workspace_id, project_id, research_id)
     if not set(research.get("reference_ids", [])).issubset(set(source_ids)):
@@ -165,7 +167,9 @@ def list_workspace_knowledge(
     workspace_id: str, *, status: str | None = None, category: str | None = None,
 ) -> list[dict[str, Any]]:
     root = _root(workspace_id)
-    if status is not None and status not in KNOWLEDGE_STATUSES:
+    if status is not None and (
+        not isinstance(status, str) or status not in KNOWLEDGE_STATUSES
+    ):
         raise WorkspaceError("Status Knowledge tidak dikenal")
     if category is not None:
         category = _text(category, "Kategori Knowledge", 80, required=True)
