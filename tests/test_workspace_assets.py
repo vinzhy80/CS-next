@@ -31,6 +31,37 @@ class WorkspaceMediaLibraryTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
+    def test_import_rejects_symlink_source(self):
+        link = self.base / "linked-shared.mp4"
+        link.symlink_to(self.source)
+        with self.assertRaises(WorkspaceError):
+            import_workspace_asset(
+                self.workspace["id"], str(link), "Linked footage", asset_type="video"
+            )
+
+    def test_detect_workspace_stored_file_checksum_mismatch(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
+        )
+        stored = (
+            self.root / self.workspace["id"] / "media_library" / asset["stored_path"]
+        )
+        stored.write_bytes(b"tampered-workspace-media")
+        with self.assertRaises(WorkspaceError):
+            get_workspace_asset(self.workspace["id"], asset["id"], verify_file=True)
+
+    def test_reject_workspace_stored_file_symlink(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
+        )
+        stored = (
+            self.root / self.workspace["id"] / "media_library" / asset["stored_path"]
+        )
+        stored.unlink()
+        stored.symlink_to(self.source)
+        with self.assertRaises(WorkspaceError):
+            get_workspace_asset(self.workspace["id"], asset["id"], verify_file=True)
+
     def test_workspace_asset_can_be_linked_to_multiple_projects(self):
         asset = import_workspace_asset(
             self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
