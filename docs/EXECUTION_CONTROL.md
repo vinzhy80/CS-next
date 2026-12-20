@@ -71,7 +71,7 @@ Location: Freebuff or another Python-capable coding environment; source remains 
 
 Stage 1 must specifically verify the worker-lease enforcement changes in `engine/jobs.py`, `engine/bridge.py`, and `tests/test_jobs.py`, including that a claimed Job cannot be completed or transitioned without its matching live lease. It must also verify `job.recover_expired`: live leases and unclaimed running Jobs are rejected, expired leases invalidate the old token, requeue within the attempt limit, and become failed when the attempt limit is exhausted.
 Stage 1 must also run the Workspace/Project JSON Merge Patch tests, including preservation of unknown nested metadata, explicit null deletion, size limits, malformed input, and non-standard numeric rejection.
-Stage 1 must run the Artifact restore regression test and existing Script/Scene Plan lineage, pinned-version, and history-pruning tests. It must also run Workspace Media Library source/stored-file symlink and checksum-integrity regression tests in `tests/test_workspace_assets.py`.
+Stage 1 must run the Artifact restore regression test and existing Script/Scene Plan lineage, pinned-version, and history-pruning tests. It must also run Workspace Media Library source/stored-file symlink and checksum-integrity regression tests in `tests/test_workspace_assets.py`. Stage 1 must also run the social-account publication platform-identity regression tests in `tests/test_workspace_accounts.py`.
 
 - Run `python -m unittest discover -s tests -v`.
 - Fix actual failures, not hypothetical ones.
