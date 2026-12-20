@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.projects import create_project, get_project, list_projects, update_project
+from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.workspaces import WorkspaceError, create_workspace
 
 
