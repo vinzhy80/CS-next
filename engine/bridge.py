@@ -32,6 +32,32 @@ from engine.workspaces import (
 
 MAX_BODY_BYTES = 256 * 1024
 
+CAPABILITIES = {
+    "domain_operations": [
+        "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna",
+        "project.list", "project.create", "project.get", "project.update",
+        "reference.list", "reference.create", "reference.get", "reference.update",
+        "research.list", "research.create", "research.get", "research.update",
+        "planning.get", "planning.create", "planning.update",
+        "media.list", "media.get",
+        "content.list", "content.create", "content.get", "content.update",
+        "publication.add", "publication.update", "agent.context",
+    ],
+    "implemented": {
+        "local_persistence": True,
+        "authenticated_loopback_api": True,
+        "workspace_scoped_agent_context": True,
+    },
+    "not_implemented": {
+        "cybara_agent_execution": True,
+        "provider_model_settings": True,
+        "android_document_picker": True,
+        "media_rendering_and_editing": True,
+        "export_generation": True,
+        "remote_publishing": True,
+    },
+}
+
 
 def dispatch(action: str, data: dict[str, Any]) -> Any:
     """Execute one explicitly allowlisted domain operation."""
@@ -185,7 +211,15 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                 self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
                 return
             if self.path == "/v1/health":
-                self._send(200, {"ok": True, "service": "csnext-bridge", "ready": True})
+                self._send(200, {
+                    "ok": True,
+                    "service": "csnext-bridge",
+                    "bridge_ready": True,
+                    "product_ready": False,
+                })
+                return
+            if self.path == "/v1/capabilities":
+                self._send(200, {"ok": True, "data": CAPABILITIES})
                 return
             self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
 
