@@ -20,6 +20,7 @@ from typing import Any
 from engine.projects import _project_dir, get_project
 from engine.assets import get_asset
 from engine.workspaces import WorkspaceError, _now
+from engine.file_lock import serialized_update
 
 STATUSES = frozenset({"queued", "running", "waiting_approval", "succeeded", "failed", "cancelled"})
 TRANSITIONS = {
@@ -39,10 +40,14 @@ def _serialized(function):
 
     This is deliberately not advertised as cross-process locking.
     """
+    cross_process = serialized_update(
+        lambda args, kwargs: _jobs_dir(args[0], args[1], create=True) / ".jobs-update.lock"
+    )(function)
+
     @wraps(function)
     def wrapped(*args, **kwargs):
         with _JOB_LOCK:
-            return function(*args, **kwargs)
+            return cross_process(*args, **kwargs)
     return wrapped
 
 
