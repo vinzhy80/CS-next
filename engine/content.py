@@ -49,6 +49,16 @@ def _enum(value: Any, allowed: frozenset[str], field: str) -> str:
     return value
 
 
+def _content_type(value: Any) -> str:
+    """Validate a user-defined content type; built-ins are suggestions, not a closed enum."""
+    if not isinstance(value, str):
+        raise WorkspaceError("Jenis Content harus berupa teks")
+    cleaned = value.strip().casefold()
+    if not cleaned or len(cleaned) > 80 or not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", cleaned):
+        raise WorkspaceError("Jenis Content harus berupa ID teks 1–80 karakter (huruf, angka, titik, garis, garis bawah)")
+    return cleaned
+
+
 def _tags(value: Any) -> list[str]:
     if not isinstance(value, list) or len(value) > 40:
         raise WorkspaceError("Tag harus berupa daftar maksimal 40 item")
@@ -236,7 +246,7 @@ def create_content(
         "schema_version": 1, "id": str(uuid.uuid4()),
         "workspace_id": workspace_id, "project_id": project_id,
         "title": _text(title, "Judul Content", 240, required=True),
-        "content_type": _enum(content_type, CONTENT_TYPES, "Jenis Content"),
+        "content_type": _content_type(content_type),
         "body": _text(body, "Isi Content", 100_000),
         "summary": _text(summary, "Ringkasan Content", 4_000),
         "status": _enum(status, CONTENT_STATUSES, "Status Content"),
