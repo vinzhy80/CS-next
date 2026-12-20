@@ -53,10 +53,19 @@ def _id_list(workspace_id: str, project_id: str, value: Any, kind: str) -> list[
 def _concept(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise WorkspaceError("Concept harus berupa objek JSON")
-    allowed = {"angle", "hook", "audience", "promise", "format", "duration_seconds", "differentiator", "structure"}
-    unknown = set(value) - allowed
-    if unknown:
-        raise WorkspaceError(f"Field Concept tidak dikenal: {', '.join(sorted(unknown))}")
+    allowed = {"angle", "hook", "audience", "promise", "format", "duration_seconds", "differentiator", "structure", "custom_fields"}
+    custom_fields = value.get("custom_fields", {})
+    if not isinstance(custom_fields, dict):
+        raise WorkspaceError("Custom fields Concept harus berupa objek JSON")
+    custom_fields = dict(custom_fields)
+    for key in set(value) - allowed:
+        custom_fields[key] = value[key]
+    try:
+        encoded_custom = json.dumps(custom_fields, ensure_ascii=False)
+    except (TypeError, ValueError) as exc:
+        raise WorkspaceError("Custom fields Concept harus berisi data JSON yang valid") from exc
+    if len(encoded_custom.encode("utf-8")) > 24_000:
+        raise WorkspaceError("Custom fields Concept maksimal 24 KB")
     result = {
         "angle": _text(value.get("angle", ""), "Angle", 2_000, required=True),
         "hook": _text(value.get("hook", ""), "Hook", 1_000),
@@ -66,6 +75,7 @@ def _concept(value: Any) -> dict[str, Any]:
         "duration_seconds": _duration(value["duration_seconds"], "Durasi target") if "duration_seconds" in value else None,
         "differentiator": _text(value.get("differentiator", ""), "Pembeda", 1_000),
         "structure": _text(value.get("structure", ""), "Struktur narasi", 4_000),
+        "custom_fields": custom_fields,
     }
     return result
 
