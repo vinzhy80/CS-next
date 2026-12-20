@@ -542,3 +542,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - This is a local Bridge transport primitive, not an Android SAF integration or a ZIP/export generator. It has no HTTP Range/resume support yet. **Execution remains NOT VERIFIED**; tests have not been run and no GitHub Actions workflow was triggered.
 
 - Each verified media entry in the manual handoff now carries the authenticated relative `download_path` for the Bridge endpoint, allowing a native client to retrieve the referenced binary without receiving a managed filesystem path.
+
+## Job → verified production output → Gallery — 20 December 2026
+
+- Added `job.complete_with_outputs`, which only completes a currently running Project Job after each supplied output ID resolves to an existing Project-visible Media Asset and its stored file passes size and SHA-256 verification.
+- The completed Job stores output asset IDs plus a metadata snapshot (type, filename, MIME type, size, checksum, and source scope). The Gallery media index exposes the producing Job ID/type/title/status and completion time; the canonical binary remains the Media Library asset, not a duplicate stored in the Job.
+- This operation records provenance only. It does not run an agent, render/edit/transcode media, or import a file; an actual production process must first create/import the output asset, then call the completion operation.
+- Added tests for invalid/missing assets, verified output completion, Bridge exposure, and Gallery provenance. **Execution remains NOT VERIFIED**; tests have not been run and no GitHub Actions workflow was triggered.
