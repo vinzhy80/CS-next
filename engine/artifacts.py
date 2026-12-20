@@ -123,6 +123,7 @@ def _linked_artifact(workspace_id: str, project_id: str, artifact_id: Any, expec
 def create_artifact(
     workspace_id: str, project_id: str, artifact_type: str, title: str, data: Any,
     *, concept_id: str | None = None, script_id: str | None = None,
+    script_version: int | None = None,
 ) -> dict[str, Any]:
     if not isinstance(artifact_type, str) or artifact_type not in ARTIFACT_TYPES:
         raise WorkspaceError("Jenis Artifact harus concept, script, atau scene_plan")
@@ -135,13 +136,20 @@ def create_artifact(
         raise WorkspaceError("Script tidak boleh memiliki induk Script")
     if artifact_type == "scene_plan" and not normalized_script:
         raise WorkspaceError("Scene Plan harus terhubung ke Script")
+    normalized_script_version = None
     if artifact_type == "scene_plan":
         parent_script = get_artifact(workspace_id, project_id, normalized_script)
-        parent_concept = parent_script.get("concept_id")
+        normalized_script_version = parent_script["version"] if script_version is None else script_version
+        parent_snapshot = get_artifact_version(
+            workspace_id, project_id, normalized_script, normalized_script_version
+        )
+        parent_concept = parent_snapshot.get("concept_id")
         if normalized_concept is None:
             normalized_concept = parent_concept
         elif parent_concept is not None and normalized_concept != parent_concept:
-            raise WorkspaceError("Concept Scene Plan harus konsisten dengan Concept induk Script")
+            raise WorkspaceError("Concept Scene Plan harus konsisten dengan versi Script yang ditautkan")
+    elif script_version is not None:
+        raise WorkspaceError("script_version hanya berlaku untuk Scene Plan")
     now = _now()
     record = {
         "schema_version": 1, "id": str(uuid.uuid4()),
@@ -150,6 +158,7 @@ def create_artifact(
         "status": "draft", "version": 1, "history": [],
         "data": _payload(workspace_id, project_id, artifact_type, data),
         "concept_id": normalized_concept, "script_id": normalized_script,
+        "script_version": normalized_script_version,
         "created_at": now, "updated_at": now,
     }
     _write(directory, directory / f"{record['id']}.json", record)
@@ -234,6 +243,7 @@ def _snapshot(record: dict[str, Any]) -> dict[str, Any]:
         "version": record["version"], "saved_at": record["updated_at"],
         "title": record["title"], "status": record["status"], "data": record["data"],
         "concept_id": record.get("concept_id"), "script_id": record.get("script_id"),
+        "script_version": record.get("script_version"),
     }
 
 
@@ -265,13 +275,23 @@ def update_artifact(
         if record["artifact_type"] != "scene_plan":
             raise WorkspaceError("Hanya Scene Plan yang boleh terhubung ke Script")
         record["script_id"] = _linked_artifact(workspace_id, project_id, script_id, "script")
-    if record["artifact_type"] == "scene_plan" and not record.get("script_id"):
-        raise WorkspaceError("Scene Plan harus tetap terhubung ke Script")
+        record["script_version"] = None
+    if script_version is not None:
+        if record["artifact_type"] != "scene_plan":
+            raise WorkspaceError("script_version hanya berlaku untuk Scene Plan")
+        record["script_version"] = script_version
     if record["artifact_type"] == "scene_plan":
+        if not record.get("script_id"):
+            raise WorkspaceError("Scene Plan harus tetap terhubung ke Script")
         parent_script = get_artifact(workspace_id, project_id, record["script_id"])
-        parent_concept = parent_script.get("concept_id")
+        if record.get("script_version") is None:
+            record["script_version"] = parent_script["version"]
+        parent_snapshot = get_artifact_version(
+            workspace_id, project_id, record["script_id"], record["script_version"]
+        )
+        parent_concept = parent_snapshot.get("concept_id")
         if parent_concept is not None and record.get("concept_id") not in {None, parent_concept}:
-            raise WorkspaceError("Concept Scene Plan harus konsisten dengan Concept induk Script")
+            raise WorkspaceError("Concept Scene Plan harus konsisten dengan versi Script yang ditautkan")
         if record.get("concept_id") is None:
             record["concept_id"] = parent_concept
     record["version"] += 1
@@ -346,4 +366,5 @@ def restore_artifact_version(
         changes["concept_id"] = snapshot.get("concept_id") or ""
     if current["artifact_type"] == "scene_plan":
         changes["script_id"] = snapshot.get("script_id") or ""
+        changes["script_version"] = snapshot.get("script_version")
     return update_artifact(workspace_id, project_id, artifact_id, **changes)
