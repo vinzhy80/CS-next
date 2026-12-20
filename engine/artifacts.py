@@ -166,9 +166,10 @@ def create_artifact(
         "data": _payload(workspace_id, project_id, artifact_type, data),
         "concept_id": normalized_concept, "script_id": normalized_script,
         "script_version": normalized_script_version,
-        "migration_source_id": migration_source_id,
         "created_at": now, "updated_at": now,
     }
+    if migration_source_id is not None:
+        record["migration_source_id"] = migration_source_id
     _write(directory, target, record)
     return record
 
