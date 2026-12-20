@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.projects import create_project
-from engine.references import create_reference
+from engine.workspace_library import create_workspace_reference, link_reference_to_project
 from engine.research import create_research_item
 from engine.workspace_knowledge import (
     create_workspace_knowledge, get_workspace_knowledge,
@@ -24,10 +24,10 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         self.workspace = create_workspace("Knowledge Lab")
         self.project = create_project(self.workspace["id"], "Research Project")
         self.other_project = create_project(self.workspace["id"], "Second Project")
-        self.reference = create_reference(
-            self.workspace["id"], self.project["id"], "Primary source",
-            source_url="https://example.org/source",
+        self.reference = create_workspace_reference(
+            self.workspace["id"], "Primary source", source_url="https://example.org/source",
         )
+        link_reference_to_project(self.workspace["id"], self.project["id"], self.reference["id"])
         self.research = create_research_item(
             self.workspace["id"], self.project["id"], "A sourced claim",
             assessment="Evidence supports the claim",
