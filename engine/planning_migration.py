@@ -77,6 +77,8 @@ def migrate_legacy_planning(workspace_id: str, project_id: str) -> dict[str, Any
     if manifest is not None:
         if manifest.get("source_planning_id") != plan.get("id"):
             raise WorkspaceError("Manifest migrasi merujuk Planning sumber yang berbeda")
+        if manifest.get("source_revision") != plan.get("revision", 1):
+            raise WorkspaceError("Planning berubah setelah migrasi dimulai; manifest lama dipertahankan dan perlu ditinjau manual")
         if manifest.get("state") == "completed":
             return manifest
     else:
@@ -112,7 +114,7 @@ def migrate_legacy_planning(workspace_id: str, project_id: str) -> dict[str, Any
     concept_data = plan.get("concept")
     if not isinstance(concept_data, dict) or not concept_data.get("angle"):
         raise WorkspaceError("Concept Planning lama tidak valid; sumber tidak diubah")
-    concept = obtain("concept", "concept", concept_data["angle"], concept_data)
+    concept = obtain("concept", "concept", concept_data["angle"][:240], concept_data)
     manifest["artifacts"]["concept"] = concept["id"]
     _write_manifest(path, manifest)
 
