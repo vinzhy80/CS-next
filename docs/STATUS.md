@@ -414,3 +414,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - GitHub Actions runs #94, #96, #97, and #98 failed with job `steps: null` and no job logs. The Android diagnostic workflow run #17 failed with the same empty-job condition. These results do not show test, shell syntax, Gradle, or APK build execution. No passing verification is claimed.
 - Current implementation still lacks the Android product UI, engine asset extraction/packaging, secure token lifecycle, Android foreground runtime supervisor, live Bridge connection, Cybara agent/session adapter, provider/model settings, real provider-backed tool workflow, document-picker import, media rendering/editing/QC, export, and publishing integration.
 - The current state is an implementation foundation, not a usable Content Studio release. APK build remains blocked until executable verification is restored and the missing product/runtime paths are implemented and tested.
+
+
+## Bridge contract and end-to-end coverage — 20 December 2026
+
+- Extended the authenticated Bridge with `GET /v1/capabilities`, an explicit machine-readable list of domain operations and declared implementation gaps.
+- Changed `GET /v1/health` to report `bridge_ready` separately from `product_ready: false`. A live HTTP server can no longer be mistaken for a complete Content Studio product by a client that follows this contract.
+- Added Bridge tests for capability disclosure and a full HTTP workflow: Workspace/DNA → Project → Reference → Research → Planning → Content → publication record → agent-context assembly → persisted read-back.
+- The new tests have been committed but have not been executed in a working runner. They remain **NOT VERIFIED**. The repository's recent Actions jobs have failed before exposing execution steps; no pass is claimed.
+- This improves the machine/client contract and verifies the intended path in test definitions. It does not add the Android client, Cybara execution adapter, provider settings, media processing, export, or actual publishing. APK build remains blocked.
