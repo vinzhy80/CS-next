@@ -121,7 +121,7 @@ CYBARA_PACKAGE="..." CS_DATA_DIR="..." \
 bash spikes/android-runtime/run-debian-cybara-smoke.sh
 ```
 
-The provider test uses disposable Cybara state created by the smoke harness and checks both a model response and a built-in todo tool call with persisted session state. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. Groq model free-tier eligibility and current quota must be confirmed from the account/provider before running. The provider key is read from the app-private file `CS_DATA_DIR/provider-key`; do not place it in committed files, APK resources, or command-line arguments.
+The provider test uses disposable Cybara state created by the smoke harness and checks a synthetic Workspace DNA marker in the model response, a built-in todo tool call, and persisted session state. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. Groq model free-tier eligibility and current quota must be confirmed from the account/provider before running. The provider key is read from the app-private file `CS_DATA_DIR/provider-key`; do not place it in committed files, APK resources, or command-line arguments.
 
 ## Evidence
 
