@@ -190,6 +190,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Verify a Reference edit does not alter a previously captured Research or Knowledge source snapshot.
 - Verify Research/Knowledge source snapshots change only when the caller explicitly supplies a replacement source-ID list.
 - Verify Knowledge pins the exact originating Research assessment/verdict and remains unchanged if that Research record is later revised.
+- Verify later Research verdict changes do not retroactively invalidate or rewrite an already curated Knowledge record; validation must use its pinned provenance snapshot.
 - Verify agent context flags legacy records with missing snapshots and corrupted snapshots with invalid digests; it must not present either as fully pinned evidence.
 - Test context-size limits with large Reference analysis snapshots. The context builder must fail clearly rather than silently omit required evidence.
 - SHA-256 is an integrity digest, not a publisher signature or trusted timestamp. Do not claim authenticity or legal chain-of-custody guarantees.
