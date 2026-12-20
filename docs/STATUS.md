@@ -488,3 +488,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The migration does not automatically convert historical Planning revisions. It migrates only the current snapshot. If the source revision changes after migration starts, the migration refuses to silently mix revisions.
 - Added unit test definitions for full migration, retry idempotency, source preservation, empty-Script handling, Project isolation, and Bridge exposure.
 - **Test execution: NOT VERIFIED.** No test runner was executed and no GitHub Actions workflow was triggered. Migration source and tests are committed but not runtime-validated. Concurrent migration calls are not protected by a cross-process lock; invoke one migration per Project at a time.
+## Cross-domain integration audit — Workspace libraries and Agent context
+
+- Closed a data-flow gap: Project-linked Workspace Reference Library records now enter Agent context alongside legacy Project-local references. The Project reference listing returns both sets, with Workspace-owned records marked source_scope=workspace_library.
+- Research evidence can cite either a legacy Project-local reference or a canonical Workspace reference, but a Workspace reference must be explicitly linked to the active Project before it can be used by that Project's Research ledger.
+- Content deliverables can attach a Workspace media asset only after it is linked to the active Project. Existing Project-local media remains supported. Unlink protection still prevents detaching media referenced by Content.
+- Agent context includes linked Workspace media with provenance metadata. It does not expose managed filesystem paths.
+- Once independent creative artifacts exist in a Project, Agent context treats them as canonical and does not also feed the legacy Planning aggregate as a competing copy. The old Planning record remains stored and readable. When no artifacts exist, legacy Planning remains the compatibility fallback.
+- Rejected and archived creative artifacts are excluded from active Agent context. Their records remain persisted.
+- Workspace Knowledge remains a curated Workspace-level finding: its source IDs must refer to canonical Workspace references. If it carries Research provenance, all source references used by that Research record must be represented in the Knowledge source list.
+- Added test definitions covering Workspace-reference-to-Research flow, Workspace-media-to-Content flow, Agent context inclusion, legacy Planning fallback, and artifact status filtering.
+- Test execution: NOT VERIFIED. No test runner was executed and no GitHub Actions workflow was triggered. This is a source-level integration repair, not proof of runtime readiness.
