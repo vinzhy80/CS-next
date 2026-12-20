@@ -74,6 +74,23 @@ This context builder is not yet connected to Cybara chat/tool execution. The Bri
 
 This is a source implementation, not yet a verified Android-to-runtime connection. See [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) for the human, machine, device, and end-to-end release gates.
 
+
+### Run the Python Bridge in Debian/PRoot
+
+The rootfs installer now includes Debian `python3`, which is required by the CS domain engine. The foreground launcher below is intended to be owned by the future Android runtime supervisor:
+
+```bash
+PROOT_PREFIX="/app-private/usr" \
+PROOT_BIN="/app-private/usr/bin/proot" \
+DEBIAN_ROOTFS="/app-private/usr/var/lib/proot-distro/containers/cs-debian/rootfs" \
+CS_ENGINE_DIR="/app-private/csnext-engine" \
+CS_DATA_DIR="/app-private/cs-data" \
+CSNEXT_BRIDGE_TOKEN="<app-generated-random-token-at-least-32-characters>" \
+bash spikes/android-runtime/run-debian-bridge.sh
+```
+
+The engine directory must contain the `engine/` Python package. The launcher mounts engine code read-only by convention and data separately, then runs the Bridge in the foreground on loopback. The Android service must supervise this process, securely generate/pass the token, and wait for authenticated `GET /v1/health` before showing the app as ready. This launcher has not yet been executed inside Android/PRoot.
+
 ## Content and publication records
 
 Content is stored per Project, independent of its original Concept/Script/Scene planning record. Supported types include articles, blog posts, newsletters, short/long videos, audio/podcasts, social posts, threads, carousels, stories, images, thumbnails, infographics, captions, and other deliverables.
