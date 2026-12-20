@@ -31,7 +31,9 @@ if [[ -x "$BIN" ]] && printf '%s  %s\n' "$EXPECTED_SHA256" "$BIN" | sha256sum -c
   exit 0
 fi
 
-AVAILABLE_KB="$(df -Pk "$DEST_DIR" | awk 'NR==2 {print $4}')"
+DF_LINE="$(df -Pk "$DEST_DIR" | tail -n 1)"
+set -- $DF_LINE
+AVAILABLE_KB="${4:-}"
 REQUIRED_KB=420000
 if [[ -z "$AVAILABLE_KB" || "$AVAILABLE_KB" -lt "$REQUIRED_KB" ]]; then
   echo "Insufficient free storage: need at least ${REQUIRED_KB} KiB in $DEST_DIR" >&2
