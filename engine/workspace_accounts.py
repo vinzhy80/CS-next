@@ -90,6 +90,7 @@ def get_workspace_account(workspace_id: str, account_id: str) -> dict[str, Any]:
 
 def list_workspace_accounts(workspace_id: str, *, status: str | None = None, platform: str | None = None) -> list[dict[str, Any]]:
     root = _root(workspace_id, "social_accounts")
+    if status is not None and status not in STATUSES: raise WorkspaceError("Status akun tidak valid")
     if not root.exists(): return []
     items = []
     for path in root.glob("*.json"):
