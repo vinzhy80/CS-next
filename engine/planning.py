@@ -184,11 +184,13 @@ def create_plan(
     path = _path(workspace_id, project_id, create=True)
     if path.exists():
         raise WorkspaceError("Planning sudah ada; gunakan update_plan")
+    now = _now()
     record = {
         "schema_version": 1, "workspace_id": workspace_id, "project_id": project_id,
+        "revision": 1, "history": [],
         "concept": _concept(concept), "script": _script([] if script is None else script),
         "scenes": _scenes(workspace_id, project_id, [] if scenes is None else scenes),
-        "created_at": _now(), "updated_at": _now(),
+        "created_at": now, "updated_at": now,
     }
     _write(path, record)
     return record
@@ -213,12 +215,71 @@ def update_plan(
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
         raise WorkspaceError("Planning tidak cocok dengan Project")
+    # Preserve the exact prior editorial state before applying the new revision.
+    history = record.setdefault("history", [])
+    if not isinstance(history, list):
+        raise WorkspaceError("Riwayat Planning rusak")
+    current_revision = record.get("revision", 1)
+    if isinstance(current_revision, bool) or not isinstance(current_revision, int) or current_revision < 1:
+        raise WorkspaceError("Nomor revisi Planning tidak valid")
+    history.append({
+        "revision": current_revision,
+        "saved_at": record.get("updated_at", record.get("created_at", _now())),
+        "concept": record.get("concept", {}),
+        "script": record.get("script", []),
+        "scenes": record.get("scenes", []),
+    })
+    # Keep a bounded history so long-running Projects cannot grow this JSON forever.
+    record["history"] = history[-50:]
     if concept is not None:
         record["concept"] = _concept(concept)
     if script is not None:
         record["script"] = _script(script)
     if scenes is not None:
         record["scenes"] = _scenes(workspace_id, project_id, scenes)
+    record["revision"] = current_revision + 1
     record["updated_at"] = _now()
     _write(path, record)
     return record
+
+
+def list_plan_revisions(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
+    """List retained revision metadata, newest first, including the current revision."""
+    record = get_plan(workspace_id, project_id)
+    revisions = [{
+        "revision": record.get("revision", 1),
+        "saved_at": record.get("updated_at", record.get("created_at")),
+        "current": True,
+    }]
+    for entry in record.get("history", []):
+        revisions.append({
+            "revision": entry.get("revision"),
+            "saved_at": entry.get("saved_at"),
+            "current": False,
+        })
+    return sorted(revisions, key=lambda item: item["revision"], reverse=True)
+
+
+def get_plan_revision(workspace_id: str, project_id: str, revision: int) -> dict[str, Any]:
+    """Return a read-only snapshot for a retained revision number."""
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+        raise WorkspaceError("Nomor revisi Planning tidak valid")
+    record = get_plan(workspace_id, project_id)
+    if record.get("revision", 1) == revision:
+        return {
+            "revision": revision, "saved_at": record.get("updated_at"),
+            "concept": record["concept"], "script": record["script"], "scenes": record["scenes"],
+        }
+    for entry in record.get("history", []):
+        if entry.get("revision") == revision:
+            return entry
+    raise WorkspaceError("Revisi Planning tidak ditemukan atau sudah melewati batas retensi")
+
+
+def restore_plan_revision(workspace_id: str, project_id: str, revision: int) -> dict[str, Any]:
+    """Restore a snapshot as a new revision; never rewrites or deletes history."""
+    snapshot = get_plan_revision(workspace_id, project_id, revision)
+    return update_plan(
+        workspace_id, project_id, concept=snapshot["concept"],
+        script=snapshot["script"], scenes=snapshot["scenes"],
+    )
