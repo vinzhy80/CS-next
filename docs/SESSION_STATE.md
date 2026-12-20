@@ -12,7 +12,6 @@
 4. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
 5. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
 6. Every session must update this file with what changed, evidence, current task, blockers, and the exact next action. No session should leave an ambiguous handoff.
-7. Communicate execution-first: do not flatter, pad replies with reassurance, repeat known plans, or narrate obvious intentions. When the task is clear, act. Report only material changes, verifiable evidence, blockers, and the next concrete action. Do not substitute apologies or promises for implementation.
 
 ## Product objective
 
