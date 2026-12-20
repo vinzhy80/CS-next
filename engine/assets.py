@@ -241,7 +241,7 @@ def open_asset_stream(workspace_id: str, project_id: str, asset_id: str):
 
     record = get_asset(workspace_id, project_id, asset_id, verify_file=False)
     stored = record.get("stored_path", "")
-    if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\\.[a-z0-9]{1,12}", stored):
+    if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\.[a-z0-9]{1,12}", stored):
         raise WorkspaceError("Path file Media Asset tidak valid")
     if record.get("source_scope") == "workspace_library":
         from engine.workspace_assets import _child, _library_root
