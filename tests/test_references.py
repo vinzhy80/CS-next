@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.research import create_research_item, update_research_item
 from engine.workspace_library import link_reference_to_project, list_workspace_references
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -35,6 +36,22 @@ class ReferencePersistenceTests(unittest.TestCase):
         self.assertEqual(loaded["source_type"], "article")
         self.assertEqual(loaded["tags"], ["research", "official"])
         self.assertEqual([row["id"] for row in list_references(self.workspace["id"], self.project["id"])], [item["id"]])
+
+    def test_cannot_unlink_reference_used_by_research(self):
+        item = create_reference(self.workspace["id"], self.project["id"], "Evidence source")
+        research = create_research_item(
+            self.workspace["id"], self.project["id"], "A claim",
+            reference_ids=[item["id"]], verdict="supported",
+        )
+        from engine.workspace_library import unlink_reference_from_project
+        with self.assertRaisesRegex(WorkspaceError, "masih digunakan oleh Research"):
+            unlink_reference_from_project(self.workspace["id"], self.project["id"], item["id"])
+        update_research_item(
+            self.workspace["id"], self.project["id"], research["id"],
+            reference_ids=[], verdict="unverified",
+        )
+        unlink_reference_from_project(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(list_references(self.workspace["id"], self.project["id"]), [])
 
     def test_reference_is_isolated_to_project(self):
         other_project = create_project(self.workspace["id"], "Another video")
