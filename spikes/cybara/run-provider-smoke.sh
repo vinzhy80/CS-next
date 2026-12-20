@@ -67,6 +67,7 @@ request() {
 }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/csnext-cybara-provider.XXXXXX")"
+SMOKE_PROVIDER_NAME="CS-next smoke $-${RANDOM}"
 PROVIDER_ID=""
 AGENT_ID=""
 cleanup() {
@@ -84,16 +85,21 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
-  jq -n --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
-    '{provider:env.CYBARA_PROVIDER,name:"CS-next disposable smoke",api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
+  jq -n --arg name "$SMOKE_PROVIDER_NAME" --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
+    '{provider:env.CYBARA_PROVIDER,name:$name,api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
 else
-  jq -n '{provider:env.CYBARA_PROVIDER,name:"CS-next disposable smoke",api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
+  jq -n --arg name "$SMOKE_PROVIDER_NAME" \
+    '{provider:env.CYBARA_PROVIDER,name:$name,api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
 fi
 chmod 600 "$TMP/provider.json"
 request POST /api/providers "$TMP/provider.json" "$TMP/provider-created.json"
 PROVIDER_ID="$(jq -r '.id // .provider.id // .data.id // empty' "$TMP/provider-created.json")"
+if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
+  request GET /api/providers "" "$TMP/providers.json"
+  PROVIDER_ID="$(jq -r --arg name "$SMOKE_PROVIDER_NAME" '(.providers // .)[]? | select(.name == $name) | .id' "$TMP/providers.json" | head -n 1)"
+fi
 [[ -n "$PROVIDER_ID" && "$PROVIDER_ID" != "null" ]] || {
-  echo "FAIL: Cybara did not return a provider ID; inspect the response schema before retrying" >&2
+  echo "FAIL: Cybara did not return or expose the disposable provider ID for cleanup" >&2
   exit 1
 }
 
