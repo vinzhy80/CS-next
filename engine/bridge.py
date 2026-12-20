@@ -21,6 +21,10 @@ from engine.content import (
 from engine.planning import create_plan, get_plan, update_plan
 from engine.projects import create_project, get_project, list_projects, update_project
 from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.workspace_library import (
+    create_workspace_reference, get_workspace_reference, list_workspace_references,
+    link_reference_to_project, unlink_reference_from_project, update_workspace_reference,
+)
 from engine.research import (
     create_research_item, get_research_item, list_research_items,
     update_research_item,
@@ -37,6 +41,8 @@ CAPABILITIES = {
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna",
         "project.list", "project.create", "project.get", "project.update",
         "reference.list", "reference.create", "reference.get", "reference.update",
+        "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
+        "project.reference.link", "project.reference.unlink",
         "research.list", "research.create", "research.get", "research.update",
         "planning.get", "planning.create", "planning.update",
         "media.list", "media.get",
@@ -109,6 +115,28 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             notes=data.get("notes"), tags=data.get("tags"), status=data.get("status"),
             analysis=data.get("analysis"),
         )
+    if action == "workspace_reference.list":
+        return {"references": list_workspace_references(w)}
+    if action == "workspace_reference.create":
+        return create_workspace_reference(
+            w, data.get("title"), source_url=data.get("source_url", ""),
+            source_type=data.get("source_type", "website"), creator=data.get("creator", ""),
+            notes=data.get("notes", ""), tags=data.get("tags", []), analysis=data.get("analysis"),
+        )
+    if action == "workspace_reference.get":
+        return get_workspace_reference(w, item)
+    if action == "workspace_reference.update":
+        return update_workspace_reference(
+            w, item, title=data.get("title"), source_url=data.get("source_url"),
+            source_type=data.get("source_type"), creator=data.get("creator"),
+            notes=data.get("notes"), tags=data.get("tags"), status=data.get("status"),
+            analysis=data.get("analysis"),
+        )
+    if action == "project.reference.link":
+        return link_reference_to_project(w, p, item)
+    if action == "project.reference.unlink":
+        unlink_reference_from_project(w, p, item)
+        return {"unlinked": True, "reference_id": item}
 
     if action == "research.list":
         return {"research": list_research_items(w, p)}
