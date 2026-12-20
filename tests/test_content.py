@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.assets import import_asset
+from engine.workspace_assets import import_workspace_asset, link_asset_to_project
 from engine.artifacts import create_artifact, update_artifact
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
@@ -186,6 +187,26 @@ class ContentManagementTests(unittest.TestCase):
                 content_type="short_video", media_asset_ids=[asset["id"]],
             )
             self.assertEqual(content["media_asset_ids"], [asset["id"]])
+
+
+    def test_content_can_use_workspace_media_only_after_project_link(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "shared.mp4"
+            source.write_bytes(b"shared media")
+            asset = import_workspace_asset(
+                self.workspace["id"], str(source), "Shared clip", asset_type="video",
+            )
+            with self.assertRaises(WorkspaceError):
+                create_content(
+                    self.workspace["id"], self.project["id"], "Unlinked clip",
+                    content_type="video", media_asset_ids=[asset["id"]],
+                )
+            link_asset_to_project(self.workspace["id"], self.project["id"], asset["id"])
+            item = create_content(
+                self.workspace["id"], self.project["id"], "Linked clip",
+                content_type="video", media_asset_ids=[asset["id"]],
+            )
+            self.assertEqual(item["media_asset_ids"], [asset["id"]])
 
     def test_publication_tracking_without_claiming_to_publish(self):
         item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
