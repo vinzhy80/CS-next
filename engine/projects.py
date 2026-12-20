@@ -221,3 +221,24 @@ def update_project(
     record["updated_at"] = _now()
     _write_project_record(directory, record)
     return record
+
+
+def patch_project_creative_overrides(
+    workspace_id: str, project_id: str, patch: dict[str, Any],
+) -> dict[str, Any]:
+    """Merge partial Project overrides; null values explicitly remove keys."""
+    from engine.json_patch import merge_json_object
+
+    directory = _project_dir(workspace_id, project_id)
+    record = _read_project_record(directory)
+    if record.get("workspace_id") != workspace_id or record.get("id") != project_id.lower():
+        raise WorkspaceError("Project tidak cocok dengan Workspace")
+    try:
+        record["creative_overrides"] = merge_json_object(
+            record.get("creative_overrides", {}), patch, "Creative overrides Project"
+        )
+    except ValueError as exc:
+        raise WorkspaceError(str(exc)) from exc
+    record["updated_at"] = _now()
+    _write_project_record(directory, record)
+    return record
