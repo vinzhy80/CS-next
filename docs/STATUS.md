@@ -630,3 +630,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The Bridge forwards worker lease credentials for verified output completion. Unclaimed manually-running Jobs retain the existing compatibility path.
 - Added tests for rejecting legacy transition bypass, rejecting missing/invalid lease credentials for claimed output completion, and completing a claimed Job with verified media through the Bridge.
 - Tests are authored but **NOT EXECUTED**. Automatic expiry recovery/requeue and crash reconciliation remain unimplemented.
+
+
+## Partial metadata patch contract — 20 December 2026
+
+- Stage 0 audit identified a data-loss risk: the original Workspace DNA and Project creative-overrides update operations replace the entire supplied JSON object. This remains supported for explicit full replacement and backward compatibility.
+- Added RFC 7396-style JSON Merge Patch support in `engine/json_patch.py`. New Bridge operations: `workspace.patch_dna` and `project.patch_overrides`. Nested objects merge recursively; `null` explicitly removes a key; arrays/scalars replace; unknown fields not mentioned in the patch are preserved. The resulting object remains capped at 32 KB.
+- Agent context now states that partial changes must use the patch operations and that full-object replacement must be intentional.
+- Added unit test definitions for nested preservation, unknown-field preservation, explicit deletion, invalid patch rejection, size limits, and HTTP Bridge round-trip. **Tests have not been executed.**
