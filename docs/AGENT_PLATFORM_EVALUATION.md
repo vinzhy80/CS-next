@@ -100,7 +100,7 @@ Hermes documents a local Chromium browser path and explicitly notes that on Andr
 | Candidate | Ready-made agent runtime | GUI | Android embedded path | Current assessment |
 |---|---|---|---|---|
 | Cybara | Yes | Web/Tauri, desktop, mobile companion | Bun gateway on Debian ARM64 is plausible, not verified | First integration spike |
-| Hermes Agent | Yes | CLI/TUI plus web/mobile/desktop surfaces | Python runtime may be adaptable; browser depends on Chromium availability | Benchmark in parallel |
+| Hermes Agent | Yes | CLI/TUI plus web/mobile/desktop surfaces | Python runtime may be adaptable; browser depends on Chromium availability | Historical comparison only — not selected; no parallel benchmark |
 | Pydantic AI | No; framework | No built-in product GUI | Python dependency path likely easier to isolate, but agent product must be built | Fallback if runtime platforms do not fit |
 | Dify / Langflow | Agent/workflow builders | Yes, visual GUI | Server stack likely heavier and overlaps CS UI/workflow | Use only for a specific capability gap |
 | OpenHands | Coding-agent platform | Yes | Server/container-oriented and coding-focused | Not the general CS agent |
