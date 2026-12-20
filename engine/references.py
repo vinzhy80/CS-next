@@ -11,11 +11,12 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
+from engine.file_lock import serialized_update
 from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, is_reference_linked,
     link_reference_to_project, list_project_reference_links, update_workspace_reference,
 )
-from engine.workspaces import WorkspaceError, _now
+from engine.workspaces import WorkspaceError, _now, _workspace_dir
 
 REFERENCE_TYPES = frozenset({"website", "article", "video", "image", "audio", "document", "social_post", "other"})
 REFERENCE_STATUSES = frozenset({"inbox", "analyzed", "archived"})
@@ -224,6 +225,23 @@ def update_reference(
             ),
             "project_id": project_id,
         }
+    return _update_legacy_reference(
+        workspace_id, project_id, reference_id,
+        title=title, source_url=source_url, source_type=source_type,
+        creator=creator, notes=notes, tags=tags, status=status, analysis=analysis,
+    )
+
+
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def _update_legacy_reference(
+    workspace_id: str, project_id: str, reference_id: str, *,
+    title: str | None = None, source_url: str | None = None,
+    source_type: str | None = None, creator: str | None = None,
+    notes: str | None = None, tags: list[str] | None = None,
+    status: str | None = None, analysis: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    path = _path(workspace_id, project_id, reference_id)
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != reference_id.lower():
         raise WorkspaceError("Referensi tidak cocok dengan Project")
