@@ -81,6 +81,8 @@ class BridgeTests(unittest.TestCase):
             payload = json.loads(response.read().decode("utf-8"))
         self.assertIn("workspace.create", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["implemented"]["local_persistence"])
+        self.assertTrue(payload["data"]["implemented"]["workspace_reference_library"])
+        self.assertTrue(payload["data"]["implemented"]["project_reference_linking"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
