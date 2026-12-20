@@ -55,10 +55,22 @@ class ReferencePersistenceTests(unittest.TestCase):
             self.workspace["id"], self.project["id"], item["id"],
             title="Analyzed source", source_url="https://example.org",
             source_type="website", status="analyzed", tags=["verified"],
+            analysis={"transferable_techniques": ["strong opening", "visual contrast"]},
         )
         self.assertEqual(updated["title"], "Analyzed source")
         self.assertEqual(updated["status"], "analyzed")
         self.assertEqual(get_reference(self.workspace["id"], self.project["id"], item["id"])["tags"], ["verified"])
+
+    def test_analyzed_status_requires_saved_analysis(self):
+        item = create_reference(self.workspace["id"], self.project["id"], "Unanalyzed")
+        with self.assertRaisesRegex(WorkspaceError, "tanpa hasil analisis"):
+            update_reference(self.workspace["id"], self.project["id"], item["id"], status="analyzed")
+        updated = update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            status="analyzed", analysis={"structure": ["hook", "turn", "payoff"]},
+        )
+        self.assertEqual(updated["status"], "analyzed")
+        self.assertIn("structure", updated["analysis"])
 
     def test_rejects_invalid_urls(self):
         for url in ("javascript:alert(1)", "file:///etc/passwd", "https://user:pass@example.org"):
