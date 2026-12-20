@@ -1,6 +1,7 @@
 """Project-scoped research claims and evidence ledger for CS-next."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -224,8 +225,43 @@ def update_research_item(
     return record
 
 
+def _capture_integrity_valid(capture: dict[str, Any]) -> bool:
+    """Verify captured text against its stored digest before trusting its locators."""
+    text = capture.get("text")
+    digest = capture.get("text_sha256")
+    if not isinstance(text, str) or not isinstance(digest, str):
+        return False
+    return hashlib.sha256(text.encode("utf-8")).hexdigest() == digest
+
+
+def _evidence_integrity_valid(record: dict[str, Any]) -> bool:
+    captures = {
+        item.get("reference_id"): item
+        for item in record.get("captures", [])
+        if isinstance(item, dict)
+    }
+    for item in record.get("evidence", []):
+        if not isinstance(item, dict):
+            return False
+        capture = captures.get(item.get("reference_id"))
+        if not capture or not _capture_integrity_valid(capture):
+            return False
+        if capture.get("text_sha256") != item.get("source_text_sha256"):
+            return False
+        locator = item.get("locator")
+        if not isinstance(locator, dict) or locator.get("type") != "text_offset":
+            return False
+        start, end = locator.get("start"), locator.get("end")
+        if (not isinstance(start, int) or isinstance(start, bool)
+                or not isinstance(end, int) or isinstance(end, bool)
+                or start < 0 or end <= start or end > len(capture["text"])):
+            return False
+        if capture["text"][start:end] != item.get("quote"):
+            return False
+    return True
+
+
 def _evidence_revision(record: dict[str, Any]) -> str:
-    import hashlib
     payload = {
         "claim": record.get("claim", ""),
         "captures": [
@@ -257,6 +293,8 @@ def capture_research_source(
         captured = capture_source(source_url, timeout=timeout, max_bytes=max_bytes)
     except ValueError as exc:
         raise WorkspaceError(str(exc)) from exc
+    if not isinstance(captured, dict) or not _capture_integrity_valid(captured):
+        raise WorkspaceError("Digest teks sumber tidak cocok dengan hasil tangkapan")
     captures = record.setdefault("captures", [])
     captures = [item for item in captures if item.get("reference_id") != reference_id]
     captured["reference_id"] = reference_id
@@ -287,7 +325,9 @@ def add_claim_evidence(
                     if item.get("reference_id") == reference_id.lower()), None)
     if not capture or capture.get("capture_state") != "captured":
         raise WorkspaceError("Sumber belum berhasil ditangkap")
-    source_text = capture.get("text", "")
+    if not _capture_integrity_valid(capture):
+        raise WorkspaceError("Integritas teks sumber gagal; tangkap ulang sumber")
+    source_text = capture["text"]
     offset = source_text.find(quote)
     if offset < 0:
         raise WorkspaceError("Kutipan harus cocok persis dengan teks sumber yang ditangkap")
@@ -319,14 +359,8 @@ def review_research_evidence(
     record = get_research_item(workspace_id, project_id, research_id)
     if not record.get("evidence"):
         raise WorkspaceError("Belum ada kutipan bukti untuk ditinjau")
-    for item in record["evidence"]:
-        capture = next((row for row in record.get("captures", [])
-                        if row.get("reference_id") == item["reference_id"]), None)
-        if not capture or capture.get("text_sha256") != item.get("source_text_sha256"):
-            raise WorkspaceError("Bukti sudah usang; tangkap ulang sumber dan periksa kutipan")
-        start, end = item["locator"]["start"], item["locator"]["end"]
-        if capture["text"][start:end] != item["quote"]:
-            raise WorkspaceError("Lokator bukti tidak lagi cocok dengan sumber")
+    if not _evidence_integrity_valid(record):
+        raise WorkspaceError("Integritas sumber atau lokator bukti gagal; tangkap ulang sumber dan periksa kutipan")
     record["human_review"] = {
         "reviewer": reviewer,
         "decision": decision,
@@ -345,5 +379,7 @@ def get_research_review_state(record: dict[str, Any]) -> str:
     if not isinstance(review, dict):
         return "not_reviewed"
     if review.get("evidence_revision") != _evidence_revision(record):
+        return "stale"
+    if not _evidence_integrity_valid(record):
         return "stale"
     return "current"
