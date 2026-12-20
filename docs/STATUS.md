@@ -502,3 +502,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Evidence closure is preserved in bounded Agent context: Research and linked Workspace Knowledge source IDs are prioritized when selecting references, and any source IDs omitted by the context limit are explicitly reported as missing rather than silently appearing verified.
 - Creative artifact context preserves lineage closure for selected Scene Plans and includes the exact pinned Script version snapshot. A Scene Plan therefore does not accidentally receive only the Script's newer mutable version.
 - Dependent Script/Scene Plan records are excluded from active Agent context when a required parent artifact is rejected, archived, or missing. Rejected/archived artifacts themselves remain stored.
+
+
+## Workspace social account registry — 20 December 2026
+
+- Added `engine/workspace_accounts.py`: canonical Workspace-owned social account records with no artificial small account limit. Each record stores platform, display name, handle, public profile URL, account kind, status, notes and timestamps.
+- Added explicit Project-to-Workspace account links. One Workspace account can be linked to multiple Projects; unlinking is blocked while a Project publication record references that account.
+- Exposed Workspace account create/list/get/update and Project account list/link/unlink through the authenticated Bridge and its capability manifest.
+- Publication records can now reference a canonical `account_id`. The selected account must be linked to the active Project, active, and on the same platform. A display-label snapshot is retained for history. Legacy publications that only contain `account_label` remain supported.
+- Linked account metadata is included in the active Project's Agent context. Credentials, passwords, API tokens, OAuth sessions, actual upload, scheduling, and analytics are not implemented; posting remains manual.
+- Added tests for multiple accounts, multi-Project links, publication validation, unlink protection, Bridge exposure and Agent context. **Execution remains NOT VERIFIED**; no GitHub Actions workflow was triggered.
