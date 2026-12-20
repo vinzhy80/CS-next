@@ -1,6 +1,6 @@
 # CS-next — Shared Agent Guidance
 
-This repository is the active workspace for the next Content Studio implementation. Read this file, `README.md`, `docs/DECISIONS.md`, `docs/MIGRATION_MAP.md`, and `docs/STATUS.md` before changing architecture or porting source.
+This repository is the active workspace for the next Content Studio implementation. Read this file, `README.md`, `docs/DECISIONS.md`, `docs/MIGRATION_MAP.md`, and `docs/STATUS.md` before changing architecture or porting source. Anyone assigned Android build/runtime work must also read `BUILD_HANDOFF.md`.
 
 ## Product ownership
 
