@@ -62,6 +62,24 @@ class ContentManagementTests(unittest.TestCase):
         self.assertEqual(item["content_type"], "interactive_map")
         self.assertEqual(len(list_contents(self.workspace["id"], self.project["id"], content_type="interactive_map")), 1)
 
+    def test_update_and_filter_custom_content_type(self):
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Interactive",
+            content_type="interactive_map",
+        )
+        updated = update_content(
+            self.workspace["id"], self.project["id"], item["id"],
+            content_type="immersive_experience",
+        )
+        self.assertEqual(updated["content_type"], "immersive_experience")
+        self.assertEqual(
+            [row["id"] for row in list_contents(
+                self.workspace["id"], self.project["id"],
+                content_type="immersive_experience",
+            )],
+            [item["id"]],
+        )
+
     def test_reject_malformed_custom_content_type(self):
         with self.assertRaises(WorkspaceError):
             create_content(self.workspace["id"], self.project["id"], "Invalid", content_type="not a valid type")
