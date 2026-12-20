@@ -109,7 +109,25 @@ jq -e '.. | strings | select(contains("CSNEXT_PROVIDER_SMOKE_OK"))' "$TMP/chat-r
   exit 1
 }
 
-echo "PASS: provider test and provider-backed agent chat"
+SESSION_ID="$(jq -r '.sessionId // empty' "$TMP/chat-response.json")"
+[[ -n "$SESSION_ID" && "$SESSION_ID" != "null" ]] || {
+  echo "FAIL: chat response did not return a session ID" >&2
+  exit 1
+}
+jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg sessionId "$SESSION_ID" \
+  --arg message "Use the todo tool to create a one-item task list. The item content must be exactly CSNEXT_TOOL_SMOKE_MARKER, status completed, priority high. Then reply exactly: CSNEXT_TOOL_SMOKE_OK" \
+  '{agentId:$agentId,sessionId:$sessionId,message:$message}' >"$TMP/tool-chat.json"
+request POST /api/chat "$TMP/tool-chat.json" "$TMP/tool-chat-response.json"
+request GET "/api/sessions/$SESSION_ID/plan" "" "$TMP/plan.json"
+jq -e '.. | strings | select(. == "CSNEXT_TOOL_SMOKE_MARKER")' "$TMP/plan.json" >/dev/null || {
+  echo "FAIL: Cybara agent did not execute/persist the built-in todo tool call" >&2
+  jq -c '{plan,error,message}' "$TMP/plan.json" >&2 || true
+  exit 1
+}
+
+echo "PASS: provider test, provider-backed chat, built-in todo tool call, and persisted session plan"
 echo "provider=$CYBARA_PROVIDER"
 echo "model=$CYBARA_MODEL"
 echo "provider_id=$PROVIDER_ID"
