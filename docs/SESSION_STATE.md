@@ -280,3 +280,10 @@ Append a dated entry containing:
 - **Evidence:** GitHub writes returned commits `bbe46ca06931e1b9d0d7eec6e2bdf2462bdf7fb0` and `7c7957313a891189dd39ba276944db679383ccc3`. Read-back pending.
 - **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
 - **Next action:** read back the Research, context, tests, and session handoff changes. Then continue the bounded Research source-discovery/quality-assessment slice; do not overlap Codex's transport hardening.
+### 2026-12-21 — Add technical metadata signals to Research source captures
+- **Task:** add a bounded, honest first layer of source inspection without claiming publisher credibility or independent fact verification.
+- **Changes:** `engine.research.assess_capture_quality` attaches five deterministic metadata signals to successful captures: final URL HTTPS, HTTP response status, document-title presence, extracted-text length, and redirect-origin change. The result explicitly states that it does not assess publisher reputation, independence, bias, authority, or factual truth. `engine.agent_context` passes a sanitized version only when source integrity is valid. Agent instructions distinguish technical capture signals from real source-quality assessment. Added persistence and Agent Context regression coverage.
+- **Evidence:** GitHub commits `30908ae180a1965eae64ee865b44052defae0184` (`engine/research.py`), `07a9cf35e9d9055cff5fb56a0904e83ffcbdab6d` (`engine/agent_context.py`), and `965d7ec33f9561a8eb16d4d14e3575889c45cb31` (`tests/test_research_evidence.py`). Follow-up read-back found and corrected a missing newline in Agent Context; final read-back still required.
+- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN. Source persistence/read-back only; runtime behavior remains unverified.
+- **Remaining:** actual source discovery, publisher credibility/independence assessment, and independent claim verification remain unimplemented. Codex retains terminal test execution and DNS/SSRF socket-pinning work.
+- **Next action:** read back corrected context and session entry, then continue Research source acquisition without overlapping Codex transport work.
