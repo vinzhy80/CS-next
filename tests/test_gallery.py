@@ -43,6 +43,7 @@ class WorkspaceGalleryTests(unittest.TestCase):
         self.assertEqual({item["resource_type"] for item in items}, {"content", "media"})
         media = next(item for item in items if item["resource_type"] == "media")
         self.assertEqual(media["project_id"], self.project_a["id"])
+        self.assertEqual(media["source_scope"], "workspace_library")
         self.assertNotIn("body", next(item for item in items if item["resource_type"] == "content"))
 
     def test_gallery_filters_by_project_type_and_search(self):
@@ -101,6 +102,10 @@ class WorkspaceGalleryTests(unittest.TestCase):
         )
         self.assertEqual(
             list_gallery_items(self.workspace["id"], publication_status="published"),
+            [],
+        )
+        self.assertEqual(
+            list_gallery_items(self.workspace["id"], item_type="media", publication_status="scheduled"),
             [],
         )
 
