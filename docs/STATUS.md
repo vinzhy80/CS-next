@@ -575,3 +575,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added the `csnext-mcp` Python entry point, test definitions for protocol initialization/catalog, scope rejection, context retrieval, and read-only tool boundaries, plus `docs/CYBARA_INTEGRATION.md` with registration instructions.
 - Cybara's documented MCP registration contract supports a child command and argument list; the integration guide deliberately does not assume an undocumented per-server environment field. The gateway must inherit the correct app-private `CSNEXT_WORKSPACES_DIR` and Python package environment, or a narrowly scoped launcher must supply them.
 - **This is a real CS-owned tool interface, not proof of agent execution.** Tests have NOT been executed. Cybara has not yet launched this MCP process, discovered these tools, or invoked them. Provider-backed chat, approvals for future write tools, Android runtime compatibility, and resource use remain NOT VERIFIED.
+
+
+## Cybara MCP input-boundary hardening — 20 December 2026
+
+- Added server-side argument validation for every exposed MCP tool. Unknown keys are rejected; Workspace/Project IDs must be non-empty strings bounded to 128 characters; instruction/search lengths and enum values are validated before any domain read.
+- Added test definitions for extra-argument rejection, oversized Project ID rejection, and unknown MCP method responses. These extend the existing MCP tests.
+- This is source-level hardening only. Tests remain **NOT VERIFIED** because no Python test runner has been executed. Cybara registration, child-process launch, discovery, and real agent invocation remain **NOT VERIFIED**. No GitHub Actions workflow was used.
