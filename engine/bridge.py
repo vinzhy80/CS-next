@@ -132,6 +132,13 @@ CAPABILITIES = {
 }
 
 
+def _boolean_option(data: dict[str, Any], key: str, *, default: bool = False) -> bool:
+    value = data.get(key, default)
+    if not isinstance(value, bool):
+        raise WorkspaceError(f"Parameter {key} harus berupa boolean")
+    return value
+
+
 def dispatch(action: str, data: dict[str, Any]) -> Any:
     """Execute one explicitly allowlisted domain operation."""
     if not isinstance(action, str) or not isinstance(data, dict):
@@ -409,11 +416,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "media.list":
         return {"assets": list_assets(w, p, asset_type=data.get("asset_type"))}
     if action == "media.get":
-        return get_asset(w, p, item, verify_file=bool(data.get("verify_file", False)))
+        return get_asset(w, p, item, verify_file=_boolean_option(data, "verify_file"))
     if action == "workspace_media.list":
         return {"assets": list_workspace_assets(w, asset_type=data.get("asset_type"))}
     if action == "workspace_media.get":
-        return get_workspace_asset(w, item, verify_file=bool(data.get("verify_file", False)))
+        return get_workspace_asset(w, item, verify_file=_boolean_option(data, "verify_file"))
     if action == "workspace_media.import":
         staging_dir = os.environ.get("CSNEXT_IMPORT_DIR", "").strip()
         if not staging_dir:
