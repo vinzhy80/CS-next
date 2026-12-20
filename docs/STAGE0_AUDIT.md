@@ -117,3 +117,13 @@ Do not mark this complete using mocked tool calls or synthetic Job status alone.
 - [ ] Produce a bounded Stage 1 test-execution handoff for the coding environment.
 
 **Stage 0 is not complete.** The unchecked items require additional source inspection. Running the Python test suite belongs to Stage 1, not Stage 0. APK build remains blocked by the readiness gate in [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md).
+
+
+### Artifact restore guard correction — 20 December 2026
+Source review found that `restore_artifact_version` checked `artifact_type` against status names instead of checking the record's `status`. The downstream update guard already prevented persistence, so this did not permit an archived/rejected Artifact to be modified, but it produced the wrong guard path. Corrected the check to use `current["status"]` and added a regression test for archived restore rejection. Test authored, not executed.
+
+### Cross-domain contract review notes
+- Script Content pins a retained Script version; history pruning retains versions referenced by Content and Scene Plans. The retention implementation was inspected; automated execution is still pending.
+- Publication records marked `published` require a timestamp and URL or external post ID, but their verification field is `user_reported`, not platform-verified. This distinction must remain visible in UI and Agent claims.
+- Manual publication handoff verifies attached media checksums and provides authenticated download references, but it does not create a packaged export, upload, schedule, or prove publication.
+- Expired worker leases still have no automatic recovery/requeue path. Job serialization remains process-local, so multi-process claim safety is not established.
