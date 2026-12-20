@@ -108,16 +108,27 @@ def get_workspace_asset(workspace_id: str, asset_id: str, *, verify_file: bool =
         if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\.[a-z0-9]{1,12}", stored):
             raise WorkspaceError("Path file Media Asset tidak valid")
         file_path = root / stored
-        if file_path.is_symlink() or not file_path.is_file() or file_path.resolve(strict=True).parent != files:
-            raise WorkspaceError("File Media Asset hilang atau tidak aman")
-        if file_path.stat().st_size != record.get("size_bytes"):
-            raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
-        digest = hashlib.sha256()
-        with file_path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != record.get("sha256"):
-            raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
+        try:
+            fd = os.open(file_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            metadata = os.fstat(fd)
+            if not __import__("stat").S_ISREG(metadata.st_mode):
+                raise WorkspaceError("File Media Asset harus berupa file reguler")
+            if metadata.st_size != record.get("size_bytes"):
+                raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
+            digest = hashlib.sha256()
+            with os.fdopen(fd, "rb") as stream:
+                fd = None
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != record.get("sha256"):
+                raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
+        except FileNotFoundError as exc:
+            raise WorkspaceError("File Media Asset hilang atau tidak aman") from exc
+        except OSError as exc:
+            raise WorkspaceError("File Media Asset tidak dapat diverifikasi") from exc
+        finally:
+            if "fd" in locals() and fd is not None:
+                os.close(fd)
     return record
 
 
@@ -164,6 +175,7 @@ def import_workspace_asset(
     if not isinstance(source_path, str) or not source_path.strip():
         raise WorkspaceError("Path file sumber wajib diisi")
     source = Path(source_path).expanduser()
+    source_fd = None
     try:
         if source.is_symlink() or not source.is_file():
             raise WorkspaceError("File sumber tidak ditemukan atau berupa symlink")
@@ -179,12 +191,21 @@ def import_workspace_asset(
                 source.relative_to(staging)
             except ValueError as exc:
                 raise WorkspaceError("File sumber berada di luar direktori staging impor") from exc
-        size = source.stat().st_size
+        source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        source_metadata = os.fstat(source_fd)
+        if not __import__("stat").S_ISREG(source_metadata.st_mode):
+            raise WorkspaceError("File sumber harus berupa file reguler")
+        size = source_metadata.st_size
     except WorkspaceError:
+        if source_fd is not None:
+            os.close(source_fd)
         raise
     except OSError as exc:
-        raise WorkspaceError("File sumber tidak dapat diakses") from exc
+        if source_fd is not None:
+            os.close(source_fd)
+        raise WorkspaceError("File sumber tidak dapat diakses atau berubah selama pemeriksaan") from exc
     if size <= 0 or size > MAX_ASSET_BYTES:
+        os.close(source_fd)
         raise WorkspaceError("Ukuran file harus lebih dari 0 dan maksimal 20 GiB")
 
     root = _library_root(workspace_id, create=True)
@@ -202,7 +223,9 @@ def import_workspace_asset(
     copied = 0
     try:
         fd, temporary = tempfile.mkstemp(prefix=".import-", suffix=".tmp", dir=files)
-        with os.fdopen(fd, "wb") as output, source.open("rb") as input_file:
+        source_stream = os.fdopen(source_fd, "rb")
+        source_fd = None
+        with os.fdopen(fd, "wb") as output, source_stream as input_file:
             fd = None
             while True:
                 chunk = input_file.read(1024 * 1024)
@@ -226,6 +249,8 @@ def import_workspace_asset(
     finally:
         if fd is not None:
             os.close(fd)
+        if source_fd is not None:
+            os.close(source_fd)
         if temporary is not None:
             try:
                 os.unlink(temporary)
