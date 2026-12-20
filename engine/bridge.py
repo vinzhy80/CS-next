@@ -53,6 +53,8 @@ CAPABILITIES = {
         "local_persistence": True,
         "authenticated_loopback_api": True,
         "workspace_scoped_agent_context": True,
+        "workspace_reference_library": True,
+        "project_reference_linking": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
