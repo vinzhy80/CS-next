@@ -78,5 +78,30 @@ class WorkspacePersistenceTests(unittest.TestCase):
         self.assertEqual(updated["id"], created["id"])
 
 
+    def test_patch_dna_preserves_unmentioned_nested_and_custom_fields(self):
+        created = create_workspace("Patch DNA", dna={
+            "voice": "clear", "audience": {"age": "adult", "region": "ID"},
+            "custom": {"keep": True},
+        })
+        updated = patch_workspace_dna(created["id"], {
+            "audience": {"region": "SEA"}, "new_rule": ["cite", "sources"],
+        })
+        self.assertEqual(updated["dna"], {
+            "voice": "clear", "audience": {"age": "adult", "region": "SEA"},
+            "custom": {"keep": True}, "new_rule": ["cite", "sources"],
+        })
+        removed = patch_workspace_dna(created["id"], {"audience": {"age": None}})
+        self.assertEqual(removed["dna"]["audience"], {"region": "SEA"})
+        self.assertIn("custom", removed["dna"])
+
+    def test_patch_dna_rejects_non_object_and_oversized_result(self):
+        created = create_workspace("Invalid Patch", dna={"keep": True})
+        with self.assertRaises(WorkspaceError):
+            patch_workspace_dna(created["id"], ["not", "object"])
+        with self.assertRaises(WorkspaceError):
+            patch_workspace_dna(created["id"], {"too_large": "x" * 33_000})
+        self.assertEqual(get_workspace(created["id"])["dna"], {"keep": True})
+
+
 if __name__ == "__main__":
     unittest.main()
