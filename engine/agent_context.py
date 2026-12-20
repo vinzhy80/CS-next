@@ -12,7 +12,7 @@ from typing import Any
 from engine.assets import list_assets
 from engine.artifacts import get_artifact_version, list_artifacts
 from engine.content import list_contents
-from engine.evidence import is_snapshot_valid
+from engine.evidence import is_snapshot_valid, is_provenance_snapshot_valid
 from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
@@ -145,7 +145,7 @@ def build_agent_context(
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
-        "source_reference_ids", "source_snapshots", "notes", "tags", "provenance", "created_at", "updated_at",
+        "source_reference_ids", "source_snapshots", "notes", "tags", "provenance", "provenance_snapshot", "created_at", "updated_at",
     ), query_terms)
     for item in selected_research:
         snapshots = item.get("reference_snapshots", [])
@@ -183,6 +183,11 @@ def build_agent_context(
             reference_id for reference_id in item.get("source_reference_ids", [])
             if reference_id in invalid_ids
         ]
+        provenance_snapshot = item.get("provenance_snapshot")
+        item["provenance_snapshot_valid"] = (
+            is_provenance_snapshot_valid(provenance_snapshot)
+            if provenance_snapshot is not None else False
+        )
     selected_jobs = _select(jobs, (
         "id", "type", "title", "status", "input", "checkpoint", "result",
         "outputs", "error", "attempt", "max_attempts", "created_at",
