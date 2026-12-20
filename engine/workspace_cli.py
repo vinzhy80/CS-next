@@ -6,6 +6,7 @@ import json
 import sys
 
 from engine.projects import create_project, get_project, list_projects, update_project
+from engine.planning import create_plan, get_plan, update_plan
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.research import create_research_item, get_research_item, list_research_items, update_research_item
 from engine.workspaces import (
@@ -132,6 +133,24 @@ def main(argv: list[str] | None = None) -> int:
     research_update.add_argument("--verdict", choices=("unverified", "supported", "contradicted", "mixed", "insufficient_evidence"))
     research_update.add_argument("--limitations")
 
+    plan_create = commands.add_parser("create-plan", help="Buat Concept, Script, dan Scene Plan")
+    plan_create.add_argument("workspace_id")
+    plan_create.add_argument("project_id")
+    plan_create.add_argument("--concept", required=True)
+    plan_create.add_argument("--script", default="[]")
+    plan_create.add_argument("--scenes", default="[]")
+
+    plan_get = commands.add_parser("get-plan", help="Baca planning Project")
+    plan_get.add_argument("workspace_id")
+    plan_get.add_argument("project_id")
+
+    plan_update = commands.add_parser("update-plan", help="Perbarui bagian planning Project")
+    plan_update.add_argument("workspace_id")
+    plan_update.add_argument("project_id")
+    plan_update.add_argument("--concept")
+    plan_update.add_argument("--script")
+    plan_update.add_argument("--scenes")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
@@ -170,6 +189,21 @@ def main(argv: list[str] | None = None) -> int:
                 creator=args.creator, notes=args.notes,
                 tags=_json_list(args.tags) if args.tags is not None else None,
                 status=args.status,
+            )
+        elif args.command == "create-plan":
+            result = create_plan(
+                args.workspace_id, args.project_id,
+                concept=_json_object(args.concept),
+                script=_json_list(args.script), scenes=_json_list(args.scenes),
+            )
+        elif args.command == "get-plan":
+            result = get_plan(args.workspace_id, args.project_id)
+        elif args.command == "update-plan":
+            result = update_plan(
+                args.workspace_id, args.project_id,
+                concept=_json_object(args.concept) if args.concept is not None else None,
+                script=_json_list(args.script) if args.script is not None else None,
+                scenes=_json_list(args.scenes) if args.scenes is not None else None,
             )
         elif args.command == "create-research":
             result = create_research_item(
