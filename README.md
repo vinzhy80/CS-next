@@ -64,13 +64,13 @@ Requests use `POST /v1/execute`, `Authorization: Bearer <token>`, and a JSON bod
 {"action":"workspace.create","input":{"name":"Studio Utama","dna":{"tone":"direct"}}}
 ```
 
-Actions are explicitly allowlisted in `engine/bridge.py`; unknown actions are rejected. Request bodies are limited to 256 KiB. The internal `agent.context` action assembles Workspace DNA, Project brief, references, research, planning, and safe media/content metadata into a bounded context for the selected agent. It keeps the current user instruction separate, caps records per category, and omits private media filesystem paths. Example request:
+Actions are explicitly allowlisted in `engine/bridge.py`; unknown actions are rejected. Request bodies are limited to 256 KiB. The internal `agent.context` action assembles Workspace DNA, Project brief, linked references, Project Research, linked Workspace Knowledge, planning, and safe media/content metadata into a bounded context for the selected agent. It keeps the current user instruction separate, ranks up to 30 records per category using lightweight lexical relevance, and omits private media filesystem paths. Example request:
 
 ```json
 {"action":"agent.context","input":{"workspace_id":"<workspace-id>","project_id":"<project-id>","current_instruction":"Buat konsep video 45 detik dengan sudut pandang yang belum klise."}}
 ```
 
-This context builder is not yet connected to Cybara chat/tool execution. The Bridge does not expose shell execution, arbitrary filesystem access, raw provider credentials, media file-path import, or actual publishing. Android document-picker content-URI staging must be implemented before media import is exposed to the UI.
+This context builder is not yet connected to Cybara chat/tool execution. The Bridge does not expose shell execution, arbitrary filesystem browsing, raw provider credentials, or actual publishing. Its Workspace media import action accepts only a file staged inside the dedicated `CSNEXT_IMPORT_DIR` directory; it rejects paths outside that root. The Debian launcher mounts an app-private staging directory at `/mnt/csimport`. Android Storage Access Framework integration that copies user-selected content URIs into this staging directory is still NOT IMPLEMENTED, so the native UI must not expose import yet.
 
 This is a source implementation, not yet a verified Android-to-runtime connection. See [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) for the human, machine, device, and end-to-end release gates.
 
@@ -86,10 +86,11 @@ DEBIAN_ROOTFS="/app-private/usr/var/lib/proot-distro/containers/cs-debian/rootfs
 CS_ENGINE_DIR="/app-private/csnext-engine" \
 CS_DATA_DIR="/app-private/cs-data" \
 CSNEXT_BRIDGE_TOKEN="<app-generated-random-token-at-least-32-characters>" \
+CS_IMPORT_DIR="/app-private/cs-data/import-staging" \
 bash spikes/android-runtime/run-debian-bridge.sh
 ```
 
-The engine directory must contain the `engine/` Python package. The launcher mounts engine code read-only by convention and data separately, then runs the Bridge in the foreground on loopback. The Android service must supervise this process, securely generate/pass the token, and wait for authenticated `GET /v1/health` before showing the app as ready. This launcher has not yet been executed inside Android/PRoot.
+The engine directory must contain the `engine/` Python package. The launcher mounts the app-private import staging directory read/write at `/mnt/csimport`; the Bridge accepts imports only from this directory. The native Android SAF adapter must copy a user-selected URI into staging before calling `workspace_media.import`. The launcher mounts engine code read-only by convention and data separately, then runs the Bridge in the foreground on loopback. The Android service must supervise this process, securely generate/pass the token, and wait for authenticated `GET /v1/health` before showing the app as ready. This launcher has not yet been executed inside Android/PRoot.
 
 The authenticated `GET /v1/capabilities` endpoint lists the Bridge operations and explicitly marks product systems that are not implemented. `GET /v1/health` reports `bridge_ready`; it also reports `product_ready: false` while the complete Content Studio workflow is unfinished. Bridge availability must never be presented as overall product readiness.
 
