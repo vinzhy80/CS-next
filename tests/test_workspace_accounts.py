@@ -12,6 +12,7 @@ from engine.content import create_content, add_publication
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 from engine.bridge import dispatch
+from engine.agent_context import build_agent_context
 
 
 class WorkspaceSocialAccountTests(unittest.TestCase):
@@ -82,3 +83,13 @@ class WorkspaceSocialAccountTests(unittest.TestCase):
         changed = update_workspace_account(self.workspace["id"], account["id"], handle="@brandnew")
         self.assertEqual(changed["handle"], "@brandnew")
         self.assertEqual(publication["account_id"], account["id"])
+
+    def test_linked_accounts_are_available_to_agent_context(self):
+        account = create_workspace_account(self.workspace["id"], "YouTube", "Main Channel", handle="@main")
+        link_account_to_project(self.workspace["id"], self.project_a["id"], account["id"])
+        context = build_agent_context(
+            self.workspace["id"], self.project_a["id"],
+            current_instruction="Prepare a YouTube publishing package",
+        )
+        self.assertEqual(context["context"]["social_accounts"][0]["id"], account["id"])
+        self.assertEqual(context["context"]["social_accounts"][0]["handle"], "@main")
