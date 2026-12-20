@@ -110,10 +110,18 @@ fi
 curl --silent --show-error --fail \
   -H "Authorization: Bearer $CYBARA_API_KEY" \
   "$BASE/api/sessions" >"$ROOT/sessions.json" || fail "authenticated sessions request failed"
+
+SSE_STATUS=0
+curl --silent --show-error --no-buffer --max-time 3 \
+  -H "Authorization: Bearer $CYBARA_API_KEY" \
+  "$BASE/api/sse/status" >"$ROOT/sse.txt" || SSE_STATUS=$?
+[[ "$SSE_STATUS" == "0" || "$SSE_STATUS" == "28" ]] || fail "authenticated SSE endpoint failed (curl status $SSE_STATUS)"
+grep -Eq '^(data:|event:)' "$ROOT/sse.txt" || fail "SSE endpoint returned no event stream data"
+
 DB="$CYBARA_HOME/data/platform.db"
 [[ -s "$DB" ]] || fail "expected SQLite database was not created at $DB"
 
-echo "PASS: authenticated loopback health, auth rejection, sessions API, and SQLite creation"
+echo "PASS: authenticated loopback health, auth rejection, sessions API, SSE, and SQLite creation"
 stop_gateway
 start_gateway
 curl --silent --show-error --fail \
