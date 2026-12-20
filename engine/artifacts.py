@@ -327,3 +327,23 @@ def get_artifact_version(workspace_id: str, project_id: str, artifact_id: str, v
         if item["version"] == version:
             return item
     raise WorkspaceError("Versi Artifact tidak ditemukan atau sudah melewati batas retensi")
+
+
+
+def restore_artifact_version(
+    workspace_id: str, project_id: str, artifact_id: str, version: int,
+) -> dict[str, Any]:
+    """Restore a retained snapshot as a new version without rewinding version identity."""
+    snapshot = get_artifact_version(workspace_id, project_id, artifact_id, version)
+    current = get_artifact(workspace_id, project_id, artifact_id)
+    if current["artifact_type"] in {"rejected", "archived"}:
+        raise WorkspaceError("Artifact rejected/archived tidak dapat dipulihkan sebelum statusnya diubah")
+    changes: dict[str, Any] = {
+        "title": snapshot["title"],
+        "data": snapshot["data"],
+    }
+    if current["artifact_type"] != "concept":
+        changes["concept_id"] = snapshot.get("concept_id") or ""
+    if current["artifact_type"] == "scene_plan":
+        changes["script_id"] = snapshot.get("script_id") or ""
+    return update_artifact(workspace_id, project_id, artifact_id, **changes)
