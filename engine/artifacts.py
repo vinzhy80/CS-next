@@ -124,7 +124,7 @@ def create_artifact(
     workspace_id: str, project_id: str, artifact_type: str, title: str, data: Any,
     *, concept_id: str | None = None, script_id: str | None = None,
 ) -> dict[str, Any]:
-    if artifact_type not in ARTIFACT_TYPES:
+    if not isinstance(artifact_type, str) or artifact_type not in ARTIFACT_TYPES:
         raise WorkspaceError("Jenis Artifact harus concept, script, atau scene_plan")
     directory = _directory(workspace_id, project_id, create=True)
     normalized_concept = _linked_artifact(workspace_id, project_id, concept_id, "concept")
@@ -161,7 +161,7 @@ def list_artifacts(
     workspace_id: str, project_id: str, *, artifact_type: str | None = None,
     status: str | None = None, concept_id: str | None = None, script_id: str | None = None,
 ) -> list[dict[str, Any]]:
-    if artifact_type is not None and artifact_type not in ARTIFACT_TYPES:
+    if artifact_type is not None and (not isinstance(artifact_type, str) or artifact_type not in ARTIFACT_TYPES):
         raise WorkspaceError("Jenis Artifact tidak didukung")
     directory = _directory(workspace_id, project_id)
     if not directory.exists():
@@ -215,8 +215,12 @@ def update_artifact(
     if data is not None:
         record["data"] = _payload(workspace_id, project_id, record["artifact_type"], data)
     if concept_id is not None:
+        if record["artifact_type"] == "concept":
+            raise WorkspaceError("Concept tidak boleh memiliki induk Concept")
         record["concept_id"] = _linked_artifact(workspace_id, project_id, concept_id, "concept")
     if script_id is not None:
+        if record["artifact_type"] != "scene_plan":
+            raise WorkspaceError("Hanya Scene Plan yang boleh terhubung ke Script")
         record["script_id"] = _linked_artifact(workspace_id, project_id, script_id, "script")
     if record["artifact_type"] == "scene_plan" and not record.get("script_id"):
         raise WorkspaceError("Scene Plan harus tetap terhubung ke Script")
@@ -229,7 +233,7 @@ def update_artifact(
 def transition_artifact(workspace_id: str, project_id: str, artifact_id: str, status: str) -> dict[str, Any]:
     record = get_artifact(workspace_id, project_id, artifact_id)
     allowed = STATUSES.get(record["artifact_type"], frozenset())
-    if status not in allowed:
+    if not isinstance(status, str) or status not in allowed:
         raise WorkspaceError(f"Status tidak valid untuk {record['artifact_type']}")
     if record["status"] == status:
         return record
