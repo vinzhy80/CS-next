@@ -66,10 +66,10 @@ if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
   "$PD_BIN" login "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
-      ca-certificates curl coreutils procps jq
+      ca-certificates curl coreutils procps jq grep
 fi
 
-for utility in bash curl env jq seq od tr mktemp sleep; do
+for utility in bash curl env grep jq seq od tr mktemp sleep; do
   [[ -x "$ROOTFS/usr/bin/$utility" || -x "$ROOTFS/bin/$utility" ]] || {
     echo "Debian rootfs is missing required utility: $utility" >&2
     exit 24
