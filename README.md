@@ -112,15 +112,16 @@ bash spikes/android-runtime/run-debian-cybara-smoke.sh
 To include a real provider-backed request, set a valid provider key and a currently available model explicitly:
 
 ```bash
+printf '%s' "$OPENROUTER_API_KEY" >"/app-private/cs-data/provider-key"
+chmod 600 "/app-private/cs-data/provider-key"
 CYBARA_PROVIDER="openrouter" \
-CYBARA_PROVIDER_KEY="$OPENROUTER_API_KEY" \
 CYBARA_MODEL="provider/model:free" \
 PROOT_PREFIX="..." PROOT_BIN="..." DEBIAN_ROOTFS="..." \
 CYBARA_PACKAGE="..." CS_DATA_DIR="..." \
 bash spikes/android-runtime/run-debian-cybara-smoke.sh
 ```
 
-The provider test uses disposable Cybara state created by the smoke harness. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. Groq model free-tier eligibility and current quota must be confirmed from the account/provider before running. Do not place provider keys in committed files or APK resources.
+The provider test uses disposable Cybara state created by the smoke harness. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. Groq model free-tier eligibility and current quota must be confirmed from the account/provider before running. The provider key is read from the app-private file `CS_DATA_DIR/provider-key`; do not place it in committed files, APK resources, or command-line arguments.
 
 ## Evidence
 
