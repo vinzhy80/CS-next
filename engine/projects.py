@@ -189,7 +189,7 @@ def update_project(
     if brief is not None:
         record["brief"] = _validate_text(brief, "Brief Project", 8_000)
     if status is not None:
-        if status not in PROJECT_STATUSES:
+        if not isinstance(status, str) or status not in PROJECT_STATUSES:
             raise WorkspaceError(f"Status Project harus salah satu dari: {', '.join(sorted(PROJECT_STATUSES))}")
         record["status"] = status
     record["updated_at"] = _now()
