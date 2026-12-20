@@ -12,6 +12,7 @@ from typing import Any
 from engine.assets import list_assets
 from engine.artifacts import get_artifact_version, list_artifacts
 from engine.content import list_contents
+from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
@@ -89,6 +90,7 @@ def build_agent_context(
             asset["source_scope"] = "workspace_library"
             asset["linked_at"] = linked_asset_metadata[asset["id"]]
     contents = list_contents(workspace_id, project_id)
+    jobs = list_jobs(workspace_id, project_id)
     account_links = list_project_account_links(workspace_id, project_id)
     social_accounts = []
     for linked in account_links:
@@ -143,6 +145,11 @@ def build_agent_context(
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
         "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
+    ), query_terms)
+    selected_jobs = _select(jobs, (
+        "id", "type", "title", "status", "input", "checkpoint", "result",
+        "outputs", "error", "attempt", "max_attempts", "created_at",
+        "updated_at", "started_at", "finished_at",
     ), query_terms)
     required_reference_ids = {
         reference_id
@@ -263,6 +270,7 @@ def build_agent_context(
             "id", "platform", "display_name", "handle", "profile_url", "account_kind",
             "status", "notes", "linked_at", "created_at", "updated_at",
         ), query_terms),
+        "workflow_jobs": selected_jobs,
         "content_deliverables": _select(contents, (
             "id", "title", "content_type", "summary", "status", "language",
             "tags", "media_asset_ids", "platform_variants", "source_artifact_id",
@@ -274,6 +282,7 @@ def build_agent_context(
             "workspace_knowledge": max(0, len(knowledge) - MAX_RECORDS_PER_KIND),
             "media_assets": max(0, len(assets) - MAX_RECORDS_PER_KIND),
             "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),
+            "workflow_jobs": max(0, len(jobs) - MAX_RECORDS_PER_KIND),
             "social_accounts": max(0, len(social_accounts) - MAX_RECORDS_PER_KIND),
             "creative_artifacts": max(0, len(artifacts) - MAX_RECORDS_PER_KIND),
         },
