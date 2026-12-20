@@ -136,6 +136,15 @@ def create_workspace_knowledge(
     if status == "accepted" and not sources:
         raise WorkspaceError("Knowledge accepted wajib memiliki sumber Referensi")
     clean_tags = _tags([] if tags is None else tags)
+    clean_provenance = _provenance(workspace_id, provenance, sources)
+    if status == "accepted" and clean_provenance is not None:
+        originating_research = get_research_item(
+            workspace_id, clean_provenance["project_id"], clean_provenance["research_id"]
+        )
+        if originating_research.get("verdict") not in {"supported", "mixed"}:
+            raise WorkspaceError(
+                "Knowledge accepted harus berasal dari Research dengan verdict supported atau mixed"
+            )
     record = {
         "schema_version": 1, "id": str(uuid.uuid4()), "workspace_id": workspace_id,
         "title": _text(title, "Judul Knowledge", 160, required=True),
@@ -143,7 +152,7 @@ def create_workspace_knowledge(
         "category": _text(category, "Kategori Knowledge", 80, required=True),
         "status": status, "source_reference_ids": sources,
         "notes": _text(notes, "Catatan Knowledge", 5000), "tags": clean_tags,
-        "provenance": _provenance(workspace_id, provenance, sources),
+        "provenance": clean_provenance,
         "created_at": _now(), "updated_at": _now(),
     }
     root = _root(workspace_id, create=True)
