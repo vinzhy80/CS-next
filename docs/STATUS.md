@@ -512,3 +512,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Publication records can now reference a canonical `account_id`. The selected account must be linked to the active Project, active, and on the same platform. A display-label snapshot is retained for history. Legacy publications that only contain `account_label` remain supported.
 - Linked account metadata is included in the active Project's Agent context. Credentials, passwords, API tokens, OAuth sessions, actual upload, scheduling, and analytics are not implemented; posting remains manual.
 - Added tests for multiple accounts, multi-Project links, publication validation, unlink protection, Bridge exposure and Agent context. **Execution remains NOT VERIFIED**; no GitHub Actions workflow was triggered.
+
+## Gallery → Content → Publication visibility — 20 December 2026
+
+- Extended the read-only Workspace Gallery index with canonical Content lineage (`source_artifact_id` and pinned Script version), platform-variant completeness indicators, and publication records (platform, account reference/label, status, schedule/published timestamps, recorded post URL/ID, and verification label).
+- Gallery deliberately exposes only whether each platform variant has fields populated; it does not expose full Content bodies or caption text in list cards. Open the canonical Content record for the actual copy.
+- Added publication-status filtering and search across platform, account label, and variant platform/format. Publication filters return Content records only, not unrelated media rows.
+- Bridge `gallery.list` now supports Workspace-wide results when `project_id` is omitted and Project-scoped results when supplied. Previously the Bridge always forwarded the active Project ID, preventing a true Workspace-level Gallery through the API.
+- Project media listings now preserve `source_scope=workspace_library` and link timestamp for shared Workspace assets, so Gallery can distinguish linked reusable media from Project-owned media.
+- Added tests for publication visibility/filtering, content-body privacy in Gallery cards, Workspace-wide Bridge scope, Project filtering, and media provenance.
+- **Execution remains NOT VERIFIED.** Tests are committed but not run. Gallery remains a derived metadata index; it does not create rendered video, export files, thumbnails, or a manual ZIP publishing package. Actual media rendering/export and publication remain unimplemented.
