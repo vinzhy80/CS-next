@@ -260,7 +260,7 @@ def transition_job(
         record["finished_at"] = now
     record["updated_at"] = now
     _write(path, record)
-    return record
+    return _public_job(record)
 
 
 @_serialized
@@ -310,7 +310,7 @@ def complete_job_with_outputs(
     record["finished_at"] = now
     record["updated_at"] = now
     _write(path, record)
-    return record
+    return _public_job(record)
 
 
 @_serialized
