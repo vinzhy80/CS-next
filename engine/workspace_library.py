@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
+from engine.file_lock import serialized_update
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
 
 REFERENCE_TYPES = frozenset({"website", "article", "video", "image", "audio", "document", "social_post", "other"})
@@ -207,6 +208,7 @@ def list_workspace_references(workspace_id: str) -> list[dict[str, Any]]:
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
 def update_workspace_reference(
     workspace_id: str, reference_id: str, *, title: str | None = None,
     source_url: str | None = None, source_type: str | None = None,
@@ -248,6 +250,8 @@ def update_workspace_reference(
     return record
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def link_reference_to_project(workspace_id: str, project_id: str, reference_id: str) -> dict[str, Any]:
     reference = get_workspace_reference(workspace_id, reference_id)
     root = _project_links_root(workspace_id, project_id, create=True)
@@ -267,12 +271,17 @@ def link_reference_to_project(workspace_id: str, project_id: str, reference_id: 
     return {"workspace_id": workspace_id, "project_id": project_id, "reference": reference, "linked_at": link["linked_at"]}
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def unlink_reference_from_project(workspace_id: str, project_id: str, reference_id: str) -> None:
     reference_id = _normalize_reference_id(reference_id)
     root = _project_links_root(workspace_id, project_id)
     path = root / f"{reference_id}.json"
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root:
         raise WorkspaceError("Referensi tidak tertaut ke Project ini")
+    from engine.research import list_research_items
+    if any(reference_id in item.get("reference_ids", []) for item in list_research_items(workspace_id, project_id)):
+        raise WorkspaceError("Referensi masih digunakan oleh Research Project; lepaskan sumber dari Research sebelum unlink")
     path.unlink()
 
 
