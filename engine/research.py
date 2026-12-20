@@ -317,7 +317,7 @@ def add_claim_evidence(
     quote: str, *, relation: str = "supports",
 ) -> dict[str, Any]:
     """Attach an exact excerpt from a captured source to an individual claim."""
-    if relation not in {"supports", "refutes", "context"}:
+    if not isinstance(relation, str) or relation not in {"supports", "refutes", "context"}:
         raise WorkspaceError("Relasi bukti harus supports, refutes, atau context")
     quote = _text(quote, "Kutipan bukti", 2_000, required=True)
     record = get_research_item(workspace_id, project_id, research_id)
@@ -354,7 +354,7 @@ def review_research_evidence(
 ) -> dict[str, Any]:
     """Pin a human decision to the exact current evidence revision."""
     reviewer = _text(reviewer, "Peninjau", 120, required=True)
-    if decision not in {"accepted", "rejected", "needs_revision"}:
+    if not isinstance(decision, str) or decision not in {"accepted", "rejected", "needs_revision"}:
         raise WorkspaceError("Keputusan review tidak valid")
     record = get_research_item(workspace_id, project_id, research_id)
     if not record.get("evidence"):
