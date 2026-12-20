@@ -91,10 +91,12 @@ stop_gateway() {
 
 start_gateway
 
-if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA_MODEL:-}" ]]; then
+if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA_PROVIDER_KEY_FILE:-}" || -n "${CYBARA_MODEL:-}" ]]; then
   : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER}"
-  : "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY}"
   : "${CYBARA_MODEL:?Set CYBARA_MODEL}"
+  if [[ -z "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+    : "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY or CYBARA_PROVIDER_KEY_FILE}"
+  fi
   PROVIDER_SMOKE="$(dirname "${BASH_SOURCE[0]}")/run-provider-smoke.sh"
   [[ -s "$PROVIDER_SMOKE" ]] || fail "provider smoke script is missing"
   bash "$PROVIDER_SMOKE" || fail "provider-backed chat smoke failed"
