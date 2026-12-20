@@ -114,6 +114,9 @@ CAPABILITIES = {
         "workspace_social_account_registry": True,
         "project_social_account_linking": True,
         "partial_metadata_patch": True,
+        "research_source_capture": True,
+        "research_claim_evidence": True,
+        "research_human_review": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -122,6 +125,9 @@ CAPABILITIES = {
         "media_rendering_and_editing": True,
         "export_generation": True,
         "remote_publishing": True,
+        "research_source_discovery": True,
+        "research_source_quality_assessment": True,
+        "research_independent_fact_verification": True,
     },
 }
 
