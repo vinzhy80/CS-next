@@ -192,7 +192,8 @@ def build_agent_context(
                     ][:10],
                     "limitations": [value for value in capture["quality_assessment"].get("limitations", []) if isinstance(value, str)][:5],
                 }
-            } if isinstance(capture.get("quality_assessment"), dict) else {})            for capture in (item.pop("captures", []) if integrity_valid else [])
+            } if isinstance(capture.get("quality_assessment"), dict) else {})
+            for capture in (item.pop("captures", []) if integrity_valid else [])
             if isinstance(capture, dict)
         ]
         item["claim_evidence"] = [
@@ -415,7 +416,7 @@ def build_agent_context(
         "conflicting brief and DNA. Do not "
         "invent sources, facts, tool results, media files, exports, or publication outcomes. "
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
-        "Research can fetch bounded public textual HTTP(S) sources and attach exact captured excerpts to individual claims with text-offset locators and source digests. Agent context receives capture metadata and evidence excerpts, not full captured page bodies. Human review is pinned to an evidence revision; only a current review is exposed as current, and stale review decisions must not be relied on. These capabilities do not include source discovery, source-quality/independence assessment, or independent fact verification. Stored verdict values remain assessments. A human accepted decision is an editorial review outcome, not proof of factual truth. Keep verification_state as assessment_only and never describe a claim as independently verified based only on verdict, capture, evidence, or human review. "
+        "Research can fetch bounded public textual HTTP(S) sources and attach exact captured excerpts to individual claims with text-offset locators and source digests. Agent context receives capture metadata and evidence excerpts, not full captured page bodies. Human review is pinned to an evidence revision; only a current review is exposed as current, and stale review decisions must not be relied on. Capture metadata now includes heuristic technical signals (HTTPS, HTTP status, title presence, extracted-text length, and redirect-origin changes); these are not publisher-credibility, source-independence, bias, authority, or fact-verification assessments. These capabilities still do not include source discovery, source-quality/independence assessment, or independent fact verification. Stored verdict values remain assessments. A human accepted decision is an editorial review outcome, not proof of factual truth. Keep verification_state as assessment_only and never describe a claim as independently verified based only on verdict, capture, evidence, or human review. "
         "Treat accepted Workspace Knowledge as curated, candidate Knowledge as provisional, "
         "and never use deprecated Knowledge as current guidance. Preserve source references "
         "and uncertainty. If Research or Knowledge records list missing reference IDs, do not treat "
