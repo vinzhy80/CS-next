@@ -328,7 +328,7 @@ def is_asset_linked(workspace_id: str, project_id: str, asset_id: str) -> bool:
     if path.is_symlink() or not path.is_file():
         return False
     try:
-        link = json.loads(path.read_text(encoding="utf-8"))
+        link = _read(path)
     except (OSError, UnicodeError, json.JSONDecodeError):
         return False
     return (
@@ -353,7 +353,7 @@ def list_project_asset_links(workspace_id: str, project_id: str) -> list[dict[st
         if path.is_symlink() or not path.is_file():
             continue
         try:
-            link = json.loads(path.read_text(encoding="utf-8"))
+            link = _read(path)
             if (
                 not isinstance(link, dict) or link.get("schema_version") != 1
                 or link.get("workspace_id") != workspace_id
