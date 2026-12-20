@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from engine.agent_context import build_agent_context
 from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import (
@@ -165,6 +166,36 @@ class ResearchEvidenceTests(unittest.TestCase):
             review_research_evidence(
                 wid, pid, rid, reviewer="Reviewer", decision=[],
             )
+
+    @patch("engine.source_capture.capture_source")
+    def test_agent_context_suppresses_tampered_research_evidence(self, fetch):
+        text = "Evidence that should not reach the agent."
+        fetch.return_value = {
+            "text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "capture_state": "captured",
+        }
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
+                                self.item["id"], self.reference["id"])
+        capture_research_source(wid, pid, rid, refid)
+        add_claim_evidence(wid, pid, rid, refid, text)
+        review_research_evidence(
+            wid, pid, rid, reviewer="Reviewer", decision="accepted",
+        )
+        record = get_research_item(wid, pid, rid)
+        record["captures"][0]["text"] = "Altered text."
+        from engine.research import _write, _root, _path
+        _write(_root(wid, pid), _path(wid, pid, rid), record)
+
+        context = build_agent_context(
+            wid, pid, current_instruction="Use available research carefully",
+        )
+        research_context = next(
+            item for item in context["research"] if item["id"] == rid
+        )
+        self.assertEqual(research_context["source_integrity_state"], "invalid")
+        self.assertEqual(research_context["human_review_state"], "stale")
+        self.assertEqual(research_context["source_captures"], [])
+        self.assertEqual(research_context["claim_evidence"], [])
 
 if __name__ == "__main__":
     unittest.main()
