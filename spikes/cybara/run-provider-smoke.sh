@@ -64,16 +64,15 @@ trap cleanup EXIT
 # Avoid creating duplicate providers when this script is re-run in the same
 # disposable CYBARA_HOME.
 request GET /api/providers "" "$TMP/providers.json"
-PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '.[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
+PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '.providers[]?, .[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
 if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
   jq -n \
     --arg provider "$CYBARA_PROVIDER" \
     --arg name "$CYBARA_PROVIDER" \
     --arg api_key "$CYBARA_PROVIDER_KEY" \
-    --arg base_url "$PROVIDER_BASE_URL" \
-    '{provider:$provider,name:$name,api_key:$api_key,base_url:$base_url}' >"$TMP/provider.json"
+    '{provider:$provider,name:$name,api_key:$api_key}' >"$TMP/provider.json"
   request POST /api/providers "$(cat "$TMP/provider.json")" "$TMP/provider-created.json"
-  PROVIDER_ID="$(jq -r '.id // .provider.id // empty' "$TMP/provider-created.json")"
+  PROVIDER_ID="$(jq -r '.id // .provider.id // .data.id // empty' "$TMP/provider-created.json")"
 fi
 [[ -n "$PROVIDER_ID" && "$PROVIDER_ID" != "null" ]] || {
   echo "FAIL: Cybara did not return a provider ID; inspect the response schema before retrying" >&2
