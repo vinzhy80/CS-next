@@ -30,7 +30,7 @@ def _text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
         raise WorkspaceError(f"{field} wajib diisi")
     if len(value) > limit:
         raise WorkspaceError(f"{field} maksimal {limit} karakter")
-    if any(ord(c) < 32 and c not in "\\n\\t" for c in value):
+    if any(ord(c) < 32 and c not in "\n\t" for c in value):
         raise WorkspaceError(f"{field} mengandung karakter kontrol")
     return value
 
