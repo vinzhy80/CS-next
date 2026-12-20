@@ -256,7 +256,7 @@ Tests were added or updated for these rules. **Execution remains NOT VERIFIED** 
 - Artifact versions can be listed, inspected, and restored as a new version. Retention keeps the newest 50 snapshots plus Script versions pinned by Content deliverables.
 - Content may reference a Script artifact and exact version. When linked, Content must be type `script` and keep `body` empty; the Script artifact remains the single canonical script source rather than copying its text into Content.
 - Agent context includes the independent artifacts and exact Script version links. Bridge exposes the corresponding artifact lifecycle and version operations.
-- Existing combined Planning records and APIs remain readable for compatibility. There is no automatic conversion from a legacy Planning object to independent Concept/Script/Scene records yet. This must be handled by a deliberate migration that preserves data and resolves IDs.
+- Existing combined Planning records and APIs remain readable for compatibility. There is no automatic migration; an explicit, opt-in migration now converts the current legacy Planning snapshot to independent Concept/Script/Scene artifacts while preserving the source record. It does not migrate historical Planning revisions.
 - Tests have been authored for domain, Bridge, Content lineage, retention, and agent-context behavior. **Execution remains NOT VERIFIED**; no GitHub Actions workflow was run.
 - This does not implement UI selection/review, background execution, production tools, media editing, export, publication upload, or Android runtime integration.
 
@@ -264,3 +264,13 @@ Tests were added or updated for these rules. **Execution remains NOT VERIFIED** 
 ### Lineage hardening — exact Script versions
 
 Scene Plans now pin an exact Script artifact version. The Scene Plan's Concept relationship is checked against that version, rather than against the Script's mutable latest state. Script version retention preserves any version pinned by a Scene Plan or Content deliverable, even when it falls outside the newest 50 revisions. This avoids a subtle lineage failure where an old Scene Plan or deliverable could point to a pruned Script version. Test definitions cover this behavior; execution remains **NOT VERIFIED**.
+
+## Cross-domain integration audit — 2026-12-20
+
+- Workspace Reference Library and legacy Project-local references are separate storage models. Project-linked Workspace references are now included in Agent context and the Project reference-list response; legacy Project-local references remain supported.
+- Research can cite a Workspace reference only when that reference is linked to the active Project. This closes the former gap where a shared source could be linked to a Project but rejected by the Research evidence validator.
+- Workspace media linked to a Project is now valid in Content deliverables, not merely visible in the Project media listing. The unlink guard protects any asset ID referenced by Content.
+- Agent context merges Project-local and linked Workspace media/references without duplicate IDs and labels Workspace-owned items with their source scope.
+- Independent artifacts are canonical for Agent context once present. The legacy Planning aggregate is not injected alongside them, preventing stale duplicate instructions. Legacy Planning remains the fallback only for Projects that have no artifact records.
+- Rejected and archived artifacts are excluded from the active Agent context. Workspace Knowledge remains curated and source-bound; its accepted status requires canonical Workspace reference sources and, when provenance is supplied, supported or mixed Research.
+- Verification boundary: tests were authored/updated but not executed. No runtime, APK, worker, provider/model execution, media rendering, export, or remote publishing is verified.
