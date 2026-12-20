@@ -13,6 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
 from engine.agent_context import build_agent_context
+from engine.artifacts import (
+    create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
+    list_artifacts, transition_artifact, update_artifact,
+)
 from engine.jobs import create_job, get_job, list_jobs, transition_job
 from engine.assets import get_asset, list_assets
 from engine.gallery import list_gallery_items
@@ -62,6 +66,8 @@ CAPABILITIES = {
         "research.list", "research.create", "research.get", "research.update",
         "planning.get", "planning.create", "planning.update",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
+        "artifact.create", "artifact.list", "artifact.get", "artifact.update",
+        "artifact.transition", "artifact.versions.list", "artifact.version.get",
         "media.list", "media.get",
         "workspace_media.list", "workspace_media.get", "workspace_media.import",
         "project.media.link", "project.media.unlink",
@@ -83,6 +89,7 @@ CAPABILITIES = {
         "project_knowledge_linking": True,
         "persistent_workflow_jobs": True,
         "planning_revision_history": True,
+        "independent_creative_artifacts": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -260,6 +267,30 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return get_plan_revision(w, p, data.get("revision"))
     if action == "planning.revision.restore":
         return restore_plan_revision(w, p, data.get("revision"))
+
+    if action == "artifact.create":
+        return create_artifact(
+            w, p, data.get("artifact_type"), data.get("title"), data.get("data"),
+            concept_id=data.get("concept_id"), script_id=data.get("script_id"),
+        )
+    if action == "artifact.list":
+        return {"artifacts": list_artifacts(
+            w, p, artifact_type=data.get("artifact_type"), status=data.get("status"),
+            concept_id=data.get("concept_id"), script_id=data.get("script_id"),
+        )}
+    if action == "artifact.get":
+        return get_artifact(w, p, item)
+    if action == "artifact.update":
+        return update_artifact(
+            w, p, item, title=data.get("title"), data=data.get("data"),
+            concept_id=data.get("concept_id"), script_id=data.get("script_id"),
+        )
+    if action == "artifact.transition":
+        return transition_artifact(w, p, item, data.get("status"))
+    if action == "artifact.versions.list":
+        return {"versions": list_artifact_versions(w, p, item)}
+    if action == "artifact.version.get":
+        return get_artifact_version(w, p, item, data.get("version"))
 
     if action == "media.list":
         return {"assets": list_assets(w, p, asset_type=data.get("asset_type"))}
