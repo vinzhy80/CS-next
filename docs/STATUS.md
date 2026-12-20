@@ -226,7 +226,7 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Extended `engine.workspace_cli` with `create-project`, `list-projects`, `get-project`, and `update-project`.
 - Added 9 project persistence tests and documented CLI usage in README.
 - Local focused test run: **9/9 PASS** using a temporary Workspace storage shim to exercise the Project module. This is not a run against the complete checked-out repository or its real Workspace module; full repository test suite and GitHub Actions remain **NOT VERIFIED**.
-- Project UI, references/research records, media, production, Gallery, export, provider integration, and Android Bridge remain **NOT IMPLEMENTED / NOT VERIFIED**.
+- Project UI, automated reference analysis, automated/web-connected research, media, production, Gallery, export, provider integration, and Android Bridge remain **NOT IMPLEMENTED / NOT VERIFIED**.
 
 
 ## Repository handoff and CI evidence refresh — 20 December 2026
@@ -237,3 +237,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Latest observed Core tests runs #19–#24 (commits from `d3a609e` through `b6c0748`) all concluded **failure**. The run #24 job record explicitly reports `runner_id: 0`, empty `runner_name`, and `steps: []`; the log endpoint returns `BlobNotFound`. This is a GitHub Actions runner/log infrastructure failure with no test-step verdict. Do not report the suite as passing or failing at code level from these records.
 - Android diagnostic workflow runs #1–#7 also concluded failure without exposed build steps/logs. No APK artifact, Android installation, PRoot execution, Debian guest execution, or target-device test has been verified.
 - Current product implementation remains intentionally limited: Workspace persistence and Project persistence/CLI exist; there is no product UI, Reference/Research engine, media workflow, rendering/editing pipeline, Gallery, provider settings, integrated agent runtime, or publishing workflow yet. These are not build tasks and must not be marked complete merely because the diagnostic build is delegated.
+
+
+## Project References and Research evidence ledger — 20 December 2026
+
+- Added `engine/references.py`: Project-scoped reference records with URL validation (HTTP/HTTPS only; no embedded credentials), source type, creator/source, notes, tags, and inbox/analyzed/archived status.
+- Added `engine/research.py`: Project-scoped claim/evidence records with assessment, limitations, source Reference IDs, and explicit verdicts (unverified, supported, contradicted, mixed, insufficient evidence). Supported/contradicted/mixed verdicts require at least one Reference belonging to the same Project.
+- Both modules use independent JSON records and atomic writes, validate Workspace/Project ownership, and reject symlinked record paths.
+- Extended `engine.workspace_cli` with create/list/get/update commands for References and Research; README includes example commands.
+- Added 9 Reference tests and 8 Research tests. Test definitions are committed; execution against the full repository is **NOT VERIFIED** because the available GitHub Actions runner records have no assigned runner/steps/logs and this environment has no local Gradle/Python project checkout.
+- This is a local evidence ledger, not an automated research agent: no web search, source extraction, citation verification, reference media import, or AI analysis is implemented yet.
+- Current non-build product gaps still include native CS UI/navigation, Workspace/Project/Reference/Research screens, concept/script/scene planning, media library/import, editing/render pipeline, QC, Gallery/export, provider settings/adapters, agent runtime integration, account management, and publishing/performance feedback.
