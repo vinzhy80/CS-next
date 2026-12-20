@@ -109,6 +109,24 @@ def update_workspace_account(workspace_id: str, account_id: str, **changes: Any)
     if not changes or set(changes) - allowed: raise WorkspaceError("Perubahan Akun tidak valid")
     path = _account_path(workspace_id, account_id); item = _read(path)
     if item.get("workspace_id") != workspace_id or item.get("id") != account_id.lower(): raise WorkspaceError("Akun tidak cocok dengan Workspace")
+    if "platform" in changes:
+        new_platform = _text(changes["platform"], "Platform", 60, True)
+        if new_platform.casefold() != str(item.get("platform", "")).casefold():
+            # Preserve the platform identity recorded by existing publication history.
+            # Account platform changes remain possible before the account is used to publish.
+            from engine.projects import list_projects
+            from engine.content import list_contents
+            for project in list_projects(workspace_id):
+                if not is_account_linked(workspace_id, project["id"], account_id):
+                    continue
+                for content in list_contents(workspace_id, project["id"]):
+                    if any(
+                        publication.get("account_id") == account_id.lower()
+                        for publication in content.get("publications", [])
+                    ):
+                        raise WorkspaceError(
+                            "Platform akun tidak dapat diubah karena masih tercatat pada riwayat publikasi"
+                        )
     limits = {"platform": ("Platform",60,True), "display_name": ("Nama akun",120,True), "handle": ("Handle",120,False), "notes": ("Catatan akun",2000,False)}
     for key, (label, limit, required) in limits.items():
         if key in changes: item[key] = _text(changes[key], label, limit, required)
