@@ -39,6 +39,7 @@ from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
 )
+from engine.publication_package import prepare_manual_publication
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, update_plan,
@@ -80,7 +81,7 @@ CAPABILITIES = {
         "project.media.link", "project.media.unlink",
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
-        "publication.add", "publication.update",
+        "publication.add", "publication.update", "publication.prepare",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition",
@@ -405,6 +406,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             source_artifact_version=data.get("source_artifact_version"),
         )
 
+    if action == "publication.prepare":
+        return prepare_manual_publication(
+            w, p, item, platform=data.get("platform"),
+            account_id=data.get("account_id"), format=data.get("format", ""),
+        )
     if action == "publication.add":
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),
