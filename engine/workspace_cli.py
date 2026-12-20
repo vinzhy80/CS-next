@@ -1,4 +1,4 @@
-"""JSON CLI for local Workspace, Project, Reference, and Research operations."""
+"""JSON CLI for Workspace, Project, Reference, Research, Planning, Content, and publication records."""
 from __future__ import annotations
 
 import argparse
@@ -27,9 +27,9 @@ def _json_object(raw: str) -> dict:
     try:
         value = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise WorkspaceError("Input DNA bukan JSON yang valid") from exc
+        raise WorkspaceError("Input objek bukan JSON yang valid") from exc
     if not isinstance(value, dict):
-        raise WorkspaceError("Input DNA harus berupa objek JSON")
+        raise WorkspaceError("Input harus berupa objek JSON")
     return value
 
 
@@ -37,9 +37,9 @@ def _json_list(raw: str) -> list:
     try:
         value = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise WorkspaceError("Input Tag bukan JSON yang valid") from exc
+        raise WorkspaceError("Input daftar bukan JSON yang valid") from exc
     if not isinstance(value, list):
-        raise WorkspaceError("Input Tag harus berupa daftar JSON")
+        raise WorkspaceError("Input harus berupa daftar JSON")
     return value
 
 
