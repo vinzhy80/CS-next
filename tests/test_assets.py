@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -75,8 +76,25 @@ class MediaAssetTests(unittest.TestCase):
         media = self.root / self.workspace["id"] / "projects" / self.project["id"] / "media"
         self.assertFalse((media / "files").exists())
 
-    def test_asset_is_project_scoped(self):
+    def test_verify_rejects_metadata_path_for_another_asset(self):
         asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
+        metadata = self.root / self.workspace["id"] / "projects" / self.project["id"] / "media" / "assets" / f'{asset["id"]}.json'
+        record = json.loads(metadata.read_text(encoding="utf-8"))
+        record["stored_path"] = "files/00000000-0000-0000-0000-000000000000.mp4"
+        metadata.write_text(json.dumps(record), encoding="utf-8")
+        with self.assertRaises(WorkspaceError):
+            get_asset(self.workspace["id"], self.project["id"], asset["id"], verify_file=True)
+
+    def test_verify_rejects_boolean_metadata_size(self):
+        asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
+        metadata = self.root / self.workspace["id"] / "projects" / self.project["id"] / "media" / "assets" / f'{asset["id"]}.json'
+        record = json.loads(metadata.read_text(encoding="utf-8"))
+        record["size_bytes"] = True
+        metadata.write_text(json.dumps(record), encoding="utf-8")
+        with self.assertRaises(WorkspaceError):
+            get_asset(self.workspace["id"], self.project["id"], asset["id"], verify_file=True)
+
+    def test_asset_is_project_scoped(self):        asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
         other = create_project(self.workspace["id"], "Other")
         with self.assertRaises(WorkspaceError):
             get_asset(self.workspace["id"], other["id"], asset["id"])
