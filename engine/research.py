@@ -235,9 +235,19 @@ def _capture_integrity_valid(capture: dict[str, Any]) -> bool:
 
 
 def _evidence_integrity_valid(record: dict[str, Any]) -> bool:
+    raw_captures = record.get("captures", [])
+    raw_evidence = record.get("evidence", [])
+    if not isinstance(raw_captures, list) or not isinstance(raw_evidence, list):
+        return False
+    if any(
+        not isinstance(capture, dict)
+        or (capture.get("capture_state") == "captured" and not _capture_integrity_valid(capture))
+        for capture in raw_captures
+    ):
+        return False
     captures = {
         item.get("reference_id"): item
-        for item in record.get("captures", [])
+        for item in raw_captures
         if isinstance(item, dict)
     }
     for item in record.get("evidence", []):
@@ -259,6 +269,11 @@ def _evidence_integrity_valid(record: dict[str, Any]) -> bool:
         if capture["text"][start:end] != item.get("quote"):
             return False
     return True
+
+
+def is_research_integrity_valid(record: dict[str, Any]) -> bool:
+    """Return whether captured text and every attached evidence locator remain intact."""
+    return _evidence_integrity_valid(record)
 
 
 def _evidence_revision(record: dict[str, Any]) -> str:
