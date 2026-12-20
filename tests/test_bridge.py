@@ -105,6 +105,8 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["legacy_planning_migration"])
         self.assertIn("workspace_knowledge.create", payload["data"]["domain_operations"])
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
+        self.assertIn("media.download", payload["data"]["domain_operations"])
+        self.assertTrue(payload["data"]["implemented"]["authenticated_media_download"])
         self.assertIn("publication.prepare", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["implemented"]["manual_publication_handoff"])
         self.assertIn("planning.revisions.list", payload["data"]["domain_operations"])
