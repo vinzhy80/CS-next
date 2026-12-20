@@ -83,11 +83,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Avoid creating duplicate providers when this script is re-run in the same
-# disposable CYBARA_HOME.
-request GET /api/providers "" "$TMP/providers.json"
-PROVIDER_ID=""
-AGENT_ID=""
 if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
   jq -n --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
     '{provider:env.CYBARA_PROVIDER,name:"CS-next disposable smoke",api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
