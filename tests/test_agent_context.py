@@ -12,6 +12,8 @@ from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import create_research_item
 from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
+from engine.workspace_library import create_workspace_reference, link_reference_to_project
+from engine.workspace_assets import import_workspace_asset, link_asset_to_project
 from engine.planning import create_plan
 from engine.assets import import_asset
 from engine.artifacts import create_artifact
@@ -39,14 +41,20 @@ class AgentContextTests(unittest.TestCase):
             source_url="https://example.org/report", source_type="article",
             notes="Evidence note marker",
         )
+        self.workspace_reference = create_workspace_reference(
+            self.workspace_id, "Sumber Workspace",
+            source_url="https://example.org/workspace-report", source_type="article",
+            notes="Canonical shared reference",
+        )
+        link_reference_to_project(self.workspace_id, self.project_id, self.workspace_reference["id"])
         research = create_research_item(
             self.workspace_id, self.project_id, "Klaim yang diuji",
             assessment="Penilaian berdasarkan sumber primer",
-            reference_ids=[self.reference["id"]], verdict="supported",
+            reference_ids=[self.reference["id"], self.workspace_reference["id"]], verdict="supported",
         )
         knowledge = create_workspace_knowledge(
             self.workspace_id, "Temuan terkurasi", "Fakta yang dapat digunakan ulang.",
-            source_reference_ids=[self.reference["id"]], status="accepted",
+            source_reference_ids=[self.workspace_reference["id"]], status="accepted",
             provenance={"project_id": self.project_id, "research_id": research["id"]},
         )
         link_knowledge_to_project(self.workspace_id, self.project_id, knowledge["id"])
@@ -56,14 +64,14 @@ class AgentContextTests(unittest.TestCase):
             script=[{"label": "Hook", "text": "Pembuka"}],
             scenes=[],
         )
-        concept = create_artifact(
+        self.concept = create_artifact(
             self.workspace_id, self.project_id, "concept", "Kandidat konsep",
             {"angle": "Sudut kreatif independen"},
         )
-        script = create_artifact(
+        self.script = create_artifact(
             self.workspace_id, self.project_id, "script", "Naskah kandidat",
             [{"label": "Hook", "text": "Kalimat pembuka independen"}],
-            concept_id=concept["id"],
+            concept_id=self.concept["id"],
         )
         create_artifact(
             self.workspace_id, self.project_id, "scene_plan", "Rencana scene",
@@ -93,7 +101,14 @@ class AgentContextTests(unittest.TestCase):
         )
         self.assertEqual(
             result["context"]["workspace_knowledge"][0]["source_reference_ids"],
-            [self.reference["id"]],
+            [self.workspace_reference["id"]],
+        )
+        context_reference_ids = {item["id"] for item in result["context"]["references"]}
+        self.assertIn(self.reference["id"], context_reference_ids)
+        self.assertIn(self.workspace_reference["id"], context_reference_ids)
+        self.assertEqual(
+            next(item for item in result["context"]["references"] if item["id"] == self.workspace_reference["id"])["source_scope"],
+            "workspace_library",
         )
         self.assertEqual(
             result["user_message"],
@@ -114,9 +129,9 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
         self.assertEqual(len(result["context"]["creative_artifacts"]), 3)
         script_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "script")
-        self.assertEqual(script_context["concept_id"], concept["id"])
+        self.assertEqual(script_context["concept_id"], self.concept["id"])
         scene_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "scene_plan")
-        self.assertEqual(scene_context["script_id"], script["id"])
+        self.assertEqual(scene_context["script_id"], self.script["id"])
         self.assertEqual(scene_context["script_version"], 1)
 
     def test_context_excludes_deprecated_workspace_knowledge(self):
