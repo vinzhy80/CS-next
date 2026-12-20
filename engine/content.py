@@ -278,7 +278,7 @@ def list_contents(
     if not root.exists():
         return []
     if content_type is not None:
-        _enum(content_type, CONTENT_TYPES, "Jenis Content")
+        content_type = _content_type(content_type)
     if status is not None:
         _enum(status, CONTENT_STATUSES, "Status Content")
     records = []
@@ -317,7 +317,7 @@ def update_content(
     if title is not None:
         record["title"] = _text(title, "Judul Content", 240, required=True)
     if content_type is not None:
-        record["content_type"] = _enum(content_type, CONTENT_TYPES, "Jenis Content")
+        record["content_type"] = _content_type(content_type)
     if body is not None:
         record["body"] = _text(body, "Isi Content", 100_000)
     if summary is not None:
