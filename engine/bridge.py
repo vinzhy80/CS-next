@@ -110,6 +110,7 @@ CAPABILITIES = {
         "legacy_planning_migration": True,
         "workspace_social_account_registry": True,
         "project_social_account_linking": True,
+        "partial_metadata_patch": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
