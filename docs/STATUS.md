@@ -721,3 +721,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Locking is cooperative and Workspace-wide for account-backed publication mutations; it is not a general database transaction. Account metadata that does not affect platform/status is serialized too, favoring correctness over parallel write throughput.
 - The target Debian/Android `flock` behavior and all tests remain unverified.
 Additional regression coverage: `tests/test_workspace_accounts.py` now also races Publication creation against direct account unlink. The expected serialized outcome is either Publication succeeds and unlink is rejected, or unlink succeeds and Publication is rejected because the account is no longer linked. Test authored, not executed.
+
+### Reference / Research / Knowledge consistency — source updated, runtime unverified
+- Reference update, Project Reference link/unlink, Research create/update, and Workspace Knowledge create/update now share a Workspace-scoped advisory lock contract. Operations that touch Project Research also take the Project Research lock second.
+- Unlink is rejected while a Project Research record cites the Reference; remove the source from Research before unlinking.
+- A regression test covers the dependency guard and the valid release sequence. It has not been executed.
+- Reference content is still mutable under a stable ID; Research/Knowledge do not yet pin immutable source snapshots or Reference revisions. Evidence provenance is identity-based, not historically frozen.
+- No Reference delete API was found. Target Debian `flock` behavior and all tests remain unverified.
