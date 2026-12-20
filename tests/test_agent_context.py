@@ -98,6 +98,21 @@ class AgentContextTests(unittest.TestCase):
         self.assertIn("never mutates Workspace DNA", result["context"]["dna_mutation_policy"])
         self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
 
+    def test_context_excludes_deprecated_workspace_knowledge(self):
+        knowledge = create_workspace_knowledge(
+            self.workspace_id, "Deprecated finding", "This is no longer current.",
+            source_reference_ids=[self.reference["id"]], status="deprecated",
+        )
+        link_knowledge_to_project(self.workspace_id, self.project_id, knowledge["id"])
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Review current facts.",
+        )
+        self.assertNotIn(
+            knowledge["id"],
+            [item["id"] for item in result["context"]["workspace_knowledge"]],
+        )
+
     def test_context_does_not_expose_private_media_filesystem_paths(self):
         source = Path(self.temp.name) / "private-footage.mp4"
         source.write_bytes(b"synthetic media bytes")
