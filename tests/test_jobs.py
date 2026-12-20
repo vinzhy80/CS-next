@@ -179,6 +179,42 @@ class WorkflowJobTests(unittest.TestCase):
                 self.workspace["id"], self.project["id"], job["id"], "worker-a", claim["lease_token"],
             )
 
+    def test_legacy_transitions_cannot_bypass_active_worker_lease(self):
+        job = self.create()
+        claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-a")
+        with self.assertRaises(WorkspaceError):
+            transition_job(
+                self.workspace["id"], self.project["id"], job["id"], "succeeded",
+                result={"forged": True},
+            )
+        with self.assertRaises(WorkspaceError):
+            complete_job_with_outputs(
+                self.workspace["id"], self.project["id"], job["id"], ["not-an-asset"],
+            )
+
+    def test_claimed_job_output_completion_requires_valid_lease(self):
+        job = self.create(job_type="editing")
+        claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-a")
+        source = Path(self.temp.name) / "claimed-render.mp4"
+        source.write_bytes(b"claimed-worker-render")
+        asset = import_asset(
+            self.workspace["id"], self.project["id"], str(source), "Claimed render", asset_type="video"
+        )
+        with self.assertRaises(WorkspaceError):
+            complete_job_with_outputs(
+                self.workspace["id"], self.project["id"], job["id"], [asset["id"]],
+                worker_id="worker-a", lease_token="wrong-token",
+            )
+        done = complete_job_with_outputs(
+            self.workspace["id"], self.project["id"], job["id"], [asset["id"]],
+            worker_id="worker-a", lease_token=claim["lease_token"],
+            result={"stage": "worker_output_verified"},
+        )
+        self.assertEqual(done["status"], "succeeded")
+        self.assertEqual(done["outputs"][0]["asset_id"], asset["id"])
+        self.assertIsNone(done.get("lease_expires_at"))
+        self.assertIsNone(done.get("worker_id"))
+
     def test_worker_retry_requeues_with_attempt_count_preserved(self):
         job = self.create()
         claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-a")
