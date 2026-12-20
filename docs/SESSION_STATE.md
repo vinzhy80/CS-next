@@ -188,3 +188,11 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** runtime tests remain Codex's responsibility after its environment proof. DNS/SSRF transport hardening remains a separate Codex task. Source discovery, source-quality/independence assessment and independent fact verification remain unimplemented.
 - **Next action:** continue code-level review of Workspace/Project and pipeline domain contracts; runtime validation is still required.
+
+### 2026-12-20 — Workspace and Project creation serialized
+- **Task:** address duplicate-name/title races in concurrent metadata creation.
+- **Changes:** added Workspace-root advisory locking around Workspace creation and its duplicate-name check, and Workspace-scoped locking around Project creation and its duplicate-title check. Concurrent cooperating CS-next processes now serialize these check-and-create operations instead of both potentially passing the duplicate check.
+- **Evidence:** GitHub write acknowledgements: `5d9af53645154c995b08b0c4fc5bf0071db35c2c` (`engine/workspaces.py`) and `9ea061f21215387230fdf61f98342b8778331326` (`engine/projects.py`).
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** lock behavior and full suite require runtime tests. Codex retains terminal validation. Research security transport task remains assigned to Codex.
+- **Next action:** continue reviewing domain state transitions and core workflow invariants; record source-level changes and pending runtime evidence.
