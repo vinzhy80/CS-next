@@ -11,6 +11,16 @@
 5. Research, citations, and factual verification remain available throughout the workflow.
 6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. The selected agent runtime owns agent execution, planning, memory, tool orchestration, and session management where its capabilities fit; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve custom architecture.
 
+## Workspace Knowledge semantics
+
+1. Reference is a source object. Project Research is a working claim/evidence assessment. Workspace Knowledge is a curated finding intended for reuse across Projects. These are separate domain objects.
+2. Knowledge records are Workspace-owned and may be linked to multiple Projects. Project links do not duplicate the finding.
+3. Every Knowledge record stores explicit Workspace Reference IDs as source provenance. An accepted Knowledge record must have at least one source.
+4. When Knowledge is promoted from a Project Research item, provenance records the originating Project and Research ID. Every source used by that Research item must be included in the Knowledge record.
+5. Creating or accepting Knowledge is an explicit operation. Research results are never silently promoted.
+6. Linked Knowledge is included in that Project's agent context. Unlinked Workspace Knowledge is not silently injected into a Project.
+7. Knowledge is not a replacement for original source material or the Research ledger; agents must preserve source IDs and avoid presenting a curated claim as stronger than its evidence.
+
 ## Workspace Gallery semantics
 
 1. Gallery is a read-only index/view over canonical Project Content deliverables and Project-visible media assets.
