@@ -206,7 +206,13 @@ def import_asset(
 
 
 def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file: bool = False) -> dict[str, Any]:
-    root, path = _asset_path(workspace_id, project_id, asset_id)
+    try:
+        root, path = _asset_path(workspace_id, project_id, asset_id)
+    except WorkspaceError as legacy_error:
+        from engine.workspace_assets import get_workspace_asset, is_asset_linked
+        if not is_asset_linked(workspace_id, project_id, asset_id):
+            raise legacy_error
+        return {**get_workspace_asset(workspace_id, asset_id, verify_file=verify_file), "project_id": project_id}
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != asset_id.lower():
         raise WorkspaceError("Media Asset tidak cocok dengan Project")
@@ -230,21 +236,26 @@ def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file:
 
 
 def list_assets(workspace_id: str, project_id: str, *, asset_type: str | None = None) -> list[dict[str, Any]]:
-    root = _root(workspace_id, project_id)
-    if not root.exists():
-        return []
     if asset_type is not None and asset_type not in ASSET_TYPES:
         raise WorkspaceError(f"Jenis Media Asset harus salah satu dari: {', '.join(sorted(ASSET_TYPES))}")
-    directory = _asset_dir(root, "assets")
+    root = _root(workspace_id, project_id)
     records = []
-    for path in directory.glob("*.json"):
-        if path.is_symlink() or not path.is_file():
-            continue
-        try:
-            record = _read(path)
-            if record.get("workspace_id") == workspace_id and record.get("project_id") == project_id and record.get("id") == path.stem:
-                if asset_type is None or record.get("asset_type") == asset_type:
-                    records.append(record)
-        except (OSError, WorkspaceError):
-            continue
-    return sorted(records, key=lambda item: item.get("created_at", ""), reverse=True)
+    if root.exists():
+        directory = _asset_dir(root, "assets")
+        for path in directory.glob("*.json"):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                record = _read(path)
+                if record.get("workspace_id") == workspace_id and record.get("project_id") == project_id and record.get("id") == path.stem:
+                    if asset_type is None or record.get("asset_type") == asset_type:
+                        records.append(record)
+            except (OSError, WorkspaceError):
+                continue
+    from engine.workspace_assets import list_project_asset_links
+    for linked in list_project_asset_links(workspace_id, project_id):
+        record = {**linked["asset"], "project_id": project_id}
+        if asset_type is None or record.get("asset_type") == asset_type:
+            if not any(item.get("id") == record["id"] for item in records):
+                records.append(record)
+    return sorted(records, key=lambda item: item.get("updated_at", item.get("created_at", "")), reverse=True)
