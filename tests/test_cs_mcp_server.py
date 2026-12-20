@@ -92,6 +92,15 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(oversized["result"]["isError"])
         self.assertIn("at most 128 characters", oversized["result"]["content"][0]["text"])
 
+    def test_filter_types_are_rejected_before_domain_reads(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+            "params": {"name": "cs.list_artifacts", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id, "artifact_type": [],
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("Unsupported artifact_type", response["result"]["content"][0]["text"])
     def test_unknown_tool_returns_json_rpc_method_error(self):
         response = handle_message({"jsonrpc": "2.0", "id": 7, "method": "tools/unknown"}, self.scopes)
         self.assertEqual(response["error"]["code"], -32601)
