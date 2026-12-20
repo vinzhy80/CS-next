@@ -84,6 +84,32 @@ class WorkspaceSocialAccountTests(unittest.TestCase):
         self.assertEqual(changed["handle"], "@brandnew")
         self.assertEqual(publication["account_id"], account["id"])
 
+    def test_platform_cannot_change_after_publication_uses_account(self):
+        account = create_workspace_account(
+            self.workspace["id"], "Instagram", "Brand", handle="@brand"
+        )
+        link_account_to_project(self.workspace["id"], self.project_a["id"], account["id"])
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Post", content_type="social_post"
+        )
+        add_publication(
+            self.workspace["id"], self.project_a["id"], content["id"],
+            platform="Instagram", account_id=account["id"],
+        )
+        with self.assertRaisesRegex(WorkspaceError, "riwayat publikasi"):
+            update_workspace_account(
+                self.workspace["id"], account["id"], platform="TikTok"
+            )
+
+    def test_platform_can_change_before_publication_uses_account(self):
+        account = create_workspace_account(
+            self.workspace["id"], "Instagram", "Brand", handle="@brand"
+        )
+        changed = update_workspace_account(
+            self.workspace["id"], account["id"], platform="TikTok"
+        )
+        self.assertEqual(changed["platform"], "TikTok")
+
     def test_linked_accounts_are_available_to_agent_context(self):
         account = create_workspace_account(self.workspace["id"], "YouTube", "Main Channel", handle="@main")
         link_account_to_project(self.workspace["id"], self.project_a["id"], account["id"])
