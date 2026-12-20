@@ -6,7 +6,7 @@ import os
 import tempfile
 import unittest
 
-from engine.cs_mcp_server import TOOLS, handle_message
+from engine.cs_mcp_server import TOOLS, handle_message, parse_args
 from engine.projects import create_project
 from engine.workspaces import create_workspace
 
@@ -28,6 +28,16 @@ class CSMCPServerTests(unittest.TestCase):
             os.environ["CSNEXT_WORKSPACES_DIR"] = self.previous
         self.temp.cleanup()
 
+    def test_explicit_workspace_root_is_applied_to_child_environment(self):
+        parsed = parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", self.temp.name])
+        self.assertEqual(parsed, self.scopes)
+        self.assertEqual(os.environ.get('CSNEXT_WORKSPACES_DIR'), os.path.realpath(self.temp.name))
+
+    def test_explicit_workspace_root_rejects_relative_or_missing_paths(self):
+        with self.assertRaises(SystemExit):
+            parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", "relative/data"])
+        with self.assertRaises(SystemExit):
+            parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", os.path.join(self.temp.name, "missing")])
     def test_initialize_and_tool_catalog(self):
         initialized = handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}, self.scopes)
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-readonly")
