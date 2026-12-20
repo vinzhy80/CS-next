@@ -103,8 +103,6 @@ def _write(directory: Path, path: Path, record: dict[str, Any]) -> None:
     finally:
         if fd is not None:
             os.close(fd)
-        if source_fd is not None:
-            os.close(source_fd)
         if temporary is not None:
             try:
                 os.unlink(temporary)
@@ -153,9 +151,13 @@ def import_asset(
         os.close(source_fd)
         raise WorkspaceError("Ukuran file harus lebih dari 0 dan maksimal 20 GiB")
 
-    root = _root(workspace_id, project_id, create=True)
-    asset_dir = _asset_dir(root, "assets", create=True)
-    files_dir = _asset_dir(root, "files", create=True)
+    try:
+        root = _root(workspace_id, project_id, create=True)
+        asset_dir = _asset_dir(root, "assets", create=True)
+        files_dir = _asset_dir(root, "files", create=True)
+    except Exception:
+        os.close(source_fd)
+        raise
     asset_id = str(uuid.uuid4())
     suffix = source.suffix.lower()
     if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
@@ -194,6 +196,8 @@ def import_asset(
     finally:
         if fd is not None:
             os.close(fd)
+        if source_fd is not None:
+            os.close(source_fd)
         if temporary is not None:
             try:
                 os.unlink(temporary)
