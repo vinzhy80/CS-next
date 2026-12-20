@@ -73,3 +73,19 @@ def is_snapshot_valid(snapshot: Any) -> bool:
     except (TypeError, ValueError):
         return False
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
+
+
+def is_provenance_snapshot_valid(snapshot: Any) -> bool:
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("research"), dict):
+        return False
+    expected = snapshot.get("content_sha256")
+    if not isinstance(expected, str) or len(expected) != 64:
+        return False
+    try:
+        canonical = json.dumps(
+            snapshot["research"], ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+    except (TypeError, ValueError):
+        return False
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
