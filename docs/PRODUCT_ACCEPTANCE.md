@@ -12,6 +12,8 @@ Test with a person who has not read the repository or learned its technical arch
 - The person can start a Project from a plain-language brief without being forced through irrelevant workflow stages.
 - The application makes the next useful action clear without hiding navigation or forcing a rigid wizard.
 - The person can stop, return later, and find the same Workspace, Project, drafts, references, and assets.
+- The person can keep reusable sources, media, and curated Knowledge in the Workspace, then explicitly link selected items to multiple Projects without duplicate copies.
+- The person can open one Workspace Gallery and see Project deliverables and linked media while understanding that a stored asset is not necessarily a rendered final export.
 
 ### Create-and-review path
 - The person can request research or creative work in plain language.
@@ -35,6 +37,9 @@ Test with a person who has not read the repository or learned its technical arch
 - The agent receives the correct active Workspace DNA, Project brief, current user instruction, and relevant history.
 - Explicit current user instructions can override DNA preferences; DNA must not suppress research or factual verification.
 - Research records preserve source links, claims, verdicts, limitations, and provenance.
+- Curated Workspace Knowledge remains distinct from working Project Research, requires explicit source references, and is injected into agent context only when linked to the active Project.
+- Workspace media files have one canonical owner; Project links are scope-checked, and Content cannot reference an unlinked asset.
+- Gallery is a derived index over canonical deliverables and assets, not a second file store or a claim that rendering/export occurred.
 - Tool calls are actually executed and their results are checked before the agent reports completion.
 - The system distinguishes generated content, externally sourced evidence, user-supplied material, and edited derivatives.
 - Long-running work exposes progress and supports cancellation or safe interruption.
@@ -64,6 +69,8 @@ A release candidate must pass all applicable scenarios as a continuous workflow,
 
 1. Create Workspace → create Project → save brief → close app → reopen → verify persistence.
 2. Add references → create research claims → inspect evidence and uncertainty → verify source IDs remain linked to the same Project.
+3. Create one Workspace reference, media asset, and accepted Knowledge finding → link each to two Projects → verify canonical IDs/files are reused, unlink one Project, and verify the other Project and Workspace library remain intact.
+4. Open Gallery → filter by Project/type/search → open the canonical Content or media record → verify the index does not expose full Content bodies or imply that a final render/export exists.
 3. Ask the agent for a concept → verify Workspace DNA and Project brief are included → verify no unsupported claim is presented as fact.
 4. Generate a deliverable → revise it → save versions/provenance → reopen and inspect the actual artifact.
 5. Import a file through Android's document picker → verify managed copy and checksum → attach it to a deliverable.
