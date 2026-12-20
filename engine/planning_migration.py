@@ -35,7 +35,11 @@ def _read_manifest(path: Path) -> dict[str, Any] | None:
         return None
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise WorkspaceError("Manifest migrasi rusak atau tidak dapat dibaca") from exc
-    if not isinstance(value, dict) or value.get("migration_id") != MIGRATION_ID:
+    if (not isinstance(value, dict) or value.get("migration_id") != MIGRATION_ID
+            or not isinstance(value.get("artifacts"), dict)
+            or not isinstance(value.get("source_planning_id"), str)
+            or not isinstance(value.get("source_revision"), int)
+            or value.get("state") not in {"in_progress", "completed"}):
         raise WorkspaceError("Manifest migrasi tidak valid")
     return value
 
@@ -79,7 +83,13 @@ def migrate_legacy_planning(workspace_id: str, project_id: str) -> dict[str, Any
             raise WorkspaceError("Manifest migrasi merujuk Planning sumber yang berbeda")
         if manifest.get("source_revision") != plan.get("revision", 1):
             raise WorkspaceError("Planning berubah setelah migrasi dimulai; manifest lama dipertahankan dan perlu ditinjau manual")
+        if manifest.get("workspace_id") != workspace_id or manifest.get("project_id") != project_id:
+            raise WorkspaceError("Manifest migrasi tidak cocok dengan Project")
         if manifest.get("state") == "completed":
+            for artifact_id in manifest["artifacts"].values():
+                existing = get_artifact(workspace_id, project_id, artifact_id)
+                if existing.get("migration_source_id") != plan["id"]:
+                    raise WorkspaceError("Artifact hasil migrasi tidak cocok dengan sumber Planning")
             return manifest
     else:
         manifest = {
@@ -112,9 +122,10 @@ def migrate_legacy_planning(workspace_id: str, project_id: str) -> dict[str, Any
         )
 
     concept_data = plan.get("concept")
-    if not isinstance(concept_data, dict) or not concept_data.get("angle"):
+    if (not isinstance(concept_data, dict) or not isinstance(concept_data.get("angle"), str)
+            or not concept_data["angle"].strip()):
         raise WorkspaceError("Concept Planning lama tidak valid; sumber tidak diubah")
-    concept = obtain("concept", "concept", concept_data["angle"][:240], concept_data)
+    concept = obtain("concept", "concept", concept_data["angle"].strip()[:240], concept_data)
     manifest["artifacts"]["concept"] = concept["id"]
     _write_manifest(path, manifest)
 
