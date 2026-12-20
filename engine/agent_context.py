@@ -182,8 +182,18 @@ def build_agent_context(
                     "verification_state",
                 )
                 if key in capture
-            }
-            for capture in (item.pop("captures", []) if integrity_valid else [])
+            } | ({
+                "quality_assessment": {
+                    "method": capture["quality_assessment"].get("method"),
+                    "signals": [
+                        {"code": signal.get("code"), "status": signal.get("status"), "detail": signal.get("detail")}
+                        for signal in capture["quality_assessment"].get("signals", [])
+                        if isinstance(signal, dict) and signal.get("status") in {"pass", "warning"}
+                    ][:10],
+                    "limitations": [value for value in capture["quality_assessment"].get("limitations", []) if isinstance(value, str)][:5],
+                }
+            } if isinstance(capture.get("quality_assessment"), dict) else {})            for capture in (item.pop("captures", []) if integrity_valid else [])
+            if isinstance(capture, dict)
         ]
         item["claim_evidence"] = [
             {
