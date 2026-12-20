@@ -408,7 +408,7 @@ class AgentContextTests(unittest.TestCase):
             "charset": "utf-8",
             "title": "Primary report",
             "text": source_text,
-            "text_sha256": "a" * 64,
+            "text_sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
             "body_bytes": len(source_text),
             "captured_at": "2026-12-20T00:00:00+00:00",
             "duration_ms": 12,
