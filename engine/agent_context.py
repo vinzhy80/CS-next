@@ -141,7 +141,7 @@ def build_agent_context(
     )
     selected_research = _select(research, (
         "id", "claim", "assessment", "reference_ids", "verdict", "verification_state",
-        "limitations", "reference_snapshots", "captures", "evidence", "human_review", "created_at", "updated_at",
+        "limitations", "reference_snapshots", "captures", "evidence", "human_review", "capture_attempts", "created_at", "updated_at",
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
@@ -158,6 +158,18 @@ def build_agent_context(
         item["human_review_state"] = review_state
         review = item.get("human_review") if review_state == "current" else None
         item["human_review"] = review
+        raw_attempts = item.get("capture_attempts", [])
+        item["capture_attempts"] = [
+            {
+                "reference_id": attempt.get("reference_id"),
+                "state": attempt.get("state"),
+                "error": attempt.get("error", ""),
+                "attempted_at": attempt.get("attempted_at"),
+            }
+            for attempt in raw_attempts[-10:]
+            if isinstance(attempt, dict)
+            and attempt.get("state") in {"captured", "failed"}
+        ] if isinstance(raw_attempts, list) else []
         # Do not send entire captured pages to the model. Pass capture identity,
         # digest and metadata plus exact claim excerpts with stable locators.
         item["source_captures"] = [
