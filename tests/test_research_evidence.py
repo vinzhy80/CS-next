@@ -209,5 +209,34 @@ class ResearchEvidenceTests(unittest.TestCase):
                 123, "Any quote",
             )
 
+    @patch("engine.source_capture.capture_source")
+    def test_malformed_capture_record_does_not_crash_agent_context(self, fetch):
+        text = "A valid source excerpt."
+        fetch.return_value = {
+            "text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "capture_state": "captured",
+        }
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
+                                self.item["id"], self.reference["id"])
+        capture_research_source(wid, pid, rid, refid)
+        add_claim_evidence(wid, pid, rid, refid, text)
+        review_research_evidence(
+            wid, pid, rid, reviewer="Reviewer", decision="accepted",
+        )
+        record = get_research_item(wid, pid, rid)
+        record["captures"][0] = "malformed-capture"
+        from engine.research import _write, _root, _path
+        _write(_root(wid, pid), _path(wid, pid, rid), record)
+        corrupted = get_research_item(wid, pid, rid)
+        self.assertEqual(get_research_review_state(corrupted), "stale")
+        context = build_agent_context(
+            wid, pid, current_instruction="Check the research record",
+        )
+        research_context = next(
+            item for item in context["research"] if item["id"] == rid
+        )
+        self.assertEqual(research_context["source_integrity_state"], "invalid")
+        self.assertEqual(research_context["claim_evidence"], [])
+
 if __name__ == "__main__":
     unittest.main()
