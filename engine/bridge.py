@@ -80,7 +80,9 @@ CAPABILITIES = {
         "project.media.link", "project.media.unlink",
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
-        "publication.add", "publication.update",\n        "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",\n        "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
+        "publication.add", "publication.update",
+        "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
+        "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition",
     ],
     "implemented": {
@@ -97,7 +99,9 @@ CAPABILITIES = {
         "persistent_workflow_jobs": True,
         "planning_revision_history": True,
         "independent_creative_artifacts": True,
-        "legacy_planning_migration": True,\n        "workspace_social_account_registry": True,\n        "project_social_account_linking": True,
+        "legacy_planning_migration": True,
+        "workspace_social_account_registry": True,
+        "project_social_account_linking": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
