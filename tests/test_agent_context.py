@@ -4,13 +4,14 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from engine.agent_context import _select, build_agent_context
 from engine.workspaces import create_workspace
 from engine.projects import create_project
 from engine.references import create_reference, update_reference
-from engine.research import create_research_item
+from engine.research import create_research_item, update_research_item
 from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
 from engine.workspace_library import create_workspace_reference, link_reference_to_project
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
@@ -19,6 +20,7 @@ from engine.assets import import_asset
 from engine.jobs import create_job, transition_job, complete_job_with_outputs
 from engine.artifacts import create_artifact, transition_artifact, update_artifact
 from engine.workspaces import WorkspaceError
+from engine.bridge import dispatch
 
 
 class AgentContextTests(unittest.TestCase):
@@ -394,6 +396,89 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(context_job["status"], "succeeded")
         self.assertEqual(context_job["outputs"], [])
         self.assertIsNone(context_job["error"])
+
+    def test_research_capture_evidence_and_human_review_reach_agent_context_and_bridge(self):
+        source_text = "Introductory text. The report confirms the stated result. Closing text."
+        captured = {
+            "schema_version": 1,
+            "requested_url": "https://example.org/report",
+            "final_url": "https://example.org/report",
+            "http_status": 200,
+            "content_type": "text/html",
+            "charset": "utf-8",
+            "title": "Primary report",
+            "text": source_text,
+            "text_sha256": "a" * 64,
+            "body_bytes": len(source_text),
+            "captured_at": "2026-12-20T00:00:00+00:00",
+            "duration_ms": 12,
+            "capture_state": "captured",
+            "verification_state": "not_verified",
+        }
+        with patch("engine.source_capture.capture_source", return_value=captured):
+            result = dispatch("research.capture_source", {
+                "workspace_id": self.workspace_id,
+                "project_id": self.project_id,
+                "id": self.research["id"],
+                "reference_id": self.reference["id"],
+            })
+        self.assertEqual(result["capture_state"], "captured")
+        quote = "The report confirms the stated result."
+        evidence = dispatch("research.evidence.add", {
+            "workspace_id": self.workspace_id,
+            "project_id": self.project_id,
+            "id": self.research["id"],
+            "reference_id": self.reference["id"],
+            "quote": quote,
+            "relation": "supports",
+        })
+        self.assertEqual(evidence["quote"], quote)
+        review = dispatch("research.evidence.review", {
+            "workspace_id": self.workspace_id,
+            "project_id": self.project_id,
+            "id": self.research["id"],
+            "reviewer": "Human reviewer",
+            "decision": "accepted",
+            "notes": "Excerpt matches the captured source.",
+        })
+        self.assertEqual(review["decision"], "accepted")
+
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Use the reviewed research evidence.",
+        )
+        research = next(
+            item for item in result["context"]["research"]
+            if item["id"] == self.research["id"]
+        )
+        self.assertEqual(research["verification_state"], "assessment_only")
+        self.assertEqual(research["human_review_state"], "current")
+        self.assertEqual(research["human_review"]["decision"], "accepted")
+        self.assertEqual(research["source_captures"][0]["text_sha256"], "a" * 64)
+        self.assertEqual(research["claim_evidence"][0]["quote"], quote)
+        self.assertEqual(research["claim_evidence"][0]["locator"]["start"], source_text.index(quote))
+        self.assertNotIn("text", research["source_captures"][0])
+        self.assertNotIn(source_text, result["system_prompt"])
+        semantics = result["context"]["research_semantics"]
+        self.assertTrue(semantics["source_fetch_and_extraction"])
+        self.assertTrue(semantics["claim_to_quote_evidence_mapping"])
+        self.assertFalse(semantics["independent_fact_verification"])
+
+        update_research_item(
+            self.workspace_id, self.project_id, self.research["id"],
+            claim="A changed claim invalidates the review.",
+        )
+        stale = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Check whether the old review is still current.",
+        )
+        stale_research = next(
+            item for item in stale["context"]["research"]
+            if item["id"] == self.research["id"]
+        )
+        self.assertEqual(stale_research["human_review_state"], "stale")
+        self.assertIsNone(stale_research["human_review"])
+        self.assertEqual(stale_research["verification_state"], "assessment_only")
 
 if __name__ == "__main__":
     unittest.main()
