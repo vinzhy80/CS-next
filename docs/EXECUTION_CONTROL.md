@@ -170,7 +170,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Update `docs/STATUS.md` only with source-backed implementation status and execution evidence. Keep planned, implemented, tested, and device-verified states separate.
 
 ### Social Account ↔ Publication concurrency acceptance
-- Run `tests/test_workspace_accounts.py::WorkspaceSocialAccountTests::test_concurrent_publication_and_platform_change_preserve_identity` with the multiprocessing tests.
+- Run `tests/test_workspace_accounts.py::WorkspaceSocialAccountTests::test_concurrent_publication_and_platform_change_preserve_identity` and `test_concurrent_publication_and_account_unlink_are_serialized` with the multiprocessing tests.
 - The concurrent outcome must be serializable: either Publication commits against the original account platform and the platform change is rejected, or the platform change commits first and Publication against the old platform is rejected. Both must never succeed.
 - Verify account unlink is rejected while any Publication record in that Project references the account, including when a Publication mutation races with unlink.
 - Preserve lock order: Workspace `.social-accounts-update.lock` before Content-record `.lock`. No reverse acquisition path may be introduced.
