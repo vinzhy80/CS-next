@@ -180,3 +180,11 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** Codex retains terminal test execution and DNS/SSRF transport hardening. Source discovery, source-quality/independence assessment, and independent fact verification remain unimplemented.
 - **Next action:** continue source review of Bridge contracts and Workspace/Project domain boundaries; no runtime success is claimed.
+
+### 2026-12-20 — Malformed Research capture records fail closed
+- **Task:** harden review-state evaluation against malformed persisted capture records.
+- **Changes:** `get_research_review_state` now checks the Research integrity predicate before computing a revision hash. A malformed capture entry therefore makes a human review stale rather than causing an attribute error during Agent Context assembly. Added a regression test that corrupts a capture entry's structure and checks that review state becomes stale and agent context suppresses the evidence.
+- **Evidence:** GitHub write acknowledgements: `2eb2ef6172652279ea4897e9fcb9254a8b6da49a` (`engine/research.py`) and `20a77658281c330f73dc424be8ad69ae03404d16` (`tests/test_research_evidence.py`).
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** runtime tests remain Codex's responsibility after its environment proof. DNS/SSRF transport hardening remains a separate Codex task. Source discovery, source-quality/independence assessment and independent fact verification remain unimplemented.
+- **Next action:** continue code-level review of Workspace/Project and pipeline domain contracts; runtime validation is still required.
