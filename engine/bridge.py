@@ -20,7 +20,7 @@ from engine.artifacts import (
     create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
     list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
 )
-from engine.jobs import create_job, get_job, list_jobs, transition_job
+from engine.jobs import create_job, get_job, list_jobs, transition_job, complete_job_with_outputs
 from engine.assets import get_asset, list_assets, open_asset_stream
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
@@ -86,7 +86,7 @@ CAPABILITIES = {
         "publication.add", "publication.update", "publication.prepare",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
-        "job.create", "job.list", "job.get", "job.transition",
+        "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
     ],
     "implemented": {
         "local_persistence": True,
@@ -102,6 +102,7 @@ CAPABILITIES = {
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
         "persistent_workflow_jobs": True,
+        "verified_job_output_linking": True,
         "planning_revision_history": True,
         "independent_creative_artifacts": True,
         "legacy_planning_migration": True,
@@ -148,6 +149,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, data.get("status"),
             checkpoint=data.get("checkpoint"), result=data.get("result"),
             error=data.get("error"),
+        )
+    if action == "job.complete_with_outputs":
+        return complete_job_with_outputs(
+            w, p, item, data.get("output_asset_ids"),
+            result=data.get("result"),
         )
 
     if action == "workspace_account.create":
