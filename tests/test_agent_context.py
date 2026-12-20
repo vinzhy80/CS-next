@@ -16,7 +16,7 @@ from engine.workspace_library import create_workspace_reference, link_reference_
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
 from engine.planning import create_plan
 from engine.assets import import_asset
-from engine.artifacts import create_artifact
+from engine.artifacts import create_artifact, transition_artifact
 from engine.workspaces import WorkspaceError
 
 
@@ -141,6 +141,21 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(scene_context["script_id"], self.script["id"])
         self.assertEqual(scene_context["script_version"], 1)
 
+
+
+    def test_rejected_and_archived_artifacts_are_not_active_agent_context(self):
+        rejected = create_artifact(
+            self.workspace_id, self.project_id, "concept", "Rejected candidate",
+            {"angle": "Do not use this"},
+        )
+        transition_artifact(self.workspace_id, self.project_id, rejected["id"], "rejected")
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Develop the selected direction.",
+        )
+        ids = {item["id"] for item in result["context"]["creative_artifacts"]}
+        self.assertNotIn(rejected["id"], ids)
+        self.assertEqual(result["context"]["legacy_planning_compatibility"]["canonical_source"], "creative_artifacts")
 
     def test_legacy_planning_remains_available_when_no_artifacts_exist(self):
         project = create_project(self.workspace_id, "Legacy only")
