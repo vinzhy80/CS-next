@@ -549,3 +549,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The completed Job stores output asset IDs plus a metadata snapshot (type, filename, MIME type, size, checksum, and source scope). The Gallery media index exposes the producing Job ID/type/title/status and completion time; the canonical binary remains the Media Library asset, not a duplicate stored in the Job.
 - This operation records provenance only. It does not run an agent, render/edit/transcode media, or import a file; an actual production process must first create/import the output asset, then call the completion operation.
 - Added tests for invalid/missing assets, verified output completion, Bridge exposure, and Gallery provenance. **Execution remains NOT VERIFIED**; tests have not been run and no GitHub Actions workflow was triggered.
+
+## Agent context ↔ workflow job integration — 20 December 2026
+
+- Agent context now includes the active Project's bounded workflow Job ledger: status, type, title, input, checkpoint, result/error, attempts, timestamps, and verified output metadata.
+- This allows a future execution adapter to inspect existing work before creating duplicate tasks and to identify outputs already registered in the Media Library.
+- Agent instructions explicitly distinguish Job state from proof of external execution. A Job status alone does not prove that a model call, research action, render, or upload occurred. Output records refer only to imported, checksum-verified Media Assets; Jobs without outputs have no recorded media deliverable.
+- Added test definitions for completed Jobs with verified media outputs and successful non-media Jobs with no output assets. Test execution remains **NOT VERIFIED**; no runner or GitHub Actions workflow was started.
