@@ -218,3 +218,12 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. No terminal runtime or GitHub Actions used.
 - **Remaining:** Codex owns terminal verification and the separate DNS/SSRF transport task. No claim is made that publication occurred; manual handoff remains human-operated.
 - **Next action:** continue source audit of content/account linkage and cross-module lifecycle invariants; preserve explicit human approval and avoid inventing agent execution.
+
+### 2026-12-20 — Publication account detachment and Project unlink lifecycle
+- **Task:** fix a lifecycle dead-end in Workspace social-account references.
+- **Finding:** Project unlink correctly refused to remove an account while any Publication referenced it, but update_publication had no supported operation to clear that account reference. Passing null meant leave unchanged; empty string failed UUID validation. This made a used account impossible to unlink through supported APIs.
+- **Changes:** added explicit boolean detach_account to update_publication and exposed it through publication.update in the Bridge. Detaching clears only account_id; it preserves the platform, account-label snapshot, publication status, timestamps, URL, and external post ID. Conflicting account_id plus detach_account=true is rejected. Added regression tests proving an account can be detached and then unlinked, and conflicting input is rejected.
+- **Evidence:** GitHub write acknowledgements: 453cd2f1e8ede5ff4f487c03799a931d6e39629c (engine/content.py), c5d14e056c1bbea52ec921a66808358836a30ecd (engine/bridge.py), and daaf2f5f5d3d5683184661fd643e5eb27b57513b (tests/test_workspace_accounts.py). Readback confirmed all three files contain the intended changes.
+- **Tests/build:** NOT RUN. Source readback only; no terminal runtime or GitHub Actions.
+- **Remaining:** run regression and concurrency tests in Codex terminal; review account archival behavior and media-library link lifecycle.
+- **Next action:** continue lifecycle audit for Workspace media references and content asset integrity.
