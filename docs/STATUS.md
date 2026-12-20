@@ -704,3 +704,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - This closes the validation-to-write race where Content could pass the linked-Workspace-Asset check while another process unlinked that Asset before Content was saved.
 - Content/Publication record locks remain separate and consistently nested after the Project media-link lock where both are needed. Publication-only mutations do not acquire the media-link lock, avoiding unnecessary serialization.
 - This is cooperative advisory locking, not a transaction spanning arbitrary external filesystem changes. The lock order and behavior still require multiprocessing tests in the target Debian runtime.
+
+### Research / Artifact cross-process consistency — 20 December 2026
+- Research updates now serialize complete read-modify-write operations with a Project-scoped `.research-update.lock`; concurrent partial edits no longer overwrite each other among cooperating CS-next processes.
+- Artifact creation, updates, and status transitions now share a Project-scoped `.artifact-update.lock`. This protects revision history/version increments, the one-selected-Concept invariant, and Scene Plan creation against a simultaneous Script revision.
+- Content creation and Content updates now also acquire the same Artifact lock while resolving/pinning Script versions. This prevents a Script history-pruning pass from deleting a version in the gap between Content reading that version and saving its pin.
+- Added multiprocessing regression tests for concurrent Research partial updates and concurrent Artifact title/data revisions. The tests are authored, not executed.
+- Scene Plans continue to reference an exact Script version; they do not silently follow later Script edits. Script versions referenced by Scene Plans and Content remain protected by the existing history-retention scan.
+- These are cooperative advisory locks, not multi-record database transactions. Other future writers must use the same lock contract. Runtime flock, multiprocessing tests, and Android/Debian behavior remain unverified.
