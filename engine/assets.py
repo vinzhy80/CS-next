@@ -72,6 +72,18 @@ def _asset_path(workspace_id: str, project_id: str, asset_id: str) -> tuple[Path
     return root, path
 
 
+def _validated_stored_path(record: dict[str, Any], asset_id: str) -> str:
+    stored = record.get("stored_path", "")
+    if not isinstance(stored, str) or not re.fullmatch(rf"files/{re.escape(asset_id)}\\.[a-z0-9]{{1,12}}", stored):
+        raise WorkspaceError("Path file Media Asset tidak cocok dengan ID metadata")
+    size = record.get("size_bytes")
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0 or size > MAX_ASSET_BYTES:
+        raise WorkspaceError("Ukuran file Media Asset pada metadata tidak valid")
+    if not isinstance(record.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"]):
+        raise WorkspaceError("Checksum Media Asset pada metadata tidak valid")
+    return stored
+
+
 def _read(path: Path) -> dict[str, Any]:
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
