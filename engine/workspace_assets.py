@@ -147,6 +147,7 @@ def list_workspace_assets(workspace_id: str, *, asset_type: str | None = None) -
 def import_workspace_asset(
     workspace_id: str, source_path: str, title: str, *, asset_type: str,
     description: str = "", tags: list[str] | None = None,
+    allowed_root: str | None = None,
 ) -> dict[str, Any]:
     if not isinstance(asset_type, str) or asset_type not in ASSET_TYPES:
         raise WorkspaceError("Jenis Media Asset tidak dikenal")
@@ -167,7 +168,20 @@ def import_workspace_asset(
         if source.is_symlink() or not source.is_file():
             raise WorkspaceError("File sumber tidak ditemukan atau berupa symlink")
         source = source.resolve(strict=True)
+        if allowed_root is not None:
+            if not isinstance(allowed_root, str) or not allowed_root.strip():
+                raise WorkspaceError("Direktori staging impor belum dikonfigurasi")
+            staging = Path(allowed_root).expanduser()
+            if staging.is_symlink() or not staging.is_dir():
+                raise WorkspaceError("Direktori staging impor tidak aman atau tidak ditemukan")
+            staging = staging.resolve(strict=True)
+            try:
+                source.relative_to(staging)
+            except ValueError as exc:
+                raise WorkspaceError("File sumber berada di luar direktori staging impor") from exc
         size = source.stat().st_size
+    except WorkspaceError:
+        raise
     except OSError as exc:
         raise WorkspaceError("File sumber tidak dapat diakses") from exc
     if size <= 0 or size > MAX_ASSET_BYTES:
