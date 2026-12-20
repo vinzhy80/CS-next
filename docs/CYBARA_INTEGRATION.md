@@ -19,7 +19,7 @@
 | `cs.list_artifacts` | Canonical Concepts, Scripts, and Scene Plans |
 | `cs.list_gallery` | Gallery metadata for Content and Media; no binary file or managed path |
 
-All exposed tools are read-only. No create/update/delete, file write, shell, upload, publish, provider credential, or arbitrary Bridge dispatch tool is exposed.
+All exposed tools are read-only. List tools cap each response at 30 records and return a `truncated` indicator. No create/update/delete, file write, shell, upload, publish, provider credential, or arbitrary Bridge dispatch tool is exposed.
 
 ## Scope enforcement
 
