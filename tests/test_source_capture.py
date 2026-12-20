@@ -80,6 +80,25 @@ class SourceCaptureTests(unittest.TestCase):
         self.assertEqual(result["verification_state"], "not_verified")
         self.assertEqual(len(result["text_sha256"]), 64)
 
+    def test_rejects_boolean_or_out_of_range_capture_limits(self):
+        for kwargs in (
+            {"max_bytes": True},
+            {"max_bytes": 0},
+            {"max_bytes": 1_000_001},
+            {"timeout": True},
+            {"timeout": 0},
+            {"timeout": 31},
+            {"max_redirects": True},
+            {"max_redirects": -1},
+            {"max_redirects": 4},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(SourceCaptureError):
+                    capture_source(
+                        "https://example.org/article",
+                        resolver=public_resolver, **kwargs,
+                    )
+
     def test_rejects_oversized_response(self):
         body = b"x" * 20
         response = FakeResponse(body)
