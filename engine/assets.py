@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import shutil
+import stat
 import tempfile
 import uuid
 from pathlib import Path
@@ -102,6 +103,8 @@ def _write(directory: Path, path: Path, record: dict[str, Any]) -> None:
     finally:
         if fd is not None:
             os.close(fd)
+        if source_fd is not None:
+            os.close(source_fd)
         if temporary is not None:
             try:
                 os.unlink(temporary)
@@ -128,14 +131,26 @@ def import_asset(
     if not isinstance(source_path, str) or not source_path.strip():
         raise WorkspaceError("Path file sumber wajib diisi")
     source = Path(source_path).expanduser()
+    source_fd = None
     try:
         if source.is_symlink() or not source.is_file():
             raise WorkspaceError("File sumber tidak ditemukan atau berupa symlink")
         source = source.resolve(strict=True)
-        size = source.stat().st_size
+        source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        source_metadata = os.fstat(source_fd)
+        if not stat.S_ISREG(source_metadata.st_mode):
+            raise WorkspaceError("File sumber harus berupa file reguler")
+        size = source_metadata.st_size
+    except WorkspaceError:
+        if source_fd is not None:
+            os.close(source_fd)
+        raise
     except OSError as exc:
-        raise WorkspaceError("File sumber tidak dapat diakses") from exc
+        if source_fd is not None:
+            os.close(source_fd)
+        raise WorkspaceError("File sumber tidak dapat diakses atau berubah selama pemeriksaan") from exc
     if size <= 0 or size > MAX_ASSET_BYTES:
+        os.close(source_fd)
         raise WorkspaceError("Ukuran file harus lebih dari 0 dan maksimal 20 GiB")
 
     root = _root(workspace_id, project_id, create=True)
@@ -153,7 +168,9 @@ def import_asset(
     copied = 0
     try:
         fd, temporary = tempfile.mkstemp(prefix=".import-", suffix=".tmp", dir=files_dir)
-        with os.fdopen(fd, "wb") as output, source.open("rb") as input_file:
+        source_stream = os.fdopen(source_fd, "rb")
+        source_fd = None
+        with os.fdopen(fd, "wb") as output, source_stream as input_file:
             fd = None
             while True:
                 chunk = input_file.read(1024 * 1024)
