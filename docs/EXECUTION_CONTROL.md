@@ -151,7 +151,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 
 - Domain source has substantial Workspace/Project, artifact, research, media, Job, Gallery, publication-handoff, and MCP foundations.
 - Many test definitions have been authored but **not executed**.
-- Worker lease primitives exist, but there is no production worker process, automatic expired-lease recovery, or verified Cybara execution adapter.
+- Worker lease primitives and an explicit expired-lease recovery operation exist, but there is no production worker process, automatic scheduler-triggered recovery, multi-process claim lock, or verified Cybara execution adapter.
 - CS MCP read-only server exists in source, but Cybara launch, discovery, and real tool invocation are **NOT VERIFIED**.
 - Provider-backed inference and cost/quota enforcement are **NOT VERIFIED**.
 - Actual production/rendering, editing, QC, export/bundling, and publishing are **NOT VERIFIED or NOT IMPLEMENTED** as recorded in subsystem documentation.
