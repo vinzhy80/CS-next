@@ -5,7 +5,7 @@ This repository is the active workspace for the next Content Studio implementati
 ## Product ownership
 
 - CS-next is one Content Studio product. Its agent platform is an internal capability, not a second user-facing app. Integrate the selected mature runtime; do not build an equivalent system merely to preserve custom code.
-- Workspace owns its DNA, projects, references, research, media, outputs, and connected accounts.
+- Workspace owns DNA, its Project registry, reusable Reference/Knowledge/Media libraries, social-account identities, and the Workspace Gallery index. Each Project owns its brief, working Research ledger, creative artifacts/plans, Jobs, deliverables, publication records, and approvals. Projects explicitly link reusable Workspace resources; do not duplicate their canonical records.
 - DNA guides creative outputs; it does not block research, tools, engineering, or user overrides.
 - Niche, audience, style, storytelling, content types, formats, and workflow steps are user-configurable. Presets are optional; never enforce a fixed taxonomy or reject new creative fields without a concrete technical reason. Preserve unknown user-defined metadata during updates and migrations.
 - Research and source verification are available throughout the workflow.
