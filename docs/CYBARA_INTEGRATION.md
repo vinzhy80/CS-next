@@ -66,7 +66,8 @@ Cybara inference is a separate action from reading CS data. Do not send a chat r
 
 - Source added: stdio JSON-RPC initialize, ping, tools/list, tools/call, notification handling, and error responses.
 - Source added: five read-only tools and mandatory per-process Workspace/Project allowlist.
-- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, and absence of mutation tools.
+- Source hardened: each tool call rejects unknown argument keys, empty/oversized Workspace and Project IDs, invalid enum values, and invalid search/instruction lengths before reading project data. Tool schemas and server-side validation are both enforced.
+- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation, and unknown-method handling.
 - NOT VERIFIED: Python tests have not been executed.
 - NOT VERIFIED: Cybara has not launched this MCP child process; registration, tool discovery, and real agent tool invocation have not been exercised.
 - NOT VERIFIED: Android Debian/PRoot runtime, environment inheritance, provider chat, or 4 GB resource behavior.
