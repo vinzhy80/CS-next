@@ -61,7 +61,7 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         artifact_type = args.get("artifact_type")
         if artifact_type is not None and artifact_type not in {"concept", "script", "scene_plan"}:
             raise MCPError("Unsupported artifact_type")
-        return list_artifacts(workspace_id, project_id, artifact_type=artifact_type)
+        records = list_artifacts(workspace_id, project_id, artifact_type=artifact_type)\n        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
     if name == "cs.list_gallery":
         item_type = args.get("item_type")
         search = args.get("search", "")
@@ -69,7 +69,7 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             raise MCPError("Unsupported item_type")
         if not isinstance(search, str) or len(search) > 200:
             raise MCPError("search must be at most 200 characters")
-        return list_gallery_items(workspace_id, project_id=project_id, item_type=item_type, search=search)
+        records = list_gallery_items(workspace_id, project_id=project_id, item_type=item_type, search=search)\n        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
     raise MCPError("Unknown tool")
 
 def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> dict[str, Any] | None:
