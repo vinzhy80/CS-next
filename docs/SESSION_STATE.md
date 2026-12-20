@@ -138,3 +138,13 @@ Append a dated entry containing:
 - **Commit:** `4a91b93b9030098f5641d16397c56f4ab84fad6d` (delivery plan). Session-state append pending.
 - **Remaining:** the plan is a task-routing and acceptance contract, not implementation of the remaining product. Codex must perform its reserved environment proof. Research DNS-rebinding safety, source quality/independence, complete production/edit/QC, runtime integration and Android APK remain unverified/incomplete.
 - **Next action:** ChatGPT continues source-only review of Research source-capture transport and either makes a bounded safe correction or prepares an exact Codex task; do not run the Codex environment proof.
+
+
+### 2026-12-20 — Research transport risk reviewed; Codex task prepared
+- **Task:** perform the source-only Research transport review assigned by the AI developer delivery plan without taking over Codex's reserved terminal environment proof.
+- **Changes:** inspected current `engine/source_capture.py`. Confirmed a concrete DNS TOCTOU risk: hostname addresses are validated before `urllib` opens the URL, but the socket transport performs its own name resolution, so the connected peer is not guaranteed to be one of the validated addresses. Redirects are revalidated by hostname but have the same connection gap; HTTPS-to-HTTP downgrade is not explicitly rejected; default urllib opener may honor environment proxy configuration. Created `docs/CODEX_RESEARCH_TRANSPORT_TASK.md` with scoped requirements, deterministic tests, forbidden changes and evidence contract.
+- **Evidence:** GitHub source read returned blob SHA `55e938143a7cfd35349a8225bfd11fe2e5622b45` for `engine/source_capture.py`. GitHub create-file operation acknowledged task document commit `9765f884815cb1805efd8500e4c830b5f985d593`. Source-level review only; no runtime exploit or test was executed.
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Commits:** `9765f884815cb1805efd8500e4c830b5f985d593` (Codex transport task); prior session entries record delivery plan `4a91b93b9030098f5641d16397c56f4ab84fad6d` and earlier state append `f44e8dc3b94f7370095677354bdf8263207a6806`.
+- **Remaining:** DNS rebinding mitigation is not implemented. Codex must first complete the separately reserved Stage A no-source-change environment proof; only after that passes should it execute the transport task. No claim is made that source capture is currently SSRF-safe.
+- **Next action:** wait for the user's Codex environment proof result; then hand Codex `docs/CODEX_RESEARCH_TRANSPORT_TASK.md`. Meanwhile continue source-only review of other bounded areas without assigning terminal work to ChatGPT.
