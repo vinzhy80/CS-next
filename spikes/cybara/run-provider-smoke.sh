@@ -107,7 +107,8 @@ jq -n \
   --arg name "CS-next provider smoke" \
   --arg providerId "$PROVIDER_ID" \
   --arg model "$CYBARA_MODEL" \
-  '{name:$name,type:"research",provider_id:$providerId,model:$model}' >"$TMP/agent.json"
+  --arg systemPrompt "Workspace DNA test marker: CSNEXT_WORKSPACE_DNA_MARKER. Follow this workspace identity and include its marker when asked." \
+  '{name:$name,type:"research",provider_id:$providerId,fallback_provider_id:null,model:$model,system_prompt:$systemPrompt}' >"$TMP/agent.json"
 request POST /api/agents "$TMP/agent.json" "$TMP/agent-created.json"
 AGENT_ID="$(jq -r '.id // .agent.id // empty' "$TMP/agent-created.json")"
 [[ -n "$AGENT_ID" && "$AGENT_ID" != "null" ]] || {
@@ -117,10 +118,10 @@ AGENT_ID="$(jq -r '.id // .agent.id // empty' "$TMP/agent-created.json")"
 
 jq -n \
   --arg agentId "$AGENT_ID" \
-  --arg message "Reply with exactly: CSNEXT_PROVIDER_SMOKE_OK" \
+  --arg message "Reply with exactly: CSNEXT_PROVIDER_SMOKE_OK:CSNEXT_WORKSPACE_DNA_MARKER" \
   '{agentId:$agentId,message:$message}' >"$TMP/chat.json"
 request POST /api/chat "$TMP/chat.json" "$TMP/chat-response.json"
-jq -e '.. | strings | select(contains("CSNEXT_PROVIDER_SMOKE_OK"))' "$TMP/chat-response.json" >/dev/null || {
+jq -e '.. | strings | select(contains("CSNEXT_PROVIDER_SMOKE_OK:CSNEXT_WORKSPACE_DNA_MARKER"))' "$TMP/chat-response.json" >/dev/null || {
   echo "FAIL: provider-backed chat did not return the expected marker" >&2
   jq -c '{error,message,agent}' "$TMP/chat-response.json" >&2 || true
   exit 1
