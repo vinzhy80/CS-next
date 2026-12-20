@@ -5,9 +5,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.projects import create_project
-from engine.evidence import is_snapshot_valid
+from engine.evidence import is_snapshot_valid, is_provenance_snapshot_valid
 from engine.workspace_library import create_workspace_reference, link_reference_to_project
-from engine.research import create_research_item
+from engine.research import create_research_item, update_research_item
 from engine.workspace_knowledge import (
     create_workspace_knowledge, get_workspace_knowledge,
     link_knowledge_to_project, list_project_knowledge,
@@ -64,6 +64,8 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
             provenance={"project_id": self.project["id"], "research_id": self.research["id"]},
         )
         original = knowledge["source_snapshots"][0]
+        pinned_research = knowledge["provenance_snapshot"]
+        self.assertTrue(is_provenance_snapshot_valid(pinned_research))
         self.assertEqual(original["source"]["title"], "Primary source")
         self.assertTrue(is_snapshot_valid(original))
         corrupted = {**original, "source": {**original["source"], "title": "tampered"}}
@@ -73,7 +75,13 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
             self.workspace["id"], self.reference["id"],
             title="Edited source title", notes="Changed later",
         )
+        update_research_item(
+            self.workspace["id"], self.project["id"], self.research["id"],
+            assessment="Research revised after Knowledge curation",
+        )
         still_pinned = get_workspace_knowledge(self.workspace["id"], knowledge["id"])
+        self.assertEqual(still_pinned["provenance_snapshot"]["content_sha256"], pinned_research["content_sha256"])
+        self.assertEqual(still_pinned["provenance_snapshot"]["research"]["assessment"], "Evidence supports the claim")
         self.assertEqual(still_pinned["source_snapshots"][0]["source"]["title"], "Primary source")
         self.assertEqual(still_pinned["source_snapshots"][0]["content_sha256"], original["content_sha256"])
         refreshed = update_workspace_knowledge(
