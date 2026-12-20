@@ -144,6 +144,21 @@ class BridgeTests(unittest.TestCase):
             "title": "Laporan sumber", "source_url": "https://example.org/report",
             "source_type": "article", "notes": "Sumber untuk klaim utama",
         })
+        workspace_references = post("workspace_reference.list", {"workspace_id": wid})
+        self.assertEqual([item["id"] for item in workspace_references["references"]], [reference["id"]])
+
+        second_project = post("project.create", {
+            "workspace_id": wid, "title": "Project Kedua", "brief": "Gunakan sumber Workspace yang sama"
+        })
+        linked = post("project.reference.link", {
+            "workspace_id": wid, "project_id": second_project["id"], "id": reference["id"],
+        })
+        self.assertEqual(linked["reference"]["id"], reference["id"])
+        self.assertEqual(
+            post("reference.list", {"workspace_id": wid, "project_id": second_project["id"]})["references"][0]["id"],
+            reference["id"],
+        )
+
         research = post("research.create", {
             "workspace_id": wid, "project_id": pid,
             "claim": "Klaim yang diverifikasi",
