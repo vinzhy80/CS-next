@@ -42,6 +42,7 @@ Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Othe
 The previous implementation is in [vinzhy80/CS](https://github.com/vinzhy80/CS). Its backup is [vinzhy80/HH](https://github.com/vinzhy80/HH). Neither repository is modified by this project. Components are being reviewed and ported individually; historical plans and generated artifacts are not copied by default.
 
 See:
+- [Android diagnostic build handoff](BUILD_HANDOFF.md)
 - [Project decisions](docs/DECISIONS.md)
 - [Migration map](docs/MIGRATION_MAP.md)
 - [Current status](docs/STATUS.md)
