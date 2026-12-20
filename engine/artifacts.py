@@ -1,0 +1,266 @@
+"""First-class, Project-scoped creative artifacts for CS-next.
+
+Concepts, Scripts and Scene Plans are independently addressable records.
+Updates preserve prior versions; links are validated inside the same Project.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+from engine.projects import _project_dir, get_project
+from engine.planning import _concept, _script, _scenes
+from engine.workspaces import WorkspaceError, _now
+
+ARTIFACT_TYPES = frozenset({"concept", "script", "scene_plan"})
+STATUSES = {
+    "concept": frozenset({"draft", "selected", "rejected", "archived"}),
+    "script": frozenset({"draft", "approved", "archived"}),
+    "scene_plan": frozenset({"draft", "ready", "archived"}),
+}
+MAX_VERSIONS = 50
+
+
+def _directory(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    directory = project / "artifacts"
+    if directory.is_symlink():
+        raise WorkspaceError("Direktori Artifacts tidak aman")
+    if create:
+        directory.mkdir(mode=0o700, exist_ok=True)
+    if not directory.exists():
+        return directory
+    if not directory.is_dir() or directory.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi Artifacts tidak aman")
+    return directory.resolve(strict=True)
+
+
+def _artifact_path(workspace_id: str, project_id: str, artifact_id: str) -> Path:
+    if not isinstance(artifact_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", artifact_id, re.I
+    ):
+        raise WorkspaceError("ID Artifact tidak valid")
+    directory = _directory(workspace_id, project_id)
+    path = directory / f"{artifact_id.lower()}.json"
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != directory:
+        raise WorkspaceError("Artifact tidak ditemukan atau tidak aman")
+    return path
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            record = json.load(stream)
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Artifact tidak ditemukan") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data Artifact rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("schema_version") != 1:
+        raise WorkspaceError("Versi data Artifact tidak didukung")
+    return record
+
+
+def _write(directory: Path, path: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".artifact-", suffix=".tmp", dir=directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except OSError as exc:
+        raise WorkspaceError("Gagal menyimpan Artifact") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def _title(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value.strip()) > 240:
+        raise WorkspaceError("Judul Artifact wajib diisi dan maksimal 240 karakter")
+    if any(ord(char) < 32 and char not in "\n\t" for char in value):
+        raise WorkspaceError("Judul Artifact mengandung karakter kontrol")
+    return value.strip()
+
+
+def _payload(workspace_id: str, project_id: str, artifact_type: str, value: Any) -> Any:
+    if artifact_type == "concept":
+        return _concept(value)
+    if artifact_type == "script":
+        return _script(value)
+    if artifact_type == "scene_plan":
+        return _scenes(workspace_id, project_id, value)
+    raise WorkspaceError("Jenis Artifact tidak didukung")
+
+
+def _linked_artifact(workspace_id: str, project_id: str, artifact_id: Any, expected_type: str) -> str | None:
+    if artifact_id is None or artifact_id == "":
+        return None
+    if not isinstance(artifact_id, str):
+        raise WorkspaceError(f"ID {expected_type} harus berupa teks")
+    linked = get_artifact(workspace_id, project_id, artifact_id)
+    if linked["artifact_type"] != expected_type:
+        raise WorkspaceError(f"Artifact terkait harus bertipe {expected_type}")
+    return linked["id"]
+
+
+def create_artifact(
+    workspace_id: str, project_id: str, artifact_type: str, title: str, data: Any,
+    *, concept_id: str | None = None, script_id: str | None = None,
+) -> dict[str, Any]:
+    if artifact_type not in ARTIFACT_TYPES:
+        raise WorkspaceError("Jenis Artifact harus concept, script, atau scene_plan")
+    directory = _directory(workspace_id, project_id, create=True)
+    normalized_concept = _linked_artifact(workspace_id, project_id, concept_id, "concept")
+    normalized_script = _linked_artifact(workspace_id, project_id, script_id, "script")
+    if artifact_type == "concept" and (normalized_concept or normalized_script):
+        raise WorkspaceError("Concept tidak boleh memiliki induk Concept atau Script")
+    if artifact_type == "script" and normalized_script:
+        raise WorkspaceError("Script tidak boleh memiliki induk Script")
+    if artifact_type == "scene_plan" and not normalized_script:
+        raise WorkspaceError("Scene Plan harus terhubung ke Script")
+    now = _now()
+    record = {
+        "schema_version": 1, "id": str(uuid.uuid4()),
+        "workspace_id": workspace_id, "project_id": project_id,
+        "artifact_type": artifact_type, "title": _title(title),
+        "status": "draft", "version": 1, "history": [],
+        "data": _payload(workspace_id, project_id, artifact_type, data),
+        "concept_id": normalized_concept, "script_id": normalized_script,
+        "created_at": now, "updated_at": now,
+    }
+    _write(directory, directory / f"{record['id']}.json", record)
+    return record
+
+
+def get_artifact(workspace_id: str, project_id: str, artifact_id: str) -> dict[str, Any]:
+    record = _read(_artifact_path(workspace_id, project_id, artifact_id))
+    if (record.get("workspace_id") != workspace_id or record.get("project_id") != project_id
+            or record.get("id") != artifact_id.lower()):
+        raise WorkspaceError("Artifact tidak cocok dengan Project")
+    return record
+
+
+def list_artifacts(
+    workspace_id: str, project_id: str, *, artifact_type: str | None = None,
+    status: str | None = None, concept_id: str | None = None, script_id: str | None = None,
+) -> list[dict[str, Any]]:
+    if artifact_type is not None and artifact_type not in ARTIFACT_TYPES:
+        raise WorkspaceError("Jenis Artifact tidak didukung")
+    directory = _directory(workspace_id, project_id)
+    if not directory.exists():
+        return []
+    records = []
+    for path in directory.glob("*.json"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            record = _read(path)
+            if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != path.stem:
+                continue
+            if artifact_type is not None and record.get("artifact_type") != artifact_type:
+                continue
+            if status is not None and record.get("status") != status:
+                continue
+            if concept_id is not None and record.get("concept_id") != concept_id:
+                continue
+            if script_id is not None and record.get("script_id") != script_id:
+                continue
+            records.append(record)
+        except (OSError, WorkspaceError):
+            continue
+    return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
+
+
+def _snapshot(record: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "version": record["version"], "saved_at": record["updated_at"],
+        "title": record["title"], "status": record["status"], "data": record["data"],
+        "concept_id": record.get("concept_id"), "script_id": record.get("script_id"),
+    }
+
+
+def update_artifact(
+    workspace_id: str, project_id: str, artifact_id: str, *,
+    title: str | None = None, data: Any = None,
+    concept_id: str | None = None, script_id: str | None = None,
+) -> dict[str, Any]:
+    if title is None and data is None and concept_id is None and script_id is None:
+        raise WorkspaceError("Tidak ada perubahan Artifact yang diminta")
+    path = _artifact_path(workspace_id, project_id, artifact_id)
+    record = get_artifact(workspace_id, project_id, artifact_id)
+    if record["status"] in {"rejected", "archived"}:
+        raise WorkspaceError("Artifact rejected/archived tidak dapat diedit")
+    directory = path.parent
+    record.setdefault("history", []).append(_snapshot(record))
+    record["history"] = record["history"][-MAX_VERSIONS:]
+    if title is not None:
+        record["title"] = _title(title)
+    if data is not None:
+        record["data"] = _payload(workspace_id, project_id, record["artifact_type"], data)
+    if concept_id is not None:
+        record["concept_id"] = _linked_artifact(workspace_id, project_id, concept_id, "concept")
+    if script_id is not None:
+        record["script_id"] = _linked_artifact(workspace_id, project_id, script_id, "script")
+    if record["artifact_type"] == "scene_plan" and not record.get("script_id"):
+        raise WorkspaceError("Scene Plan harus tetap terhubung ke Script")
+    record["version"] += 1
+    record["updated_at"] = _now()
+    _write(directory, path, record)
+    return record
+
+
+def transition_artifact(workspace_id: str, project_id: str, artifact_id: str, status: str) -> dict[str, Any]:
+    record = get_artifact(workspace_id, project_id, artifact_id)
+    allowed = STATUSES.get(record["artifact_type"], frozenset())
+    if status not in allowed:
+        raise WorkspaceError(f"Status tidak valid untuk {record['artifact_type']}")
+    if record["status"] == status:
+        return record
+    if record["status"] == "archived" or record["status"] == "rejected":
+        raise WorkspaceError("Artifact archived/rejected tidak dapat diubah statusnya")
+    path = _artifact_path(workspace_id, project_id, artifact_id)
+    record.setdefault("history", []).append(_snapshot(record))
+    record["history"] = record["history"][-MAX_VERSIONS:]
+    record["status"] = status
+    record["version"] += 1
+    record["updated_at"] = _now()
+    _write(path.parent, path, record)
+    return record
+
+
+def list_artifact_versions(workspace_id: str, project_id: str, artifact_id: str) -> list[dict[str, Any]]:
+    record = get_artifact(workspace_id, project_id, artifact_id)
+    versions = [{"version": record["version"], "saved_at": record["updated_at"], "current": True}]
+    versions.extend({
+        "version": item["version"], "saved_at": item["saved_at"], "current": False,
+    } for item in record.get("history", []))
+    return sorted(versions, key=lambda item: item["version"], reverse=True)
+
+
+def get_artifact_version(workspace_id: str, project_id: str, artifact_id: str, version: int) -> dict[str, Any]:
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise WorkspaceError("Nomor versi Artifact tidak valid")
+    record = get_artifact(workspace_id, project_id, artifact_id)
+    if record["version"] == version:
+        return _snapshot(record)
+    for item in record.get("history", []):
+        if item["version"] == version:
+            return item
+    raise WorkspaceError("Versi Artifact tidak ditemukan atau sudah melewati batas retensi")
