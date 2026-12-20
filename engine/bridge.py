@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
 from engine.agent_context import build_agent_context
+from engine.jobs import create_job, get_job, list_jobs, transition_job
 from engine.assets import get_asset, list_assets
 from engine.gallery import list_gallery_items
 from engine.workspace_assets import (
@@ -63,6 +64,7 @@ CAPABILITIES = {
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
         "publication.add", "publication.update", "agent.context",
+        "job.create", "job.list", "job.get", "job.transition",
     ],
     "implemented": {
         "local_persistence": True,
@@ -75,6 +77,7 @@ CAPABILITIES = {
         "workspace_gallery_index": True,
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
+        "persistent_workflow_jobs": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -100,6 +103,22 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return build_agent_context(
             w, p, current_instruction=data.get("current_instruction", ""),
             max_chars=data.get("max_chars", 48_000),
+        )
+
+    if action == "job.create":
+        return create_job(
+            w, p, data.get("type"), title=data.get("title"),
+            input_data=data.get("input", {}), created_by=data.get("created_by", "user"),
+        )
+    if action == "job.list":
+        return {"jobs": list_jobs(w, p, status=data.get("status"), job_type=data.get("type"))}
+    if action == "job.get":
+        return get_job(w, p, item)
+    if action == "job.transition":
+        return transition_job(
+            w, p, item, data.get("status"),
+            checkpoint=data.get("checkpoint"), result=data.get("result"),
+            error=data.get("error"),
         )
 
     if action == "workspace.list":
