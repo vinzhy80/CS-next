@@ -78,3 +78,13 @@ Append a dated entry containing:
 - **Commit:** exact commit SHA, or “not committed”.
 - **Remaining:** unresolved limitations/blockers.
 - **Next action:** one concrete action, not a broad plan.
+
+
+### 2026-12-20 — Repository continuity rules wired into contributor entry points
+- **Task:** make every session share one authoritative progress/memory record.
+- **Changes:** created `docs/SESSION_STATE.md`; updated `AGENTS.md`, `docs/EXECUTION_CONTROL.md`, and `docs/STATUS.md` to require reading it before work and writing a session handoff. Removed the stale instruction to inspect/preserve old CS source and made CS-next standalone. Recorded the explicit no-GitHub-Actions instruction.
+- **Evidence:** fetched all four files again from `main`; confirmed the shared-state references and no-Actions rule are present. This verifies repository persistence/read-back, not code behavior.
+- **Commits:** `bd523f15fa4fc9f6b4a87f53bce87132ec10d79f` (state file); `d74dc13f1a6b8e6a4d505b35f4696928a4c15ab9` (AGENTS); `01be350f7f8963346dd46063b01cce04c107ee22` (execution control); `43ba2f0645c65906d65f110a1ad4ddb28527d464` (status).
+- **Checks:** GitHub file read-back confirmed all four current files and their blob SHAs. No local code tests were relevant or run. GitHub Actions: NOT RUN.
+- **Remaining:** the continuity protocol is now documented and wired into contributor instructions; it cannot technically force an agent that ignores repository instructions to comply. The next session must read this file and continue the active Research Engine implementation task.
+- **Next action:** inspect the current Research source and implement the first real bounded source-fetch/evidence slice with locally runnable tests.
