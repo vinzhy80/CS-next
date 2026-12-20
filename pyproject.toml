@@ -13,6 +13,7 @@ dependencies = []
 csnext = "engine.workspace_cli:main"
 csnext-workspace = "engine.workspace_cli:main"
 csnext-bridge = "engine.bridge:serve"
+csnext-mcp = "engine.cs_mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["engine*"]
