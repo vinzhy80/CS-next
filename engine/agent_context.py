@@ -23,7 +23,7 @@ MAX_RECORDS_PER_KIND = 30
 
 
 def _tokens(value: str) -> set[str]:
-    return {token for token in re.findall(r"\\w+", value.casefold()) if len(token) > 1}
+    return {token for token in re.findall(r"\w+", value.casefold()) if len(token) > 1}
 
 
 def _select(
