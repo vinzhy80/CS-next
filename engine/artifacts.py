@@ -195,6 +195,40 @@ def list_artifacts(
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
+def _trim_history(
+    workspace_id: str, project_id: str, artifact_id: str, artifact_type: str,
+    history: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    # Keep the latest 50 versions plus any Script versions pinned by Content records.
+    pinned: set[int] = set()
+    if artifact_type == "script":
+        content_dir = _project_dir(workspace_id, project_id) / "content"
+        if content_dir.is_dir() and not content_dir.is_symlink():
+            for path in content_dir.glob("*.json"):
+                if path.is_symlink() or not path.is_file():
+                    continue
+                try:
+                    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+                        content = json.load(stream)
+                    version = content.get("source_artifact_version") if isinstance(content, dict) else None
+                    if (
+                        isinstance(content, dict)
+                        and content.get("workspace_id") == workspace_id
+                        and content.get("project_id") == project_id
+                        and content.get("source_artifact_id") == artifact_id
+                        and isinstance(version, int) and not isinstance(version, bool) and version > 0
+                    ):
+                        pinned.add(version)
+                except (OSError, UnicodeError, json.JSONDecodeError):
+                    continue
+    recent = {item.get("version") for item in history[-MAX_VERSIONS:]}
+    return [
+        item for item in history
+        if item.get("version") in recent or item.get("version") in pinned
+    ]
+
+
 def _snapshot(record: dict[str, Any]) -> dict[str, Any]:
     return {
         "version": record["version"], "saved_at": record["updated_at"],
@@ -216,7 +250,9 @@ def update_artifact(
         raise WorkspaceError("Artifact rejected/archived tidak dapat diedit")
     directory = path.parent
     record.setdefault("history", []).append(_snapshot(record))
-    record["history"] = record["history"][-MAX_VERSIONS:]
+    record["history"] = _trim_history(
+        workspace_id, project_id, artifact_id.lower(), record["artifact_type"], record["history"]
+    )
     if title is not None:
         record["title"] = _title(title)
     if data is not None:
@@ -262,7 +298,9 @@ def transition_artifact(workspace_id: str, project_id: str, artifact_id: str, st
             raise WorkspaceError("Project hanya boleh memiliki satu Concept terpilih; arsipkan atau ubah pilihan sebelumnya")
     path = _artifact_path(workspace_id, project_id, artifact_id)
     record.setdefault("history", []).append(_snapshot(record))
-    record["history"] = record["history"][-MAX_VERSIONS:]
+    record["history"] = _trim_history(
+        workspace_id, project_id, artifact_id.lower(), record["artifact_type"], record["history"]
+    )
     record["status"] = status
     record["version"] += 1
     record["updated_at"] = _now()
