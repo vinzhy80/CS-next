@@ -141,6 +141,17 @@ class ManualPublicationHandoffTests(unittest.TestCase):
         self.assertFalse(result["delivery"]["schedule_created"])
         self.assertEqual(content["publications"], [])
 
+    def test_manual_handoff_warns_when_content_is_not_approved(self):
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Draft content",
+            content_type="social_post", body="Draft copy", status="draft",
+        )
+        handoff = prepare_manual_publication(
+            self.workspace["id"], self.project["id"], item["id"], platform="Instagram",
+        )
+        self.assertIn("content_not_approved", handoff["warnings"])
+        self.assertTrue(handoff["delivery"]["user_approval_required"])
+        self.assertFalse(handoff["delivery"]["upload_performed"])
 
 if __name__ == "__main__":
     unittest.main()
