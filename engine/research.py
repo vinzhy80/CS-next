@@ -304,12 +304,31 @@ def capture_research_source(
     source_url = reference.get("source_url", "")
     if not source_url:
         raise WorkspaceError("Referensi belum memiliki URL sumber")
+    def record_attempt(state: str, error: str = "") -> None:
+        attempts = record.get("capture_attempts", [])
+        if not isinstance(attempts, list):
+            raise WorkspaceError("Riwayat percobaan tangkap sumber rusak")
+        attempts.append({
+            "reference_id": reference_id,
+            "state": state,
+            "error": _text(error, "Kesalahan tangkap sumber", 500),
+            "attempted_at": _now(),
+        })
+        record["capture_attempts"] = attempts[-10:]
+        record["updated_at"] = _now()
+        _write(_root(workspace_id, project_id, create=True),
+               _path(workspace_id, project_id, research_id), record)
+
     try:
         captured = capture_source(source_url, timeout=timeout, max_bytes=max_bytes)
     except ValueError as exc:
-        raise WorkspaceError(str(exc)) from exc
+        message = _text(str(exc), "Kesalahan tangkap sumber", 500) or "Pengambilan sumber gagal"
+        record_attempt("failed", message)
+        raise WorkspaceError(message) from exc
     if not isinstance(captured, dict) or not _capture_integrity_valid(captured):
-        raise WorkspaceError("Digest teks sumber tidak cocok dengan hasil tangkapan")
+        message = "Digest teks sumber tidak cocok dengan hasil tangkapan"
+        record_attempt("failed", message)
+        raise WorkspaceError(message)
     captures = record.setdefault("captures", [])
     captures = [item for item in captures if item.get("reference_id") != reference_id]
     captured["reference_id"] = reference_id
@@ -321,8 +340,7 @@ def capture_research_source(
         if item.get("reference_id") != reference_id
     ]
     record["human_review"] = None
-    record["updated_at"] = _now()
-    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    record_attempt("captured")
     return captured
 
 
