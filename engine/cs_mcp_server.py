@@ -54,14 +54,17 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             raise MCPError("current_instruction must contain 1–4000 characters")
         return build_agent_context(workspace_id, project_id, current_instruction=instruction)
     if name == "cs.list_research":
-        return list_research_items(workspace_id, project_id)
+        records = list_research_items(workspace_id, project_id)
+        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
     if name == "cs.list_references":
-        return list_references(workspace_id, project_id)
+        records = list_references(workspace_id, project_id)
+        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
     if name == "cs.list_artifacts":
         artifact_type = args.get("artifact_type")
         if artifact_type is not None and artifact_type not in {"concept", "script", "scene_plan"}:
             raise MCPError("Unsupported artifact_type")
-        records = list_artifacts(workspace_id, project_id, artifact_type=artifact_type)\n        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
+        records = list_artifacts(workspace_id, project_id, artifact_type=artifact_type)
+        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
     if name == "cs.list_gallery":
         item_type = args.get("item_type")
         search = args.get("search", "")
@@ -69,9 +72,9 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             raise MCPError("Unsupported item_type")
         if not isinstance(search, str) or len(search) > 200:
             raise MCPError("search must be at most 200 characters")
-        records = list_gallery_items(workspace_id, project_id=project_id, item_type=item_type, search=search)\n        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
+        records = list_gallery_items(workspace_id, project_id=project_id, item_type=item_type, search=search)
+        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
     raise MCPError("Unknown tool")
-
 def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> dict[str, Any] | None:
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return {"jsonrpc": "2.0", "id": message.get("id") if isinstance(message, dict) else None, "error": {"code": -32600, "message": "Invalid Request"}}
