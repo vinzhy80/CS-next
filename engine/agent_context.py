@@ -72,7 +72,7 @@ def build_agent_context(
         },
         "references": _select(references, (
             "id", "title", "source_url", "source_type", "creator", "notes",
-            "tags", "status", "created_at", "updated_at",
+            "tags", "status", "analysis", "created_at", "updated_at",
         )),
         "research": _select(research, (
             "id", "claim", "assessment", "reference_ids", "verdict",
