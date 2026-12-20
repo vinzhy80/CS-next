@@ -155,7 +155,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "job.complete_with_outputs":
         return complete_job_with_outputs(
             w, p, item, data.get("output_asset_ids"),
-            result=data.get("result"),
+            result=data.get("result"), worker_id=data.get("worker_id"),
+            lease_token=data.get("lease_token"),
         )
 
     if action == "job.claim":
