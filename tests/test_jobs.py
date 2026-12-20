@@ -160,6 +160,7 @@ class WorkflowJobTests(unittest.TestCase):
         self.assertEqual(claim["status"], "running")
         self.assertEqual(claim["attempt"], 1)
         self.assertNotIn("lease_token_sha256", claim)
+        self.assertNotIn("lease_token_sha256", get_job(self.workspace["id"], self.project["id"], job["id"]))
         renewed = heartbeat_job(
             self.workspace["id"], self.project["id"], job["id"], "worker-a", claim["lease_token"],
             lease_seconds=90,
