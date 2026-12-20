@@ -149,6 +149,7 @@ def create_research_item(
         "claim": _text(claim, "Klaim", 2_000, required=True),
         "assessment": _text(assessment, "Penilaian", 10_000),
         "reference_ids": sources, "reference_snapshots": capture_research_snapshots(workspace_id, project_id, sources), "verdict": clean_verdict,
+        "verification_state": "assessment_only",
         "limitations": _text(limitations, "Batasan Bukti", 4_000),
         "created_at": now, "updated_at": now,
     }
@@ -197,6 +198,9 @@ def update_research_item(
     sources = record["reference_ids"] if reference_ids is None else _reference_ids(workspace_id, project_id, reference_ids)
     next_verdict = record["verdict"] if verdict is None else verdict
     record["verdict"] = _validate_verdict(next_verdict, sources)
+    # A verdict label is an agent/user assessment, never a verified fact.
+    # Keep this explicit on both new and subsequently edited legacy records.
+    record["verification_state"] = "assessment_only"
     if reference_ids is not None:
         record["reference_snapshots"] = capture_research_snapshots(workspace_id, project_id, sources)
     record["reference_ids"] = sources
