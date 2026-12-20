@@ -224,6 +224,19 @@ def update_workspace_knowledge(
         record["status"] = status
     if record["status"] == "accepted" and not record.get("source_reference_ids"):
         raise WorkspaceError("Knowledge accepted wajib memiliki sumber Referensi")
+    provenance = record.get("provenance")
+    if provenance:
+        originating_research = get_research_item(
+            workspace_id, provenance["project_id"], provenance["research_id"]
+        )
+        if not set(originating_research.get("reference_ids", [])).issubset(
+            set(record.get("source_reference_ids", []))
+        ):
+            raise WorkspaceError("Semua Referensi Research asal harus dicantumkan sebagai sumber Knowledge")
+        if record["status"] == "accepted" and originating_research.get("verdict") not in {"supported", "mixed"}:
+            raise WorkspaceError(
+                "Knowledge accepted harus berasal dari Research dengan verdict supported atau mixed"
+            )
     if notes is not None:
         record["notes"] = _text(notes, "Catatan Knowledge", 5000)
     if tags is not None:
