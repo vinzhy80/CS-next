@@ -76,7 +76,7 @@ class AgentContextTests(unittest.TestCase):
         create_artifact(
             self.workspace_id, self.project_id, "scene_plan", "Rencana scene",
             [{"title": "Pembuka", "visual_direction": "Montase arsip"}],
-            concept_id=concept["id"], script_id=script["id"],
+            concept_id=self.concept["id"], script_id=self.script["id"],
         )
 
     def tearDown(self):
@@ -137,7 +137,7 @@ class AgentContextTests(unittest.TestCase):
     def test_context_excludes_deprecated_workspace_knowledge(self):
         knowledge = create_workspace_knowledge(
             self.workspace_id, "Deprecated finding", "This is no longer current.",
-            source_reference_ids=[self.reference["id"]], status="deprecated",
+            source_reference_ids=[self.workspace_reference["id"]], status="deprecated",
         )
         link_knowledge_to_project(self.workspace_id, self.project_id, knowledge["id"])
         result = build_agent_context(
@@ -163,6 +163,24 @@ class AgentContextTests(unittest.TestCase):
         asset = result["context"]["media_assets"][0]
         self.assertEqual(asset["title"], "Footage Privat")
         self.assertNotIn("stored_path", asset)
+        self.assertNotIn(str(source), result["system_prompt"])
+
+
+    def test_agent_context_includes_linked_workspace_media(self):
+        source = Path(self.temp.name) / "shared-footage.mp4"
+        source.write_bytes(b"workspace media bytes")
+        asset = import_workspace_asset(
+            self.workspace_id, str(source), "Workspace Footage", asset_type="video",
+        )
+        link_asset_to_project(self.workspace_id, self.project_id, asset["id"])
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Plan a video using the linked footage.",
+        )
+        media = next(item for item in result["context"]["media_assets"] if item["id"] == asset["id"])
+        self.assertEqual(media["title"], "Workspace Footage")
+        self.assertEqual(media["source_scope"], "workspace_library")
+        self.assertNotIn("stored_path", media)
         self.assertNotIn(str(source), result["system_prompt"])
 
     def test_context_selection_prioritizes_instruction_relevance_over_recency(self):
