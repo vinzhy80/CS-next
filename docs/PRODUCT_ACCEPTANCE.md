@@ -76,7 +76,7 @@ A release candidate must pass all applicable scenarios as a continuous workflow,
 7. Import a file through Android's document picker → verify managed copy and checksum → attach it to a deliverable.
 8. Run a provider-backed tool workflow → verify the selected provider/model, real tool execution, no paid fallback, and recoverable error handling.
 9. Export a deliverable → verify the file exists, opens, and matches the requested format.
-10. Prepare publication variants → user reviews and approves → publishing is performed only through an explicitly configured supported integration; otherwise provide a manual publishing package and do not claim it was uploaded.
+10. Prepare publication variants → user reviews and approves → publishing is performed only through an explicitly configured supported integration; otherwise prepare a manual handoff with platform copy, selected account, and verified media references. Do not claim the handoff is a downloadable ZIP or that anything was uploaded.
 11. Force-stop or interrupt an active task → reopen → verify completed work is intact and interrupted work has a truthful recoverable state.
 
 ## 5. Current implementation boundary
