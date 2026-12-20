@@ -1,0 +1,100 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.projects import create_project
+from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.workspaces import WorkspaceError, create_workspace
+
+
+class ReferencePersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name) / "workspaces"
+        self.env = patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": str(self.root)})
+        self.env.start()
+        self.workspace = create_workspace("Reference Lab")
+        self.project = create_project(self.workspace["id"], "Research Short")
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_create_get_and_list_reference(self):
+        item = create_reference(
+            self.workspace["id"], self.project["id"], "Official source",
+            source_url="https://example.org/report", source_type="article",
+            creator="Research Institute", notes="Primary source",
+            tags=["research", "official"],
+        )
+        loaded = get_reference(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(loaded["title"], "Official source")
+        self.assertEqual(loaded["source_type"], "article")
+        self.assertEqual(loaded["tags"], ["research", "official"])
+        self.assertEqual([row["id"] for row in list_references(self.workspace["id"], self.project["id"])], [item["id"]])
+
+    def test_reference_is_isolated_to_project(self):
+        other_project = create_project(self.workspace["id"], "Another video")
+        item = create_reference(self.workspace["id"], self.project["id"], "Private source")
+        self.assertEqual(list_references(self.workspace["id"], other_project["id"]), [])
+        with self.assertRaises(WorkspaceError):
+            get_reference(self.workspace["id"], other_project["id"], item["id"])
+
+    def test_reference_is_isolated_to_workspace(self):
+        other_workspace = create_workspace("Other workspace")
+        other_project = create_project(other_workspace["id"], "Other project")
+        item = create_reference(self.workspace["id"], self.project["id"], "Private source")
+        with self.assertRaises(WorkspaceError):
+            get_reference(other_workspace["id"], other_project["id"], item["id"])
+
+    def test_update_reference(self):
+        item = create_reference(self.workspace["id"], self.project["id"], "Draft")
+        updated = update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            title="Analyzed source", source_url="https://example.org",
+            source_type="website", status="analyzed", tags=["verified"],
+        )
+        self.assertEqual(updated["title"], "Analyzed source")
+        self.assertEqual(updated["status"], "analyzed")
+        self.assertEqual(get_reference(self.workspace["id"], self.project["id"], item["id"])["tags"], ["verified"])
+
+    def test_rejects_invalid_urls(self):
+        for url in ("javascript:alert(1)", "file:///etc/passwd", "https://user:pass@example.org"):
+            with self.subTest(url=url):
+                with self.assertRaises(WorkspaceError):
+                    create_reference(self.workspace["id"], self.project["id"], "Bad URL", source_url=url)
+
+    def test_rejects_invalid_type_and_status(self):
+        with self.assertRaises(WorkspaceError):
+            create_reference(self.workspace["id"], self.project["id"], "Bad type", source_type="video/unknown")
+        item = create_reference(self.workspace["id"], self.project["id"], "Valid")
+        with self.assertRaises(WorkspaceError):
+            update_reference(self.workspace["id"], self.project["id"], item["id"], status="published")
+
+    def test_rejects_invalid_title_and_tags(self):
+        for title in ("", " " , "x" * 161):
+            with self.subTest(title=title):
+                with self.assertRaises(WorkspaceError):
+                    create_reference(self.workspace["id"], self.project["id"], title)
+        with self.assertRaises(WorkspaceError):
+            create_reference(self.workspace["id"], self.project["id"], "Valid", tags=["x" * 41])
+
+    def test_empty_project_reference_list(self):
+        self.assertEqual(list_references(self.workspace["id"], self.project["id"]), [])
+
+    def test_rejects_reference_file_symlink(self):
+        item = create_reference(self.workspace["id"], self.project["id"], "Safe source")
+        root = self.root / self.workspace["id"] / "projects" / self.project["id"] / "references"
+        target = Path(self.temp.name) / "external.json"
+        target.write_text('{"schema_version":1}', encoding="utf-8")
+        path = root / f"{item['id']}.json"
+        path.unlink()
+        path.symlink_to(target)
+        with self.assertRaises(WorkspaceError):
+            get_reference(self.workspace["id"], self.project["id"], item["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
