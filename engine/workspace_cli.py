@@ -6,6 +6,7 @@ import json
 import sys
 
 from engine.projects import create_project, get_project, list_projects, update_project
+from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.workspaces import (
     WorkspaceError,
     create_workspace,
@@ -22,6 +23,16 @@ def _json_object(raw: str) -> dict:
         raise WorkspaceError("Input DNA bukan JSON yang valid") from exc
     if not isinstance(value, dict):
         raise WorkspaceError("Input DNA harus berupa objek JSON")
+    return value
+
+
+def _json_list(raw: str) -> list:
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise WorkspaceError("Input Tag bukan JSON yang valid") from exc
+    if not isinstance(value, list):
+        raise WorkspaceError("Input Tag harus berupa daftar JSON")
     return value
 
 
@@ -61,6 +72,37 @@ def main(argv: list[str] | None = None) -> int:
     project_update.add_argument("--brief")
     project_update.add_argument("--status", choices=("draft", "research", "concept", "production", "review", "ready", "archived"))
 
+    reference_create = commands.add_parser("create-reference", help="Tambahkan Referensi ke Project")
+    reference_create.add_argument("workspace_id")
+    reference_create.add_argument("project_id")
+    reference_create.add_argument("--title", required=True)
+    reference_create.add_argument("--url", default="")
+    reference_create.add_argument("--type", dest="source_type", choices=("website", "article", "video", "image", "audio", "document", "social_post", "other"), default="website")
+    reference_create.add_argument("--creator", default="")
+    reference_create.add_argument("--notes", default="")
+    reference_create.add_argument("--tags", default="[]")
+
+    reference_list = commands.add_parser("list-references", help="Daftar Referensi dalam Project")
+    reference_list.add_argument("workspace_id")
+    reference_list.add_argument("project_id")
+
+    reference_get = commands.add_parser("get-reference", help="Baca Referensi")
+    reference_get.add_argument("workspace_id")
+    reference_get.add_argument("project_id")
+    reference_get.add_argument("reference_id")
+
+    reference_update = commands.add_parser("update-reference", help="Perbarui Referensi")
+    reference_update.add_argument("workspace_id")
+    reference_update.add_argument("project_id")
+    reference_update.add_argument("reference_id")
+    reference_update.add_argument("--title")
+    reference_update.add_argument("--url")
+    reference_update.add_argument("--type", dest="source_type", choices=("website", "article", "video", "image", "audio", "document", "social_post", "other"))
+    reference_update.add_argument("--creator")
+    reference_update.add_argument("--notes")
+    reference_update.add_argument("--tags")
+    reference_update.add_argument("--status", choices=("inbox", "analyzed", "archived"))
+
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
@@ -77,10 +119,28 @@ def main(argv: list[str] | None = None) -> int:
             result = {"projects": list_projects(args.workspace_id)}
         elif args.command == "get-project":
             result = get_project(args.workspace_id, args.project_id)
-        else:
+        elif args.command == "update-project":
             result = update_project(
                 args.workspace_id, args.project_id,
                 title=args.title, brief=args.brief, status=args.status,
+            )
+        elif args.command == "create-reference":
+            result = create_reference(
+                args.workspace_id, args.project_id, args.title,
+                source_url=args.url, source_type=args.source_type,
+                creator=args.creator, notes=args.notes, tags=_json_list(args.tags),
+            )
+        elif args.command == "list-references":
+            result = {"references": list_references(args.workspace_id, args.project_id)}
+        elif args.command == "get-reference":
+            result = get_reference(args.workspace_id, args.project_id, args.reference_id)
+        else:
+            result = update_reference(
+                args.workspace_id, args.project_id, args.reference_id,
+                title=args.title, source_url=args.url, source_type=args.source_type,
+                creator=args.creator, notes=args.notes,
+                tags=_json_list(args.tags) if args.tags is not None else None,
+                status=args.status,
             )
         print(json.dumps({"ok": True, "data": result}, ensure_ascii=False))
         return 0
