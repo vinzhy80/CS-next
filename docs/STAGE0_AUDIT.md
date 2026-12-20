@@ -167,3 +167,12 @@ Source review found that `restore_artifact_version` checked `artifact_type` agai
 - Added a two-process same-Job claim regression test in `tests/test_jobs.py`; exactly one process should obtain the claim.
 - This still does not make multi-record operations transactional (for example, Content + Publication or Asset + Job output provenance). It also does not provide automatic expired-lease recovery, worker supervision, or protection from non-cooperating processes sharing the app UID.
 - The multiprocessing tests and target Debian `flock` behavior remain unexecuted/unverified.
+
+
+### Content / Publication record concurrency — 20 December 2026
+- `update_content`, `add_publication`, and `update_publication` now use a Content-record-scoped advisory `flock` lock.
+- This closes the lost-update case where two processes append different Publication records to the same Content JSON and the last atomic rename silently overwrites the earlier append.
+- Added a multiprocessing regression test that appends two independent publication records to one Content record and verifies both remain present.
+- Asset import currently writes the immutable media file and then its metadata record; Job completion verifies imported Asset checksum/size before recording output provenance. No Asset deletion operation was found in the inspected Project Asset module, so the previously feared delete-vs-completion race is not currently an exposed API path. Cross-record atomicity is still not guaranteed: a process crash can leave an imported file without metadata, or a verified Asset can become unavailable after Job completion if external filesystem damage occurs.
+- Workspace Library link/unlink and publication account identity changes are not yet part of one shared transaction lock. This remains an open race to resolve before multi-process publication use.
+- Content concurrency tests are authored, not executed.
