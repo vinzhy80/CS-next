@@ -98,10 +98,13 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["workspace_knowledge_library"])
         self.assertTrue(payload["data"]["implemented"]["project_knowledge_linking"])
         self.assertTrue(payload["data"]["implemented"]["planning_revision_history"])
+        self.assertTrue(payload["data"]["implemented"]["independent_creative_artifacts"])
         self.assertIn("workspace_knowledge.create", payload["data"]["domain_operations"])
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
         self.assertIn("planning.revisions.list", payload["data"]["domain_operations"])
         self.assertIn("planning.revision.restore", payload["data"]["domain_operations"])
+        self.assertIn("artifact.create", payload["data"]["domain_operations"])
+        self.assertIn("artifact.versions.list", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
@@ -198,6 +201,53 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(post("workspace_media.get", {
             "workspace_id": wid, "id": asset["id"], "verify_file": True,
         })["sha256"], asset["sha256"])
+
+    def test_independent_creative_artifacts_through_http(self):
+        def post(action, payload):
+            status, response = self.request({"action": action, "input": payload}, token=self.token)
+            self.assertEqual(status, 200, response)
+            self.assertTrue(response["ok"], response)
+            return response["data"]
+
+        workspace = post("workspace.create", {"name": "Artifact API"})
+        wid = workspace["id"]
+        project = post("project.create", {"workspace_id": wid, "title": "Campaign"})
+        pid = project["id"]
+        concept = post("artifact.create", {
+            "workspace_id": wid, "project_id": pid, "artifact_type": "concept",
+            "title": "Candidate A", "data": {"angle": "Evidence-led story"},
+        })
+        script = post("artifact.create", {
+            "workspace_id": wid, "project_id": pid, "artifact_type": "script",
+            "title": "Script A", "concept_id": concept["id"],
+            "data": [{"label": "Hook", "text": "A factual opening line."}],
+        })
+        scenes = post("artifact.create", {
+            "workspace_id": wid, "project_id": pid, "artifact_type": "scene_plan",
+            "title": "Scene plan A", "concept_id": concept["id"], "script_id": script["id"],
+            "data": [{"title": "Opening", "visual_direction": "Archival montage"}],
+        })
+        self.assertEqual(scenes["script_id"], script["id"])
+        self.assertEqual(
+            len(post("artifact.list", {"workspace_id": wid, "project_id": pid})["artifacts"]),
+            3,
+        )
+        updated = post("artifact.update", {
+            "workspace_id": wid, "project_id": pid, "id": script["id"],
+            "data": [{"label": "Hook", "text": "A revised factual opening."}],
+        })
+        self.assertEqual(updated["version"], 2)
+        old_version = post("artifact.version.get", {
+            "workspace_id": wid, "project_id": pid, "id": script["id"], "version": 1,
+        })
+        self.assertEqual(old_version["data"][0]["text"], "A factual opening line.")
+        post("artifact.transition", {
+            "workspace_id": wid, "project_id": pid, "id": concept["id"], "status": "selected",
+        })
+        self.assertEqual(
+            post("artifact.get", {"workspace_id": wid, "project_id": pid, "id": concept["id"]})["status"],
+            "selected",
+        )
 
     def test_unknown_action_is_not_executable(self):
         status, payload = self.request({"action": "filesystem.delete", "input": {}}, token=self.token)
