@@ -11,6 +11,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
+from engine.workspace_library import (
+    create_workspace_reference, get_workspace_reference, is_reference_linked,
+    link_reference_to_project, list_project_reference_links, update_workspace_reference,
+)
 from engine.workspaces import WorkspaceError, _now
 
 REFERENCE_TYPES = frozenset({"website", "article", "video", "image", "audio", "document", "social_post", "other"})
@@ -151,29 +155,29 @@ def create_reference(
     source_url: str = "", source_type: str = "website",
     creator: str = "", notes: str = "", tags: list[str] | None = None,
 ) -> dict[str, Any]:
-    if not isinstance(source_type, str) or source_type not in REFERENCE_TYPES:
-        raise WorkspaceError(f"Jenis Referensi harus salah satu dari: {', '.join(sorted(REFERENCE_TYPES))}")
-    root = _root(workspace_id, project_id, create=True)
-    now = _now()
-    record = {
-        "schema_version": 1, "id": str(uuid.uuid4()),
-        "workspace_id": workspace_id, "project_id": project_id,
-        "title": _text(title, "Judul Referensi", 160, required=True),
-        "source_url": _url(source_url), "source_type": source_type,
-        "creator": _text(creator, "Kreator/Sumber", 160),
-        "notes": _text(notes, "Catatan Referensi", 12_000),
-        "tags": _tags(tags or []), "status": "inbox", "analysis": None,
-        "created_at": now, "updated_at": now,
-    }
-    _write(root, root / f"{record['id']}.json", record)
-    return record
+    record = create_workspace_reference(
+        workspace_id, title, source_url=source_url, source_type=source_type,
+        creator=creator, notes=notes, tags=tags, analysis=None,
+    )
+    try:
+        link_reference_to_project(workspace_id, project_id, record["id"])
+    except Exception:
+        # Keep the canonical Workspace record; a failed link is visible and can be retried.
+        raise
+    return {**record, "project_id": project_id}
 
 
 def get_reference(workspace_id: str, project_id: str, reference_id: str) -> dict[str, Any]:
-    record = _read(_path(workspace_id, project_id, reference_id))
-    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != reference_id.lower():
-        raise WorkspaceError("Referensi tidak cocok dengan Project")
-    return record
+    try:
+        record = _read(_path(workspace_id, project_id, reference_id))
+        if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != reference_id.lower():
+            raise WorkspaceError("Referensi tidak cocok dengan Project")
+        return record
+    except WorkspaceError as legacy_error:
+        if not is_reference_linked(workspace_id, project_id, reference_id):
+            raise legacy_error
+        record = get_workspace_reference(workspace_id, reference_id)
+        return {**record, "project_id": project_id}
 
 
 def list_references(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
@@ -190,6 +194,11 @@ def list_references(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
                 records.append(record)
         except (OSError, WorkspaceError):
             continue
+    known = {item.get("id") for item in records}
+    for link in list_project_reference_links(workspace_id, project_id):
+        shared = link["reference"]
+        if shared.get("id") not in known:
+            records.append({**shared, "project_id": project_id})
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
@@ -202,7 +211,19 @@ def update_reference(
 ) -> dict[str, Any]:
     if all(value is None for value in (title, source_url, source_type, creator, notes, tags, status, analysis)):
         raise WorkspaceError("Tidak ada perubahan Referensi yang diminta")
-    path = _path(workspace_id, project_id, reference_id)
+    try:
+        path = _path(workspace_id, project_id, reference_id)
+    except WorkspaceError as legacy_error:
+        if not is_reference_linked(workspace_id, project_id, reference_id):
+            raise legacy_error
+        return {
+            **update_workspace_reference(
+                workspace_id, reference_id, title=title, source_url=source_url,
+                source_type=source_type, creator=creator, notes=notes, tags=tags,
+                status=status, analysis=analysis,
+            ),
+            "project_id": project_id,
+        }
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != reference_id.lower():
         raise WorkspaceError("Referensi tidak cocok dengan Project")
