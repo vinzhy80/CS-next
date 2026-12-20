@@ -103,11 +103,16 @@ def _project_links_root(workspace_id: str, project_id: str, *, create: bool = Fa
     return root.resolve(strict=True)
 
 
-def _reference_path(workspace_id: str, reference_id: str) -> Path:
+def _normalize_reference_id(reference_id: str) -> str:
     if not isinstance(reference_id, str) or not re.fullmatch(
         r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", reference_id, re.I
     ):
         raise WorkspaceError("ID Referensi tidak valid")
+    return reference_id.lower()
+
+
+def _reference_path(workspace_id: str, reference_id: str) -> Path:
+    reference_id = _normalize_reference_id(reference_id)
     root = _library_root(workspace_id)
     path = root / f"{reference_id.lower()}.json"
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root:
@@ -262,18 +267,20 @@ def link_reference_to_project(workspace_id: str, project_id: str, reference_id: 
 
 
 def unlink_reference_from_project(workspace_id: str, project_id: str, reference_id: str) -> None:
+    reference_id = _normalize_reference_id(reference_id)
     root = _project_links_root(workspace_id, project_id)
-    path = root / f"{str(reference_id).lower()}.json"
+    path = root / f"{reference_id}.json"
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root:
         raise WorkspaceError("Referensi tidak tertaut ke Project ini")
     path.unlink()
 
 
 def is_reference_linked(workspace_id: str, project_id: str, reference_id: str) -> bool:
+    reference_id = _normalize_reference_id(reference_id)
     root = _project_links_root(workspace_id, project_id)
     if not root.exists():
         return False
-    path = root / f"{str(reference_id).lower()}.json"
+    path = root / f"{reference_id}.json"
     if path.is_symlink() or not path.is_file():
         return False
     try:
