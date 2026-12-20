@@ -20,6 +20,7 @@ from engine.assets import get_asset
 from engine.workspace_assets import get_workspace_asset, is_asset_linked
 from engine.artifacts import get_artifact, get_artifact_version
 from engine.workspaces import WorkspaceError, _now
+from engine.workspace_accounts import get_workspace_account, is_account_linked
 
 # Suggested built-in labels for UI discovery only. Validation intentionally accepts
 # user-defined labels through _content_type(); do not use this set as an allowlist.
@@ -220,7 +221,7 @@ def _write(root: Path, path: Path, record: dict[str, Any]) -> None:
 
 def _publication(value: dict[str, Any], publication_id: str | None = None) -> dict[str, Any]:
     allowed = {
-        "platform", "account_label", "status", "scheduled_at", "published_at",
+        "platform", "account_id", "account_label", "status", "scheduled_at", "published_at",
         "post_url", "external_post_id", "notes",
     }
     if not isinstance(value, dict) or set(value) - allowed:
@@ -395,7 +396,7 @@ def update_content(
 
 def add_publication(
     workspace_id: str, project_id: str, content_id: str, *,
-    platform: str, account_label: str = "", status: str = "draft",
+    platform: str, account_id: str | None = None, account_label: str = "", status: str = "draft",
     scheduled_at: str = "", published_at: str = "", post_url: str = "",
     external_post_id: str = "", notes: str = "",
 ) -> dict[str, Any]:
@@ -404,7 +405,7 @@ def add_publication(
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != content_id.lower():
         raise WorkspaceError("Content tidak cocok dengan Project")
     publication = _publication({
-        "platform": platform, "account_label": account_label, "status": status,
+        "platform": platform, "account_id": account_id, "account_label": account_label, "status": status,
         "scheduled_at": scheduled_at, "published_at": published_at,
         "post_url": post_url, "external_post_id": external_post_id, "notes": notes,
     })
@@ -416,12 +417,12 @@ def add_publication(
 
 def update_publication(
     workspace_id: str, project_id: str, content_id: str, publication_id: str, *,
-    platform: str | None = None, account_label: str | None = None,
+    platform: str | None = None, account_id: str | None = None, account_label: str | None = None,
     status: str | None = None, scheduled_at: str | None = None,
     published_at: str | None = None, post_url: str | None = None,
     external_post_id: str | None = None, notes: str | None = None,
 ) -> dict[str, Any]:
-    changes = (platform, account_label, status, scheduled_at, published_at, post_url, external_post_id, notes)
+    changes = (platform, account_id, account_label, status, scheduled_at, published_at, post_url, external_post_id, notes)
     if all(value is None for value in changes):
         raise WorkspaceError("Tidak ada perubahan Publication yang diminta")
     path = _path(workspace_id, project_id, content_id)
@@ -442,7 +443,7 @@ def update_publication(
     }.items():
         if value is not None:
             merged[key] = value
-    updated = _publication(merged, publication_id=publication_id)
+    if merged.get("account_id"):\n        if not is_account_linked(workspace_id, project_id, merged["account_id"]):\n            raise WorkspaceError("Akun publikasi harus tertaut ke Project aktif")\n        account = get_workspace_account(workspace_id, merged["account_id"])\n        if account.get("status") != "active" or account.get("platform", "").casefold() != str(merged.get("platform", "")).casefold():\n            raise WorkspaceError("Akun publikasi tidak aktif atau platform tidak cocok")\n        merged["account_label"] = account.get("handle") or account.get("display_name", "")\n    updated = _publication(merged, publication_id=publication_id)
     record["publications"] = [updated if item.get("id") == publication_id.lower() else item for item in record["publications"]]
     record["updated_at"] = _now()
     _write(path.parent, path, record)
