@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
-from engine.workspaces import WorkspaceError, _workspace_dir, _now
+from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
 
 REFERENCE_TYPES = frozenset({"website", "article", "video", "image", "audio", "document", "social_post", "other"})
 REFERENCE_STATUSES = frozenset({"inbox", "analyzed", "archived"})
@@ -75,6 +75,7 @@ def _analysis(value: Any) -> dict[str, Any] | None:
 
 
 def _library_root(workspace_id: str, *, create: bool = False) -> Path:
+    get_workspace(workspace_id)
     workspace = _workspace_dir(workspace_id)
     root = workspace / "reference_library"
     if root.is_symlink():
@@ -304,7 +305,11 @@ def list_project_reference_links(workspace_id: str, project_id: str) -> list[dic
             continue
         try:
             link = _read(path)
-            if link.get("workspace_id") != workspace_id or link.get("project_id") != project_id:
+            if (
+                link.get("workspace_id") != workspace_id
+                or link.get("project_id") != project_id
+                or link.get("reference_id") != path.stem
+            ):
                 continue
             reference = get_workspace_reference(workspace_id, link.get("reference_id", ""))
             records.append({"workspace_id": workspace_id, "project_id": project_id, "reference": reference, "linked_at": link.get("linked_at", "")})
