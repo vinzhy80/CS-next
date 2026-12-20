@@ -6,6 +6,7 @@ import os
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -83,6 +84,8 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["local_persistence"])
         self.assertTrue(payload["data"]["implemented"]["workspace_reference_library"])
         self.assertTrue(payload["data"]["implemented"]["project_reference_linking"])
+        self.assertTrue(payload["data"]["implemented"]["workspace_media_library"])
+        self.assertTrue(payload["data"]["implemented"]["project_media_linking"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
@@ -108,6 +111,61 @@ class BridgeTests(unittest.TestCase):
         }, token=self.token)
         self.assertEqual(status, 200)
         self.assertEqual([item["id"] for item in listing["data"]["projects"]], [project_id])
+
+    def test_workspace_media_library_and_project_links_through_http(self):
+        def post(action, payload):
+            status, response = self.request(
+                {"action": action, "input": payload}, token=self.token
+            )
+            self.assertEqual(status, 200, response)
+            self.assertTrue(response["ok"], response)
+            return response["data"]
+
+        source = Path(self.temp.name) / "shared.mp4"
+        source.write_bytes(b"bridge-shared-media")
+        workspace = post("workspace.create", {"name": "Media Workspace"})
+        wid = workspace["id"]
+        project_a = post("project.create", {"workspace_id": wid, "title": "Project A"})
+        project_b = post("project.create", {"workspace_id": wid, "title": "Project B"})
+        asset = post("workspace_media.import", {
+            "workspace_id": wid, "source_path": str(source),
+            "title": "Shared footage", "asset_type": "video",
+        })
+        self.assertEqual(post("workspace_media.list", {"workspace_id": wid})["assets"][0]["id"], asset["id"])
+
+        for project in (project_a, project_b):
+            linked = post("project.media.link", {
+                "workspace_id": wid, "project_id": project["id"], "id": asset["id"],
+            })
+            self.assertEqual(linked["asset"]["id"], asset["id"])
+            listed = post("media.list", {
+                "workspace_id": wid, "project_id": project["id"], "asset_type": "video",
+            })
+            self.assertEqual(listed["assets"][0]["id"], asset["id"])
+            fetched = post("media.get", {
+                "workspace_id": wid, "project_id": project["id"],
+                "id": asset["id"], "verify_file": True,
+            })
+            self.assertEqual(fetched["sha256"], asset["sha256"])
+
+        post("content.create", {
+            "workspace_id": wid, "project_id": project_a["id"],
+            "title": "Draft video", "content_type": "video",
+            "media_asset_ids": [asset["id"]],
+        })
+        status, blocked = self.request({
+            "action": "project.media.unlink",
+            "input": {"workspace_id": wid, "project_id": project_a["id"], "id": asset["id"]},
+        }, token=self.token)
+        self.assertEqual(status, 400)
+        self.assertIn("masih dipakai Content", blocked["error"])
+
+        self.assertTrue(post("project.media.unlink", {
+            "workspace_id": wid, "project_id": project_b["id"], "id": asset["id"],
+        })["unlinked"])
+        self.assertEqual(post("workspace_media.get", {
+            "workspace_id": wid, "id": asset["id"], "verify_file": True,
+        })["sha256"], asset["sha256"])
 
     def test_unknown_action_is_not_executable(self):
         status, payload = self.request({"action": "filesystem.delete", "input": {}}, token=self.token)
