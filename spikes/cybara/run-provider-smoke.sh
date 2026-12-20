@@ -26,7 +26,17 @@ else
 fi
 
 case "$CYBARA_PROVIDER" in
-  groq|openrouter)
+  openrouter)
+    [[ "$CYBARA_MODEL" == *:free ]] || {
+      echo "OpenRouter smoke requires an explicit :free model ID; refusing a potentially paid model" >&2
+      exit 2
+    }
+    ;;
+  groq)
+    [[ "${CYBARA_CONFIRM_GROQ_FREE:-}" == "1" ]] || {
+      echo "Set CYBARA_CONFIRM_GROQ_FREE=1 only after confirming this account/model uses Groq's free tier" >&2
+      exit 2
+    }
     ;;
   *)
     echo "Unsupported initial provider: $CYBARA_PROVIDER (use groq or openrouter)" >&2
