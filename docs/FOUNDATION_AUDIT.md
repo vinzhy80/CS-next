@@ -236,3 +236,13 @@ Tests were added or updated for these rules. **Execution remains NOT VERIFIED** 
 - Authenticated Bridge exposes create/list/get/transition operations. No agent execution is triggered by creating or transitioning a Job.
 - Remaining engineering risks before production use: concurrent worker claiming is not serialized with a lease/compare-and-swap; process-crash recovery and stale-running reconciliation are not implemented; cancellation is a persisted state only and does not signal a running process; no Cybara adapter or human-facing job UI exists.
 - Tests have been authored for persistence, lifecycle, retries, isolation, invalid input, and Bridge dispatch, but **execution is NOT VERIFIED**.
+
+
+## Implementation follow-up — Planning revision history (2026-12-20)
+
+- Added a stable ID and revision counter to the Project's combined Planning record.
+- Every Planning update snapshots the prior Concept, Script, and Scene Plan before applying the change. A maximum of 50 prior snapshots is retained to cap storage growth.
+- Added read-only revision listing and retrieval plus restore-as-new-revision. A restore does not rewind the revision counter or erase later work.
+- Exposed all revision operations through the authenticated Bridge and added unit/integration test definitions.
+- This reduces accidental loss of creative work, but it does **not** solve the next structural limitation: Concept candidates, Script versions, and Scene Plans are still sections of one Planning aggregate. Independent selection/approval and canonical Script-to-Content lineage remain future work. Legacy Planning records without a stable ID are readable, but a migration policy for assigning their IDs has not yet been added.
+- Test execution remains **NOT VERIFIED**. No GitHub Actions workflow was triggered.
