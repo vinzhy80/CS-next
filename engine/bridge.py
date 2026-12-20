@@ -21,6 +21,11 @@ from engine.artifacts import (
 from engine.jobs import create_job, get_job, list_jobs, transition_job
 from engine.assets import get_asset, list_assets
 from engine.gallery import list_gallery_items
+from engine.workspace_accounts import (
+    create_workspace_account, get_workspace_account, list_workspace_accounts,
+    update_workspace_account, link_account_to_project, unlink_account_from_project,
+    list_project_account_links,
+)
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, list_workspace_assets,
     link_asset_to_project, unlink_asset_from_project,
@@ -75,7 +80,7 @@ CAPABILITIES = {
         "project.media.link", "project.media.unlink",
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
-        "publication.add", "publication.update", "agent.context",
+        "publication.add", "publication.update",\n        "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",\n        "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition",
     ],
     "implemented": {
@@ -92,7 +97,7 @@ CAPABILITIES = {
         "persistent_workflow_jobs": True,
         "planning_revision_history": True,
         "independent_creative_artifacts": True,
-        "legacy_planning_migration": True,
+        "legacy_planning_migration": True,\n        "workspace_social_account_registry": True,\n        "project_social_account_linking": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -135,6 +140,33 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             checkpoint=data.get("checkpoint"), result=data.get("result"),
             error=data.get("error"),
         )
+
+    if action == "workspace_account.create":
+        return create_workspace_account(
+            w, data.get("platform"), data.get("display_name"),
+            handle=data.get("handle", ""), profile_url=data.get("profile_url", ""),
+            account_kind=data.get("account_kind", "brand"), status=data.get("status", "active"),
+            notes=data.get("notes", ""),
+        )
+    if action == "workspace_account.list":
+        return {"accounts": list_workspace_accounts(w, status=data.get("status"), platform=data.get("platform"))}
+    if action == "workspace_account.get":
+        return get_workspace_account(w, item)
+    if action == "workspace_account.update":
+        changes = {key: data[key] for key in ("platform", "display_name", "handle", "profile_url", "account_kind", "status", "notes") if key in data}
+        return update_workspace_account(w, item, **changes)
+    if action == "project.account.list":
+        return {"accounts": list_project_account_links(w, p)}
+    if action == "project.account.link":
+        return link_account_to_project(w, p, item)
+    if action == "project.account.unlink":
+        normalized_id = item.lower() if isinstance(item, str) else item
+        for content_item in list_contents(w, p):
+            for publication in content_item.get("publications", []):
+                if publication.get("account_id") == normalized_id:
+                    raise WorkspaceError("Akun masih dipakai catatan publikasi; ubah atau lepaskan akun dari publikasi sebelum unlink")
+        unlink_account_from_project(w, p, item)
+        return {"unlinked": True, "account_id": normalized_id}
 
     if action == "workspace.list":
         return {"workspaces": list_workspaces()}
@@ -370,7 +402,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
 
     if action == "publication.add":
         return add_publication(
-            w, p, item, platform=data.get("platform"), account_label=data.get("account_label", ""),
+            w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),
             status=data.get("status", "draft"), scheduled_at=data.get("scheduled_at", ""),
             published_at=data.get("published_at", ""), post_url=data.get("post_url", ""),
             external_post_id=data.get("external_post_id", ""), notes=data.get("notes", ""),
