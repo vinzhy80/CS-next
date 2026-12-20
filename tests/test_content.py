@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from engine.assets import import_asset
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
@@ -73,6 +74,28 @@ class ContentManagementTests(unittest.TestCase):
                     {"platform": "instagram", "format": "reel"},
                 ],
             )
+
+
+    def test_content_requires_asset_from_same_project(self):
+        with self.assertRaises(WorkspaceError):
+            create_content(
+                self.workspace["id"], self.project["id"], "Video",
+                content_type="video", media_asset_ids=["12345678-1234-1234-1234-123456789012"],
+            )
+
+    def test_content_can_link_registered_media_asset(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "clip.mp4"
+            source.write_bytes(b"video")
+            asset = import_asset(
+                self.workspace["id"], self.project["id"], str(source),
+                "Clip", asset_type="video",
+            )
+            content = create_content(
+                self.workspace["id"], self.project["id"], "Short",
+                content_type="short_video", media_asset_ids=[asset["id"]],
+            )
+            self.assertEqual(content["media_asset_ids"], [asset["id"]])
 
     def test_publication_tracking_without_claiming_to_publish(self):
         item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
