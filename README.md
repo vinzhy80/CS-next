@@ -28,10 +28,14 @@ python -m engine.workspace_cli create --name "Studio Utama" --description "Konte
 python -m engine.workspace_cli list
 python -m engine.workspace_cli get <workspace-uuid>
 python -m engine.workspace_cli update-dna <workspace-uuid> --dna '{"audience":"creator","tone":"documentary"}'
+python -m engine.workspace_cli create-project <workspace-uuid> --title "Video Pertama" --brief "Cerita dan tujuan konten"
+python -m engine.workspace_cli list-projects <workspace-uuid>
+python -m engine.workspace_cli update-project <workspace-uuid> <project-uuid> --status research
+python -m engine.workspace_cli get-project <workspace-uuid> <project-uuid>
 python -m unittest discover -s tests -v
 ```
 
-Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes.
+Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status.
 
 ## Migration
 
