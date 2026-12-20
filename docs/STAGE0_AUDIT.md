@@ -51,7 +51,7 @@ No test suite, Cybara runtime, provider request, Android runtime, or APK build w
 
 | Area | Finding | Status / consequence |
 |---|---|---|
-| Automated tests | Test definitions exist across the domain and MCP modules, but the repository test suite has not been executed in a usable checkout. | NOT VERIFIED. |
+| Automated tests | Eighteen test modules are present. The single test named workflow end-to-end explicitly excludes Cybara, AI generation, media rendering, and social publishing; it exercises the domain-record workflow only. The repository test suite has not been executed in a usable checkout. | NOT VERIFIED. |
 | Android runtime | Debian/PRoot/Cybara scripts and a diagnostic Android project exist. No target-device runtime result is recorded. | NOT VERIFIED. |
 | Runtime supervisor | Android foreground service ownership, readiness gating, crash/restart recovery, and secure token handoff to the native UI are not evidenced as a complete product integration. | SOURCE GAP / NOT VERIFIED. |
 | Resource budget | Cybara Linux ARM64 artifact is about 204 MB; actual RAM, storage, startup, thermal, battery, and lifecycle measurements on the target phone are absent. | NOT VERIFIED. |
