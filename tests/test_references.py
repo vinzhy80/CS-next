@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.workspace_library import link_reference_to_project, list_workspace_references
 from engine.workspaces import WorkspaceError, create_workspace
 
 
@@ -41,6 +42,22 @@ class ReferencePersistenceTests(unittest.TestCase):
         self.assertEqual(list_references(self.workspace["id"], other_project["id"]), [])
         with self.assertRaises(WorkspaceError):
             get_reference(self.workspace["id"], other_project["id"], item["id"])
+
+    def test_workspace_reference_can_be_reused_by_another_project(self):
+        other_project = create_project(self.workspace["id"], "Second project")
+        item = create_reference(self.workspace["id"], self.project["id"], "Shared source")
+        self.assertEqual(len(list_workspace_references(self.workspace["id"])), 1)
+        self.assertEqual(list_references(self.workspace["id"], other_project["id"]), [])
+        linked = link_reference_to_project(self.workspace["id"], other_project["id"], item["id"])
+        self.assertEqual(linked["reference"]["id"], item["id"])
+        self.assertEqual(
+            [row["id"] for row in list_references(self.workspace["id"], other_project["id"])],
+            [item["id"]],
+        )
+        self.assertEqual(
+            get_reference(self.workspace["id"], other_project["id"], item["id"])["title"],
+            "Shared source",
+        )
 
     def test_reference_is_isolated_to_workspace(self):
         other_workspace = create_workspace("Other workspace")
@@ -98,7 +115,7 @@ class ReferencePersistenceTests(unittest.TestCase):
 
     def test_rejects_reference_file_symlink(self):
         item = create_reference(self.workspace["id"], self.project["id"], "Safe source")
-        root = self.root / self.workspace["id"] / "projects" / self.project["id"] / "references"
+        root = self.root / self.workspace["id"] / "reference_library"
         target = Path(self.temp.name) / "external.json"
         target.write_text('{"schema_version":1}', encoding="utf-8")
         path = root / f"{item['id']}.json"
