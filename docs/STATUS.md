@@ -4,7 +4,7 @@
 **Repository:** `vinzhy80/CS-next`  
 **Latest implementation focus:** Workspace-owned reference, media, and knowledge libraries; Project links; Gallery index; and relevance-ranked agent context. This is domain foundation work, not an APK/runtime completion claim.
 
-**Current work-order authority:** Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md). Historical "Next implementation work", candidate-order notes, and old APK/CI references below are evidence of prior decisions, not instructions to bypass the current stages. Use local tests or GitHub Actions when they provide useful verification evidence; diagnose runner initialization failures rather than treating GitHub Actions as categorically forbidden. APK build remains gated until the documented system and end-to-end readiness conditions pass.
+**Current cross-session authority:** Read [docs/SESSION_STATE.md](SESSION_STATE.md) before every session and append a handoff after every session. Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) for ownership and stage gates. Do not run or retry GitHub Actions; use local/source-level checks and record exact evidence. APK build remains gated until system and end-to-end readiness conditions pass.
 
 ## Completed in CS-next
 
@@ -749,3 +749,11 @@ The detailed source-level findings and proposed implementation contract are reco
 - Existing verdict labels (`supported`, `contradicted`, `mixed`) remain backward-compatible assessment labels; they must not be interpreted as independent verification or fact-check completion.
 - Added regression assertions in `tests/test_research.py` for create and update behavior.
 - GitHub Actions Core tests run #426 was queued after these commits. Its result has not yet been observed; no test pass is claimed.
+
+
+## Cross-session continuity protocol — 20 December 2026
+
+- Added [docs/SESSION_STATE.md](SESSION_STATE.md) as the canonical shared handoff for every ChatGPT/coding-agent session.
+- Updated `AGENTS.md` and `docs/EXECUTION_CONTROL.md` to require reading the shared state before work and updating it after each session.
+- Explicitly recorded the owner's instruction not to run/retry GitHub Actions and to keep CS-next independent from old CS/HH repositories.
+- This protocol change does not implement Research Engine features and does not claim tests or runtime checks passed.
