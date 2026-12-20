@@ -5,7 +5,7 @@
 ## Product
 
 1. CS-next is a general-purpose Content Studio, not a niche documentary tool.
-2. A Workspace is the top-level creative environment. It owns DNA, projects, references, research, media, outputs, and connected accounts.
+2. A Workspace is the top-level creative environment. It owns DNA, its Project registry, reusable Reference/Knowledge/Media libraries, social-account identities, and a Gallery index across its Projects. Each Project owns its brief, working Research ledger, creative artifacts/plans, Jobs, deliverables, publication records, and approvals. Projects explicitly link reusable Workspace resources rather than duplicating their canonical records.
 3. DNA describes identity, audience, voice, direction, visual language, and content standards. It informs creative decisions but does not globally restrict research, tools, engineering, or user overrides.
 4. The production flow connects brief/idea, research, reference analysis, concept/script, scene and asset planning, production/editing, quality control, Gallery, export, and user-approved publishing. Users may enter at the appropriate step; this is not a rigid wizard.
 5. Research, citations, and factual verification remain available throughout the workflow.
