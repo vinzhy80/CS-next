@@ -235,6 +235,45 @@ def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file:
     return record
 
 
+def open_asset_stream(workspace_id: str, project_id: str, asset_id: str):
+    """Open one validated asset file for streaming without exposing its path."""
+    import stat
+
+    record = get_asset(workspace_id, project_id, asset_id, verify_file=False)
+    stored = record.get("stored_path", "")
+    if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\\.[a-z0-9]{1,12}", stored):
+        raise WorkspaceError("Path file Media Asset tidak valid")
+    if record.get("source_scope") == "workspace_library":
+        from engine.workspace_assets import _child, _library_root
+        root = _library_root(workspace_id)
+        files_dir = _child(root, "files")
+    else:
+        root = _root(workspace_id, project_id)
+        files_dir = _asset_dir(root, "files")
+    path = root / stored
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != files_dir:
+        raise WorkspaceError("File Media Asset hilang atau tidak aman")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        stream = os.fdopen(fd, "rb")
+        metadata = os.fstat(stream.fileno())
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size != record.get("size_bytes"):
+            stream.close()
+            raise WorkspaceError("File Media Asset tidak cocok dengan metadata")
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        if digest.hexdigest() != record.get("sha256"):
+            stream.close()
+            raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
+        stream.seek(0)
+        return stream, record
+    except WorkspaceError:
+        raise
+    except OSError as exc:
+        raise WorkspaceError("File Media Asset tidak dapat dibuka") from exc
+
+
 def list_assets(workspace_id: str, project_id: str, *, asset_type: str | None = None) -> list[dict[str, Any]]:
     if asset_type is not None and (
         not isinstance(asset_type, str) or asset_type not in ASSET_TYPES
