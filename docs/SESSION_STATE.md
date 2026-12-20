@@ -264,3 +264,12 @@ Append a dated entry containing:
 - **Checks:** Python tests NOT RUN (no terminal runtime in this session). GitHub Actions NOT RUN.
 - **Remaining:** URL-to-socket pinning and DNS-rebinding/redirect transport hardening remain explicitly assigned to Codex; this change only validates caller-supplied bounds and does not claim to solve transport rebinding. Research still lacks source discovery/quality assessment and independent fact verification.
 - **Next action:** continue implementing the Research vertical slice without overlapping Codex's socket-pinning task; next inspect capture persistence/failure-state behavior and add an explicit bounded outcome for failed or partial captures.
+
+
+### 2026-12-21 — Persist bounded Research source-capture attempt history
+- **Task:** make failed source capture observable without destroying prior valid source material.
+- **Changes:** `capture_research_source` now records the last 10 capture attempts per Research item, including reference ID, `captured`/`failed` state, bounded error text, and timestamp. Failed fetches and invalid capture digests are recorded before returning the existing domain error. A failed recapture preserves the previous captured text, evidence, and human review; a successful recapture still replaces that source capture, clears its dependent evidence, and invalidates the review.
+- **Tests added:** `test_failed_capture_attempt_is_persisted` and `test_failed_recapture_preserves_previous_valid_capture` in `tests/test_research_evidence.py`.
+- **Evidence:** GitHub writes returned commits `b44306fe42f9edbc4c174f20eaac405c302884c5` and `8e0be5fb56c977efd90a0a655954aef397bc432f`. Source read-back pending.
+- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN. This is not runtime verification.
+- **Next action:** read back all changed files, then inspect Research list/context exposure so operators can see latest capture state without exposing failed payloads as source evidence.
