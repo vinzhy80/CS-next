@@ -42,7 +42,24 @@ python -m engine.workspace_cli update-plan <workspace-uuid> <project-uuid> --scr
 python -m unittest discover -s tests -v
 ```
 
-Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References and research evidence records are scoped to a Project; verified research verdicts require at least one Reference from that same Project. Each Project can also hold one editable planning document containing its concept, script sections, and scene plan. Scene-level source links are validated against References and Research records in that same Project.
+Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References and research evidence records are scoped to a Project; verified research verdicts require at least one Reference from that same Project. Each Project can also hold one editable planning document containing its concept, script sections, and scene plan. Scene-level source links are validated against References and Research records in that same Project. Project content records cover articles, blog posts, newsletters, videos (short/long), audio/podcasts, social posts/threads, carousels, stories, images, thumbnails, infographics, and captions. Each content record can carry platform-specific variants, media asset IDs, workflow status, and publication history for multiple platform/account targets. Publication tracking is metadata only; it does not upload or schedule posts.
+
+
+## Content and publication records
+
+Content is stored per Project, independent of its original Concept/Script/Scene planning record. Supported types include articles, blog posts, newsletters, short/long videos, audio/podcasts, social posts, threads, carousels, stories, images, thumbnails, infographics, captions, and other deliverables.
+
+```bash
+python -m engine.workspace_cli create-content <workspace-uuid> <project-uuid> --title "Launch film" --type video --body "Production brief and narration" --variants '[{"platform":"YouTube","format":"16:9","title":"Launch film","body":"Description"},{"platform":"TikTok","format":"9:16","caption":"Watch this"}]'
+python -m engine.workspace_cli list-content <workspace-uuid> <project-uuid>
+python -m engine.workspace_cli list-content <workspace-uuid> <project-uuid> --type social_post --status draft
+python -m engine.workspace_cli get-content <workspace-uuid> <project-uuid> <content-uuid>
+python -m engine.workspace_cli update-content <workspace-uuid> <project-uuid> <content-uuid> --status in_review
+python -m engine.workspace_cli add-publication <workspace-uuid> <project-uuid> <content-uuid> --platform Instagram --account "Brand Main" --status scheduled --scheduled-at "2026-12-21T10:00:00+07:00"
+python -m engine.workspace_cli update-publication <workspace-uuid> <project-uuid> <content-uuid> <publication-uuid> --status published --published-at "2026-12-21T10:02:00+07:00" --url "https://www.instagram.com/p/example/"
+```
+
+Publication records can track multiple accounts and platforms for one content item. The commands do not perform uploads, scheduling, or API publishing; a human/operator records the outcome. Media asset IDs are reserved for linkage to the Media Library and are not yet validated against an asset registry.
 
 ## Migration
 
