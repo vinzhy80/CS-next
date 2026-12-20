@@ -158,6 +158,13 @@ class BridgeTests(unittest.TestCase):
             post("reference.list", {"workspace_id": wid, "project_id": second_project["id"]})["references"][0]["id"],
             reference["id"],
         )
+        self.assertTrue(post("project.reference.unlink", {
+            "workspace_id": wid, "project_id": second_project["id"], "id": reference["id"],
+        })["unlinked"])
+        self.assertEqual(
+            post("reference.list", {"workspace_id": wid, "project_id": second_project["id"]})["references"],
+            [],
+        )
 
         research = post("research.create", {
             "workspace_id": wid, "project_id": pid,
@@ -165,6 +172,13 @@ class BridgeTests(unittest.TestCase):
             "assessment": "Didukung oleh laporan sumber",
             "reference_ids": [reference["id"]], "verdict": "supported",
         })
+        status, blocked_unlink = self.request({
+            "action": "project.reference.unlink",
+            "input": {"workspace_id": wid, "project_id": pid, "id": reference["id"]},
+        }, token=self.token)
+        self.assertEqual(status, 400)
+        self.assertIn("masih dipakai Research", blocked_unlink["error"])
+
         plan = post("planning.create", {
             "workspace_id": wid, "project_id": pid,
             "concept": {"angle": "Penjelasan berbasis bukti"},
