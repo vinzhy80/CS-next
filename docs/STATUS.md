@@ -582,3 +582,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added server-side argument validation for every exposed MCP tool. Unknown keys are rejected; Workspace/Project IDs must be non-empty strings bounded to 128 characters; instruction/search lengths and enum values are validated before any domain read.
 - Added test definitions for extra-argument rejection, oversized Project ID rejection, and unknown MCP method responses. These extend the existing MCP tests.
 - This is source-level hardening only. Tests remain **NOT VERIFIED** because no Python test runner has been executed. Cybara registration, child-process launch, discovery, and real agent invocation remain **NOT VERIFIED**. No GitHub Actions workflow was used.
+
+## Cybara MCP protocol hardening — 20 December 2026
+
+- Hardened `engine/cs_mcp_server.py`: JSON-RPC notifications without IDs receive no response; null/boolean request IDs are rejected; initialization requires a protocol version; malformed JSON returns `-32700` instead of an internal-error response.
+- The stdio reader now bounds individual input frames to 2 MiB and drains oversized frames before continuing. Diagnostics remain on stderr, not the JSON-RPC stdout channel.
+- Added tests for notification semantics, invalid IDs, and required initialization protocol version.
+- MCP compatibility remains intentionally pinned to `2024-11-05`; newer protocol revisions are not claimed. Cybara compatibility must be checked against the actual installed Cybara build.
+- Tests remain **NOT EXECUTED**. No Cybara child launch, discovery, real tool call, Android runtime, or provider inference has been verified.
