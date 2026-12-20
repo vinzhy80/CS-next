@@ -301,3 +301,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Content records now validate every linked media asset ID against the Media Library in the same Project. Added CLI commands `import-asset`, `list-assets`, and `get-asset --verify-file`.
 - Added 10 Media Library tests and 2 additional Content-to-Asset relationship tests. Total test definitions are now 67 across Workspace, Project, Reference, Research, Planning, Content, and Asset modules. Execution remains **NOT VERIFIED** until CI exposes test steps or a complete local run is available.
 - This is a Python filesystem engine, not yet connected to Android's document picker, UI, media preview/player, thumbnail generation, video/audio transcoding, streaming, or production renderer. The 20 GiB upper bound is a validation ceiling, not a claim that the target phone can comfortably store or process files of that size.
+
+
+## Media Library CI observation — 20 December 2026
+
+- Core tests run #48 (ID `50561252428`), triggered by the Media Library test file, concluded failure. The unit job has `steps: null` and no downloadable job log.
+- No Python test step is exposed; this is not a code-level test verdict. The 67 test definitions across the seven domain test modules remain **NOT VERIFIED**.
+- Source audit confirmed that Content references resolve against the same Project's asset registry, and Media Library verification checks file size and SHA-256. Runtime import and filesystem behavior still need an actual test execution.
