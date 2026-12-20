@@ -67,10 +67,12 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
             raise MCPError("current_instruction must contain 1–4000 characters")
     if name == "cs.list_artifacts" and args.get("artifact_type") is not None:
-        if args["artifact_type"] not in {"concept", "script", "scene_plan"}:
+        artifact_type = args["artifact_type"]
+        if not isinstance(artifact_type, str) or artifact_type not in {"concept", "script", "scene_plan"}:
             raise MCPError("Unsupported artifact_type")
     if name == "cs.list_gallery":
-        if args.get("item_type") is not None and args["item_type"] not in {"content", "media"}:
+        item_type = args.get("item_type")
+        if item_type is not None and (not isinstance(item_type, str) or item_type not in {"content", "media"}):
             raise MCPError("Unsupported item_type")
         search = args.get("search", "")
         if not isinstance(search, str) or len(search) > 200:
