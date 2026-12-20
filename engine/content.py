@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
 from engine.assets import get_asset
+from engine.workspace_assets import get_workspace_asset, is_asset_linked
 from engine.artifacts import get_artifact, get_artifact_version
 from engine.workspaces import WorkspaceError, _now
 
@@ -84,7 +85,12 @@ def _asset_ids(workspace_id: str, project_id: str, value: Any) -> list[str]:
             raise WorkspaceError("Setiap Media Asset ID harus berupa UUID")
         normalized = item.lower()
         if normalized not in result:
-            get_asset(workspace_id, project_id, normalized)
+            try:
+                get_asset(workspace_id, project_id, normalized)
+            except WorkspaceError:
+                if not is_asset_linked(workspace_id, project_id, normalized):
+                    raise WorkspaceError("Media Asset harus berasal dari Project atau Workspace Library yang tertaut")
+                get_workspace_asset(workspace_id, normalized)
             result.append(normalized)
     return result
 
