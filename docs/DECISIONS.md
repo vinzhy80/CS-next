@@ -16,6 +16,7 @@
 1. Reference is a source object. Project Research is a working claim/evidence assessment. Workspace Knowledge is a curated finding intended for reuse across Projects. These are separate domain objects.
 2. Knowledge records are Workspace-owned and may be linked to multiple Projects. Project links do not duplicate the finding.
 3. Every Knowledge record stores explicit Workspace Reference IDs as source provenance. An accepted Knowledge record must have at least one source.
+4. If accepted Knowledge records provenance from a Project Research item, that Research verdict must be supported or mixed, and all of its source Reference IDs must remain attached. A contradicted or insufficient-evidence Research item cannot be promoted to accepted Knowledge.
 4. When Knowledge is promoted from a Project Research item, provenance records the originating Project and Research ID. Every source used by that Research item must be included in the Knowledge record.
 5. Creating or accepting Knowledge is an explicit operation. Research results are never silently promoted.
 6. Linked Knowledge is included in that Project's agent context. Unlinked Workspace Knowledge is not silently injected into a Project.
