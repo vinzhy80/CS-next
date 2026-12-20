@@ -71,13 +71,13 @@ A release candidate must pass all applicable scenarios as a continuous workflow,
 2. Add references → create research claims → inspect evidence and uncertainty → verify source IDs remain linked to the same Project.
 3. Create one Workspace reference, media asset, and accepted Knowledge finding → link each to two Projects → verify canonical IDs/files are reused, unlink one Project, and verify the other Project and Workspace library remain intact.
 4. Open Gallery → filter by Project/type/search → open the canonical Content or media record → verify the index does not expose full Content bodies or imply that a final render/export exists.
-3. Ask the agent for a concept → verify Workspace DNA and Project brief are included → verify no unsupported claim is presented as fact.
-4. Generate a deliverable → revise it → save versions/provenance → reopen and inspect the actual artifact.
-5. Import a file through Android's document picker → verify managed copy and checksum → attach it to a deliverable.
-6. Run a provider-backed tool workflow → verify the selected provider/model, real tool execution, no paid fallback, and recoverable error handling.
-7. Export a deliverable → verify the file exists, opens, and matches the requested format.
-8. Prepare publication variants → user reviews and approves → publishing is performed only through an explicitly configured supported integration; otherwise provide a manual publishing package and do not claim it was uploaded.
-9. Force-stop or interrupt an active task → reopen → verify completed work is intact and interrupted work has a truthful recoverable state.
+5. Ask the agent for a concept → verify Workspace DNA and Project brief are included → verify no unsupported claim is presented as fact.
+6. Generate a deliverable → revise it → save versions/provenance → reopen and inspect the actual artifact.
+7. Import a file through Android's document picker → verify managed copy and checksum → attach it to a deliverable.
+8. Run a provider-backed tool workflow → verify the selected provider/model, real tool execution, no paid fallback, and recoverable error handling.
+9. Export a deliverable → verify the file exists, opens, and matches the requested format.
+10. Prepare publication variants → user reviews and approves → publishing is performed only through an explicitly configured supported integration; otherwise provide a manual publishing package and do not claim it was uploaded.
+11. Force-stop or interrupt an active task → reopen → verify completed work is intact and interrupted work has a truthful recoverable state.
 
 ## 5. Current implementation boundary
 
