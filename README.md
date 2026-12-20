@@ -32,10 +32,14 @@ python -m engine.workspace_cli create-project <workspace-uuid> --title "Video Pe
 python -m engine.workspace_cli list-projects <workspace-uuid>
 python -m engine.workspace_cli update-project <workspace-uuid> <project-uuid> --status research
 python -m engine.workspace_cli get-project <workspace-uuid> <project-uuid>
+python -m engine.workspace_cli create-reference <workspace-uuid> <project-uuid> --title "Official report" --url "https://example.org/report" --type article --tags '["primary","research"]'
+python -m engine.workspace_cli list-references <workspace-uuid> <project-uuid>
+python -m engine.workspace_cli create-research <workspace-uuid> <project-uuid> --claim "The claim to verify" --references '["<reference-uuid>"]' --verdict supported --assessment "The cited source supports this claim."
+python -m engine.workspace_cli list-research <workspace-uuid> <project-uuid>
 python -m unittest discover -s tests -v
 ```
 
-Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status.
+Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References and research evidence records are scoped to a Project; verified research verdicts require at least one Reference from that same Project.
 
 ## Migration
 
