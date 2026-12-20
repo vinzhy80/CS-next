@@ -9,7 +9,7 @@ from engine.agent_context import build_agent_context
 from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import (
-    add_claim_evidence, capture_research_source, create_research_item,
+    add_claim_evidence, assess_capture_quality, capture_research_source, create_research_item,
     get_research_item, get_research_review_state, review_research_evidence,
 )
 from engine.workspaces import WorkspaceError, create_workspace
@@ -58,6 +58,10 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(loaded["captures"][0]["text"],
                          "The captured source says exactly this.")
         self.assertEqual(loaded["verification_state"], "assessment_only")
+        quality = loaded["captures"][0]["quality_assessment"]
+        self.assertEqual(quality["method"], "capture_metadata_heuristic_v1")
+        self.assertIn("Tidak menilai reputasi penerbit", quality["limitations"][1])
+        self.assertEqual({item["code"]: item["status"] for item in quality["signals"]}["https_transport"], "pass")
 
     @patch("engine.source_capture.capture_source")
     def test_failed_capture_attempt_is_persisted(self, fetch):
