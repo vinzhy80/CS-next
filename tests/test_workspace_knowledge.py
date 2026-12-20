@@ -64,7 +64,7 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
             )
 
     def test_research_provenance_requires_all_research_sources(self):
-        with self.assertRaisesRegex(WorkspaceError, "semua Referensi Research"):
+        with self.assertRaisesRegex(WorkspaceError, "Semua Referensi Research"):
             create_workspace_knowledge(
                 self.workspace["id"], "Incomplete provenance", "Finding",
                 source_reference_ids=[],
