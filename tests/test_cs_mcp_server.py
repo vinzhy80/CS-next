@@ -55,6 +55,27 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(payload["workspace"]["id"], self.workspace_id)
         self.assertEqual(payload["project"]["id"], self.project_id)
 
+    def test_tool_arguments_are_strictly_validated(self):
+        extra = handle_message({
+            "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+            "params": {"name": "cs.list_research", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id, "unexpected": True,
+            }},
+        }, self.scopes)
+        self.assertTrue(extra["result"]["isError"])
+        self.assertIn("Unexpected tool argument", extra["result"]["content"][0]["text"])
+        oversized = handle_message({
+            "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+            "params": {"name": "cs.list_research", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": "x" * 129,
+            }},
+        }, self.scopes)
+        self.assertTrue(oversized["result"]["isError"])
+        self.assertIn("at most 128 characters", oversized["result"]["content"][0]["text"])
+
+    def test_unknown_tool_returns_json_rpc_method_error(self):
+        response = handle_message({"jsonrpc": "2.0", "id": 7, "method": "tools/unknown"}, self.scopes)
+        self.assertEqual(response["error"]["code"], -32601)
     def test_server_exposes_no_mutation_or_shell_tools(self):
         names = {item["name"] for item in TOOLS}
         self.assertTrue(names)
