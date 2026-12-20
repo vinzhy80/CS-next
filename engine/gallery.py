@@ -74,7 +74,7 @@ def list_gallery_items(
                 searchable.extend(variant.get("platform", "") + " " + variant.get("format", "") for variant in item["platform_variants"])
                 if not needle or needle in " ".join(searchable).casefold():
                     items.append(item)
-        if item_type in (None, "media"):
+        if item_type in (None, "media") and publication_status is None:
             for asset in list_assets(workspace_id, pid):
                 item = {
                     "workspace_id": workspace_id, "project_id": pid,
