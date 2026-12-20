@@ -68,7 +68,21 @@ class BridgeTests(unittest.TestCase):
         )
         with urlopen(request, timeout=3) as response:
             payload = json.loads(response.read().decode("utf-8"))
-        self.assertTrue(payload["ready"])
+        self.assertTrue(payload["bridge_ready"])
+        self.assertFalse(payload["product_ready"])
+
+    def test_capabilities_endpoint_distinguishes_bridge_from_product_readiness(self):
+        request = Request(
+            self.base + "/v1/capabilities",
+            headers={"Authorization": f"Bearer {self.token}"},
+            method="GET",
+        )
+        with urlopen(request, timeout=3) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        self.assertIn("workspace.create", payload["data"]["domain_operations"])
+        self.assertTrue(payload["data"]["implemented"]["local_persistence"])
+        self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
+        self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
     def test_workspace_and_project_flow_through_http(self):
         status, created = self.request({
