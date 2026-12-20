@@ -537,5 +537,32 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 404)
 
 
+    def test_media_download_streams_linked_workspace_library_asset(self):
+        workspace = dispatch("workspace.create", {"name": "Shared Download"})
+        project = dispatch("project.create", {
+            "workspace_id": workspace["id"], "title": "Shared Download Project",
+        })
+        source = self.import_dir / "shared-download.bin"
+        source.write_bytes(b"workspace-shared-payload")
+        asset = dispatch("workspace_media.import", {
+            "workspace_id": workspace["id"], "source_path": str(source),
+            "title": "Shared download", "asset_type": "document",
+        })
+        dispatch("project.media.link", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "id": asset["id"],
+        })
+        query = urlencode({
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "asset_id": asset["id"],
+        })
+        request = Request(
+            self.base + "/v1/media/download?" + query,
+            headers={"Authorization": f"Bearer {self.token}"}, method="GET",
+        )
+        with urlopen(request, timeout=3) as response:
+            self.assertEqual(response.read(), b"workspace-shared-payload")
+
+
 if __name__ == "__main__":
     unittest.main()
