@@ -206,11 +206,6 @@ class WorkflowJobTests(unittest.TestCase):
                 self.workspace["id"], self.project["id"], job["id"], "succeeded",
                 result={"forged": True},
             )
-        with self.assertRaises(WorkspaceError):
-            complete_job_with_outputs(
-                self.workspace["id"], self.project["id"], job["id"], ["not-an-asset"],
-            )
-
     def test_claimed_job_output_completion_requires_valid_lease(self):
         job = self.create(job_type="editing")
         claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-a")
@@ -219,6 +214,10 @@ class WorkflowJobTests(unittest.TestCase):
         asset = import_asset(
             self.workspace["id"], self.project["id"], str(source), "Claimed render", asset_type="video"
         )
+        with self.assertRaises(WorkspaceError):
+            complete_job_with_outputs(
+                self.workspace["id"], self.project["id"], job["id"], [asset["id"]],
+            )
         with self.assertRaises(WorkspaceError):
             complete_job_with_outputs(
                 self.workspace["id"], self.project["id"], job["id"], [asset["id"]],
