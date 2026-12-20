@@ -86,6 +86,7 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["project_reference_linking"])
         self.assertTrue(payload["data"]["implemented"]["workspace_media_library"])
         self.assertTrue(payload["data"]["implemented"]["project_media_linking"])
+        self.assertIn("gallery.list", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
@@ -148,11 +149,16 @@ class BridgeTests(unittest.TestCase):
             })
             self.assertEqual(fetched["sha256"], asset["sha256"])
 
-        post("content.create", {
+        content = post("content.create", {
             "workspace_id": wid, "project_id": project_a["id"],
             "title": "Draft video", "content_type": "video",
             "media_asset_ids": [asset["id"]],
         })
+        gallery = post("gallery.list", {"workspace_id": wid})
+        self.assertEqual(
+            {item["resource_id"] for item in gallery["items"]},
+            {asset["id"], content["id"]},
+        )
         status, blocked = self.request({
             "action": "project.media.unlink",
             "input": {"workspace_id": wid, "project_id": project_a["id"], "id": asset["id"]},
