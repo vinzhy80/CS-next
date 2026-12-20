@@ -9,7 +9,7 @@ from engine.workspace_accounts import (
     create_workspace_account, get_workspace_account, list_workspace_accounts, link_account_to_project,
     list_project_account_links, unlink_account_from_project, update_workspace_account,
 )
-from engine.content import create_content, add_publication
+from engine.content import create_content, add_publication, update_publication
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 from engine.bridge import dispatch
@@ -214,3 +214,44 @@ class WorkspaceSocialAccountTests(unittest.TestCase):
         )
         self.assertEqual(context["context"]["social_accounts"][0]["id"], account["id"])
         self.assertEqual(context["context"]["social_accounts"][0]["handle"], "@main")
+
+    
+    def test_publication_account_can_be_detached_before_project_unlink(self):
+        account = create_workspace_account(
+            self.workspace["id"], "Instagram", "Brand", handle="@brand"
+        )
+        link_account_to_project(self.workspace["id"], self.project_a["id"], account["id"])
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Post", content_type="social_post"
+        )
+        publication = add_publication(
+            self.workspace["id"], self.project_a["id"], content["id"],
+            platform="Instagram", account_id=account["id"],
+        )
+        detached = update_publication(
+            self.workspace["id"], self.project_a["id"], content["id"], publication["id"],
+            detach_account=True,
+        )
+        self.assertIsNone(detached["account_id"])
+        self.assertEqual(detached["account_label"], "@brand")
+        unlink_account_from_project(self.workspace["id"], self.project_a["id"], account["id"])
+        self.assertFalse(
+            any(link["account"]["id"] == account["id"]
+                for link in list_project_account_links(self.workspace["id"], self.project_a["id"]))
+        )
+
+    def test_publication_detach_rejects_conflicting_account_update(self):
+        account = create_workspace_account(self.workspace["id"], "Instagram", "Brand")
+        link_account_to_project(self.workspace["id"], self.project_a["id"], account["id"])
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Post", content_type="social_post"
+        )
+        publication = add_publication(
+            self.workspace["id"], self.project_a["id"], content["id"],
+            platform="Instagram", account_id=account["id"],
+        )
+        with self.assertRaises(WorkspaceError):
+            update_publication(
+                self.workspace["id"], self.project_a["id"], content["id"], publication["id"],
+                account_id=account["id"], detach_account=True,
+            )
