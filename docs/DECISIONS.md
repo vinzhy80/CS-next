@@ -11,6 +11,16 @@
 5. Research, citations, and factual verification remain available throughout the workflow.
 6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. The selected agent runtime owns agent execution, planning, memory, tool orchestration, and session management where its capabilities fit; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve custom architecture.
 
+## Workspace media ownership
+
+1. Workspace owns canonical reusable media files and their metadata in the Workspace Media Library.
+2. A Project uses a Workspace media asset only after an explicit Project link exists. The link does not copy the file or create a second asset record.
+3. A Workspace asset may be linked to multiple Projects. Unlinking removes only that Project's link; it does not delete the Workspace asset.
+4. Project-local media assets created by older code remain readable as legacy records. New shared media imports use the Workspace library.
+5. Content may reference a shared Workspace asset only when it is linked to the same Project. This prevents accidental cross-Project use.
+6. The Project media list includes legacy local assets plus explicitly linked Workspace assets. The Workspace media list shows the complete reusable library.
+7. Android Storage Access Framework/content-URI import is not implemented yet. The current import operation accepts a local filesystem path and must not be advertised as a native Android picker.
+
 ## Domain ownership and status semantics
 
 1. Workspace is the canonical owner of reusable reference records. A Project stores a link to a Workspace reference, not a duplicate copy. A reference can be linked to multiple Projects in the same Workspace.
