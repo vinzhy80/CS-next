@@ -100,7 +100,7 @@ exec "$PROOT_BIN" \
     CYBARA_RESOURCE_DIR=/opt/cybara \
     CYBARA_TEST_PORT="${CYBARA_TEST_PORT:-4269}" \
     CYBARA_PROVIDER="${CYBARA_PROVIDER:-}" \
-    CYBARA_PROVIDER_KEY="${CYBARA_PROVIDER_KEY:-}" \
+    CYBARA_PROVIDER_KEY_FILE=/mnt/csdata/provider-key \
     CYBARA_MODEL="${CYBARA_MODEL:-}" \
     KEEP_CYBARA_SMOKE_FILES=1 \
     "$GUEST_BASH" /mnt/csdata/run-smoke.sh
