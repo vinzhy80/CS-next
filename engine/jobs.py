@@ -218,7 +218,7 @@ def list_jobs(
             continue
         if job_type is not None and item.get("type") != job_type:
             continue
-        records.append(item)
+        records.append(_public_job(item))
     return sorted(records, key=lambda item: item.get("created_at", ""), reverse=True)
 
 
