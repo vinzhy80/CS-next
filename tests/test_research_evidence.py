@@ -1,3 +1,4 @@
+import hashlib
 import os
 import tempfile
 import unittest
@@ -42,7 +43,7 @@ class ResearchEvidenceTests(unittest.TestCase):
             "final_url": "https://example.org/source", "http_status": 200,
             "content_type": "text/html", "charset": "utf-8", "title": "Source",
             "text": "The captured source says exactly this.",
-            "text_sha256": "a" * 64, "body_bytes": 40,
+            "text_sha256": hashlib.sha256(b"The captured source says exactly this.").hexdigest(), "body_bytes": 40,
             "captured_at": "2026-12-20T00:00:00+00:00", "duration_ms": 1,
             "capture_state": "captured", "verification_state": "not_verified",
         }
@@ -64,7 +65,7 @@ class ResearchEvidenceTests(unittest.TestCase):
             "final_url": "https://example.org/source", "http_status": 200,
             "content_type": "text/plain", "charset": "utf-8", "title": "",
             "text": "Opening. Exact supporting sentence. Closing.",
-            "text_sha256": "b" * 64, "body_bytes": 45,
+            "text_sha256": hashlib.sha256(b"Opening. Exact supporting sentence. Closing.").hexdigest(), "body_bytes": 45,
             "captured_at": "2026-12-20T00:00:00+00:00", "duration_ms": 1,
             "capture_state": "captured", "verification_state": "not_verified",
         }
@@ -86,7 +87,7 @@ class ResearchEvidenceTests(unittest.TestCase):
     @patch("engine.source_capture.capture_source")
     def test_evidence_must_be_exact_source_excerpt(self, fetch):
         fetch.return_value = {
-            "text": "Original sentence.", "text_sha256": "c" * 64,
+            "text": "Original sentence.", "text_sha256": hashlib.sha256(b"Original sentence.").hexdigest(),
             "capture_state": "captured",
         }
         wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
@@ -99,7 +100,7 @@ class ResearchEvidenceTests(unittest.TestCase):
     def test_claim_edit_makes_existing_human_review_stale(self, fetch):
         from engine.research import update_research_item
         fetch.return_value = {
-            "text": "A directly quoted sentence.", "text_sha256": "d" * 64,
+            "text": "A directly quoted sentence.", "text_sha256": hashlib.sha256(b"A directly quoted sentence.").hexdigest(),
             "capture_state": "captured",
         }
         wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
@@ -113,6 +114,39 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(get_research_review_state(get_research_item(wid, pid, rid)),
                          "stale")
 
+
+    @patch("engine.source_capture.capture_source")
+    def test_capture_rejects_incorrect_text_digest(self, fetch):
+        fetch.return_value = {
+            "text": "Captured but digest is wrong.", "text_sha256": "0" * 64,
+            "capture_state": "captured",
+        }
+        with self.assertRaises(WorkspaceError):
+            capture_research_source(
+                self.workspace["id"], self.project["id"], self.item["id"],
+                self.reference["id"],
+            )
+
+    @patch("engine.source_capture.capture_source")
+    def test_tampered_capture_makes_review_stale_and_blocks_new_evidence(self, fetch):
+        text = "Original captured sentence."
+        fetch.return_value = {
+            "text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "capture_state": "captured",
+        }
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
+                                self.item["id"], self.reference["id"])
+        capture_research_source(wid, pid, rid, refid)
+        add_claim_evidence(wid, pid, rid, refid, text)
+        review_research_evidence(wid, pid, rid, reviewer="Reviewer", decision="accepted")
+        record = get_research_item(wid, pid, rid)
+        record["captures"][0]["text"] = "Tampered captured sentence."
+        from engine.research import _write, _root, _path
+        _write(_root(wid, pid), _path(wid, pid, rid), record)
+        corrupted = get_research_item(wid, pid, rid)
+        self.assertEqual(get_research_review_state(corrupted), "stale")
+        with self.assertRaises(WorkspaceError):
+            add_claim_evidence(wid, pid, rid, refid, "Tampered captured sentence.")
 
 if __name__ == "__main__":
     unittest.main()
