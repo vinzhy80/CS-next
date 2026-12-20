@@ -293,6 +293,27 @@ class ContentManagementTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             add_publication(self.workspace["id"], other_project["id"], item["id"], platform="YouTube")
 
+    def test_scheduled_publication_requires_timezone_aware_schedule(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Scheduled post", content_type="social_post")
+        with self.assertRaisesRegex(WorkspaceError, "scheduled_at"):
+            add_publication(
+                self.workspace["id"], self.project["id"], item["id"],
+                platform="Instagram", status="scheduled",
+            )
+        with self.assertRaises(WorkspaceError):
+            add_publication(
+                self.workspace["id"], self.project["id"], item["id"],
+                platform="Instagram", status="scheduled", scheduled_at="2026-12-21T10:00:00",
+            )
+        draft = add_publication(
+            self.workspace["id"], self.project["id"], item["id"],
+            platform="Instagram", status="draft",
+        )
+        with self.assertRaisesRegex(WorkspaceError, "scheduled_at"):
+            update_publication(
+                self.workspace["id"], self.project["id"], item["id"], draft["id"],
+                status="scheduled",
+            )
 
 if __name__ == "__main__":
     unittest.main()
