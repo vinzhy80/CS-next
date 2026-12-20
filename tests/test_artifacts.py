@@ -111,6 +111,23 @@ class CreativeArtifactTests(unittest.TestCase):
             self.workspace["id"], self.project["id"], concept["id"], 2,
         )["data"]["angle"], "Second angle")
 
+    def test_scene_plan_pinned_script_version_survives_history_pruning(self):
+        concept = self.create_concept("Pinned concept")
+        script = self.create_script(concept)
+        scene = create_artifact(
+            self.workspace["id"], self.project["id"], "scene_plan", "Pinned scene",
+            [{"title": "Opening"}], script_id=script["id"],
+        )
+        for number in range(2, 54):
+            update_artifact(
+                self.workspace["id"], self.project["id"], script["id"],
+                data=[{"label": "Hook", "text": f"Version {number}"}],
+            )
+        pinned = get_artifact_version(
+            self.workspace["id"], self.project["id"], script["id"], scene["script_version"],
+        )
+        self.assertEqual(pinned["data"][0]["text"], "A complete opening line.")
+
     def test_archived_artifact_is_readable_but_not_editable(self):
         concept = self.create_concept("Archived angle")
         transition_artifact(self.workspace["id"], self.project["id"], concept["id"], "archived")
