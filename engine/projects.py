@@ -67,6 +67,18 @@ def _validate_text(value: Any, field: str, limit: int, *, required: bool = False
     return cleaned
 
 
+def _validate_json_object(value: Any, field: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise WorkspaceError(f"{field} harus berupa objek JSON")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError) as exc:
+        raise WorkspaceError(f"{field} harus berisi JSON yang valid") from exc
+    if len(encoded.encode("utf-8")) > 32_000:
+        raise WorkspaceError(f"{field} maksimal 32 KB")
+    return value
+
+
 def _project_root(workspace_id: str, *, create: bool = False) -> Path:
     workspace_dir = _workspace_dir(workspace_id)
     _read_record(workspace_dir)
@@ -105,10 +117,16 @@ def _project_dir(workspace_id: str, project_id: str) -> Path:
     return resolved
 
 
-def create_project(workspace_id: str, title: str, brief: str = "") -> dict[str, Any]:
-    """Create a draft content project inside exactly one Workspace."""
+def create_project(
+    workspace_id: str, title: str, brief: str = "",
+    creative_overrides: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Create a draft Project with optional, Project-scoped creative overrides."""
     clean_title = _validate_text(title, "Judul Project", 120, required=True)
     clean_brief = _validate_text(brief, "Brief Project", 8_000)
+    clean_overrides = _validate_json_object(
+        {} if creative_overrides is None else creative_overrides, "Creative overrides Project"
+    )
     root = _project_root(workspace_id, create=True)
     for child in root.iterdir():
         if child.is_symlink() or not child.is_dir():
@@ -126,7 +144,8 @@ def create_project(workspace_id: str, title: str, brief: str = "") -> dict[str, 
     now = _now()
     record = {
         "schema_version": 1, "id": project_id, "workspace_id": workspace_id,
-        "title": clean_title, "brief": clean_brief, "status": "draft",
+        "title": clean_title, "brief": clean_brief,
+        "creative_overrides": clean_overrides, "status": "draft",
         "created_at": now, "updated_at": now,
     }
     try:
@@ -170,9 +189,10 @@ def list_projects(workspace_id: str) -> list[dict[str, Any]]:
 def update_project(
     workspace_id: str, project_id: str, *, title: str | None = None,
     brief: str | None = None, status: str | None = None,
+    creative_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Update supplied project fields; status is an explicit workflow marker."""
-    if title is None and brief is None and status is None:
+    """Update supplied fields; creative overrides remain scoped to this Project."""
+    if title is None and brief is None and status is None and creative_overrides is None:
         raise WorkspaceError("Tidak ada perubahan Project yang diminta")
     directory = _project_dir(workspace_id, project_id)
     record = _read_project_record(directory)
@@ -188,6 +208,12 @@ def update_project(
         record["title"] = clean_title
     if brief is not None:
         record["brief"] = _validate_text(brief, "Brief Project", 8_000)
+    if creative_overrides is not None:
+        record["creative_overrides"] = _validate_json_object(
+            creative_overrides, "Creative overrides Project"
+        )
+    else:
+        record.setdefault("creative_overrides", {})
     if status is not None:
         if not isinstance(status, str) or status not in PROJECT_STATUSES:
             raise WorkspaceError(f"Status Project harus salah satu dari: {', '.join(sorted(PROJECT_STATUSES))}")
