@@ -11,6 +11,7 @@ from typing import Any
 
 from engine.projects import _project_dir, get_project
 from engine.references import get_reference
+from engine.workspace_library import get_workspace_reference, is_reference_linked
 from engine.workspaces import WorkspaceError, _now
 
 RESEARCH_VERDICTS = frozenset({"unverified", "supported", "contradicted", "mixed", "insufficient_evidence"})
@@ -39,7 +40,12 @@ def _reference_ids(workspace_id: str, project_id: str, value: Any) -> list[str]:
         normalized = reference_id.lower()
         if normalized in result:
             continue
-        get_reference(workspace_id, project_id, normalized)
+        try:
+            get_reference(workspace_id, project_id, normalized)
+        except WorkspaceError:
+            if not is_reference_linked(workspace_id, project_id, normalized):
+                raise WorkspaceError("Referensi Research harus berasal dari Project atau Workspace Reference Library yang tertaut")
+            get_workspace_reference(workspace_id, normalized)
         result.append(normalized)
     return result
 
