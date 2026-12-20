@@ -257,7 +257,8 @@ def build_agent_context(
             "id", "title", "asset_type", "description", "tags", "size_bytes",
             "mime_type", "sha256", "source_scope", "linked_at", "created_at",
         ), query_terms),
-        "social_accounts": _select(social_accounts, (\n            "id", "platform", "display_name", "handle", "profile_url", "account_kind",
+        "social_accounts": _select(social_accounts, (
+            "id", "platform", "display_name", "handle", "profile_url", "account_kind",
             "status", "notes", "linked_at", "created_at", "updated_at",
         ), query_terms),
         "content_deliverables": _select(contents, (
