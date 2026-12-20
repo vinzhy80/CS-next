@@ -308,7 +308,13 @@ def build_agent_context(
         "compatibility-only and must not be merged as a second source of truth. Use available "
         "tools for actions that require real execution, inspect their results, and report only "
         "what actually succeeded. "
-        "Preserve the user's existing work and do not cross Workspace or Project boundaries."
+        "Use workflow_jobs as the Project execution ledger and inspect existing work before "
+        "proposing duplicate jobs. A Job status is a persisted workflow claim, not proof that "
+        "an external action occurred. Treat output entries as references to imported, "
+        "checksum-verified Media Assets; do not claim rendering or file creation from a Job "
+        "record alone. A Job with no outputs has no recorded media deliverable. Never fabricate "
+        "output asset IDs or infer that a running Job is still actively executing. Preserve "
+        "the user's existing work and do not cross Workspace or Project boundaries."
     )
     encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     prompt = rules + "\n\nACTIVE WORKSPACE CONTEXT (JSON):\n" + encoded
