@@ -655,3 +655,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Hardened Media import and checksum verification to use opened file descriptors with `O_NOFOLLOW`, require regular files via `fstat`, and hash/copy from those descriptors. This removes the path check-then-reopen race for source imports and stored-asset verification. The import still accepts a backend filesystem staging path; Android SAF URI staging is not implemented.
 - Inspected publication tracking: a `published` record requires a timezone-aware timestamp plus URL or external post ID, and is explicitly labelled `user_reported`. It is not platform-verified. No change was needed in this pass.
 - No tests, runtime, Cybara, Android, or APK build were executed. No GitHub Actions workflow was used.
+
+
+### Workspace Media Library integrity follow-up — 20 December 2026
+- Found a parity gap: Project-local Media import/checksum verification used an opened file descriptor with `O_NOFOLLOW` and `fstat`, while Workspace-owned reusable Media still checked a path and reopened it later.
+- Updated Workspace Media import to open the resolved source once, validate it as a regular file through `fstat`, and copy/hash from that same descriptor. The optional staging-root boundary is checked before opening; file size is checked both from metadata and actual copied bytes.
+- Updated Workspace Media stored-file verification to use `O_NOFOLLOW`, `fstat`, regular-file and size checks, then checksum the opened descriptor. Workspace media-link metadata reads now use the no-follow JSON reader rather than a separate path read.
+- Added regression tests for source symlink rejection, stored-file symlink rejection, and checksum mismatch. Tests are authored, not executed.
+- This does not implement Android SAF. The importer still receives a backend path; SAF URI staging, cancellation, cleanup, and lifecycle remain open.
