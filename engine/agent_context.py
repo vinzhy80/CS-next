@@ -122,7 +122,7 @@ def build_agent_context(
         "planning": planning,
         "creative_artifacts": _select(artifacts, (
             "id", "artifact_type", "title", "status", "version", "data",
-            "concept_id", "script_id", "created_at", "updated_at",
+            "concept_id", "script_id", "script_version", "created_at", "updated_at",
         ), query_terms),
         "media_assets": _select(assets, (
             "id", "title", "asset_type", "description", "tags", "size_bytes",
