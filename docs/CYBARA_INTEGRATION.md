@@ -68,13 +68,14 @@ Cybara inference is a separate action from reading CS data. Do not send a chat r
 - Initialization requires `params.protocolVersion`; the server currently advertises MCP `2024-11-05` for compatibility. It does not claim support for newer protocol revisions.
 - Source added: five read-only tools and mandatory per-process Workspace/Project allowlist.
 - Source hardened: each tool call rejects unknown argument keys, empty/oversized Workspace and Project IDs, invalid enum values, and invalid search/instruction lengths before reading project data. Tool schemas and server-side validation are both enforced.
-- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation, and unknown-method handling.
+- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation (including malformed filter types), and unknown-method handling.
 - NOT VERIFIED: Python tests have not been executed. Input framing and malformed-JSON behavior are source-level changes only until exercised in the target runtime.
 - NOT VERIFIED: Cybara has not launched this MCP child process; registration, tool discovery, and real agent tool invocation have not been exercised.
 - NOT VERIFIED: Android Debian/PRoot runtime, environment inheritance, provider chat, or 4 GB resource behavior.
 
 ## Upstream interface basis
 
-- Cybara API reference: `POST /api/mcp/servers` accepts `name`, `command`, and `args`; `GET /api/mcp/tools` lists tools.
+- Cybara API reference: `POST /api/mcp/servers` accepts `name`, `command`, and `args`; `GET /api/mcp/tools` lists tools ([official API reference](https://github.com/metaspartan/cybara/blob/main/docs/api.md)).
+- Cybara CLI reference documents external MCP server management and stdio JSON-RPC behavior ([official CLI reference](https://github.com/metaspartan/cybara/blob/main/docs/cli.md)).
 - Cybara documents that external MCP servers are consumed by the gateway and their tools are exposed to agents.
 - Cybara chat uses `POST /api/chat` with `message`, optional `sessionId`, and optional `agentId`; do not confuse the chat endpoint with MCP tool registration.
