@@ -10,6 +10,7 @@ PROOT_PREFIX="${PROOT_PREFIX:-}"
 DEBIAN_ROOTFS="${DEBIAN_ROOTFS:-}"
 CS_ENGINE_DIR="${CS_ENGINE_DIR:-}"
 CS_DATA_DIR="${CS_DATA_DIR:-}"
+CS_IMPORT_DIR="${CS_IMPORT_DIR:-}"
 CSNEXT_BRIDGE_TOKEN="${CSNEXT_BRIDGE_TOKEN:-}"
 PORT="${CSNEXT_BRIDGE_PORT:-8765}"
 
@@ -37,11 +38,13 @@ if [[ -n "$PROOT_PREFIX" ]]; then
   mkdir -p "$PROOT_TMP_DIR"
 fi
 
-mkdir -p "$CS_DATA_DIR" "$DEBIAN_ROOTFS/opt/csnext" "$DEBIAN_ROOTFS/mnt/csdata"
+CS_IMPORT_DIR="${CS_IMPORT_DIR:-$CS_DATA_DIR/import-staging}"
+mkdir -p "$CS_DATA_DIR" "$CS_IMPORT_DIR" "$DEBIAN_ROOTFS/opt/csnext" "$DEBIAN_ROOTFS/mnt/csdata" "$DEBIAN_ROOTFS/mnt/csimport"
 PROOT_BIN="$(cd "$(dirname "$PROOT_BIN")" && pwd)/$(basename "$PROOT_BIN")"
 DEBIAN_ROOTFS="$(cd "$DEBIAN_ROOTFS" && pwd)"
 CS_ENGINE_DIR="$(cd "$CS_ENGINE_DIR" && pwd)"
 CS_DATA_DIR="$(cd "$CS_DATA_DIR" && pwd)"
+CS_IMPORT_DIR="$(cd "$CS_IMPORT_DIR" && pwd)"
 
 # The token is passed only in the guest process environment. Never echo it.
 exec "$PROOT_BIN" \
@@ -56,11 +59,13 @@ exec "$PROOT_BIN" \
   --bind=/proc \
   --bind="$CS_ENGINE_DIR:/opt/csnext" \
   --bind="$CS_DATA_DIR:/mnt/csdata" \
+  --bind="$CS_IMPORT_DIR:/mnt/csimport" \
   /usr/bin/env -i \
     HOME=/root \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     PYTHONPATH=/opt/csnext \
     CSNEXT_WORKSPACES_DIR=/mnt/csdata/workspaces \
+    CSNEXT_IMPORT_DIR=/mnt/csimport \
     CSNEXT_BRIDGE_TOKEN="$CSNEXT_BRIDGE_TOKEN" \
     CSNEXT_BRIDGE_HOST=127.0.0.1 \
     CSNEXT_BRIDGE_PORT="$PORT" \
