@@ -72,6 +72,8 @@ Actions are explicitly allowlisted in `engine/bridge.py`; unknown actions are re
 {"action":"agent.context","input":{"workspace_id":"<workspace-id>","project_id":"<project-id>","current_instruction":"Buat konsep video 45 detik dengan sudut pandang yang belum klise."}}
 ```
 
+Workspace library operations are also available through the same Bridge: `workspace_reference.*` and `project.reference.link/unlink`; `workspace_media.*` and `project.media.link/unlink`; `workspace_knowledge.*` and `project.knowledge.list/link/unlink`; and `gallery.list`. Workspace Knowledge is a curated, source-linked finding, separate from the Project Research ledger. It enters an agent context only after an explicit Project link. The Gallery is a read-only index of canonical Content and media records, not a renderer or export package.
+
 This context builder is not yet connected to Cybara chat/tool execution. The Bridge does not expose shell execution, arbitrary filesystem browsing, raw provider credentials, or actual publishing. Its Workspace media import action accepts only a file staged inside the dedicated `CSNEXT_IMPORT_DIR` directory; it rejects paths outside that root. The Debian launcher mounts an app-private staging directory at `/mnt/csimport`. Android Storage Access Framework integration that copies user-selected content URIs into this staging directory is still NOT IMPLEMENTED, so the native UI must not expose import yet.
 
 This is a source implementation, not yet a verified Android-to-runtime connection. See [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) for the human, machine, device, and end-to-end release gates.
