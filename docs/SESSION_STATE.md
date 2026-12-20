@@ -273,3 +273,10 @@ Append a dated entry containing:
 - **Evidence:** GitHub writes returned commits `b44306fe42f9edbc4c174f20eaac405c302884c5` and `8e0be5fb56c977efd90a0a655954aef397bc432f`. Source read-back pending.
 - **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN. This is not runtime verification.
 - **Next action:** read back all changed files, then inspect Research list/context exposure so operators can see latest capture state without exposing failed payloads as source evidence.
+
+### 2026-12-21 — Surface Research capture attempt status in agent context
+- **Task:** make persisted capture outcomes visible to the agent without exposing failed payloads as source evidence.
+- **Changes:** `engine/agent_context.py` now includes at most 10 sanitized capture attempt records per selected Research item (`reference_id`, `state`, bounded `error`, `attempted_at`). Failed attempts are separate from `source_captures`; they never become evidence or captured page content. Added `test_failed_research_capture_attempt_is_exposed_without_source_payload` in `tests/test_agent_context.py`.
+- **Evidence:** GitHub writes returned commits `bbe46ca06931e1b9d0d7eec6e2bdf2462bdf7fb0` and `7c7957313a891189dd39ba276944db679383ccc3`. Read-back pending.
+- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Next action:** read back the Research, context, tests, and session handoff changes. Then continue the bounded Research source-discovery/quality-assessment slice; do not overlap Codex's transport hardening.
