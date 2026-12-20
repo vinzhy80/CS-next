@@ -159,3 +159,11 @@ Source review found that `restore_artifact_version` checked `artifact_type` agai
 - This closes the known lost-update window among these cooperating CS-next mutation entry points across separate processes. It does not serialize every JSON record in the application: Content, Research, Artifacts, Jobs, social accounts, publication records and Media metadata still need their own record-level concurrency design.
 - The lock is advisory and only coordinates processes using this helper. It is not a sandbox or security boundary against other processes running under the same Android app UID. It relies on Linux/POSIX `flock`, appropriate to the planned Debian runtime; Android target runtime compatibility remains unverified.
 - Added a multiprocessing regression test using four independent spawned processes and a symlink lock-file rejection test in `tests/test_file_lock.py`. Tests are authored, not executed.
+
+
+### Job lifecycle cross-process serialization — 20 December 2026
+- Extended the advisory `flock` wrapper to every existing Job mutation already decorated with the in-process serializer: create, transition, output completion, claim, heartbeat, expired-lease recovery, and worker finish.
+- Job mutations now take a Project-scoped `.jobs-update.lock` in addition to the existing thread lock. This prevents two cooperating CS-next processes from both claiming the same queued Job or overwriting each other's lifecycle updates.
+- Added a two-process same-Job claim regression test in `tests/test_jobs.py`; exactly one process should obtain the claim.
+- This still does not make multi-record operations transactional (for example, Content + Publication or Asset + Job output provenance). It also does not provide automatic expired-lease recovery, worker supervision, or protection from non-cooperating processes sharing the app UID.
+- The multiprocessing tests and target Debian `flock` behavior remain unexecuted/unverified.
