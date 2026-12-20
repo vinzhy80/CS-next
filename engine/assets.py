@@ -115,6 +115,16 @@ def import_asset(
 ) -> dict[str, Any]:
     if not isinstance(asset_type, str) or asset_type not in ASSET_TYPES:
         raise WorkspaceError(f"Jenis Media Asset harus salah satu dari: {', '.join(sorted(ASSET_TYPES))}")
+    clean_title = _text(title, "Nama Media Asset", 240, required=True)
+    clean_description = _text(description, "Deskripsi Media Asset", 4_000)
+    clean_tags = []
+    if tags is not None:
+        if not isinstance(tags, list) or len(tags) > 40:
+            raise WorkspaceError("Tag harus berupa daftar maksimal 40 item")
+        for tag in tags:
+            clean = _text(tag, "Tag", 60, required=True)
+            if clean.casefold() not in {item.casefold() for item in clean_tags}:
+                clean_tags.append(clean)
     if not isinstance(source_path, str) or not source_path.strip():
         raise WorkspaceError("Path file sumber wajib diisi")
     source = Path(source_path).expanduser()
@@ -173,20 +183,12 @@ def import_asset(
             except OSError:
                 pass
 
-    clean_tags = []
-    if tags is not None:
-        if not isinstance(tags, list) or len(tags) > 40:
-            raise WorkspaceError("Tag harus berupa daftar maksimal 40 item")
-        for tag in tags:
-            clean = _text(tag, "Tag", 60, required=True)
-            if clean.casefold() not in {item.casefold() for item in clean_tags}:
-                clean_tags.append(clean)
     now = _now()
     record = {
         "schema_version": 1, "id": asset_id,
         "workspace_id": workspace_id, "project_id": project_id,
-        "title": _text(title, "Nama Media Asset", 240, required=True),
-        "asset_type": asset_type, "description": _text(description, "Deskripsi Media Asset", 4_000),
+        "title": clean_title,
+        "asset_type": asset_type, "description": clean_description,
         "file_name": source.name, "stored_path": f"files/{stored_name}",
         "mime_type": mimetypes.guess_type(source.name)[0] or "application/octet-stream",
         "size_bytes": copied, "sha256": digest.hexdigest(), "tags": clean_tags,
@@ -218,6 +220,12 @@ def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file:
             raise WorkspaceError("File Media Asset hilang atau tidak aman")
         if file_path.stat().st_size != record.get("size_bytes"):
             raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
+        digest = hashlib.sha256()
+        with file_path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != record.get("sha256"):
+            raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
     return record
 
 
