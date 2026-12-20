@@ -60,6 +60,7 @@ def prepare_manual_publication(
             "asset_type": asset.get("asset_type", ""), "file_name": asset.get("file_name", ""),
             "mime_type": asset.get("mime_type", ""), "size_bytes": asset.get("size_bytes", 0),
             "sha256": asset.get("sha256", ""), "source_scope": asset.get("source_scope", "project"),
+            "download_path": f"/v1/media/download?workspace_id={workspace_id}&project_id={project_id}&asset_id={asset['id']}",
             "file_verified": True,
         })
 
