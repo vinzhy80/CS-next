@@ -1,0 +1,98 @@
+# Build Agent Handoff — CS-next
+
+This document defines the current build assignment and the boundaries around it. Read it before changing Android build/runtime files.
+
+## Repository identity
+
+- Repository: `vinzhy80/CS-next`
+- Default branch: `main`
+- Current product repository: this repository only.
+- Do not modify `vinzhy80/CS` or `vinzhy80/HH`.
+- Do not create a replacement repository or move work to Vercel/Replit.
+
+## Important: what currently exists
+
+The Android project under `android/` is a **runtime diagnostic APK**, not the finished Content Studio application. It has one diagnostic screen and is intended to validate this chain:
+
+1. Extract the pinned ARM64 Termux bootstrap into app-private storage.
+2. Relocate the bootstrap's symlinks and script paths.
+3. Run the Bionic PRoot host preparation script.
+4. Provision a digest-pinned Debian 12 ARM64 rootfs using PRoot-Distro.
+5. Execute the Debian PRoot probe.
+
+It does not yet contain the Content Studio UI, a local Bridge, Workspace screens, Project screens, Research UI, media workflows, or an integrated agent runtime. Do not describe this diagnostic APK as a finished CS APK.
+
+## Build assignment
+
+Build and validate the existing diagnostic Android project without changing product architecture:
+
+- Gradle project: `android/`
+- Workflow: `.github/workflows/android-diagnostic-apk.yml`
+- Expected debug artifact: `android/app/build/outputs/apk/debug/app-debug.apk`
+- Bootstrap download/checksum script: `android/scripts/download-bootstrap.sh`
+- Runtime setup scripts: `spikes/android-runtime/`
+
+Use JDK 17, Gradle 8.7, Android Gradle Plugin 8.5.1, Kotlin Gradle Plugin 2.0.21, compile SDK 34, and build-tools 34.0.0 as currently configured. Check the actual project files before overriding versions.
+
+The bootstrap archive is intentionally downloaded during the build and is not committed. Run the existing downloader and verify the pinned SHA-256 before building.
+
+## Android compatibility constraint
+
+The diagnostic currently sets `targetSdk 28` intentionally for private sideload testing. The runtime executes binaries extracted into writable app-private storage; Android 10+ applies executable-file restrictions to apps targeting API 29+. Do not raise targetSdk to 29+ as a cosmetic modernization while retaining this execution design.
+
+This targetSdk 28 setting is a diagnostic compatibility experiment, not approval for Play Store distribution or a final release policy. A modern-target release needs a separately designed executable packaging/loader approach.
+
+## Runtime and security constraints
+
+- ARM64 only for this diagnostic.
+- Keep the runtime app-private.
+- PRoot is not a VM or security boundary; Debian processes run with the Android app's real UID.
+- Keep service endpoints loopback-only and authenticated if/when a Bridge is added.
+- Do not bind the entire host `/dev`, `/sys`, shared storage, or arbitrary host paths into Debian.
+- Do not add root, Docker daemon, a separately installed Termux app, laptop, or ADB as a user prerequisite.
+- Do not embed credentials, API keys, provider secrets, or private tokens in source/assets.
+- First provisioning requires network access and can consume substantial storage/data. Report the actual footprint and failure point.
+
+## Required evidence in the handoff
+
+Report each result separately. Do not collapse them into a single "build passed":
+
+| Check | Required evidence |
+|---|---|
+| Source/config review | Exact commit and files reviewed |
+| Bootstrap download | Successful URL/release and SHA-256 match |
+| Gradle compilation | Full build log and exit code |
+| APK artifact | Artifact path, file size, SHA-256 |
+| APK installation | Android version/device and install result |
+| Bootstrap extraction | App-private path and preflight result |
+| PRoot host | Package version, loader path, host probe result |
+| Debian guest | Rootfs install and command execution result |
+| Device lifecycle | Foreground/background, interruption, restart behavior |
+| Resource use | Peak/idle RAM, storage, CPU, and observed battery impact |
+
+A GitHub Actions job with no runner assigned or no steps/logs is an infrastructure failure with no build verdict. Do not guess a Gradle/Kotlin error from an empty job record.
+
+## Scope boundaries
+
+Do not:
+- replace the diagnostic with a generic web/PWA app;
+- introduce orange styling or generic dashboard UI;
+- add paid APIs or silently invoke paid inference;
+- select Cybara or Hermes without runtime evidence;
+- copy legacy CS/HH code wholesale;
+- rewrite Workspace/Project domain code as part of a build-only task;
+- claim the finished Content Studio exists because the diagnostic APK installs.
+
+If a source defect blocks the build, make the smallest focused fix, explain it, and record the exact commit. If a fix changes runtime assumptions or product architecture, stop and document the decision rather than silently changing direction.
+
+## Current source-of-truth documents
+
+- `README.md` — product direction and current entry points.
+- `AGENTS.md` — shared repository guidance.
+- `docs/DECISIONS.md` — product and architecture decisions.
+- `docs/MIGRATION_MAP.md` — legacy component dispositions.
+- `docs/STATUS.md` — evidence-based implementation status.
+- `docs/ANDROID_RUNTIME_SPIKE.md` — Android/PRoot technical constraints.
+- `docs/AGENT_PLATFORM_EVALUATION.md` — Cybara/Hermes evaluation; neither is approved yet.
+
+If this handoff conflicts with a newer explicit decision in those files or from the owner, follow the newer decision and update this document.
