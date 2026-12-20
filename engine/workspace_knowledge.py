@@ -16,7 +16,7 @@ from typing import Any
 
 from engine.projects import _project_dir, get_project
 from engine.file_lock import serialized_update
-from engine.evidence import capture_knowledge_snapshots
+from engine.evidence import capture_knowledge_snapshots, is_provenance_snapshot_valid
 from engine.research import get_research_item
 from engine.workspace_library import _tags, _text, get_workspace_reference
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
@@ -255,9 +255,21 @@ def update_workspace_knowledge(
         raise WorkspaceError("Knowledge accepted wajib memiliki sumber Referensi")
     provenance = record.get("provenance")
     if provenance:
-        originating_research = get_research_item(
-            workspace_id, provenance["project_id"], provenance["research_id"]
-        )
+        provenance_snapshot = record.get("provenance_snapshot")
+        if provenance_snapshot is not None:
+            if not is_provenance_snapshot_valid(provenance_snapshot):
+                raise WorkspaceError("Snapshot provenance Research rusak; Knowledge tidak dapat divalidasi dengan aman")
+            originating_research = provenance_snapshot["research"]
+            if (
+                originating_research.get("id") != provenance["research_id"]
+                or originating_research.get("project_id") != provenance["project_id"]
+            ):
+                raise WorkspaceError("Snapshot provenance tidak cocok dengan Research asal")
+        else:
+            # Legacy Knowledge records have no pinned Research snapshot.
+            originating_research = get_research_item(
+                workspace_id, provenance["project_id"], provenance["research_id"]
+            )
         if not set(originating_research.get("reference_ids", [])).issubset(
             set(record.get("source_reference_ids", []))
         ):
