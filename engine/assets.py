@@ -236,7 +236,9 @@ def get_asset(workspace_id: str, project_id: str, asset_id: str, *, verify_file:
 
 
 def list_assets(workspace_id: str, project_id: str, *, asset_type: str | None = None) -> list[dict[str, Any]]:
-    if asset_type is not None and asset_type not in ASSET_TYPES:
+    if asset_type is not None and (
+        not isinstance(asset_type, str) or asset_type not in ASSET_TYPES
+    ):
         raise WorkspaceError(f"Jenis Media Asset harus salah satu dari: {', '.join(sorted(ASSET_TYPES))}")
     root = _root(workspace_id, project_id)
     records = []
