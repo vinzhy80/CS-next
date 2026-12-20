@@ -532,3 +532,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added authenticated Bridge operation `publication.prepare` and capability declaration `manual_publication_handoff`.
 - Added tests for platform variant selection, linked account validation, verified Project and Workspace media, Bridge exposure, and no publication side effects.
 - **Execution remains NOT VERIFIED.** Test source is committed but has not been run. Real media rendering, export/bundling, Android file transfer, scheduling, and remote publishing remain unimplemented.
+
+## Authenticated media download path — 20 December 2026
+
+- Added `open_asset_stream` to resolve a Project-owned or explicitly linked Workspace-owned asset, open it without following symlinks, verify its regular-file status and size, recompute SHA-256 on the opened file descriptor, then rewind it for streaming.
+- Added authenticated loopback `GET /v1/media/download` with required Workspace, Project, and Asset IDs. The endpoint streams bytes in bounded chunks, sets a sanitized attachment filename, MIME type, content length, `no-store`, and `nosniff` headers, and does not disclose managed filesystem paths.
+- The same endpoint works for Project media and Workspace Library media only when the latter is linked to the active Project through the asset resolver.
+- Added `media.download` to the Bridge capability manifest and tests for authentication, successful byte-for-byte download, and rejection of tampered content.
+- This is a local Bridge transport primitive, not an Android SAF integration or a ZIP/export generator. It has no HTTP Range/resume support yet. **Execution remains NOT VERIFIED**; tests have not been run and no GitHub Actions workflow was triggered.
