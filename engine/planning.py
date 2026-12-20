@@ -199,9 +199,23 @@ def create_plan(
 
 
 def get_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
-    record = _read(_path(workspace_id, project_id))
+    path = _path(workspace_id, project_id)
+    record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
         raise WorkspaceError("Planning tidak cocok dengan Project")
+    # Additive read-time migration for Planning records created before revision tracking.
+    migrated = False
+    if not isinstance(record.get("id"), str) or not record.get("id"):
+        record["id"] = str(uuid.uuid4())
+        migrated = True
+    if "revision" not in record:
+        record["revision"] = 1
+        migrated = True
+    if "history" not in record:
+        record["history"] = []
+        migrated = True
+    if migrated:
+        _write(path, record)
     return record
 
 
