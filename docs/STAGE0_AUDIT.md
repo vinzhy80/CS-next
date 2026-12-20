@@ -76,13 +76,7 @@ Required sequence:
 Do not mark this complete using mocked tool calls or synthetic Job status alone.
 
 ### R2 — Workspace DNA and Project override update contract
-**Priority: High.** Current update methods replace the complete JSON object. Shared agent guidance says unknown user-defined metadata must be preserved during updates and migrations. Define explicit semantics before UI implementation:
-- retain a full-replacement operation only when the caller intentionally supplies the complete object;
-- add a patch/merge operation for partial editor updates;
-- define how users explicitly remove a key;
-- test unknown nested fields and concurrent edit behavior.
-
-Do not silently change the existing operation's semantics without checking compatibility.
+**Priority: High — partial-update data-loss path addressed in source; concurrency semantics remain open.** The legacy update operations still replace the complete JSON object for explicit replacement and compatibility. New `workspace.patch_dna` and `project.patch_overrides` operations use JSON Merge Patch semantics: nested objects merge, `null` removes a key, arrays/scalars replace, and unmentioned/custom fields survive. Tests cover nested preservation, explicit deletion, invalid input, size limits, and Bridge round-trip; they are authored but not executed. Concurrent edits still use read-modify-write without a cross-process revision/compare-and-swap guard and require a later decision.
 
 ### R3 — Research is currently a record layer, not a research engine
 **Priority: High.** Add source discovery/fetch/extraction adapters, provenance, timestamping, claim-to-source mapping, and evidence assessment. Treat web content as untrusted input. Keep model-generated claims separate from verified source evidence.
@@ -118,6 +112,7 @@ Do not silently change the existing operation's semantics without checking compa
 - [x] Correct the discovered Hermes / APK / GitHub Actions instruction conflicts.
 - [x] Record source-level gaps from human, agent, and developer/device perspectives.
 - [ ] Inspect every core module and its tests for boundary/contract mismatches.
+- [x] Address partial Workspace DNA / Project override update data-loss risk with explicit merge-patch operations; test definitions added, execution pending.
 - [ ] Reconcile module interfaces and resolve any remaining contradictory requirements.
 - [ ] Produce a bounded Stage 1 test-execution handoff for the coding environment.
 
