@@ -18,8 +18,12 @@ set -Eeuo pipefail
 
 : "${CYBARA_API_KEY:?Set CYBARA_API_KEY}"
 : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER to groq or openrouter}"
-: "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY}"
 : "${CYBARA_MODEL:?Set CYBARA_MODEL to an exact available model ID}"
+if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+  [[ -r "$CYBARA_PROVIDER_KEY_FILE" ]] || { echo "Provider key file is not readable" >&2; exit 2; }
+else
+  : "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY or CYBARA_PROVIDER_KEY_FILE}"
+fi
 
 case "$CYBARA_PROVIDER" in
   groq|openrouter)
@@ -60,7 +64,12 @@ trap cleanup EXIT
 request GET /api/providers "" "$TMP/providers.json"
 PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '(.providers // .)[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
 if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
-  jq -n '{provider:env.CYBARA_PROVIDER,name:env.CYBARA_PROVIDER,api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
+  if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+    jq -n --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
+      '{provider:env.CYBARA_PROVIDER,name:env.CYBARA_PROVIDER,api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
+  else
+    jq -n '{provider:env.CYBARA_PROVIDER,name:env.CYBARA_PROVIDER,api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
+  fi
   chmod 600 "$TMP/provider.json"
   request POST /api/providers "$TMP/provider.json" "$TMP/provider-created.json"
   PROVIDER_ID="$(jq -r '.id // .provider.id // .data.id // empty' "$TMP/provider-created.json")"
