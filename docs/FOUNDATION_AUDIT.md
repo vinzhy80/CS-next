@@ -1,0 +1,210 @@
+# CS-next Foundation Audit
+
+**Audit date:** 20 December 2026  
+**Scope:** Current `main` source and product decisions. This is a source-level architecture/product audit, not a runtime test.  
+**Perspectives:** human user, machine/agent, and developer/device.
+
+## Executive conclusion
+
+The current domain modules are a useful persistence prototype, but they do not yet form a coherent Content Studio information architecture. Workspace and Project are both useful concepts, but the implementation's ownership boundaries conflict with the product decision that Workspace owns reusable DNA, references, research/knowledge, media, outputs, and Gallery while Projects are production work units.
+
+The most important correction is not to add more modules indiscriminately. It is to define ownership, relationships, lifecycle, and handoffs so every concept has one job and other modules reference it rather than duplicate it.
+
+**Current readiness:** foundational data prototype; not a complete product workflow. The source contains CRUD and validation for several records, but no user-facing product UI, production executor, full agent runtime adapter, version lineage, Gallery, connected-account model, media editing/rendering, export pipeline, or actual publishing integration.
+
+## 1. Ownership model: recommended target
+
+Use this as the governing hierarchy:
+
+- **Content Studio:** the application and capabilities. It is not another user-created container.
+- **Workspace:** a durable creative environment / brand / channel / organization context. It owns one DNA, reusable reference and knowledge libraries, shared assets, connected account identities, and a Gallery index. It may contain many Projects.
+- **Project:** one bounded content assignment, production, campaign, series episode, or other unit of work inside a Workspace. It owns the brief, goals, constraints, selected references/knowledge, concepts, scripts, production plan, task runs, project-specific assets, deliverables, and approvals.
+- **DNA:** the Workspace's reusable creative identity and preferences. It informs work; it is not a brief, a research database, a task, or a production workflow.
+- **Project brief:** the intent and constraints for this particular work. It may explicitly override DNA for this Project without silently changing the Workspace DNA.
+- **Libraries:** reusable source/knowledge/assets owned by the Workspace. Projects attach/link selected items; they should not have to duplicate the underlying source record.
+- **Project outputs:** versioned deliverables owned by the Project and surfaced in the Workspace Gallery.
+- **Agent runtime:** an execution service behind CS. It is not a second Workspace/Project system and must not own the canonical content records.
+- **Gallery:** a user-facing view/index of actual outputs, not a second copy of the files or a separate source of truth.
+
+This preserves Workspace as the user's main environment and Project as a useful production boundary. It avoids the old ambiguity where Workspace and Project were treated as synonyms.
+
+## 2. Audit of each foundational concept
+
+| Concept | Purpose and proper responsibility | Current source state | Finding |
+|---|---|---|---|
+| Workspace | Top-level user-visible environment; owns DNA and shared libraries/accounts/Gallery. | `workspaces.py` stores name, description, arbitrary DNA JSON. | **Relevant and necessary.** Core identity exists. Shared libraries, accounts and Gallery ownership are not implemented. |
+| DNA | Reusable creative identity: direction, voice, audience, visual language, standards and preferences. | Stored as any JSON object; only size/type validation. Injected into agent context. | **Relevant, but under-modelled.** No editor, schema guidance, versioning, precedence resolver, or validation of conflicting fields. It must not become a second brief or a rigid global prohibition. |
+| Project | One bounded piece/campaign/production unit inside a Workspace. | Stores title, brief, status and timestamps. Child data is physically nested beneath it. | **Relevant, but its current ownership is too broad.** Brief is correct; Workspace-shared reference/research/media data is incorrectly forced into each Project. |
+| Project status | Coarse lifecycle of the work unit. | Enum: draft, research, concept, production, review, ready, archived. | **Potentially useful.** Must describe Project progress only, not duplicate each deliverable's status. No transition rules or derived progress currently exist. |
+| Reference | Source item: URL/document/video/image/audio/post plus provenance and extracted analysis. | Project-scoped title, URL, source type, creator, notes, tags, inbox/analyzed/archived status. | **Relevant, ownership mismatch and incomplete analysis.** The record does not contain structured analysis, extracted techniques, transcript, source snapshots, or evidence passages. “Analyzed” can currently be set without an analysis artifact. |
+| Research / Knowledge | Evidence-backed claims, findings, uncertainty, source links and reusable knowledge. | Project-scoped claim, free-text assessment, reference IDs, verdict, limitations. | **Relevant, but conflates research activity with knowledge storage.** It is a manual claim ledger, not a research engine, source retrieval pipeline, or durable reusable knowledge library. |
+| Concept | Candidate creative direction: angle, hook, audience, promise, format, duration, differentiator and structure. | Nested inside one Project-level Planning record. | **Relevant, but not independently managed.** Cannot compare multiple candidates, select/reject concepts, or retain a concept's own provenance and revisions. |
+| Script | A textual production deliverable, linked to the selected concept and evidence. | List of labelled text sections nested inside Planning. | **Relevant, but wrong lifecycle/ownership.** Script is content and should be versioned/reviewable independently; it currently shares one update boundary with scenes and concept. |
+| Scene plan | Execution breakdown of an approved script/concept into scenes, narration, visual direction, duration and linked references/research. | List nested inside Planning. | **Relevant.** Has useful source links, but no scene IDs, shot/asset requirements, dependencies, status, assigned production action, or relationship to actual rendered segments. |
+| Production / Editing | Execute approved plan: acquire/create media, record/generate audio/video, edit, render, inspect, revise. | No production module or job/task execution system found. | **Missing.** Scene planning is not production. Do not label a scene plan as produced media. |
+| Media Asset | A managed file plus technical metadata, provenance, checksum and relationships to work. | Project-scoped import copies a local path, calculates SHA-256, stores metadata and file. | **Useful foundation, ownership mismatch and import gap.** No Android document-picker/content-URI adapter, preview/derivatives, usage graph, rights/licence metadata, or shared Workspace asset library. |
+| Content / Deliverable | Actual authored or produced output: article, video, audio, image, caption, script, etc. | Project-scoped body, summary, type, status, tags, linked assets, platform variants and publication metadata. | **Relevant, but overloaded.** It combines artifact metadata, text body, distribution variants and publication records. No artifact version history or generated file/output location. |
+| Gallery | Human-friendly view of outputs across a Workspace, filterable by Project/type/status/date. | No Gallery module or UI found. | **Missing.** Content records alone are not a usable Gallery. |
+| Platform variant | A tailored version of one deliverable for a platform/format. | Embedded list in Content with title/body/caption/hashtags/CTA/alt text. | **Useful.** Needs a clear parent deliverable and its own revision history; platform and format must remain extensible. |
+| Connected account | A real channel/account identity and secure connection, reusable across Projects in one Workspace. | No account entity; only free-text `account_label` on publication. | **Missing.** Labels are not accounts, credentials, permissions, or connection status. |
+| Publication | One delivery attempt/record for a deliverable to a specific account/platform. | Embedded metadata record with status, scheduled/published time, URL and external ID. | **Useful as tracking only.** No scheduler/uploader/API integration. Status can be manually set to published; it does not prove a post exists. |
+| Agent context | Supply the correct, relevant Workspace DNA, Project brief, evidence and current instruction to the agent. | `agent_context.py` builds a bounded context from Workspace + Project records. | **Good initial boundary.** It selects the first 30 records per kind, includes broad project context, has no relevance retrieval or stage-specific context policy, and hard-fails when the prompt exceeds the character cap. |
+| Workflow / task | Coordinate work across stages, preserve progress, retries, approvals and dependencies. | Project status plus separate record statuses; no workflow/task/job entity. | **Missing.** Current states do not orchestrate work or represent running/blocked/failed/retryable operations. |
+| Conversation/session | Human-agent interaction attached to the relevant Workspace/Project and task. | No CS-owned conversation/session model or Cybara adapter in the inspected domain layer. | **Missing in CS integration.** Cybara may own runtime sessions, but CS needs stable links and user-facing history. |
+
+## 3. Duplication and boundary conflicts
+
+### 3.1 Workspace vs Project ownership — high priority
+
+The product decision says Workspace owns reusable references, research/knowledge, media and outputs. Current source code places references, research, media and content underneath each Project directory. This forces duplicate copies when two Projects use the same source or asset and prevents a Workspace-wide reusable library.
+
+**Correction:** Workspace owns canonical reusable library records. Projects store explicit links/selections to those records. Project-specific research conclusions and production outputs remain Project-owned. A source can be reused by many Projects without duplicating the source object.
+
+### 3.2 DNA vs Project brief — distinct, not duplicates
+
+These concepts are not redundant if precedence is explicit:
+- DNA = persistent default identity/preferences for the Workspace.
+- Project brief = objective and constraints for this particular job.
+- Current user instruction = immediate task direction.
+- Explicit Project override = temporary departure from DNA, scoped to that Project.
+
+Recommended precedence for a particular decision: safety/platform constraints → explicit current user instruction → explicit Project override/brief → Workspace DNA defaults. Do not silently mutate DNA when a Project deviates from it. Do not let DNA suppress research or tool use.
+
+### 3.3 Reference vs Research — distinct, currently too thin
+
+A Reference is a source object. Research is a claim/finding and its evidence assessment. One source may support multiple claims; one claim may need multiple sources. A reference note is not a verified fact, and a verdict without traceable evidence is not a research result.
+
+Keep these separate. Add structured source analysis and evidence passages; connect claims to source snapshots/passages rather than relying only on free-text notes and a list of IDs.
+
+### 3.4 Concept vs Script vs Scene plan — distinct stages, currently one storage unit
+
+- Concept answers: what story/idea and why this angle?
+- Script answers: what exactly will be said/written?
+- Scene plan answers: how is the approved script expressed visually/audibly, scene by scene?
+- Production answers: what work was actually executed and what assets resulted?
+
+These are not duplicates, but bundling all three in one Planning record creates a shared update boundary, no candidate concept history, and no independent script versions. Split them into linked artifacts when the workflow layer is implemented. Do not split merely to create extra navigation screens.
+
+### 3.5 Content vs Script vs Media Asset vs Gallery
+
+A script can be a Content deliverable of type `script`; it should not also be an untracked string inside Planning and a second independent body in Content. The selected script version should be the source artifact used by scene planning. Media Asset is a file, not the editorial deliverable. Gallery is a view/index over deliverables and selected assets, not a second file store.
+
+### 3.6 Status duplication
+
+Project status, Reference status, Content status and Publication status can coexist because they describe different objects. The problem is not the existence of multiple status fields; it is the absence of documented transition rules and semantics. In particular, Reference status `analyzed` currently has no required analysis object, and Publication status `published` is metadata rather than proof of a real upload.
+
+## 4. Three-perspective audit
+
+### Human user
+
+**What makes sense:** Workspace as the home environment; DNA as a reusable identity; Project as a specific piece of work; references/research as evidence; concepts/scripts/scenes as stages; Gallery as the place to find outputs.
+
+**What will confuse a normal user today:**
+- The source has no product navigation or human-facing workflows. Users cannot discover these concepts through an app.
+- Workspace and Project boundaries are not expressed as a simple mental model.
+- “Planning” contains Concept, Script and Scenes, so users cannot tell whether they are brainstorming, writing, or preparing production.
+- “Reference analyzed” has no inspectable analysis output.
+- Publication records can look like publishing even though there is no upload/scheduler.
+- Content body and platform variants do not explain where the actual rendered/exported file lives.
+- There is no visible task progress, failure recovery, version comparison, or Gallery.
+
+**Human acceptance requirement:** a first-time user should be able to create a Workspace, start a Project from ordinary language, ask for research, inspect sources, choose a concept, review a script/scene plan, produce and revise an output, find it in Gallery, export it, and explicitly approve any real publication—without learning technical terms.
+
+### Machine / agent
+
+**What is present:** Workspace DNA and Project brief can be assembled with references, research, planning, assets and content metadata. The context prompt tells the agent not to invent sources/results and to respect Workspace/Project boundaries.
+
+**What is absent or weak:**
+- No actual agent execution in the domain layer; context preparation is not agent work.
+- No canonical library/link model for shared Workspace sources.
+- No stage/task graph, tool registry contract, execution record, cancellation, retry or checkpoint.
+- No relevance-based context selection; only first-N records by update ordering.
+- No source snapshot/evidence passage model; a URL can change or disappear.
+- No artifact provenance/version lineage linking claim → concept → script → scene → production task → asset → deliverable.
+- No structured DNA/brief override resolution.
+- No machine-verifiable production, QC, export or publish result.
+
+**Machine acceptance requirement:** the agent must receive only the active scope and relevant evidence, plan work, call actual tools, inspect returned artifacts, persist intermediate results, recover from interruption, and report success only when the resulting artifact or external action is verified.
+
+### Developer / device
+
+**What is present:** standard-library Python modules, per-record JSON persistence, atomic file replacement patterns, Workspace/Project scope checks, media checksum import, an authenticated loopback Bridge.
+
+**What is weak or absent:**
+- The directory hierarchy encodes Project ownership for records that product decisions assign to Workspace.
+- JSON files are manageable for a prototype but lack transactions across related records, migrations beyond schema version 1, indexes, and referential cleanup.
+- Cross-record consistency is not transactional (e.g. deleting/moving sources or assets is not represented).
+- No Android content-URI import adapter; engine currently accepts a filesystem path.
+- No native UI or lifecycle supervisor connected to the Bridge.
+- No versioned deliverable store, task/job persistence, or background execution policy.
+- No production engine, renderer, export manager, or account connector.
+- Automated tests are defined but recent CI execution has not been verified; do not treat source presence as passing evidence.
+
+## 5. Concrete source-level defects / inconsistencies
+
+1. **Custom content type inconsistency:** `create_content()` uses `_content_type()` and accepts custom slugs, but `update_content()` and `list_contents()` use `_enum(..., CONTENT_TYPES, ...)`. A custom type can be created but then cannot reliably be updated or filtered. Make all three paths use the same custom-type validator.
+2. **Reference analysis is only a status:** `REFERENCE_STATUSES` includes `analyzed`, but the record has no analysis payload, extraction version, analysis timestamp, or evidence/technique breakdown. Do not present it as completed analysis.
+3. **Planning is a singleton per Project:** `create_plan()` rejects a second plan. This prevents multiple concept candidates or alternative scene/script plans from being retained.
+4. **Concept is embedded, not a first-class candidate:** one Project has one concept object, so there is no candidate comparison/selection/rejection lifecycle.
+5. **Content custom type update/list mismatch:** see finding 1; this is a reproducible logic inconsistency visible in source, though tests have not been executed here.
+6. **No version history:** updates overwrite current Project, DNA, Planning, Reference, Research, and Content records. Timestamps do not provide revision recovery or comparison.
+7. **Publication status is not an external fact:** the data layer allows a publication record to carry `published` plus a timestamp/URL; no integration verifies the external post.
+8. **Context assembly is not retrieval:** `agent_context.py` takes the first 30 records per kind and errors if the full prompt exceeds the character budget. It does not rank by current task relevance or let the user/agent select context.
+9. **Project status is not workflow orchestration:** setting status to `production` does not start production; there is no task executor behind it.
+10. **Project-scoped media import is not Android import:** `import_asset()` copies a path accessible to Python. It does not handle Android SAF/content URIs or permission lifetimes.
+
+## 6. Recommended target flow and where each concept works
+
+1. **Workspace setup:** user creates Workspace → sets/edits DNA → optionally adds shared references, knowledge and accounts. DNA is not required to be fully configured before starting.
+2. **Start Project:** user describes the work → Project brief captures purpose, audience for this work, deliverable, constraints, deadline and success criteria. Agent reads DNA defaults and asks only for missing details that block execution.
+3. **Discover and research:** Research can begin from any stage. Sources are saved once in the Workspace Reference Library; a Project links the sources it uses. Claims/findings retain their own evidence links, verdict, uncertainty and provenance.
+4. **Reference analysis:** analyze selected sources for transferable structure, pacing, visual language, techniques and evidence. Keep source subject/facts separate from reusable creative techniques; analysis never silently edits DNA.
+5. **Concept development:** create multiple candidate concepts; compare novelty, evidence strength, feasibility, fit to brief/DNA and anti-cliché differentiation. User or explicit policy selects a concept.
+6. **Script/content drafting:** create a versioned script/content artifact linked to the chosen concept and evidence. Revisions create versions; they do not erase the approved baseline.
+7. **Scene/production planning:** map approved script sections to scenes/shots/assets/audio/graphics, durations and dependencies. This is an executable plan, not proof that media exists.
+8. **Production execution:** agent/runtime dispatches concrete tasks to tools/providers. Every task records inputs, selected provider/model/tool, cost class/consent, status, outputs and errors. Existing assets can be imported and linked.
+9. **Editing and QC:** editing produces new asset/deliverable versions. QC records checks, failures, revisions and approval; do not equate model self-review with objective media validation.
+10. **Gallery and export:** Gallery surfaces actual saved outputs across Projects. Export creates a real file/package and verifies its path, size, format and readability.
+11. **Publishing:** prepare platform variants and choose a Workspace-connected account. User approves. A real connector performs upload/schedule; otherwise CS produces a manual posting package and records that no upload occurred.
+
+Research, references and agent help remain callable throughout; the stages are navigable and repeatable, not a rigid wizard.
+
+## 7. Priority order for correction
+
+### P0 — settle the domain ownership before adding more CRUD
+- Confirm and encode Workspace-owned shared libraries vs Project-owned work artifacts.
+- Add explicit Project-to-Workspace library links for references/assets/knowledge rather than copying shared records.
+- Define the precedence contract for Workspace DNA, Project brief/overrides and current instruction.
+- Fix custom content type create/update/list inconsistency.
+- Define status semantics and remove any state that claims work happened without an associated artifact/result.
+
+### P1 — establish traceable creative artifacts
+- Separate Concept candidates, Script versions and Scene/Production plans as linked artifacts.
+- Add artifact version/provenance lineage.
+- Add structured Reference Analysis and evidence passages.
+- Add Workspace-level Gallery index/view.
+- Add a persisted task/job model with progress, retry, cancel, approvals and recovery.
+
+### P2 — complete actual production and delivery
+- Production tool adapter and Cybara integration.
+- Provider/model selection, free-tier/cost disclosure and no-paid-fallback enforcement.
+- Android file picker/content-URI ingestion and managed asset import.
+- Editing/render/QC pipeline and actual export package.
+- Workspace connected-account model and real/manual publishing distinction.
+- Human-facing Android UI and device/runtime E2E.
+
+## 8. Do not implement these as separate duplicate concepts
+
+- Do not create a second top-level container called “Project Workspace” or treat Workspace and Project as synonyms.
+- Do not store a second DNA copy in every Project by default. Store scoped overrides only when needed.
+- Do not make Reference notes, Research claims and Knowledge facts interchangeable.
+- Do not store the same script independently in Planning and Content without an explicit canonical artifact/version relationship.
+- Do not make Gallery a duplicate file store.
+- Do not treat Publication metadata as an uploader/scheduler.
+- Do not create a separate agent-facing Workspace/Project database that competes with CS's canonical records.
+
+## 9. Evidence and limitations
+
+This audit inspected the current repository tree and source for Workspace, Project, Reference, Research, Planning, Media Asset, Content, Agent Context, Bridge, product decisions, flexible content model, and acceptance criteria. It did not execute the Python test suite, run Android/PRoot, start Cybara, call a provider, or test a physical device. Findings about missing source-level modules are based on the inspected repository tree; runtime behavior remains unverified.
+
+**Bottom line:** retain Workspace, DNA, Project, Reference, Research, Concept, Script, Scene Plan, Media Asset, Content and Publication as distinct concepts where their responsibilities differ. Correct their ownership and relationships. Add the missing production, task, version, Gallery, account and export capabilities only where they have a clear job. The current issue is not “too many names”; it is incomplete boundaries and missing handoffs.
