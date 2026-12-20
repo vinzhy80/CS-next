@@ -88,3 +88,12 @@ Append a dated entry containing:
 - **Checks:** GitHub file read-back confirmed all four current files and their blob SHAs. No local code tests were relevant or run. GitHub Actions: NOT RUN.
 - **Remaining:** the continuity protocol is now documented and wired into contributor instructions; it cannot technically force an agent that ignores repository instructions to comply. The next session must read this file and continue the active Research Engine implementation task.
 - **Next action:** inspect the current Research source and implement the first real bounded source-fetch/evidence slice with locally runnable tests.
+
+
+### 2026-12-20 — First bounded source-capture adapter added
+- **Task:** begin the active Research source-acquisition implementation.
+- **Changes:** added `engine/source_capture.py` with bounded HTTP(S) textual capture, timeout and response-size limits, content-type allowlist, redirect count and per-hop URL validation, public-IP checks, HTML text extraction, stable SHA-256 of extracted text, capture metadata, and an explicit `not_verified` state. Added `tests/test_source_capture.py` for unsafe URLs, HTML extraction, digest/state, oversized responses, unsupported content types and empty extraction.
+- **Evidence:** both files were fetched back from `main` after creation. This confirms GitHub persistence and exact source availability only. **Tests: NOT RUN**; this session has no verified local checkout/test runner. GitHub Actions: NOT RUN.
+- **Commits:** `fe6ac48e00d37d7a6fc94b72908bf9a942c965a2` (source adapter); `074448a8ff50e55d68450e24d4b67a616a45186f` (focused tests).
+- **Remaining:** this is an isolated capture adapter, not yet wired into Research persistence. Captured bodies are returned to the caller but not yet durably stored; claim-level excerpt/locator mapping and human-review revision invalidation are not implemented. DNS validation reduces SSRF exposure but does not pin the resolved address to the socket, so DNS-rebinding resistance is not yet proven. The new tests have not run.
+- **Next action:** integrate capture persistence into the Project Research store, then add claim-level evidence excerpt/locator records and revision-bound human review; run the focused tests in a real local Python environment before claiming behavior verified.
