@@ -156,7 +156,7 @@ def list_jobs(
     root = _jobs_dir(workspace_id, project_id)
     if not root.exists():
         return []
-    if status is not None and status not in STATUSES:
+    if status is not None and (not isinstance(status, str) or status not in STATUSES):
         raise WorkspaceError("Filter status Job tidak valid")
     records = []
     for path in root.glob("*.json"):
@@ -183,7 +183,7 @@ def transition_job(
     error: str | None = None,
 ) -> dict[str, Any]:
     """Apply an explicit lifecycle transition; callers own execution and recovery."""
-    if status not in STATUSES:
+    if not isinstance(status, str) or status not in STATUSES:
         raise WorkspaceError("Status Job tidak valid")
     path = _job_path(workspace_id, project_id, job_id)
     record = get_job(workspace_id, project_id, job_id)
