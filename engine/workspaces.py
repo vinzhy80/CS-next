@@ -128,6 +128,7 @@ def _write_record(directory: Path, record: dict[str, Any]) -> None:
                 pass
 
 
+@serialized_update(lambda args, kwargs: _workspace_root() / ".workspace-create.lock")
 def create_workspace(name: str, description: str = "", dna: dict[str, Any] | None = None) -> dict[str, Any]:
     """Create a Workspace with isolated local metadata and an independent DNA object."""
     clean_name = _validate_name(name)
