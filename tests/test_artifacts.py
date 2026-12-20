@@ -1,3 +1,4 @@
+import multiprocessing
 import os
 import tempfile
 import unittest
@@ -10,6 +11,14 @@ from engine.artifacts import (
 )
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
+
+
+def _artifact_update_process(workspace_id, project_id, artifact_id, field, value, result_queue):
+    try:
+        update_artifact(workspace_id, project_id, artifact_id, **{field: value})
+        result_queue.put(("ok", field))
+    except Exception as exc:
+        result_queue.put(("error", str(exc)))
 
 
 class CreativeArtifactTests(unittest.TestCase):
@@ -48,6 +57,33 @@ class CreativeArtifactTests(unittest.TestCase):
         selected = transition_artifact(self.workspace["id"], self.project["id"], second["id"], "selected")
         self.assertEqual(selected["status"], "selected")
         self.assertEqual(len(list_artifacts(self.workspace["id"], self.project["id"], artifact_type="concept")), 2)
+
+    def test_concurrent_partial_updates_preserve_both_revisions(self):
+        concept = self.create_concept("Concurrent concept")
+        context = multiprocessing.get_context("spawn")
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_artifact_update_process, args=(
+                self.workspace["id"], self.project["id"], concept["id"],
+                "title", "Updated title", queue,
+            )),
+            context.Process(target=_artifact_update_process, args=(
+                self.workspace["id"], self.project["id"], concept["id"],
+                "data", {"angle": "Updated angle", "hook": "Updated hook"}, queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(15)
+            self.assertEqual(process.exitcode, 0)
+        results = [queue.get(timeout=2) for _ in processes]
+        self.assertTrue(all(result[0] == "ok" for result in results), results)
+        saved = get_artifact(self.workspace["id"], self.project["id"], concept["id"])
+        self.assertEqual(saved["title"], "Updated title")
+        self.assertEqual(saved["data"]["angle"], "Updated angle")
+        self.assertEqual(saved["version"], 3)
+        self.assertEqual(len(saved["history"]), 2)
 
     def test_script_and_scene_plan_have_explicit_lineage(self):
         concept = self.create_concept("Evidence-led angle")
