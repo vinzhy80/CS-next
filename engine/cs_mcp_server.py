@@ -46,7 +46,38 @@ def _scope(args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> tuple[
     get_project(workspace_id, project_id)
     return workspace_id, project_id
 
+def _validate_arguments(name: str, args: dict[str, Any]) -> None:
+    allowed = {
+        "cs.get_context": {"workspace_id", "project_id", "current_instruction"},
+        "cs.list_research": {"workspace_id", "project_id"},
+        "cs.list_references": {"workspace_id", "project_id"},
+        "cs.list_artifacts": {"workspace_id", "project_id", "artifact_type"},
+        "cs.list_gallery": {"workspace_id", "project_id", "item_type", "search"},
+    }
+    if name not in allowed:
+        raise MCPError("Unknown tool")
+    if set(args) - allowed[name]:
+        raise MCPError("Unexpected tool argument")
+    for key in ("workspace_id", "project_id"):
+        value = args.get(key)
+        if not isinstance(value, str) or not value.strip() or len(value) > 128:
+            raise MCPError(f"{key} must be a non-empty string of at most 128 characters")
+    if name == "cs.get_context":
+        value = args.get("current_instruction")
+        if not isinstance(value, str) or not value.strip() or len(value) > 4000:
+            raise MCPError("current_instruction must contain 1–4000 characters")
+    if name == "cs.list_artifacts" and args.get("artifact_type") is not None:
+        if args["artifact_type"] not in {"concept", "script", "scene_plan"}:
+            raise MCPError("Unsupported artifact_type")
+    if name == "cs.list_gallery":
+        if args.get("item_type") is not None and args["item_type"] not in {"content", "media"}:
+            raise MCPError("Unsupported item_type")
+        search = args.get("search", "")
+        if not isinstance(search, str) or len(search) > 200:
+            raise MCPError("search must be at most 200 characters")
+
 def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> Any:
+    _validate_arguments(name, args)
     workspace_id, project_id = _scope(args, allowed_scopes)
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
