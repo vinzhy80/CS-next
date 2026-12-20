@@ -10,6 +10,9 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+
+from engine.assets import import_asset
 
 from engine.bridge import dispatch, make_handler
 
@@ -472,6 +475,64 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(post("research.list", {"workspace_id": wid, "project_id": pid})["research"][0]["id"], research["id"])
         self.assertEqual(post("content.get", {"workspace_id": wid, "project_id": pid, "id": content["id"]})["id"], content["id"])
         self.assertEqual(post("content.get", {"workspace_id": wid, "project_id": pid, "id": content["id"]})["publications"][0]["id"], publication["id"])
+
+
+    def test_media_download_requires_auth_and_streams_verified_bytes(self):
+        workspace = dispatch("workspace.create", {"name": "Download Test"})
+        project = dispatch("project.create", {
+            "workspace_id": workspace["id"], "title": "Download Project",
+        })
+        source = self.import_dir / "download.bin"
+        source.write_bytes(b"verified-media-payload")
+        asset = import_asset(
+            workspace["id"], project["id"], str(source),
+            "Download Asset", asset_type="document",
+        )
+        query = urlencode({
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "asset_id": asset["id"],
+        })
+        url = self.base + "/v1/media/download?" + query
+        with self.assertRaises(HTTPError) as raised:
+            urlopen(Request(url, method="GET"), timeout=3)
+        self.assertEqual(raised.exception.code, 401)
+
+        request = Request(
+            url, headers={"Authorization": f"Bearer {self.token}"}, method="GET",
+        )
+        with urlopen(request, timeout=3) as response:
+            payload = response.read()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get("Content-Disposition"), 'attachment; filename="download.bin"')
+            self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+        self.assertEqual(payload, b"verified-media-payload")
+
+    def test_media_download_rejects_tampered_asset(self):
+        workspace = dispatch("workspace.create", {"name": "Tamper Test"})
+        project = dispatch("project.create", {
+            "workspace_id": workspace["id"], "title": "Tamper Project",
+        })
+        source = self.import_dir / "tamper.bin"
+        source.write_bytes(b"original-payload")
+        asset = import_asset(
+            workspace["id"], project["id"], str(source),
+            "Tamper Asset", asset_type="document",
+        )
+        stored = Path(os.environ["CSNEXT_WORKSPACES_DIR"]) / workspace["id"] / "projects" / project["id"] / "media" / asset["stored_path"]
+        stored.write_bytes(b"modified-payload")
+        query = urlencode({
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "asset_id": asset["id"],
+        })
+        request = Request(
+            self.base + "/v1/media/download?" + query,
+            headers={"Authorization": f"Bearer {self.token}"}, method="GET",
+        )
+        with self.assertRaises(HTTPError) as raised:
+            urlopen(request, timeout=3)
+        self.assertEqual(raised.exception.code, 404)
 
 
 if __name__ == "__main__":
