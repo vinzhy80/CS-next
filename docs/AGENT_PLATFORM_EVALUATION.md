@@ -1,7 +1,7 @@
 # Agent Platform Evaluation — Initial Evidence
 
 **Snapshot:** 20 December 2026  
-**Decision:** No agent platform has been adopted yet. This is a candidate assessment, not a compatibility or performance test.
+**Decision:** Cybara is the selected agent platform for CS-next. Historical candidate assessments below explain the selection but do not constitute parallel implementation tracks.
 
 ## Product requirement
 
@@ -9,7 +9,7 @@ CS-next needs an internal agent capability with a usable graphical interface dur
 
 ## Candidate findings
 
-### Cybara — strongest first integration candidate; NOT approved yet
+### Cybara — selected agent platform
 
 Official project material describes a self-hosted MIT-licensed platform with a Bun-based runtime, web/desktop GUI, CLI/TUI, Android companion, skills, plugins, MCP, ACP, browser/computer-use tools, persistent memory, subagents, multi-agent routing, and a broad model-provider catalog.
 
@@ -64,11 +64,10 @@ Sources:
 
 ## Current recommendation
 
-1. Prototype Cybara first as a candidate **agent runtime**, not as a separate app and not as an assumed replacement for CS.
-2. Compare Hermes on the same small, representative CS tasks.
-3. Keep Pydantic AI as a fallback option for a thinner custom runtime if the ready-made platforms are too heavy or difficult to embed. It is a framework, not a ready-made general-purpose agent product.
-4. Do not install Cybara, Hermes, Dify, Langflow, and Pydantic AI together.
-5. Do not make the final selection until a real integration spike verifies: start/stop lifecycle, model/provider configuration, one CS-owned tool, Workspace/DNA context injection, structured results, approval flow, Android ARM64 startup, memory/storage, and no mandatory paid service.
+1. Cybara is selected as the single agent runtime for CS-next; do not run parallel Hermes/OpenHands/Dify/Langflow implementation spikes.
+2. Continue the Cybara integration spike: Linux ARM64 startup, authenticated loopback API, provider-backed chat, tool call, Workspace/DNA injection, structured results, approval flow, and resource/lifecycle measurement.
+3. Keep provider adapters replaceable. Validate current free-tier providers and model quotas at use time; Cybara's MIT license does not make inference free.
+4. Reopen platform selection only if Cybara fails a concrete acceptance test or material new evidence changes the trade-off.
 
 
 ## Deeper integration findings — 20 December 2026
@@ -163,7 +162,7 @@ Sources:
 
 ## Non-decisions
 
-- No platform is approved for production.
+- Cybara is selected architecturally; production/device compatibility is not yet verified.
 - No agent framework or runtime has been added as a dependency.
 - No claim is made that any candidate runs inside the CS-next APK.
 - Existing CS-next architecture is open to revision if evidence shows a better integration path.
@@ -179,3 +178,8 @@ The source-level inspection is recorded in [ANDROID_RUNTIME_SPIKE.md](ANDROID_RU
 - Cybara's normal Docker deployment includes root/UI dependencies and the built UI. Its mobile app remains a remote-first client, not an embedded runtime. Its configurable CYBARA_HOME, SQLite state, loopback host, and API-key authentication remain useful integration surfaces.
 - Updated recommendation: prioritize a minimal Cybara Linux ARM64 gateway test inside the planned Debian-compatible userspace. Keep Hermes as a comparison or custom Bionic packaging project. Neither is selected.
 
+
+
+## Confirmed platform decision — 20 December 2026
+
+Cybara is the only selected agent platform for CS-next. Hermes and other platforms are not parallel candidates. This selection does not claim the Android runtime is already operational. The next work is execution of the pinned Linux ARM64 gateway, provider-backed chat/tool tests, CS Workspace/DNA injection, and target-device resource/lifecycle checks.
