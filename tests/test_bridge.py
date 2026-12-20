@@ -86,6 +86,7 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["project_reference_linking"])
         self.assertTrue(payload["data"]["implemented"]["workspace_media_library"])
         self.assertTrue(payload["data"]["implemented"]["project_media_linking"])
+        self.assertTrue(payload["data"]["implemented"]["workspace_gallery_index"])
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
