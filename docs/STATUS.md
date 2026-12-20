@@ -726,7 +726,7 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 - Reference update, Project Reference link/unlink, Research create/update, and Workspace Knowledge create/update now share a Workspace-scoped advisory lock contract. Operations that touch Project Research also take the Project Research lock second.
 - Unlink is rejected while a Project Research record cites the Reference; remove the source from Research before unlinking.
 - A regression test covers the dependency guard and the valid release sequence. It has not been executed.
-- Reference content is still mutable under a stable ID; Research/Knowledge do not yet pin immutable source snapshots or Reference revisions. Evidence provenance is identity-based, not historically frozen.
+- Earlier audit finding: Reference content was mutable under a stable ID without pinned evidence. Superseded by the later “Evidence snapshots” implementation section: new Research/Knowledge records capture point-in-time evidence snapshots; legacy records remain unpinned.
 - No Reference delete API was found. Target Debian `flock` behavior and all tests remain unverified.
 
 
