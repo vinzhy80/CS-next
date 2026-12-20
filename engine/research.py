@@ -203,6 +203,15 @@ def update_research_item(
     record["verification_state"] = "assessment_only"
     if reference_ids is not None:
         record["reference_snapshots"] = capture_research_snapshots(workspace_id, project_id, sources)
+        record["captures"] = [
+            item for item in record.get("captures", [])
+            if item.get("reference_id") in sources
+        ]
+        record["evidence"] = [
+            item for item in record.get("evidence", [])
+            if item.get("reference_id") in sources
+        ]
+        record["human_review"] = None
     record["reference_ids"] = sources
     if claim is not None:
         record["claim"] = _text(claim, "Klaim", 2_000, required=True)
