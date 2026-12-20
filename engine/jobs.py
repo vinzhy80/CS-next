@@ -297,7 +297,7 @@ def complete_job_with_outputs(
             "source_scope": asset.get("source_scope", "project"),
         })
     path = _job_path(workspace_id, project_id, job_id)
-    record = get_job(workspace_id, project_id, job_id)
+    record = _get_job_record(workspace_id, project_id, job_id)
     if record.get("status") != "running":
         raise WorkspaceError("Hanya Job berstatus running yang dapat diselesaikan dengan output")
     if record.get("outputs"):
@@ -325,7 +325,7 @@ def claim_job(
     if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 900:
         raise WorkspaceError("Lease harus antara 30 dan 900 detik")
     path = _job_path(workspace_id, project_id, job_id)
-    record = get_job(workspace_id, project_id, job_id)
+    record = _get_job_record(workspace_id, project_id, job_id)
     if record.get("status") != "queued":
         raise WorkspaceError("Hanya Job queued yang dapat di-claim")
     if record.get("attempt", 0) >= record.get("max_attempts", 3):
@@ -355,7 +355,7 @@ def heartbeat_job(
     if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 900:
         raise WorkspaceError("Lease harus antara 30 dan 900 detik")
     path = _job_path(workspace_id, project_id, job_id)
-    record = get_job(workspace_id, project_id, job_id)
+    record = _get_job_record(workspace_id, project_id, job_id)
     digest = hashlib.sha256(lease_token.encode("utf-8")).hexdigest()
     if (record.get("status") != "running" or record.get("worker_id") != clean_worker
             or not hmac_compare(record.get("lease_token_sha256", ""), digest)
@@ -386,7 +386,7 @@ def finish_claimed_job(
     if not isinstance(lease_token, str) or not lease_token:
         raise WorkspaceError("Lease token tidak valid")
     path = _job_path(workspace_id, project_id, job_id)
-    record = get_job(workspace_id, project_id, job_id)
+    record = _get_job_record(workspace_id, project_id, job_id)
     digest = hashlib.sha256(lease_token.encode("utf-8")).hexdigest()
     if (record.get("status") != "running" or record.get("worker_id") != clean_worker
             or not hmac_compare(record.get("lease_token_sha256", ""), digest)
