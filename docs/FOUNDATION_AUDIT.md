@@ -244,5 +244,18 @@ Tests were added or updated for these rules. **Execution remains NOT VERIFIED** 
 - Every Planning update snapshots the prior Concept, Script, and Scene Plan before applying the change. A maximum of 50 prior snapshots is retained to cap storage growth.
 - Added read-only revision listing and retrieval plus restore-as-new-revision. A restore does not rewind the revision counter or erase later work.
 - Exposed all revision operations through the authenticated Bridge and added unit/integration test definitions.
-- This reduces accidental loss of creative work, but it does **not** solve the next structural limitation: Concept candidates, Script versions, and Scene Plans are still sections of one Planning aggregate. Independent selection/approval and canonical Script-to-Content lineage remain future work. Legacy Planning records without a stable ID are readable, but a migration policy for assigning their IDs has not yet been added.
+- This reduces accidental loss of creative work. Independent creative artifacts and canonical Script-to-Content version links have since been added as described below. The legacy Planning aggregate remains for compatibility and is not automatically migrated into those artifacts.
 - Test execution remains **NOT VERIFIED**. No GitHub Actions workflow was triggered.
+
+
+## Implementation follow-up — independent creative artifacts and canonical Script lineage (2026-12-20)
+
+- Added separate Project-owned artifact records for Concept, Script, and Scene Plan. Each record has a stable UUID, type-specific lifecycle, version counter, and retained snapshots.
+- Multiple Concept candidates can coexist. Only one can be marked selected at a time under the current sequential check; concurrent selection requests are not protected by a transactional lock.
+- Script artifacts may link to a Concept. Scene Plans require a Script link; their Concept link is inherited from or checked against the Script's Concept link.
+- Artifact versions can be listed, inspected, and restored as a new version. Retention keeps the newest 50 snapshots plus Script versions pinned by Content deliverables.
+- Content may reference a Script artifact and exact version. When linked, Content must be type `script` and keep `body` empty; the Script artifact remains the single canonical script source rather than copying its text into Content.
+- Agent context includes the independent artifacts and exact Script version links. Bridge exposes the corresponding artifact lifecycle and version operations.
+- Existing combined Planning records and APIs remain readable for compatibility. There is no automatic conversion from a legacy Planning object to independent Concept/Script/Scene records yet. This must be handled by a deliberate migration that preserves data and resolves IDs.
+- Tests have been authored for domain, Bridge, Content lineage, retention, and agent-context behavior. **Execution remains NOT VERIFIED**; no GitHub Actions workflow was run.
+- This does not implement UI selection/review, background execution, production tools, media editing, export, publication upload, or Android runtime integration.
