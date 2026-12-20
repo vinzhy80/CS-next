@@ -522,3 +522,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Project media listings now preserve `source_scope=workspace_library` and link timestamp for shared Workspace assets, so Gallery can distinguish linked reusable media from Project-owned media.
 - Added tests for publication visibility/filtering, content-body privacy in Gallery cards, Workspace-wide Bridge scope, Project filtering, and media provenance.
 - **Execution remains NOT VERIFIED.** Tests are committed but not run. Gallery remains a derived metadata index; it does not create rendered video, export files, thumbnails, or a manual ZIP publishing package. Actual media rendering/export and publication remain unimplemented.
+
+## Manual publication handoff — 20 December 2026
+
+- Added `engine/publication_package.py` with a read-only `prepare_manual_publication` operation. It assembles a selected platform/format variant, optional linked active social account, and all Content-linked media references for human review.
+- The handoff verifies each attached media file against its stored size and SHA-256 before returning its safe metadata. Managed filesystem paths are not exposed.
+- If a platform has multiple variants, the caller must choose a format. If variants exist but none match the requested platform, preparation is rejected rather than silently reusing copy intended for another platform.
+- The returned structure clearly marks manual delivery, required human approval, no upload, no schedule creation, and no binary media bundle. It is a structured handoff/preview, not a downloadable ZIP or export.
+- Added authenticated Bridge operation `publication.prepare` and capability declaration `manual_publication_handoff`.
+- Added tests for platform variant selection, linked account validation, verified Project and Workspace media, Bridge exposure, and no publication side effects.
+- **Execution remains NOT VERIFIED.** Test source is committed but has not been run. Real media rendering, export/bundling, Android file transfer, scheduling, and remote publishing remain unimplemented.
