@@ -139,10 +139,15 @@ def capture_source(
     resolver=socket.getaddrinfo,
 ) -> dict[str, Any]:
     """Fetch and persistable-capture a public textual source with strict bounds."""
-    if not isinstance(max_bytes, int) or not 1 <= max_bytes <= MAX_SOURCE_BYTES:
+    if (not isinstance(max_bytes, int) or isinstance(max_bytes, bool)
+            or not 1 <= max_bytes <= MAX_SOURCE_BYTES):
         raise SourceCaptureError("Batas ukuran sumber tidak valid")
-    if not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
+    if (not isinstance(timeout, (int, float)) or isinstance(timeout, bool)
+            or not 0 < timeout <= 30):
         raise SourceCaptureError("Timeout sumber tidak valid")
+    if (not isinstance(max_redirects, int) or isinstance(max_redirects, bool)
+            or not 0 <= max_redirects <= MAX_REDIRECTS):
+        raise SourceCaptureError("Batas pengalihan sumber tidak valid")
     _validate_public_http_url(url, resolver)
     handler = _SafeRedirectHandler(resolver, max_redirects)
     opener = build_opener(handler)
