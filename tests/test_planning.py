@@ -7,7 +7,10 @@ from unittest.mock import patch
 from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import create_research_item
-from engine.planning import create_plan, get_plan, update_plan
+from engine.planning import (
+    create_plan, get_plan, get_plan_revision, list_plan_revisions,
+    restore_plan_revision, update_plan,
+)
 from engine.workspaces import WorkspaceError, create_workspace
 
 
@@ -50,6 +53,44 @@ class PlanningPersistenceTests(unittest.TestCase):
         create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"})
         with self.assertRaises(WorkspaceError):
             create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Second angle"})
+
+    def test_updates_preserve_revision_snapshots(self):
+        create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Original angle"},
+            script=[{"label": "Hook", "text": "Original hook"}],
+        )
+        updated = update_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Revised angle"},
+        )
+        self.assertEqual(updated["revision"], 2)
+        self.assertEqual(get_plan_revision(self.workspace["id"], self.project["id"], 1)["concept"]["angle"], "Original angle")
+        self.assertEqual(get_plan(self.workspace["id"], self.project["id"])["script"][0]["text"], "Original hook")
+        self.assertEqual([item["revision"] for item in list_plan_revisions(self.workspace["id"], self.project["id"])], [2, 1])
+
+    def test_restore_creates_new_revision_without_erasing_history(self):
+        create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "First"},
+        )
+        update_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Second"},
+        )
+        restored = restore_plan_revision(self.workspace["id"], self.project["id"], 1)
+        self.assertEqual(restored["revision"], 3)
+        self.assertEqual(restored["concept"]["angle"], "First")
+        self.assertEqual(get_plan_revision(self.workspace["id"], self.project["id"], 2)["concept"]["angle"], "Second")
+
+    def test_revision_history_is_bounded(self):
+        create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Version 1"})
+        for number in range(2, 54):
+            update_plan(self.workspace["id"], self.project["id"], concept={"angle": f"Version {number}"})
+        revisions = list_plan_revisions(self.workspace["id"], self.project["id"])
+        self.assertEqual(len(revisions), 51)
+        with self.assertRaises(WorkspaceError):
+            get_plan_revision(self.workspace["id"], self.project["id"], 1)
 
     def test_update_only_supplied_sections(self):
         create_plan(self.workspace["id"], self.project["id"], concept={"angle": "First"})
