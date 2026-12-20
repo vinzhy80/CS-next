@@ -21,6 +21,7 @@
 5. Creating or accepting Knowledge is an explicit operation. Research results are never silently promoted.
 6. Linked Knowledge is included in that Project's agent context. Unlinked Workspace Knowledge is not silently injected into a Project.
 7. Knowledge is not a replacement for original source material or the Research ledger; agents must preserve source IDs and avoid presenting a curated claim as stronger than its evidence.
+8. Accepted Knowledge is curated, candidate Knowledge is provisional, and deprecated Knowledge is excluded from active agent context by default.
 
 ## Workspace Gallery semantics
 
