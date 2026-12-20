@@ -55,6 +55,21 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertFalse(payload["ok"])
 
+    def test_health_endpoint_requires_authentication(self):
+        request = Request(self.base + "/v1/health", method="GET")
+        with self.assertRaises(HTTPError) as raised:
+            urlopen(request, timeout=3)
+        self.assertEqual(raised.exception.code, 401)
+
+        request = Request(
+            self.base + "/v1/health",
+            headers={"Authorization": f"Bearer {self.token}"},
+            method="GET",
+        )
+        with urlopen(request, timeout=3) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        self.assertTrue(payload["ready"])
+
     def test_workspace_and_project_flow_through_http(self):
         status, created = self.request({
             "action": "workspace.create",
