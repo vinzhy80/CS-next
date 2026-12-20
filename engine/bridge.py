@@ -54,7 +54,8 @@ from engine.workspace_library import (
 )
 from engine.research import (
     create_research_item, get_research_item, list_research_items,
-    update_research_item,
+    update_research_item, capture_research_source, add_claim_evidence,
+    review_research_evidence,
 )
 from engine.workspaces import (
     WorkspaceError, create_workspace, get_workspace, list_workspaces,
@@ -73,6 +74,7 @@ CAPABILITIES = {
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
+        "research.capture_source", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
@@ -330,6 +332,22 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, claim=data.get("claim"), assessment=data.get("assessment"),
             reference_ids=data.get("reference_ids"), verdict=data.get("verdict"),
             limitations=data.get("limitations"),
+        )
+    if action == "research.capture_source":
+        return capture_research_source(
+            w, p, item, data.get("reference_id"),
+            timeout=data.get("timeout", 8.0),
+            max_bytes=data.get("max_bytes", 1_000_000),
+        )
+    if action == "research.evidence.add":
+        return add_claim_evidence(
+            w, p, item, data.get("reference_id"), data.get("quote"),
+            relation=data.get("relation", "supports"),
+        )
+    if action == "research.evidence.review":
+        return review_research_evidence(
+            w, p, item, reviewer=data.get("reviewer"),
+            decision=data.get("decision"), notes=data.get("notes", ""),
         )
 
     if action == "planning.migrate_legacy":
