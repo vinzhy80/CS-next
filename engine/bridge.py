@@ -107,6 +107,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, title=data.get("title"), source_url=data.get("source_url"),
             source_type=data.get("source_type"), creator=data.get("creator"),
             notes=data.get("notes"), tags=data.get("tags"), status=data.get("status"),
+            analysis=data.get("analysis"),
         )
 
     if action == "research.list":
