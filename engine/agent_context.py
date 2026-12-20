@@ -68,8 +68,16 @@ def build_agent_context(
             "id": project["id"],
             "title": project["title"],
             "brief": project.get("brief", ""),
+            "creative_overrides": project.get("creative_overrides", {}),
             "status": project.get("status", "draft"),
         },
+        "creative_precedence": [
+            "safety_and_platform_constraints",
+            "current_explicit_user_instruction",
+            "project_brief_and_project_creative_overrides",
+            "workspace_dna_defaults",
+        ],
+        "dna_mutation_policy": "Project overrides never modify Workspace DNA",
         "references": _select(references, (
             "id", "title", "source_url", "source_type", "creator", "notes",
             "tags", "status", "analysis", "created_at", "updated_at",
