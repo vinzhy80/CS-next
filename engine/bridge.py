@@ -483,7 +483,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             account_label=data.get("account_label"), status=data.get("status"),
             scheduled_at=data.get("scheduled_at"), published_at=data.get("published_at"),
             post_url=data.get("post_url"), external_post_id=data.get("external_post_id"),
-            notes=data.get("notes"),
+            notes=data.get("notes"), detach_account=data.get("detach_account", False),
         )
 
     raise LookupError("Action tidak dikenal")
