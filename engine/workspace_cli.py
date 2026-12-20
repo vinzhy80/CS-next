@@ -5,6 +5,7 @@ import argparse
 import json
 import sys
 
+from engine.assets import get_asset, import_asset, list_assets
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
@@ -222,6 +223,27 @@ def main(argv: list[str] | None = None) -> int:
     publication_update.add_argument("--external-id")
     publication_update.add_argument("--notes")
 
+
+    asset_import = commands.add_parser("import-asset", help="Salin file media ke Media Library Project")
+    asset_import.add_argument("workspace_id")
+    asset_import.add_argument("project_id")
+    asset_import.add_argument("--source", required=True)
+    asset_import.add_argument("--title", required=True)
+    asset_import.add_argument("--type", dest="asset_type", required=True, choices=("image", "video", "audio", "document", "subtitle", "project_file", "other"))
+    asset_import.add_argument("--description", default="")
+    asset_import.add_argument("--tags", default="[]")
+
+    asset_list = commands.add_parser("list-assets", help="Daftar aset media dalam Project")
+    asset_list.add_argument("workspace_id")
+    asset_list.add_argument("project_id")
+    asset_list.add_argument("--type", dest="asset_type")
+
+    asset_get = commands.add_parser("get-asset", help="Baca metadata dan verifikasi file Media Asset")
+    asset_get.add_argument("workspace_id")
+    asset_get.add_argument("project_id")
+    asset_get.add_argument("asset_id")
+    asset_get.add_argument("--verify-file", action="store_true")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
@@ -277,6 +299,17 @@ def main(argv: list[str] | None = None) -> int:
                 scenes=_json_list(args.scenes) if args.scenes is not None else None,
             )
 
+
+        elif args.command == "import-asset":
+            result = import_asset(
+                args.workspace_id, args.project_id, args.source, args.title,
+                asset_type=args.asset_type, description=args.description,
+                tags=_json_list(args.tags),
+            )
+        elif args.command == "list-assets":
+            result = {"assets": list_assets(args.workspace_id, args.project_id, asset_type=args.asset_type)}
+        elif args.command == "get-asset":
+            result = get_asset(args.workspace_id, args.project_id, args.asset_id, verify_file=args.verify_file)
         elif args.command == "create-content":
             result = create_content(
                 args.workspace_id, args.project_id, args.title,
