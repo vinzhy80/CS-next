@@ -79,6 +79,14 @@ fi
   exit 1
 }
 
+request POST "/api/providers/$PROVIDER_ID/models/discover" "" "$TMP/models-discovery.json"
+request GET "/api/providers/$PROVIDER_ID/models" "" "$TMP/models.json"
+jq -e --arg model "$CYBARA_MODEL" '(.models // .) | any(.[]?; (if type == "string" then . else (.model_id // .id // .model // "") end) == $model)' "$TMP/models.json" >/dev/null || {
+  echo "FAIL: requested model ID was not present in Cybara's discovered provider catalog" >&2
+  jq -c '(.models // .) | map(if type == "string" then . else {id,model_id,name,model} end)' "$TMP/models.json" >&2 || true
+  exit 1
+}
+
 request POST "/api/providers/$PROVIDER_ID/test" "" "$TMP/provider-test.json"
 jq -e '(.success == true) or (.ok == true) or (.status == "success")' "$TMP/provider-test.json" >/dev/null || {
   echo "FAIL: provider test endpoint did not report success" >&2
@@ -88,9 +96,9 @@ jq -e '(.success == true) or (.ok == true) or (.status == "success")' "$TMP/prov
 
 jq -n \
   --arg name "CS-next provider smoke" \
-  --arg provider "$CYBARA_PROVIDER" \
+  --arg providerId "$PROVIDER_ID" \
   --arg model "$CYBARA_MODEL" \
-  '{name:$name,type:"research",provider:$provider,model:$model}' >"$TMP/agent.json"
+  '{name:$name,type:"research",provider_id:$providerId,model:$model}' >"$TMP/agent.json"
 request POST /api/agents "$TMP/agent.json" "$TMP/agent-created.json"
 AGENT_ID="$(jq -r '.id // .agent.id // empty' "$TMP/agent-created.json")"
 [[ -n "$AGENT_ID" && "$AGENT_ID" != "null" ]] || {
