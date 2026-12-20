@@ -113,8 +113,7 @@ Do not silently change the existing operation's semantics without checking compa
 - [x] Correct the discovered Hermes / APK / GitHub Actions instruction conflicts.
 - [x] Record source-level gaps from human, agent, and developer/device perspectives.
 - [ ] Inspect every core module and its tests for boundary/contract mismatches.
-- [ ] Run the full Python test suite in an available coding environment.
-- [ ] Reconcile the source audit with actual test failures and runtime constraints.
-- [ ] Produce a bounded Stage 1 task packet for the coding environment.
+- [ ] Reconcile module interfaces and resolve any remaining contradictory requirements.
+- [ ] Produce a bounded Stage 1 test-execution handoff for the coding environment.
 
-**Stage 0 is not complete.** The unchecked items require additional source inspection and execution evidence. APK build remains blocked by the readiness gate in [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md).
+**Stage 0 is not complete.** The unchecked items require additional source inspection. Running the Python test suite belongs to Stage 1, not Stage 0. APK build remains blocked by the readiness gate in [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md).
