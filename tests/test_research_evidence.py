@@ -60,6 +60,37 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(loaded["verification_state"], "assessment_only")
 
     @patch("engine.source_capture.capture_source")
+    def test_failed_capture_attempt_is_persisted(self, fetch):
+        fetch.side_effect = ValueError("Remote source timed out")
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
+                                self.item["id"], self.reference["id"])
+        with self.assertRaisesRegex(WorkspaceError, "timed out"):
+            capture_research_source(wid, pid, rid, refid)
+        loaded = get_research_item(wid, pid, rid)
+        self.assertEqual(loaded["capture_attempts"][-1]["reference_id"], refid)
+        self.assertEqual(loaded["capture_attempts"][-1]["state"], "failed")
+        self.assertIn("timed out", loaded["capture_attempts"][-1]["error"])
+        self.assertEqual(loaded.get("captures", []), [])
+
+    @patch("engine.source_capture.capture_source")
+    def test_failed_recapture_preserves_previous_valid_capture(self, fetch):
+        text = "Previously captured source text."
+        fetch.side_effect = [{
+            "text": text,
+            "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "capture_state": "captured",
+        }, ValueError("Temporary upstream failure")]
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
+                                self.item["id"], self.reference["id"])
+        capture_research_source(wid, pid, rid, refid)
+        with self.assertRaisesRegex(WorkspaceError, "upstream failure"):
+            capture_research_source(wid, pid, rid, refid)
+        loaded = get_research_item(wid, pid, rid)
+        self.assertEqual(len(loaded["captures"]), 1)
+        self.assertEqual(loaded["captures"][0]["text"], text)
+        self.assertEqual([item["state"] for item in loaded["capture_attempts"]],
+                         ["captured", "failed"])
+    @patch("engine.source_capture.capture_source")
     def test_exact_excerpt_locator_and_human_review_revision(self, fetch):
         fetch.return_value = {
             "schema_version": 1, "requested_url": "https://example.org/source",
