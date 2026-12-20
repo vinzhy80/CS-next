@@ -257,3 +257,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Branches: `main` only. Open issues: 0. Open pull requests: 0.
 - Core test workflow runs #25–#33, including commits adding Reference and Research modules, all show failure before a runner was assigned. Latest run #33 again reports `runner_id: 0`, empty runner name, and no steps. Therefore the new Reference/Research tests have not run in CI; do not infer their result.
 - The build handoff is ready for the external build agent, but the APK itself remains a diagnostic artifact target, not a finished Content Studio release.
+
+
+## Concept, Script, and Scene Planning — 20 December 2026
+
+- Added `engine/planning.py` with one editable planning document per Project: a structured concept brief, ordered script sections, and scene-by-scene production directions.
+- Concept fields cover angle, hook, audience, content promise, format, target duration, differentiator, and narrative structure. Script sections carry label, spoken/written text, and notes. Scene records carry narration, visual direction, on-screen text, duration, production notes, and linked source IDs.
+- Scene Reference and Research links are validated against records in the same Project; foreign-project IDs are rejected. Updates can replace one planning section without overwriting the others.
+- Added 9 persistence/validation tests and CLI commands: `create-plan`, `get-plan`, and `update-plan`. README includes usage examples.
+- Source and tests are committed. **Execution is NOT VERIFIED**: GitHub Actions previously failed before runner allocation, and no local checkout is available in this session. The new tests must not be reported as passing until a runner actually executes them.
+- This is structured planning storage, not AI concept generation, scriptwriting, reference analysis, story research, or automated scene generation. No production/rendering/editor pipeline is included in this slice.
