@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from engine.workspace_accounts import (
     create_workspace_account, get_workspace_account, list_workspace_accounts, link_account_to_project,
-    list_project_account_links, update_workspace_account,
+    list_project_account_links, unlink_account_from_project, update_workspace_account,
 )
 from engine.content import create_content, add_publication
 from engine.projects import create_project
@@ -31,6 +31,14 @@ def _change_platform_process(workspace_id, account_id, queue):
     try:
         update_workspace_account(workspace_id, account_id, platform="TikTok")
         queue.put(("ok", "platform"))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
+
+
+def _unlink_process(workspace_id, project_id, account_id, queue):
+    try:
+        unlink_account_from_project(workspace_id, project_id, account_id)
+        queue.put(("ok", "unlink"))
     except Exception as exc:
         queue.put(("error", str(exc)))
 
@@ -154,6 +162,39 @@ class WorkspaceSocialAccountTests(unittest.TestCase):
             self.assertEqual(saved_content["publications"][0]["platform"], saved_account["platform"])
         else:
             self.assertEqual(saved_account["platform"], "TikTok")
+
+    def test_concurrent_publication_and_account_unlink_are_serialized(self):
+        account = create_workspace_account(
+            self.workspace["id"], "Instagram", "Brand", handle="@brand"
+        )
+        link_account_to_project(self.workspace["id"], self.project_a["id"], account["id"])
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Post", content_type="social_post"
+        )
+        context = multiprocessing.get_context("spawn")
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_publish_process, args=(
+                self.workspace["id"], self.project_a["id"], content["id"], account["id"], queue,
+            )),
+            context.Process(target=_unlink_process, args=(
+                self.workspace["id"], self.project_a["id"], account["id"], queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(15)
+            self.assertEqual(process.exitcode, 0)
+        results = [queue.get(timeout=2) for _ in processes]
+        self.assertEqual(sum(result[0] == "ok" for result in results), 1, results)
+        saved = list_project_account_links(self.workspace["id"], self.project_a["id"])
+        from engine.content import get_content
+        saved_content = get_content(self.workspace["id"], self.project_a["id"], content["id"])
+        if saved_content["publications"]:
+            self.assertEqual(len(saved), 1)
+        else:
+            self.assertEqual(saved, [])
 
     def test_platform_can_change_before_publication_uses_account(self):
         account = create_workspace_account(
