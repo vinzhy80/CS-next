@@ -357,10 +357,13 @@ class BridgeTests(unittest.TestCase):
         })
         pid = project["id"]
 
-        reference = post("reference.create", {
-            "workspace_id": wid, "project_id": pid,
-            "title": "Laporan sumber", "source_url": "https://example.org/report",
-            "source_type": "article", "notes": "Sumber untuk klaim utama",
+        reference = post("workspace_reference.create", {
+            "workspace_id": wid, "title": "Laporan sumber",
+            "source_url": "https://example.org/report", "source_type": "article",
+            "notes": "Sumber untuk klaim utama",
+        })
+        post("project.reference.link", {
+            "workspace_id": wid, "project_id": pid, "id": reference["id"],
         })
         workspace_references = post("workspace_reference.list", {"workspace_id": wid})
         self.assertEqual([item["id"] for item in workspace_references["references"]], [reference["id"]])
