@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.content import add_publication, create_content
+from engine.jobs import create_job, transition_job, complete_job_with_outputs
+from engine.assets import import_asset
 from engine.bridge import dispatch
 from engine.gallery import list_gallery_items
 from engine.projects import create_project
@@ -147,6 +149,26 @@ class WorkspaceGalleryTests(unittest.TestCase):
             [alpha["id"]],
         )
 
+    def test_gallery_media_shows_verified_job_provenance(self):
+        source = self.base / "produced.mp4"
+        source.write_bytes(b"actual-produced-media")
+        asset = import_asset(
+            self.workspace["id"], self.project_a["id"], str(source),
+            "Produced clip", asset_type="video",
+        )
+        job = create_job(
+            self.workspace["id"], self.project_a["id"], "editing",
+            title="Assemble final clip",
+        )
+        transition_job(self.workspace["id"], self.project_a["id"], job["id"], "running")
+        complete_job_with_outputs(
+            self.workspace["id"], self.project_a["id"], job["id"], [asset["id"]],
+        )
+        media = next(item for item in list_gallery_items(self.workspace["id"], item_type="media")
+                     if item["resource_id"] == asset["id"])
+        self.assertEqual(media["production_jobs"][0]["job_id"], job["id"])
+        self.assertEqual(media["production_jobs"][0]["job_status"], "succeeded")
+        self.assertEqual(media["production_jobs"][0]["job_title"], "Assemble final clip")
 
 if __name__ == "__main__":
     unittest.main()
