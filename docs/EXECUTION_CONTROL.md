@@ -1,0 +1,164 @@
+# CS-next Execution Control
+
+**Authority:** This document defines the current work order and handoff boundaries for CS-next. It supersedes older instructions that say to build the diagnostic APK immediately. The owner’s latest instruction is to complete system preparation and end-to-end readiness before APK build.
+
+## 1. Single source of truth
+
+- Repository: `vinzhy80/CS-next`
+- Branch: `main`
+- Product: one Android-first Content Studio with an app-private Debian-compatible runtime.
+- Do not create another repository, move the product to Vercel/Replit, or modify legacy `CS` / backup `HH`.
+- Do not use GitHub Actions. Run tests locally in an available coding environment and report the actual command, exit code, and output.
+- Do not build an APK until the readiness gate in section 5 is met.
+
+If this document conflicts with an older handoff, follow this document and the latest explicit owner decision.
+
+## 2. Who does what
+
+### ChatGPT — architecture and integration coordinator
+Owns:
+- repository audit and cross-module consistency;
+- product behavior, data contracts, API/MCP contracts, and acceptance criteria;
+- focused source changes that can be made and reviewed through the connected repository;
+- review of Freebuff/Cybara outputs against the agreed scope;
+- maintaining this document and evidence-based status.
+
+Must not claim local tests, Android execution, Cybara runtime, provider calls, rendering, or APK builds succeeded without captured evidence.
+
+### Cybara — selected agent runtime
+Owns:
+- agent sessions, model/provider inference, tool scheduling, and agent execution;
+- exposing the configured agent runtime to CS through its documented API and MCP integration.
+
+Initial integration is a compatibility spike, not an assumption of success. The first test is limited to gateway startup, authentication, persistence, provider-backed chat, and CS read-only MCP tool discovery/call. Do not enable broad shell/filesystem/browser/computer-use access for the agent.
+
+### Freebuff — implementation and Android build environment
+Owns only assigned code tasks:
+- implement Android-native UI and app lifecycle integration;
+- implement app-private runtime provisioning/supervision and the CS Bridge client;
+- integrate the selected Cybara runtime according to the accepted contract;
+- run source tests and target-device checks when its environment supports them;
+- build the APK only after explicit readiness approval.
+
+Freebuff must not redesign Workspace/Project/DNA semantics, replace Cybara, add paid dependencies, introduce a new repository, or change the architecture without an explicit decision.
+
+### Owner — product decisions and physical-device acceptance
+Required only where access or human judgement is unavoidable:
+- provide access to the installed Cybara runtime and Freebuff environment;
+- configure provider credentials privately when a provider test is approved;
+- perform or authorize target-phone installation and observed usability/resource tests;
+- approve final content and publishing.
+
+Do not ask the owner to perform repository work or collect data that the available tools can retrieve.
+
+## 3. Work sequence
+
+### Stage 0 — source-of-truth and architecture audit
+Location: GitHub repository, coordinated here.
+
+- Reconcile conflicting documentation and stale build instructions.
+- Audit Workspace/DNA/Project/Research/Artifacts/Jobs/Media/Gallery/Publication boundaries.
+- Identify incomplete operations and missing tests.
+- Separate implemented source from executed/verified behavior.
+- Produce a bounded task list with acceptance evidence.
+
+Exit condition: no unresolved contradictory instructions; each major subsystem has an owner, interface, and honest status.
+
+### Stage 1 — domain engine validation
+Location: Freebuff or another Python-capable coding environment; source remains in CS-next.
+
+- Run `python -m unittest discover -s tests -v`.
+- Fix actual failures, not hypothetical ones.
+- Add missing tests for ownership boundaries, restart/recovery, job leases, media integrity, publication handoff, and MCP protocol.
+- Report exact test count, failures, command, environment, and commit.
+
+Exit condition: the test suite runs in a named environment and all release-critical tests pass. Tests merely present in source are not a pass.
+
+### Stage 2 — Cybara integration proof
+Location: Cybara runtime, with CS-next MCP server and disposable data.
+
+- Pin and record the Cybara version/artifact checksum.
+- Verify ARM64 Debian guest startup and gateway lifecycle.
+- Verify authenticated loopback API and unauthenticated rejection.
+- Register the CS MCP child with one explicit Workspace/Project allowlist.
+- Verify the five read-only CS tools are discovered and one real tool call returns the expected synthetic Workspace/Project data.
+- Verify provider/model selection and a real provider-backed response only after cost/quota is known and user consent is explicit.
+- Verify a real tool call separately from plain model text.
+- Capture startup time, RSS, storage, logs, and restart/persistence behavior.
+
+Exit condition: evidence proves runtime, MCP, and provider paths independently. If Cybara fails a concrete gate, stop and document the blocker; do not silently switch platforms.
+
+### Stage 3 — real content workflow
+Location: CS-next engine plus Cybara integration.
+
+Implement and verify the actual path:
+Workspace DNA + Project brief → source research and verification → reference analysis → concept → script → scene plan → production request → imported media output → editing → QC → content variants → human-approved manual publication handoff.
+
+- Research must remain active throughout the pipeline.
+- Generated text is not evidence; a Job record is not proof of rendering.
+- Production and editing must create real files and register checksum-verified outputs.
+- Every failure, pause, retry, and approval must have truthful state.
+- No paid fallback or silent provider switching.
+
+Exit condition: at least one representative content workflow completes with inspectable source evidence, editable artifacts, actual media files, QC evidence, and a truthful publication handoff.
+
+### Stage 4 — Android app and Debian runtime integration
+Location: Freebuff implementation environment, then target Android phone.
+
+- Build native screens for Workspace, DNA, Projects, Research, artifacts, Jobs, Media/Gallery, and approvals.
+- Connect the UI to the authenticated loopback Bridge.
+- Implement document-picker import using Android content URIs and private staging; never accept arbitrary host paths from UI input.
+- Provision and supervise the Debian runtime from app-private storage.
+- Handle startup/readiness, stop, crash, restart, force-stop, process death, low storage, and interrupted work.
+- Protect credentials and tokens in app-private storage; never put secrets in APK assets, arguments, or logs.
+
+Exit condition: native UI can complete the representative workflow against the local engine/runtime without shell use by an ordinary user.
+
+### Stage 5 — APK readiness and build
+Location: Freebuff build environment.
+
+APK build is allowed only when:
+1. Stage 1 release-critical tests pass.
+2. Stage 2 Cybara integration proof passes or an explicitly approved non-agent fallback exists.
+3. Stage 3 representative content workflow passes.
+4. Stage 4 native UI/runtime integration passes.
+5. No critical security or data-loss issue remains.
+6. The owner approves the build candidate.
+
+Then build, install, and report artifact SHA-256, device/Android version, lifecycle results, and resource measurements. A diagnostic APK is not the finished product.
+
+## 4. Handoff format — mandatory
+
+Every task sent to Cybara or Freebuff must contain:
+
+1. **Objective:** one bounded outcome.
+2. **Source of truth:** repository, branch, and exact files/commit.
+3. **Allowed scope:** files/modules that may change.
+4. **Forbidden changes:** architecture, product behavior, dependencies, and repositories that must not change.
+5. **Acceptance checks:** observable pass/fail conditions.
+6. **Evidence required:** commands, logs, screenshots, hashes, runtime versions, or test output.
+7. **Return format:** changed files, commit SHA, test results, known limitations, and any follow-up blocker.
+
+No agent may report completion using phrases such as “done”, “working”, or “build passed” without the corresponding evidence.
+
+## 5. Current gates and known blockers
+
+- Domain source has substantial Workspace/Project, artifact, research, media, Job, Gallery, publication-handoff, and MCP foundations.
+- Many test definitions have been authored but **not executed**.
+- Worker lease primitives exist, but there is no production worker process, automatic expired-lease recovery, or verified Cybara execution adapter.
+- CS MCP read-only server exists in source, but Cybara launch, discovery, and real tool invocation are **NOT VERIFIED**.
+- Provider-backed inference and cost/quota enforcement are **NOT VERIFIED**.
+- Actual production/rendering, editing, QC, export/bundling, and publishing are **NOT VERIFIED or NOT IMPLEMENTED** as recorded in subsystem documentation.
+- Android project is currently a runtime diagnostic project, not the finished Content Studio UI.
+- Debian/PRoot/Cybara compatibility and target-device resource use are **NOT VERIFIED**.
+- APK build is deferred until Stages 1–4 satisfy their exit conditions.
+
+## 6. Change control
+
+- Do not reopen settled platform selection without a concrete failed acceptance test or material new evidence.
+- Do not add a second agent runtime in parallel.
+- Do not add paid services or paid inference fallback.
+- Do not use GitHub Actions.
+- Do not expand scope while a release-critical blocker remains.
+- If an instruction conflicts with the owner’s latest explicit decision, stop and record the conflict before changing code.
+- Update `docs/STATUS.md` only with source-backed implementation status and execution evidence. Keep planned, implemented, tested, and device-verified states separate.
