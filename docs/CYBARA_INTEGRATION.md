@@ -36,7 +36,9 @@ python3 -m pip install --no-deps /path/to/CS-next
 
 export CSNEXT_WORKSPACES_DIR=/app-private/cs-data/workspaces
 
-python3 -m engine.cs_mcp_server --allow-scope WORKSPACE_UUID:PROJECT_UUID
+python3 -m engine.cs_mcp_server \
+  --workspaces-dir /app-private/cs-data/workspaces \
+  --allow-scope WORKSPACE_UUID:PROJECT_UUID
 ```
 
 The last command is a stdio server and will wait for JSON-RPC input; it is not a daemon or HTTP service. Cybara launches it as a child process. Register it through Cybara `POST /api/mcp/servers` using the documented command/args contract:
@@ -47,6 +49,7 @@ The last command is a stdio server and will wait for JSON-RPC input; it is not a
   "command": "python3",
   "args": [
     "-m", "engine.cs_mcp_server",
+    "--workspaces-dir", "/app-private/cs-data/workspaces",
     "--allow-scope", "WORKSPACE_UUID:PROJECT_UUID"
   ]
 }
@@ -54,7 +57,7 @@ The last command is a stdio server and will wait for JSON-RPC input; it is not a
 
 Then inspect `GET /api/mcp/servers` and `GET /api/mcp/tools`. Confirm that only the five `cs.*` tools appear for this server. Do not register a broad filesystem MCP server as a substitute for these domain tools.
 
-**Important runtime dependency:** Cybara must inherit the same `CSNEXT_WORKSPACES_DIR` value and a Python import path where the installed CS-next package is available. The API documentation confirms the MCP server registration shape (`name`, `command`, `args`) and that registered MCP tools become available to agents; it does not document arbitrary environment injection in that request. Therefore this implementation relies on the Cybara gateway process inheriting the app-private environment. If the actual Cybara build cannot launch a child with that environment, use a narrowly scoped launcher wrapper; do not invent an undocumented `env` field.
+**Runtime configuration:** The MCP child accepts `--workspaces-dir` so Cybara does not need undocumented per-server environment injection. Pass the absolute app-private Workspace data directory as an ordinary argument in the registered `args` list. The server rejects relative, missing, and symlink directory paths, then sets `CSNEXT_WORKSPACES_DIR` inside its own process before any CS data operation. The directory path is configuration, not a credential; do not pass a bearer token or other secret in command-line arguments. The gateway still needs a Python environment where the installed CS-next package is importable. The Cybara registration contract remains only `name`, `command`, and `args`.
 
 ## Approval and execution
 
@@ -68,10 +71,10 @@ Cybara inference is a separate action from reading CS data. Do not send a chat r
 - Initialization requires `params.protocolVersion`; the server currently advertises MCP `2024-11-05` for compatibility. It does not claim support for newer protocol revisions.
 - Source added: five read-only tools and mandatory per-process Workspace/Project allowlist.
 - Source hardened: each tool call rejects unknown argument keys, empty/oversized Workspace and Project IDs, invalid enum values, and invalid search/instruction lengths before reading project data. Tool schemas and server-side validation are both enforced.
-- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation (including malformed filter types), and unknown-method handling.
+- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation (including malformed filter types), explicit Workspace data-root configuration, and unknown-method handling.
 - NOT VERIFIED: Python tests have not been executed. Input framing and malformed-JSON behavior are source-level changes only until exercised in the target runtime.
 - NOT VERIFIED: Cybara has not launched this MCP child process; registration, tool discovery, and real agent tool invocation have not been exercised.
-- NOT VERIFIED: Android Debian/PRoot runtime, environment inheritance, provider chat, or 4 GB resource behavior.
+- NOT VERIFIED: Android Debian/PRoot runtime, child Python import-path setup, provider chat, or 4 GB resource behavior.
 
 ## Upstream interface basis
 
