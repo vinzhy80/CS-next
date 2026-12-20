@@ -37,6 +37,9 @@ cleanup() {
     kill -TERM "$PID" 2>/dev/null || true
     wait "$PID" 2>/dev/null || true
   fi
+  if [[ "${CYBARA_DELETE_PROVIDER_KEY_FILE:-0}" == "1" && -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+    rm -f "$CYBARA_PROVIDER_KEY_FILE"
+  fi
   if [[ "${KEEP_CYBARA_SMOKE_FILES:-0}" == "1" ]]; then
     echo "Smoke files retained at: $ROOT"
   else
