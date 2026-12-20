@@ -106,8 +106,37 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("artifact.create", payload["data"]["domain_operations"])
         self.assertIn("artifact.versions.list", payload["data"]["domain_operations"])
         self.assertIn("artifact.version.restore", payload["data"]["domain_operations"])
+        self.assertIn("planning.migrate_legacy", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
+
+
+    def test_legacy_planning_migration_is_available_through_http(self):
+        def post(action, payload):
+            status, response = self.request({"action": action, "input": payload}, token=self.token)
+            self.assertEqual(status, 200, response)
+            self.assertTrue(response["ok"], response)
+            return response["data"]
+
+        workspace = post("workspace.create", {"name": "Migration Bridge"})
+        project = post("project.create", {"workspace_id": workspace["id"], "title": "Legacy"})
+        post("planning.create", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "concept": {"angle": "Migrated through Bridge"},
+            "script": [{"label": "Hook", "text": "A real opening."}],
+            "scenes": [{"title": "Opening", "narration": "A real opening."}],
+        })
+        first = post("planning.migrate_legacy", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+        })
+        second = post("planning.migrate_legacy", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+        })
+        self.assertEqual(first["artifacts"], second["artifacts"])
+        self.assertEqual(first["state"], "completed")
+        self.assertEqual(len(post("artifact.list", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+        })["artifacts"]), 3)
 
     def test_workspace_and_project_flow_through_http(self):
         status, created = self.request({
