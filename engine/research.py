@@ -213,3 +213,128 @@ def update_research_item(
     record["updated_at"] = _now()
     _write(path.parent, path, record)
     return record
+
+
+def _evidence_revision(record: dict[str, Any]) -> str:
+    import hashlib
+    payload = {
+        "claim": record.get("claim", ""),
+        "captures": [
+            {"reference_id": item.get("reference_id"), "text_sha256": item.get("text_sha256")}
+            for item in record.get("captures", [])
+        ],
+        "evidence": record.get("evidence", []),
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def capture_research_source(
+    workspace_id: str, project_id: str, research_id: str, reference_id: str,
+    *, timeout: float = 8.0, max_bytes: int = 1_000_000,
+) -> dict[str, Any]:
+    """Fetch a linked reference and pin its extracted text to this claim record."""
+    from engine.source_capture import capture_source
+    record = get_research_item(workspace_id, project_id, research_id)
+    reference_id = _text(reference_id, "ID Referensi", 64, required=True).lower()
+    if reference_id not in record.get("reference_ids", []):
+        raise WorkspaceError("Referensi tidak terhubung ke klaim Research ini")
+    reference = get_reference(workspace_id, project_id, reference_id)
+    source_url = reference.get("source_url", "")
+    if not source_url:
+        raise WorkspaceError("Referensi belum memiliki URL sumber")
+    try:
+        captured = capture_source(source_url, timeout=timeout, max_bytes=max_bytes)
+    except ValueError as exc:
+        raise WorkspaceError(str(exc)) from exc
+    captures = record.setdefault("captures", [])
+    captures = [item for item in captures if item.get("reference_id") != reference_id]
+    captured["reference_id"] = reference_id
+    captured["reference_title"] = reference.get("title", "")
+    captures.append(captured)
+    record["captures"] = captures
+    record["evidence"] = [
+        item for item in record.get("evidence", [])
+        if item.get("reference_id") != reference_id
+    ]
+    record["human_review"] = None
+    record["updated_at"] = _now()
+    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    return captured
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def add_claim_evidence(
+    workspace_id: str, project_id: str, research_id: str, reference_id: str,
+    quote: str, *, relation: str = "supports",
+) -> dict[str, Any]:
+    """Attach an exact excerpt from a captured source to an individual claim."""
+    if relation not in {"supports", "refutes", "context"}:
+        raise WorkspaceError("Relasi bukti harus supports, refutes, atau context")
+    quote = _text(quote, "Kutipan bukti", 2_000, required=True)
+    record = get_research_item(workspace_id, project_id, research_id)
+    capture = next((item for item in record.get("captures", [])
+                    if item.get("reference_id") == reference_id.lower()), None)
+    if not capture or capture.get("capture_state") != "captured":
+        raise WorkspaceError("Sumber belum berhasil ditangkap")
+    source_text = capture.get("text", "")
+    offset = source_text.find(quote)
+    if offset < 0:
+        raise WorkspaceError("Kutipan harus cocok persis dengan teks sumber yang ditangkap")
+    evidence = {
+        "id": str(uuid.uuid4()),
+        "reference_id": reference_id.lower(),
+        "relation": relation,
+        "quote": quote,
+        "locator": {"type": "text_offset", "start": offset, "end": offset + len(quote)},
+        "source_text_sha256": capture["text_sha256"],
+        "created_at": _now(),
+    }
+    record.setdefault("evidence", []).append(evidence)
+    record["human_review"] = None
+    record["updated_at"] = _now()
+    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    return evidence
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def review_research_evidence(
+    workspace_id: str, project_id: str, research_id: str, *,
+    reviewer: str, decision: str, notes: str = "",
+) -> dict[str, Any]:
+    """Pin a human decision to the exact current evidence revision."""
+    reviewer = _text(reviewer, "Peninjau", 120, required=True)
+    if decision not in {"accepted", "rejected", "needs_revision"}:
+        raise WorkspaceError("Keputusan review tidak valid")
+    record = get_research_item(workspace_id, project_id, research_id)
+    if not record.get("evidence"):
+        raise WorkspaceError("Belum ada kutipan bukti untuk ditinjau")
+    for item in record["evidence"]:
+        capture = next((row for row in record.get("captures", [])
+                        if row.get("reference_id") == item["reference_id"]), None)
+        if not capture or capture.get("text_sha256") != item.get("source_text_sha256"):
+            raise WorkspaceError("Bukti sudah usang; tangkap ulang sumber dan periksa kutipan")
+        start, end = item["locator"]["start"], item["locator"]["end"]
+        if capture["text"][start:end] != item["quote"]:
+            raise WorkspaceError("Lokator bukti tidak lagi cocok dengan sumber")
+    record["human_review"] = {
+        "reviewer": reviewer,
+        "decision": decision,
+        "notes": _text(notes, "Catatan review", 2_000),
+        "evidence_revision": _evidence_revision(record),
+        "reviewed_at": _now(),
+        "state": "current",
+    }
+    record["updated_at"] = _now()
+    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    return record["human_review"]
+
+
+def get_research_review_state(record: dict[str, Any]) -> str:
+    review = record.get("human_review")
+    if not isinstance(review, dict):
+        return "not_reviewed"
+    if review.get("evidence_revision") != _evidence_revision(record):
+        return "stale"
+    return "current"
