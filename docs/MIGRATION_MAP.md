@@ -4,7 +4,7 @@ Source repository: [vinzhy80/CS](https://github.com/vinzhy80/CS)
 Backup repository: [vinzhy80/HH](https://github.com/vinzhy80/HH)  
 Target: this repository, `vinzhy80/CS-next`
 
-No source files have been copied yet. This map records initial inspection, not completed migration.
+No legacy source files have been copied from CS/HH into CS-next yet. CS-next now contains newly authored Workspace and Project domain modules; this map records legacy-component inspection, not completed migration.
 
 | Component | Evidence seen in CS | Initial disposition | Open work |
 |---|---|---|---|
