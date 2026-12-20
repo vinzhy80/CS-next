@@ -105,6 +105,7 @@ CAPABILITIES = {
         "persistent_workflow_jobs": True,
         "verified_job_output_linking": True,
         "leased_job_claims": True,
+        "expired_lease_recovery": True,
         "planning_revision_history": True,
         "independent_creative_artifacts": True,
         "legacy_planning_migration": True,
