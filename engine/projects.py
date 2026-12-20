@@ -119,6 +119,7 @@ def _project_dir(workspace_id: str, project_id: str) -> Path:
     return resolved
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / ".projects-create.lock")
 def create_project(
     workspace_id: str, title: str, brief: str = "",
     creative_overrides: dict[str, Any] | None = None,
