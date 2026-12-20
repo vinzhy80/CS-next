@@ -604,3 +604,8 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The option requires an absolute, existing, non-symlink directory and sets `CSNEXT_WORKSPACES_DIR` inside the MCP child before CS domain operations. No credentials or bearer tokens belong in command-line arguments.
 - Added test definitions for applying an explicit data root and rejecting relative/missing paths. Updated the Cybara integration guide with the registration argument.
 - The Python import environment still must make the installed CS-next package available to the child process. Actual Cybara process launch, registration, tool discovery, tool invocation, and Android runtime behavior remain **NOT VERIFIED**. Tests remain authored but unexecuted; no GitHub Actions workflow was used.
+
+## MCP stdio subprocess integration test — 20 December 2026
+
+- Added a subprocess-level test that launches `python -m engine.cs_mcp_server` with an explicit Workspace root and Project allowlist, sends newline-delimited `initialize`, `tools/list`, and `cs.get_context` requests, then checks the JSON-RPC responses and returned Workspace/Project identity.
+- This exercises the actual process boundary and stdio framing when the test suite is run, rather than only calling the in-process message handler. The test is authored but **NOT EXECUTED** in this environment. Cybara registration/discovery and Android runtime remain **NOT VERIFIED**.
