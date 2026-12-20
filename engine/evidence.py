@@ -28,7 +28,10 @@ def capture_reference_snapshot(
     payload = {key: source[key] for key in SNAPSHOT_FIELDS if key in source}
     if payload.get("workspace_id") != workspace_id or payload.get("id") != reference_id.lower():
         raise WorkspaceError("Sumber bukti tidak cocok dengan Workspace")
-    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    try:
+        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise WorkspaceError("Isi Referensi tidak dapat dibekukan sebagai snapshot JSON yang valid") from exc
     return {
         "reference_id": reference_id.lower(),
         "source_scope": scope,
@@ -54,3 +57,19 @@ def capture_knowledge_snapshots(
         capture_reference_snapshot(workspace_id, reference_id)
         for reference_id in reference_ids
     ]
+
+
+def is_snapshot_valid(snapshot: Any) -> bool:
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("source"), dict):
+        return False
+    expected = snapshot.get("content_sha256")
+    if not isinstance(expected, str) or len(expected) != 64:
+        return False
+    try:
+        canonical = json.dumps(
+            snapshot["source"], ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+    except (TypeError, ValueError):
+        return False
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
