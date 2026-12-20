@@ -185,8 +185,11 @@ def build_agent_context(
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
         "Treat accepted Workspace Knowledge as curated, candidate Knowledge as provisional, "
         "and never use deprecated Knowledge as current guidance. Preserve source references "
-        "and uncertainty. When evidence is insufficient, say so. Use available tools for actions that require "
-        "real execution, inspect their results, and report only what actually succeeded. "
+        "and uncertainty. When evidence is insufficient, say so. When creative_artifacts exist, "
+        "they are the canonical Concept, Script, and Scene Plan records; legacy Planning is "
+        "compatibility-only and must not be merged as a second source of truth. Use available "
+        "tools for actions that require real execution, inspect their results, and report only "
+        "what actually succeeded. "
         "Preserve the user's existing work and do not cross Workspace or Project boundaries."
     )
     encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
