@@ -24,10 +24,21 @@ This repository is the standalone workspace for CS-next. **Before every work ses
 - Keep UI compact, calm, and neutral. Do not introduce orange by default or generic dashboard styling.
 - Protect workspace data, credentials, local files, and media provenance.
 
+## Execution ownership and tool routing
+
+- **ChatGPT in this workspace:** product/architecture reasoning, acceptance criteria, source review, focused repository edits through the GitHub connector, and handoff coordination. It does not have a verified shell attached to this repository. It must not claim Python tests, runtime execution, APK builds, or device tests passed unless a separate execution environment returns evidence. It must not retry GitHub Actions.
+- **Primary code execution and test environment: GitHub Codespaces + Codex CLI.** Use a Codespace created from this repository for a real Linux terminal, dependency installation, direct Python/Gradle commands, logs, and artifacts. Use Codex CLI as the coding agent inside that same workspace when agentic multi-file edits are needed. Codex is included on Free with plan-dependent usage limits; Codex Cloud is not included on Free. GitHub Free personal accounts currently include 120 Codespaces core-hours and 15 GB-month storage. Avoid Codespaces prebuilds because they use GitHub Actions; create the environment directly and run commands in its terminal. Keep the Codespace stopped when idle. This is the default execution route, not a guarantee that every build will fit the free quota.
+- **Agent runtime: Cybara.** Cybara remains the selected runtime inside the intended Debian-compatible ARM64 environment. It is not the repository's general-purpose code editor or test runner. Its real gateway/provider/tool execution remains unverified until the smoke test evidence is returned.
+- **Android app/runtime/APK implementation: Freebuff handoff.** Freebuff is the designated Android implementation/build agent from the existing project handoff, but capability is not presumed. Require a proof task and the evidence contract in `BUILD_HANDOFF.md`; if it cannot build/test, report that blocker rather than repeatedly reassigning the same work to ChatGPT.
+- **Alternative Android build service: Limrun Gradle sandbox.** It can run a repository Gradle wrapper remotely without GitHub Actions, but it is credit-metered and requires its own setup/API access. Use only if Freebuff and Codespaces cannot perform the required Gradle build, after the owner approves any cost. Do not make it a default paid dependency.
+- **Not selected:** Replit (owner rejected it), GitHub Actions (explicitly prohibited), Firebase Studio (sunsetting; new workspace creation has ended), and paid browser IDE subscriptions without a demonstrated need.
+- **Human owner:** product decisions, account authorization, paid-service approval, and final acceptance/publication. Do not make the owner operate developer tooling when an assigned agent can do it.
+
 ## Collaboration
 
 - Inspect current branch and latest commit before editing.
-- Never run or retry GitHub Actions. Use local checks available in the current environment; report exact command, revision, environment, and result.
+- Never run or retry GitHub Actions. This prohibition includes workflow triggers, reruns, prebuilds, and any build/test process delegated to Actions.
+- Route every command that needs a shell to Codespaces or the explicitly assigned execution platform. If no such environment is available to the current agent, state that limitation and do not simulate command results.
 - Every session must update `docs/SESSION_STATE.md` with changes, evidence, commit, remaining blockers, and one concrete next action.
 - Keep changes focused and leave a concise handoff with commit, files/behavior changed, checks run, and remaining uncertainty.
 - Do not create extra branches, rules, plans, or checkpoint files without a concrete need.
