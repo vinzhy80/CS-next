@@ -274,3 +274,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The Core tests workflow was triggered by the new planning test file (run #35, ID `50559243815`). GitHub reports the run as failed, but the job exposes no steps (`steps: []`) and its log endpoint returns `BlobNotFound`.
 - This is not a Python test verdict. The Planning module and its 9 test methods remain **NOT VERIFIED** until a runner executes the workflow steps or a complete local test run is available.
 - The current committed test definitions total 45 methods across Workspace, Project, Reference, Research, and Planning tests. This count describes test definitions, not passing tests.
+
+
+## Content deliverables and publication tracking — 20 December 2026
+
+- Added `engine/content.py` for Project-scoped content records. Supported content types: article, blog post, newsletter, video, short/long video, audio, podcast, social post, social thread, carousel, story, image, thumbnail, infographic, caption, and other.
+- Each content record stores title, body, summary, language, tags, editorial status, platform-specific variants (title/body/caption/hashtags/CTA/alt text), media asset ID references, and publication history.
+- Editorial statuses: idea, draft, in_review, approved, scheduled, published, archived. One content item can be adapted for multiple platforms and can have multiple publication records for different accounts.
+- Publication records track platform, account label, schedule timestamp, published timestamp, external post ID, post URL, status, and notes. Published records require a timezone-aware timestamp. This is tracking only: no API upload, scheduler, or automatic posting is implemented.
+- Added create/list/get/update content and add/update publication operations to the JSON CLI. README documents content types and usage.
+- Added 10 content-management tests. Total test definitions across Workspace, Project, Reference, Research, Planning, and Content modules: 55. Test execution remains **NOT VERIFIED** until a runner exposes actual test steps or a complete local test run is available.
+- Media asset IDs are currently UUID-validated placeholders for the forthcoming Media Library; existence and file integrity are not yet checked against an asset registry. No actual media file import, storage, preview, transcoding, rendering, or upload is implemented by this module.
