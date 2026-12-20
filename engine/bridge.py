@@ -8,7 +8,10 @@ from __future__ import annotations
 import hmac
 import ipaddress
 import json
+import mimetypes
 import os
+import re
+from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
@@ -19,7 +22,7 @@ from engine.artifacts import (
     list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
 )
 from engine.jobs import create_job, get_job, list_jobs, transition_job
-from engine.assets import get_asset, list_assets
+from engine.assets import get_asset, list_assets, open_asset_stream
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
     create_workspace_account, get_workspace_account, list_workspace_accounts,
@@ -76,7 +79,7 @@ CAPABILITIES = {
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
         "artifact.version.restore", "planning.migrate_legacy",
-        "media.list", "media.get",
+        "media.list", "media.get", "media.download",
         "workspace_media.list", "workspace_media.get", "workspace_media.import",
         "project.media.link", "project.media.unlink",
         "gallery.list",
@@ -95,6 +98,7 @@ CAPABILITIES = {
         "workspace_media_library": True,
         "project_media_linking": True,
         "workspace_gallery_index": True,
+        "authenticated_media_download": True,
         "manual_publication_handoff": True,
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
@@ -468,6 +472,45 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
             if self.path == "/v1/capabilities":
                 self._send(200, {"ok": True, "data": CAPABILITIES})
                 return
+            parsed = urlsplit(self.path)
+            if parsed.path == "/v1/media/download":
+                stream = None
+                try:
+                    query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                    if set(query) != {"workspace_id", "project_id", "asset_id"} or any(
+                        len(values) != 1 or not values[0] for values in query.values()
+                    ):
+                        raise ValueError("Parameter download media tidak lengkap atau tidak valid")
+                    stream, asset = open_asset_stream(
+                        query["workspace_id"][0], query["project_id"][0], query["asset_id"][0]
+                    )
+                    filename = os.path.basename(asset.get("file_name", "media.bin"))
+                    filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)[:120] or "media.bin"
+                    mime_type = asset.get("mime_type", "")
+                    if not isinstance(mime_type, str) or not re.fullmatch(r"[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+", mime_type):
+                        mime_type = "application/octet-stream"
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime_type)
+                    self.send_header("Content-Length", str(asset["size_bytes"]))
+                    self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                    return
+                except ValueError as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
+                    return
+                except WorkspaceError:
+                    self._send(404, {"ok": False, "error": "Media Asset tidak ditemukan atau tidak dapat diverifikasi"})
+                    return
+                finally:
+                    if stream is not None:
+                        stream.close()
             self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
 
         def do_POST(self) -> None:
