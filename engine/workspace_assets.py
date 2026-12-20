@@ -302,7 +302,8 @@ def is_asset_linked(workspace_id: str, project_id: str, asset_id: str) -> bool:
     except (OSError, UnicodeError, json.JSONDecodeError):
         return False
     return (
-        isinstance(link, dict) and link.get("workspace_id") == workspace_id
+        isinstance(link, dict) and link.get("schema_version") == 1
+        and link.get("workspace_id") == workspace_id
         and link.get("project_id") == project_id and link.get("asset_id") == asset_id
     )
 
@@ -324,7 +325,8 @@ def list_project_asset_links(workspace_id: str, project_id: str) -> list[dict[st
         try:
             link = json.loads(path.read_text(encoding="utf-8"))
             if (
-                not isinstance(link, dict) or link.get("workspace_id") != workspace_id
+                not isinstance(link, dict) or link.get("schema_version") != 1
+                or link.get("workspace_id") != workspace_id
                 or link.get("project_id") != project_id or link.get("asset_id") != path.stem
             ):
                 continue
