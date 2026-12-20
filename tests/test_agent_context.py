@@ -16,6 +16,7 @@ from engine.workspace_library import create_workspace_reference, link_reference_
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
 from engine.planning import create_plan
 from engine.assets import import_asset
+from engine.jobs import create_job, transition_job, complete_job_with_outputs
 from engine.artifacts import create_artifact, transition_artifact, update_artifact
 from engine.workspaces import WorkspaceError
 
@@ -319,6 +320,53 @@ class AgentContextTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             build_agent_context(self.workspace_id, self.project_id, current_instruction="  ")
 
+    def test_agent_context_includes_job_state_and_verified_output_provenance(self):
+        source = Path(self.temp.name) / "agent-output.mp4"
+        source.write_bytes(b"verified agent output")
+        asset = import_asset(
+            self.workspace_id, self.project_id, str(source), "Agent output", asset_type="video",
+        )
+        job = create_job(
+            self.workspace_id, self.project_id, "editing",
+            title="Prepare final cut", input_data={"target": "vertical short"},
+        )
+        transition_job(self.workspace_id, self.project_id, job["id"], "running",
+                       checkpoint={"phase": "awaiting_media_import"})
+        complete_job_with_outputs(
+            self.workspace_id, self.project_id, job["id"], [asset["id"]],
+            result={"handoff": "verified_asset"},
+        )
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Review the existing production work before continuing.",
+        )
+        context_job = next(
+            item for item in result["context"]["workflow_jobs"] if item["id"] == job["id"]
+        )
+        self.assertEqual(context_job["status"], "succeeded")
+        self.assertEqual(context_job["input"]["target"], "vertical short")
+        self.assertEqual(context_job["outputs"][0]["asset_id"], asset["id"])
+        self.assertEqual(context_job["outputs"][0]["sha256"], asset["sha256"])
+        self.assertIn("workflow_jobs", result["context"])
+
+    def test_agent_context_includes_jobs_without_claiming_missing_media(self):
+        job = create_job(
+            self.workspace_id, self.project_id, "research",
+            title="Check primary sources", input_data={"claim": "test claim"},
+        )
+        transition_job(self.workspace_id, self.project_id, job["id"], "running")
+        transition_job(self.workspace_id, self.project_id, job["id"], "succeeded",
+                       result={"sources_reviewed": 2})
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Continue research based on existing job history.",
+        )
+        context_job = next(
+            item for item in result["context"]["workflow_jobs"] if item["id"] == job["id"]
+        )
+        self.assertEqual(context_job["status"], "succeeded")
+        self.assertEqual(context_job["outputs"], [])
+        self.assertIsNone(context_job["error"])
 
 if __name__ == "__main__":
     unittest.main()
