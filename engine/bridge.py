@@ -82,6 +82,7 @@ CAPABILITIES = {
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
         "persistent_workflow_jobs": True,
+        "planning_revision_history": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
