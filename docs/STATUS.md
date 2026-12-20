@@ -732,7 +732,7 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 
 ### Evidence snapshots — implemented in source, not yet test-verified
 - Research stores point-in-time Reference snapshots; Workspace Knowledge stores point-in-time source snapshots and pins its originating Research assessment.
-- Existing snapshots survive later edits to their live Reference or originating Research. Explicitly supplying the source-ID list in an update refreshes the snapshot.
+- Existing snapshots survive later edits to their live Reference or originating Research. Explicitly supplying the source-ID list in an update refreshes the snapshot. Knowledge validation uses its pinned Research provenance, not a later mutable Research verdict.
 - SHA-256 checksums are validated when constructing agent context; missing and invalid snapshots are surfaced. Checksums detect data mismatch but are not digital signatures or proof of source authenticity.
 - Legacy records without snapshots remain unpinned and are not silently backfilled from current Reference content.
 - Regression tests were authored for snapshot persistence, explicit refresh, digest tampering, and Knowledge provenance preservation. They have not been run.
