@@ -70,6 +70,7 @@ Exit condition: no unresolved contradictory instructions; each major subsystem h
 Location: Freebuff or another Python-capable coding environment; source remains in CS-next.
 
 Stage 1 must specifically verify the worker-lease enforcement changes in `engine/jobs.py`, `engine/bridge.py`, and `tests/test_jobs.py`, including that a claimed Job cannot be completed or transitioned without its matching live lease.
+Stage 1 must also run the Workspace/Project JSON Merge Patch tests, including preservation of unknown nested metadata, explicit null deletion, size limits, malformed input, and non-standard numeric rejection.
 
 - Run `python -m unittest discover -s tests -v`.
 - Fix actual failures, not hypothetical ones.
