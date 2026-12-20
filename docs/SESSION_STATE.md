@@ -210,3 +210,11 @@ Append a dated entry containing:
 - **Evidence:** GitHub write acknowledgements: `0f1872990a9e7924b2dd1b4828129784a8c1b4bc` (`engine/planning.py`) and `a7d36d98c28e731ed44adf3699ff20dd7815cbb7` (`tests/test_planning.py`).
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** runtime validation remains pending. Continue auditing cross-module data contracts and avoid claiming end-to-end completion.
+
+### 2026-12-20 — Strict JSON, publication schedule, and handoff approval warnings
+- **Task:** continue cross-module integrity audit across creative artifacts, content publication records, and manual publishing handoff.
+- **Changes:** Concept custom fields now reject NaN/Infinity and recursive/non-JSON values. Artifact persistence uses strict JSON serialization (`allow_nan=False`) and converts serialization failures into `WorkspaceError`; failed writes remain atomic through the temporary-file replacement flow. Publication records with status `scheduled` now require a timezone-aware `scheduled_at`, including status updates. Manual publication handoff now emits `content_not_approved` unless canonical Content status is `approved`; it remains a handoff only and does not upload or schedule. Regression tests added for all three behaviors.
+- **Evidence:** GitHub write acknowledgements: `61eed7bbc09bdac02cf3937d1e4c9c4045c30f66` (`engine/planning.py`), `effccfbbb1819594a6726551d9316c5f62c428a9` (`engine/artifacts.py`), `449d53dca377bb925e4c0e2a1fa3a733825bdbba` (`tests/test_artifacts.py`), `1cf9366ebaab500242d35dbc9ab5d76c06618fae` (`engine/content.py`), `5bc46345b3375c849be9a75f1045a0d4e469066f` (`tests/test_content.py`), `03fa87c1487ee35ea8ef6b81eaee00aeddab28a8` (`engine/publication_package.py`), and `0b8d4a9ff94a74883d166fb977768f59397d9ea7` (`tests/test_publication_package.py`).
+- **Tests/build:** NOT RUN. No terminal runtime or GitHub Actions used.
+- **Remaining:** Codex owns terminal verification and the separate DNS/SSRF transport task. No claim is made that publication occurred; manual handoff remains human-operated.
+- **Next action:** continue source audit of content/account linkage and cross-module lifecycle invariants; preserve explicit human approval and avoid inventing agent execution.
