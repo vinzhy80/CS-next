@@ -31,7 +31,7 @@ It does not yet contain the Content Studio UI, a local Bridge, Workspace screens
 Build and validate the existing diagnostic Android project without changing product architecture:
 
 - Gradle project: `android/`
-- Workflow: `.github/workflows/android-diagnostic-apk.yml`
+- Historical workflow file: `.github/workflows/android-diagnostic-apk.yml` (do not trigger; GitHub Actions are deferred and excluded from the current workflow)
 - Expected debug artifact: `android/app/build/outputs/apk/debug/app-debug.apk`
 - Bootstrap download/checksum script: `android/scripts/download-bootstrap.sh`
 - Runtime setup scripts: `spikes/android-runtime/`
