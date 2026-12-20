@@ -1,0 +1,56 @@
+"""Immutable-at-capture evidence snapshots for Research and Workspace Knowledge."""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from engine.references import get_reference
+from engine.workspace_library import get_workspace_reference
+from engine.workspaces import WorkspaceError, _now
+
+SNAPSHOT_FIELDS = (
+    "id", "workspace_id", "project_id", "title", "source_url", "source_type",
+    "creator", "notes", "tags", "status", "analysis", "created_at", "updated_at",
+)
+
+
+def capture_reference_snapshot(
+    workspace_id: str, reference_id: str, *, project_id: str | None = None,
+) -> dict[str, Any]:
+    """Capture the source fields used as evidence; later edits cannot rewrite this copy."""
+    if project_id is None:
+        source = get_workspace_reference(workspace_id, reference_id)
+        scope = "workspace_library"
+    else:
+        source = get_reference(workspace_id, project_id, reference_id)
+        scope = "project_legacy" if source.get("project_id") == project_id and not source.get("source_scope") else "workspace_library"
+    payload = {key: source[key] for key in SNAPSHOT_FIELDS if key in source}
+    if payload.get("workspace_id") != workspace_id or payload.get("id") != reference_id.lower():
+        raise WorkspaceError("Sumber bukti tidak cocok dengan Workspace")
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return {
+        "reference_id": reference_id.lower(),
+        "source_scope": scope,
+        "captured_at": _now(),
+        "content_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        "source": payload,
+    }
+
+
+def capture_research_snapshots(
+    workspace_id: str, project_id: str, reference_ids: list[str],
+) -> list[dict[str, Any]]:
+    return [
+        capture_reference_snapshot(workspace_id, reference_id, project_id=project_id)
+        for reference_id in reference_ids
+    ]
+
+
+def capture_knowledge_snapshots(
+    workspace_id: str, reference_ids: list[str],
+) -> list[dict[str, Any]]:
+    return [
+        capture_reference_snapshot(workspace_id, reference_id)
+        for reference_id in reference_ids
+    ]
