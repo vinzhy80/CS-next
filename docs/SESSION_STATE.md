@@ -172,3 +172,11 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** DNS rebinding/transport pinning remains assigned to Codex. Source discovery, source-quality/independence assessment, and independent fact verification remain unimplemented. No end-to-end agent execution was performed.
 - **Next action:** continue auditing Research/Bridge API input handling and core Workspace/Project contracts; have Codex run the focused Research tests once its terminal environment proof is complete.
+
+### 2026-12-20 — Research reference identifier validation tightened
+- **Task:** close malformed and out-of-scope reference-ID handling found in the Research API audit.
+- **Changes:** `create_research_item` now distinguishes an omitted `reference_ids` value (`None`) from an invalid supplied falsey value instead of silently converting malformed values such as an empty string into an empty source list. `add_claim_evidence` now validates the reference ID as text and confirms that the reference is attached to the target Research claim before looking up its capture. Added regression coverage for malformed source-list and non-string evidence reference IDs.
+- **Evidence:** GitHub write acknowledgements: `7a80148dcda5f6d8bfbf66d7c334b366b6848293` (`engine/research.py`) and `0126784404d201caff56666ae995efa1e63588eb` (`tests/test_research_evidence.py`).
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** Codex retains terminal test execution and DNS/SSRF transport hardening. Source discovery, source-quality/independence assessment, and independent fact verification remain unimplemented.
+- **Next action:** continue source review of Bridge contracts and Workspace/Project domain boundaries; no runtime success is claimed.
