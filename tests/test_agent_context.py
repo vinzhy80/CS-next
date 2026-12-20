@@ -1,0 +1,84 @@
+"""Agent context tests: identity, scope, evidence, and user-instruction precedence."""
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+
+from engine.agent_context import build_agent_context
+from engine.workspaces import create_workspace
+from engine.projects import create_project
+from engine.references import create_reference
+from engine.research import create_research_item
+from engine.planning import create_plan
+from engine.workspaces import WorkspaceError
+
+
+class AgentContextTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.previous_data_dir = os.environ.get("CSNEXT_WORKSPACES_DIR")
+        os.environ["CSNEXT_WORKSPACES_DIR"] = self.temp.name
+        workspace = create_workspace(
+            "Studio Konteks",
+            "Workspace untuk uji konteks",
+            {"voice": "tegas", "custom_rule": "DNA_MARKER_CONTEXT_42"},
+        )
+        self.workspace_id = workspace["id"]
+        project = create_project(self.workspace_id, "Project Utama", "Brief khusus project")
+        self.project_id = project["id"]
+        self.reference = create_reference(
+            self.workspace_id, self.project_id, "Sumber primer",
+            source_url="https://example.org/report", source_type="article",
+            notes="Evidence note marker",
+        )
+        create_research_item(
+            self.workspace_id, self.project_id, "Klaim yang diuji",
+            assessment="Penilaian berdasarkan sumber primer",
+            reference_ids=[self.reference["id"]], verdict="supported",
+        )
+        create_plan(
+            self.workspace_id, self.project_id,
+            concept={"angle": "Sudut pandang project"},
+            script=[{"label": "Hook", "text": "Pembuka"}],
+            scenes=[],
+        )
+
+    def tearDown(self):
+        if self.previous_data_dir is None:
+            os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+        else:
+            os.environ["CSNEXT_WORKSPACES_DIR"] = self.previous_data_dir
+        self.temp.cleanup()
+
+    def test_context_contains_dna_brief_sources_and_separate_user_instruction(self):
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Buat konsep baru tanpa menyalin topik referensi.",
+        )
+        self.assertIn("DNA_MARKER_CONTEXT_42", result["system_prompt"])
+        self.assertIn("Brief khusus project", result["system_prompt"])
+        self.assertIn("Sumber primer", result["system_prompt"])
+        self.assertIn("Klaim yang diuji", result["system_prompt"])
+        self.assertEqual(
+            result["user_message"],
+            "Buat konsep baru tanpa menyalin topik referensi.",
+        )
+        self.assertEqual(result["context"]["workspace"]["dna"]["custom_rule"], "DNA_MARKER_CONTEXT_42")
+        self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
+
+    def test_context_rejects_cross_workspace_project_access(self):
+        other = create_workspace("Workspace Lain")
+        with self.assertRaises(WorkspaceError):
+            build_agent_context(
+                other["id"], self.project_id,
+                current_instruction="Jangan bocorkan konteks.",
+            )
+
+    def test_context_requires_a_real_user_instruction(self):
+        with self.assertRaises(WorkspaceError):
+            build_agent_context(self.workspace_id, self.project_id, current_instruction="  ")
+
+
+if __name__ == "__main__":
+    unittest.main()
