@@ -68,7 +68,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SMOKE_SOURCE="$SCRIPT_DIR/../cybara/run-smoke.sh"
 [[ -s "$SMOKE_SOURCE" ]] || { echo "Cybara smoke script not found: $SMOKE_SOURCE" >&2; exit 2; }
 cp "$SMOKE_SOURCE" "$CS_DATA_DIR/run-smoke.sh"
-chmod 700 "$CS_DATA_DIR/run-smoke.sh"
+PROVIDER_SMOKE_SOURCE="$SCRIPT_DIR/../cybara/run-provider-smoke.sh"
+[[ -s "$PROVIDER_SMOKE_SOURCE" ]] || { echo "Cybara provider smoke script not found: $PROVIDER_SMOKE_SOURCE" >&2; exit 2; }
+cp "$PROVIDER_SMOKE_SOURCE" "$CS_DATA_DIR/run-provider-smoke.sh"
+chmod 700 "$CS_DATA_DIR/run-smoke.sh" "$CS_DATA_DIR/run-provider-smoke.sh"
 
 PROOT_BIN="$(cd "$(dirname "$PROOT_BIN")" && pwd)/$(basename "$PROOT_BIN")"
 DEBIAN_ROOTFS="$(cd "$DEBIAN_ROOTFS" && pwd)"
@@ -96,5 +99,8 @@ exec "$PROOT_BIN" \
     CYBARA_BIN=/opt/cybara/cybara \
     CYBARA_RESOURCE_DIR=/opt/cybara \
     CYBARA_TEST_PORT="${CYBARA_TEST_PORT:-4269}" \
+    CYBARA_PROVIDER="${CYBARA_PROVIDER:-}" \
+    CYBARA_PROVIDER_KEY="${CYBARA_PROVIDER_KEY:-}" \
+    CYBARA_MODEL="${CYBARA_MODEL:-}" \
     KEEP_CYBARA_SMOKE_FILES=1 \
     "$GUEST_BASH" /mnt/csdata/run-smoke.sh
