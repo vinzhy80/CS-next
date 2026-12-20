@@ -231,6 +231,24 @@ def _trim_history(
                         pinned.add(version)
                 except (OSError, UnicodeError, json.JSONDecodeError):
                     continue
+    artifact_dir = _project_dir(workspace_id, project_id) / "artifacts"
+    if artifact_type == "script" and artifact_dir.is_dir() and not artifact_dir.is_symlink():
+        for path in artifact_dir.glob("*.json"):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                linked = _read(path)
+                version = linked.get("script_version")
+                if (
+                    linked.get("workspace_id") == workspace_id
+                    and linked.get("project_id") == project_id
+                    and linked.get("artifact_type") == "scene_plan"
+                    and linked.get("script_id") == artifact_id
+                    and isinstance(version, int) and not isinstance(version, bool) and version > 0
+                ):
+                    pinned.add(version)
+            except (OSError, WorkspaceError):
+                continue
     recent = {item.get("version") for item in history[-MAX_VERSIONS:]}
     return [
         item for item in history
