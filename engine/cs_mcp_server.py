@@ -77,11 +77,16 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     raise MCPError("Unknown tool")
 def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> dict[str, Any] | None:
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
-        return {"jsonrpc": "2.0", "id": message.get("id") if isinstance(message, dict) else None, "error": {"code": -32600, "message": "Invalid Request"}}
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
     method = message.get("method")
     request_id = message.get("id")
     if not isinstance(method, str):
         return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32600, "message": "Invalid Request"}}
+    # JSON-RPC notifications have no id and MUST never receive a response.
+    if "id" not in message:
+        return None
+    if request_id is None or isinstance(request_id, bool) or not isinstance(request_id, (str, int)):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
     if method == "notifications/initialized" or method.startswith("notifications/"):
         return None
     if method == "initialize":
