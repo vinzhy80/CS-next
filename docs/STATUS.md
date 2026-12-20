@@ -455,3 +455,17 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Existing Planning JSON without revision metadata is migrated additively on first read: it receives a stable ID, revision 1, and an empty history without changing its Concept, Script, or Scene data.
 - Added unit and Bridge integration test definitions for revision snapshots, bounded retention, restore semantics, and API exposure.
 - **Test execution: NOT VERIFIED.** No test runner or GitHub Actions workflow was executed. This is version history for the combined Planning record, not yet independent Concept candidate management or a canonical Script-to-Content artifact lineage.
+
+
+## Independent creative artifacts and Script lineage — 20 December 2026
+
+- Added `engine/artifacts.py` with Project-scoped, independently addressable Concept, Script, and Scene Plan records. Each has its own ID, status, version counter, and bounded revision history.
+- A Project can hold multiple Concept candidates. The transition layer rejects a second selected Concept while another is selected. This check is not transactionally serialized against simultaneous requests.
+- Script artifacts can link to a Concept. Scene Plans require a Script link and inherit/check the Concept relationship so a scene plan cannot silently point at a different Concept from its Script.
+- Added version listing, version inspection, and restore-as-new-version operations. The latest 50 revisions are retained, plus older Script revisions explicitly pinned by Content deliverables.
+- Content can now reference a specific Script artifact version. A linked Script Content record must have an empty body, preventing a second independently editable copy of the same script.
+- Agent context now includes independent creative artifacts and Content's pinned Script lineage.
+- Authenticated Bridge operations are available for artifact create/list/get/update/transition and version list/get/restore.
+- Added test definitions for artifact lifecycle, single selected Concept, Script/Scene lineage, cross-Project rejection, version restore, pinned Script retention, Content links, and agent context inclusion.
+- The older combined `planning.get/create/update` API remains for compatibility. It is not automatically migrated into new independent artifact records, and existing Planning data is not deleted.
+- **Test execution: NOT VERIFIED.** Tests were authored/updated but not executed. No GitHub Actions workflow was triggered. This is domain-layer source work; no Android UI, worker, Cybara execution, media rendering, or APK readiness is implied.
