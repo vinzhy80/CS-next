@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
 from engine.assets import get_asset
+from engine.artifacts import get_artifact, get_artifact_version
 from engine.workspaces import WorkspaceError, _now
 
 # Suggested built-in labels for UI discovery only. Validation intentionally accepts
@@ -240,21 +241,48 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
     }
 
 
+def _script_source(
+    workspace_id: str, project_id: str, artifact_id: Any, version: Any = None,
+) -> tuple[str | None, int | None]:
+    if artifact_id in (None, ""):
+        if version is not None:
+            raise WorkspaceError("Versi Script tidak dapat ditetapkan tanpa Artifact Script")
+        return None, None
+    if not isinstance(artifact_id, str):
+        raise WorkspaceError("ID Artifact Script harus berupa teks")
+    artifact = get_artifact(workspace_id, project_id, artifact_id)
+    if artifact.get("artifact_type") != "script":
+        raise WorkspaceError("Content hanya dapat menautkan Artifact bertipe Script")
+    selected_version = artifact["version"] if version is None else version
+    get_artifact_version(workspace_id, project_id, artifact_id, selected_version)
+    return artifact["id"], selected_version
+
+
 def create_content(
     workspace_id: str, project_id: str, title: str, *, content_type: str,
     body: str = "", summary: str = "", status: str = "draft",
     language: str = "id", tags: list[str] | None = None,
     media_asset_ids: list[str] | None = None,
     platform_variants: list[dict[str, Any]] | None = None,
+    source_artifact_id: str | None = None, source_artifact_version: int | None = None,
 ) -> dict[str, Any]:
     root = _root(workspace_id, project_id, create=True)
+    normalized_type = _content_type(content_type)
+    source_id, source_version = _script_source(
+        workspace_id, project_id, source_artifact_id, source_artifact_version
+    )
+    normalized_body = _text(body, "Isi Content", 100_000)
+    if source_id and (normalized_type != "script" or normalized_body):
+        raise WorkspaceError("Content yang menautkan Script harus bertipe script dan tidak boleh menyalin isi Script ke body")
     now = _now()
     record = {
         "schema_version": 1, "id": str(uuid.uuid4()),
         "workspace_id": workspace_id, "project_id": project_id,
         "title": _text(title, "Judul Content", 240, required=True),
-        "content_type": _content_type(content_type),
-        "body": _text(body, "Isi Content", 100_000),
+        "content_type": normalized_type,
+        "body": normalized_body,
+        "source_artifact_id": source_id,
+        "source_artifact_version": source_version,
         "summary": _text(summary, "Ringkasan Content", 4_000),
         "status": _enum(status, CONTENT_STATUSES, "Status Content"),
         "language": _text(language, "Bahasa", 24, required=True),
@@ -311,8 +339,9 @@ def update_content(
     status: str | None = None, language: str | None = None,
     tags: list[str] | None = None, media_asset_ids: list[str] | None = None,
     platform_variants: list[dict[str, Any]] | None = None,
+    source_artifact_id: str | None = None, source_artifact_version: int | None = None,
 ) -> dict[str, Any]:
-    changes = (title, content_type, body, summary, status, language, tags, media_asset_ids, platform_variants)
+    changes = (title, content_type, body, summary, status, language, tags, media_asset_ids, platform_variants, source_artifact_id, source_artifact_version)
     if all(value is None for value in changes):
         raise WorkspaceError("Tidak ada perubahan Content yang diminta")
     path = _path(workspace_id, project_id, content_id)
@@ -337,6 +366,22 @@ def update_content(
         record["media_asset_ids"] = _asset_ids(workspace_id, project_id, media_asset_ids)
     if platform_variants is not None:
         record["platform_variants"] = _variants(platform_variants)
+    if source_artifact_id is not None:
+        source_id, source_version = _script_source(
+            workspace_id, project_id, source_artifact_id, source_artifact_version
+        )
+        record["source_artifact_id"] = source_id
+        record["source_artifact_version"] = source_version
+    elif source_artifact_version is not None:
+        source_id, source_version = _script_source(
+            workspace_id, project_id, record.get("source_artifact_id"), source_artifact_version
+        )
+        record["source_artifact_id"] = source_id
+        record["source_artifact_version"] = source_version
+    if record.get("source_artifact_id") and (
+        record.get("content_type") != "script" or record.get("body", "")
+    ):
+        raise WorkspaceError("Content yang menautkan Script harus bertipe script dan tidak boleh menyalin isi Script ke body")
     record["updated_at"] = _now()
     _write(path.parent, path, record)
     return record
