@@ -217,3 +217,18 @@ def update_workspace_dna(workspace_id: str, dna: dict[str, Any]) -> dict[str, An
     record["updated_at"] = _now()
     _write_record(directory, record)
     return record
+
+
+def patch_workspace_dna(workspace_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+    """Merge a partial DNA update; null values explicitly remove keys."""
+    from engine.json_patch import merge_json_object
+
+    directory = _workspace_dir(workspace_id)
+    record = _read_record(directory)
+    try:
+        record["dna"] = merge_json_object(record.get("dna", {}), patch, "DNA Workspace")
+    except ValueError as exc:
+        raise WorkspaceError(str(exc)) from exc
+    record["updated_at"] = _now()
+    _write_record(directory, record)
+    return record
