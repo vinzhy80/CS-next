@@ -350,3 +350,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Core tests run #77 and Android diagnostic build run #14 were triggered by the Cybara smoke-wrapper update. Both concluded **failure** with `steps: null` and no job logs. This repeats the repository's runner-initialization problem; neither run provides a shell syntax or APK build verdict.
 - The provider smoke harness now validates the discovered provider model ID, refuses OpenRouter models without the `:free` suffix, requires an explicit Groq free-tier confirmation, pins the agent to the selected provider account with no fallback provider, verifies a synthetic Workspace DNA marker, invokes the built-in todo tool, and checks the persisted session plan.
 - All of those checks remain **NOT VERIFIED** until executed against the downloaded Cybara ARM64 binary in the target Debian/Android runtime with a valid provider key/model.
+
+
+## Provider credential cleanup hardening — 20 December 2026
+
+- The provider smoke now creates a uniquely named temporary provider and agent, pins the agent to that provider account with no fallback provider, and removes both records after the test.
+- The provider API key is read from the app-private `CS_DATA_DIR/provider-key` file. The smoke wrapper removes that temporary key file on normal completion and failure cleanup; it is not retained in the disposable Cybara database.
+- The OpenRouter path refuses model IDs without the `:free` suffix. The Groq path requires an explicit free-tier confirmation flag. These gates reduce accidental paid use but do not replace checking provider account terms and quotas.
+- The test includes a synthetic Workspace DNA marker in the agent system prompt and verifies the built-in todo tool plus persisted session plan. This proves only Cybara's runtime behavior under a supplied prompt; the production CS Workspace/DNA adapter remains unimplemented and unverified.
+- Source-only changes. Shell syntax, provider calls, key cleanup, agent/tool execution, and Android runtime remain **NOT VERIFIED**.
