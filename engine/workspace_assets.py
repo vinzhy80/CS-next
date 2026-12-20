@@ -1,0 +1,314 @@
+"""Workspace-owned reusable media library with explicit Project links.
+
+New shared assets have one canonical Workspace owner. Project links are
+metadata-only references; legacy Project-local assets remain supported.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+from engine.assets import ASSET_TYPES, MAX_ASSET_BYTES, _text
+from engine.projects import _project_dir, get_project
+from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
+
+
+def _library_root(workspace_id: str, *, create: bool = False) -> Path:
+    get_workspace(workspace_id)
+    workspace = _workspace_dir(workspace_id)
+    root = workspace / "media_library"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori Media Library tidak aman")
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if not root.exists():
+        return root
+    if not root.is_dir() or root.resolve(strict=True).parent != workspace:
+        raise WorkspaceError("Lokasi Media Library tidak aman")
+    return root.resolve(strict=True)
+
+
+def _child(root: Path, name: str, *, create: bool = False) -> Path:
+    path = root / name
+    if path.is_symlink():
+        raise WorkspaceError(f"Direktori Media Library {name} tidak aman")
+    if create:
+        path.mkdir(mode=0o700, exist_ok=True)
+    if not path.exists() or not path.is_dir() or path.resolve(strict=True).parent != root:
+        raise WorkspaceError(f"Direktori Media Library {name} tidak ditemukan atau tidak aman")
+    return path.resolve(strict=True)
+
+
+def _normalize_id(value: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", value, re.I
+    ):
+        raise WorkspaceError("ID Media Asset tidak valid")
+    return value.lower()
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            record = json.load(stream)
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Media Asset Workspace tidak ditemukan") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Metadata Media Asset Workspace rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("schema_version") != 1:
+        raise WorkspaceError("Versi metadata Media Asset Workspace tidak didukung")
+    return record
+
+
+def _write(root: Path, path: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".workspace-asset-", suffix=".tmp", dir=root)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except OSError as exc:
+        raise WorkspaceError("Gagal menyimpan Media Asset Workspace") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def get_workspace_asset(workspace_id: str, asset_id: str, *, verify_file: bool = False) -> dict[str, Any]:
+    asset_id = _normalize_id(asset_id)
+    root = _library_root(workspace_id)
+    directory = _child(root, "assets")
+    path = directory / f"{asset_id}.json"
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != directory:
+        raise WorkspaceError("Media Asset Workspace tidak ditemukan atau tidak aman")
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("id") != asset_id:
+        raise WorkspaceError("Media Asset tidak cocok dengan Workspace")
+    if verify_file:
+        files = _child(root, "files")
+        stored = record.get("stored_path", "")
+        if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\\.[a-z0-9]{1,12}", stored):
+            raise WorkspaceError("Path file Media Asset tidak valid")
+        file_path = root / stored
+        if file_path.is_symlink() or not file_path.is_file() or file_path.resolve(strict=True).parent != files:
+            raise WorkspaceError("File Media Asset hilang atau tidak aman")
+        if file_path.stat().st_size != record.get("size_bytes"):
+            raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
+        digest = hashlib.sha256()
+        with file_path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != record.get("sha256"):
+            raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
+    return record
+
+
+def list_workspace_assets(workspace_id: str, *, asset_type: str | None = None) -> list[dict[str, Any]]:
+    root = _library_root(workspace_id)
+    if not root.exists():
+        return []
+    if asset_type is not None and asset_type not in ASSET_TYPES:
+        raise WorkspaceError("Jenis Media Asset tidak dikenal")
+    directory = _child(root, "assets")
+    records = []
+    for path in directory.glob("*.json"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            item = _read(path)
+            if item.get("workspace_id") == workspace_id and item.get("id") == path.stem:
+                if asset_type is None or item.get("asset_type") == asset_type:
+                    records.append(item)
+        except (OSError, WorkspaceError):
+            continue
+    return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
+
+
+def import_workspace_asset(
+    workspace_id: str, source_path: str, title: str, *, asset_type: str,
+    description: str = "", tags: list[str] | None = None,
+) -> dict[str, Any]:
+    if asset_type not in ASSET_TYPES:
+        raise WorkspaceError("Jenis Media Asset tidak dikenal")
+    clean_title = _text(title, "Nama Media Asset", 240, required=True)
+    clean_description = _text(description, "Deskripsi Media Asset", 4000)
+    clean_tags: list[str] = []
+    if tags is not None:
+        if not isinstance(tags, list) or len(tags) > 40:
+            raise WorkspaceError("Tag harus berupa daftar maksimal 40 item")
+        for tag in tags:
+            clean = _text(tag, "Tag", 60, required=True)
+            if clean.casefold() not in {item.casefold() for item in clean_tags}:
+                clean_tags.append(clean)
+    if not isinstance(source_path, str) or not source_path.strip():
+        raise WorkspaceError("Path file sumber wajib diisi")
+    source = Path(source_path).expanduser()
+    try:
+        if source.is_symlink() or not source.is_file():
+            raise WorkspaceError("File sumber tidak ditemukan atau berupa symlink")
+        source = source.resolve(strict=True)
+        size = source.stat().st_size
+    except OSError as exc:
+        raise WorkspaceError("File sumber tidak dapat diakses") from exc
+    if size <= 0 or size > MAX_ASSET_BYTES:
+        raise WorkspaceError("Ukuran file harus lebih dari 0 dan maksimal 20 GiB")
+
+    root = _library_root(workspace_id, create=True)
+    assets = _child(root, "assets", create=True)
+    files = _child(root, "files", create=True)
+    asset_id = str(uuid.uuid4())
+    suffix = source.suffix.lower()
+    if not re.fullmatch(r"\\.[a-z0-9]{1,12}", suffix):
+        suffix = ".bin"
+    stored_name = f"{asset_id}{suffix}"
+    final_file = files / stored_name
+    fd = None
+    temporary = None
+    digest = hashlib.sha256()
+    copied = 0
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".import-", suffix=".tmp", dir=files)
+        with os.fdopen(fd, "wb") as output, source.open("rb") as input_file:
+            fd = None
+            while True:
+                chunk = input_file.read(1024 * 1024)
+                if not chunk:
+                    break
+                copied += len(chunk)
+                if copied > MAX_ASSET_BYTES:
+                    raise WorkspaceError("File melebihi batas impor 20 GiB")
+                digest.update(chunk)
+                output.write(chunk)
+            output.flush()
+            os.fsync(output.fileno())
+        if copied != size:
+            raise WorkspaceError("Ukuran file berubah selama proses impor")
+        os.replace(temporary, final_file)
+        temporary = None
+    except WorkspaceError:
+        raise
+    except OSError as exc:
+        raise WorkspaceError("Gagal mengimpor file ke Workspace Media Library") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+    now = _now()
+    record = {
+        "schema_version": 1, "id": asset_id, "workspace_id": workspace_id,
+        "title": clean_title, "asset_type": asset_type, "description": clean_description,
+        "file_name": source.name, "stored_path": f"files/{stored_name}",
+        "mime_type": mimetypes.guess_type(source.name)[0] or "application/octet-stream",
+        "size_bytes": copied, "sha256": digest.hexdigest(), "tags": clean_tags,
+        "created_at": now, "updated_at": now,
+    }
+    try:
+        _write(assets, assets / f"{asset_id}.json", record)
+    except Exception:
+        try:
+            final_file.unlink()
+        except OSError:
+            pass
+        raise
+    return record
+
+
+def link_asset_to_project(workspace_id: str, project_id: str, asset_id: str) -> dict[str, Any]:
+    asset_id = _normalize_id(asset_id)
+    get_project(workspace_id, project_id)
+    asset = get_workspace_asset(workspace_id, asset_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "media_links"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori tautan Media tidak aman")
+    root.mkdir(mode=0o700, exist_ok=True)
+    if not root.is_dir() or root.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi tautan Media tidak aman")
+    path = root.resolve(strict=True) / f"{asset_id}.json"
+    link = {
+        "schema_version": 1, "workspace_id": workspace_id,
+        "project_id": project_id, "asset_id": asset_id, "linked_at": _now(),
+    }
+    _write(root.resolve(strict=True), path, link)
+    return {"link": link, "asset": asset}
+
+
+def unlink_asset_from_project(workspace_id: str, project_id: str, asset_id: str) -> None:
+    asset_id = _normalize_id(asset_id)
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "media_links"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori tautan Media tidak aman")
+    path = root / f"{asset_id}.json"
+    if path.is_symlink() or not path.is_file():
+        raise WorkspaceError("Tautan Media Asset tidak ditemukan")
+    path.unlink()
+
+
+def is_asset_linked(workspace_id: str, project_id: str, asset_id: str) -> bool:
+    asset_id = _normalize_id(asset_id)
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "media_links"
+    if root.is_symlink() or not root.exists():
+        return False
+    path = root / f"{asset_id}.json"
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        link = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+    return (
+        isinstance(link, dict) and link.get("workspace_id") == workspace_id
+        and link.get("project_id") == project_id and link.get("asset_id") == asset_id
+    )
+
+
+def list_project_asset_links(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "media_links"
+    if root.is_symlink() or not root.exists():
+        return []
+    if not root.is_dir() or root.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi tautan Media tidak aman")
+    records = []
+    for path in root.glob("*.json"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            link = json.loads(path.read_text(encoding="utf-8"))
+            if (
+                not isinstance(link, dict) or link.get("workspace_id") != workspace_id
+                or link.get("project_id") != project_id or link.get("asset_id") != path.stem
+            ):
+                continue
+            records.append({"link": link, "asset": get_workspace_asset(workspace_id, path.stem)})
+        except (OSError, WorkspaceError, UnicodeError, json.JSONDecodeError):
+            continue
+    return sorted(records, key=lambda item: item["link"].get("linked_at", ""), reverse=True)
