@@ -176,8 +176,8 @@ def create_plan(
         raise WorkspaceError("Planning sudah ada; gunakan update_plan")
     record = {
         "schema_version": 1, "workspace_id": workspace_id, "project_id": project_id,
-        "concept": _concept(concept), "script": _script(script or []),
-        "scenes": _scenes(workspace_id, project_id, scenes or []),
+        "concept": _concept(concept), "script": _script([] if script is None else script),
+        "scenes": _scenes(workspace_id, project_id, [] if scenes is None else scenes),
         "created_at": _now(), "updated_at": _now(),
     }
     _write(path, record)
