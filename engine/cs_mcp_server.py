@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from pathlib import Path
 from typing import Any
 
 from engine.agent_context import build_agent_context
@@ -148,7 +150,26 @@ def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]
 def parse_args(argv: list[str] | None = None) -> set[tuple[str, str]]:
     parser = argparse.ArgumentParser(description="CS-next read-only MCP server")
     parser.add_argument("--allow-scope", action="append", default=[], metavar="WORKSPACE_UUID:PROJECT_UUID")
+    parser.add_argument(
+        "--workspaces-dir",
+        default=None,
+        metavar="ABSOLUTE_DIRECTORY",
+        help="explicit app-private Workspace data directory; otherwise inherit CSNEXT_WORKSPACES_DIR",
+    )
     options = parser.parse_args(argv)
+    if options.workspaces_dir is not None:
+        configured = Path(options.workspaces_dir)
+        if not configured.is_absolute():
+            parser.error("--workspaces-dir must be an absolute path")
+        try:
+            if configured.is_symlink() or not configured.is_dir():
+                parser.error("--workspaces-dir must be an existing, non-symlink directory")
+            resolved = configured.resolve(strict=True)
+            if not resolved.is_dir():
+                parser.error("--workspaces-dir must resolve to a directory")
+        except OSError:
+            parser.error("--workspaces-dir must be an existing, non-symlink directory")
+        os.environ["CSNEXT_WORKSPACES_DIR"] = str(resolved)
     scopes: set[tuple[str, str]] = set()
     for value in options.allow_scope:
         if not isinstance(value, str) or value.count(":") != 1:
