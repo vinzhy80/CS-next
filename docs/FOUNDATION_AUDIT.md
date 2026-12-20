@@ -259,3 +259,8 @@ Tests were added or updated for these rules. **Execution remains NOT VERIFIED** 
 - Existing combined Planning records and APIs remain readable for compatibility. There is no automatic conversion from a legacy Planning object to independent Concept/Script/Scene records yet. This must be handled by a deliberate migration that preserves data and resolves IDs.
 - Tests have been authored for domain, Bridge, Content lineage, retention, and agent-context behavior. **Execution remains NOT VERIFIED**; no GitHub Actions workflow was run.
 - This does not implement UI selection/review, background execution, production tools, media editing, export, publication upload, or Android runtime integration.
+
+
+### Lineage hardening — exact Script versions
+
+Scene Plans now pin an exact Script artifact version. The Scene Plan's Concept relationship is checked against that version, rather than against the Script's mutable latest state. Script version retention preserves any version pinned by a Scene Plan or Content deliverable, even when it falls outside the newest 50 revisions. This avoids a subtle lineage failure where an old Scene Plan or deliverable could point to a pruned Script version. Test definitions cover this behavior; execution remains **NOT VERIFIED**.
