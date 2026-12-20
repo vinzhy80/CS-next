@@ -59,6 +59,7 @@ class ManualPublicationHandoffTests(unittest.TestCase):
         self.assertEqual(package["copy"]["caption"], "A new chapter starts.")
         self.assertEqual(package["media"][0]["id"], asset["id"])
         self.assertTrue(package["media"][0]["file_verified"])
+        self.assertIn("/v1/media/download?", package["media"][0]["download_path"])
         self.assertNotIn("stored_path", package["media"][0])
         self.assertFalse(package["delivery"]["upload_performed"])
         self.assertTrue(package["delivery"]["user_approval_required"])
