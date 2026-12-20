@@ -61,7 +61,7 @@ fi
 # The minimal official Debian image does not guarantee curl or all tools
 # needed by the subsequent Cybara smoke harness. Install them inside the
 # guest using PRoot-Distro's supported login path, not host package paths.
-if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" ]]; then
+if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" ]]; then
   "$PD_BIN" login "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
   "$PD_BIN" login "$CONTAINER_NAME" -- \
