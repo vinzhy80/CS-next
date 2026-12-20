@@ -288,7 +288,7 @@ class BridgeTests(unittest.TestCase):
             "workspace_id": wid, "project_id": pid,
             "concept": {"angle": "Penjelasan berbasis bukti"},
             "script": [{"label": "Hook", "text": "Pertanyaan pembuka"}],
-            "scenes": [{"title": "Pembuka", "description": "Tampilkan konteks"}],
+            "scenes": [{"title": "Pembuka", "visual_direction": "Tampilkan konteks"}],
         })
         self.assertEqual(plan["revision"], 1)
         revised_plan = post("planning.update", {
