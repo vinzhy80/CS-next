@@ -112,7 +112,7 @@ python -m engine.workspace_cli add-publication <workspace-uuid> <project-uuid> <
 python -m engine.workspace_cli update-publication <workspace-uuid> <project-uuid> <content-uuid> <publication-uuid> --status published --published-at "2026-12-21T10:02:00+07:00" --url "https://www.instagram.com/p/example/"
 ```
 
-Publication records can track multiple accounts and platforms for one content item. The commands do not perform uploads, scheduling, or API publishing; a human/operator records the outcome. Media asset IDs are validated against the Project Media Library. Files imported into the library are copied into managed Project storage and receive SHA-256 checksums.
+Publication records can track multiple accounts and platforms for one content item. The commands do not perform uploads, scheduling, or API publishing; a human/operator records the outcome. Media asset IDs are validated against the Project-visible Media Library: legacy Project-local assets plus Workspace assets explicitly linked to that Project. The existing CLI import-asset command remains a Project-local compatibility import. New reusable Workspace media is stored once in the Workspace Media Library and shared through Project links.
 
 
 Media Library commands:
@@ -124,7 +124,7 @@ python -m engine.workspace_cli list-assets <workspace-uuid> <project-uuid> --typ
 python -m engine.workspace_cli get-asset <workspace-uuid> <project-uuid> <asset-uuid> --verify-file
 ```
 
-Import copies the selected file into Project-managed storage; it does not modify the original. File integrity can be checked against the stored SHA-256 checksum. The current CLI takes a filesystem path; Android document-picker integration, previews, transcoding, and streaming playback are not implemented yet.
+The CLI command copies the selected file into legacy Project-managed storage; it does not modify the original. New shared media imports use the authenticated Bridge action workspace_media.import and are restricted to the app-private CSNEXT_IMPORT_DIR staging directory. File integrity can be checked against the stored SHA-256 checksum. Android document-picker integration that stages content URIs, previews, transcoding, and streaming playback are not implemented yet.
 
 ## Migration
 
