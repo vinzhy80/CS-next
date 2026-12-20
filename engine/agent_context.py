@@ -19,6 +19,7 @@ from engine.research import list_research_items
 from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
+from engine.workspace_accounts import list_project_account_links
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
@@ -88,6 +89,12 @@ def build_agent_context(
             asset["source_scope"] = "workspace_library"
             asset["linked_at"] = linked_asset_metadata[asset["id"]]
     contents = list_contents(workspace_id, project_id)
+    account_links = list_project_account_links(workspace_id, project_id)
+    social_accounts = []
+    for linked in account_links:
+        account = dict(linked["account"])
+        account["linked_at"] = linked.get("linked_at", "")
+        social_accounts.append(account)
     stored_artifacts = list_artifacts(workspace_id, project_id)
     stored_artifact_map = {item.get("id"): item for item in stored_artifacts}
 
@@ -250,7 +257,7 @@ def build_agent_context(
             "id", "title", "asset_type", "description", "tags", "size_bytes",
             "mime_type", "sha256", "source_scope", "linked_at", "created_at",
         ), query_terms),
-        "content_deliverables": _select(contents, (
+        "social_accounts": _select(social_accounts, (\n            "id", "platform", "display_name", "handle", "profile_url", "account_kind",\n            "status", "notes", "linked_at", "created_at", "updated_at",\n        ), query_terms),\n        "content_deliverables": _select(contents, (
             "id", "title", "content_type", "summary", "status", "language",
             "tags", "media_asset_ids", "platform_variants", "source_artifact_id",
             "source_artifact_version", "created_at", "updated_at",
@@ -260,7 +267,7 @@ def build_agent_context(
             "research": max(0, len(research) - MAX_RECORDS_PER_KIND),
             "workspace_knowledge": max(0, len(knowledge) - MAX_RECORDS_PER_KIND),
             "media_assets": max(0, len(assets) - MAX_RECORDS_PER_KIND),
-            "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),
+            "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),\n            "social_accounts": max(0, len(social_accounts) - MAX_RECORDS_PER_KIND),
             "creative_artifacts": max(0, len(artifacts) - MAX_RECORDS_PER_KIND),
         },
     }
