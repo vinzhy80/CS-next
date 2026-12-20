@@ -90,3 +90,15 @@ The app-private Debian/PRoot/Cybara executable strategy is coupled to Android's 
 ## Metadata updates must preserve unmentioned DNA fields
 
 Workspace DNA and Project creative overrides are extensible user-owned JSON objects. Existing full-replacement operations remain available for explicit replacement and compatibility. For partial edits, use `workspace.patch_dna` or `project.patch_overrides` with JSON Merge Patch semantics: nested objects merge recursively, `null` removes a key, and arrays/scalars replace. Never reconstruct and overwrite the full object from only the fields currently visible in a partial UI form.
+
+
+
+## Evidence snapshot semantics
+
+1. A Research record captures a point-in-time snapshot of every cited Reference when it is created. The snapshot includes the source metadata and analysis fields used by CS, a capture timestamp, source scope, and SHA-256 content digest.
+2. Editing a Reference does not rewrite existing Research evidence snapshots. A Research source snapshot is refreshed only when the user explicitly submits a new `reference_ids` list through a Research update. Passing the same IDs intentionally re-captures their current content.
+3. Workspace Knowledge captures its own source Reference snapshots and, when promoted from Research, a point-in-time snapshot of the originating Research claim, assessment, verdict, limitations, source IDs, and source snapshots.
+4. Updating the originating Research record does not rewrite the Knowledge provenance snapshot. Knowledge source snapshots are refreshed only when `source_reference_ids` is explicitly supplied in a Knowledge update.
+5. Snapshot digests detect accidental or unauthorized content mismatch; they are not digital signatures or proof that the original source publisher authored the content. Preserve original source URLs and state the limits of verification.
+6. Existing Research/Knowledge records created before snapshot support may not have snapshots. They must be marked as historical evidence without a pinned snapshot, never silently backfilled from the current mutable Reference and represented as original historical content.
+7. Agent context must expose valid snapshots and explicitly flag missing or invalid snapshot IDs. The current Reference record is a live library entry, not a replacement for the captured evidence.
