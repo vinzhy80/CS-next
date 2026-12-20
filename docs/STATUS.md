@@ -621,3 +621,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Source-level audit confirms important distinctions: the domain engine and MCP interfaces have source implementations, but tests have not been executed; Cybara has not been launched through the CS MCP server; provider-backed CS tool execution is not verified; production rendering/editing/QC/export are not verified; Android SAF import and finished product UI are not implemented.
 - Current known engineering boundary: Job leases are coordination primitives, not a worker; CS MCP exposes read-only tools only; manual publication handoff is metadata/verified-media references, not an upload or ZIP export.
 - No application code or runtime behavior was changed in this documentation alignment. No test runner, Android build, or GitHub Actions workflow was executed. Stage 0 remains in progress pending deeper source and interface audit.
+
+
+## Worker lease enforcement for Job completion — 20 December 2026
+
+- Closed a lifecycle bypass found during Stage 0 source audit: legacy `job.transition` could previously move a Job that was actively claimed by a worker, bypassing the lease-authenticated worker path.
+- Legacy transitions now reject Jobs with active worker identity/lease metadata. `job.complete_with_outputs` also requires the matching worker ID and live lease token when completing a claimed Job; successful completion clears lease metadata.
+- The Bridge forwards worker lease credentials for verified output completion. Unclaimed manually-running Jobs retain the existing compatibility path.
+- Added tests for rejecting legacy transition bypass, rejecting missing/invalid lease credentials for claimed output completion, and completing a claimed Job with verified media through the Bridge.
+- Tests are authored but **NOT EXECUTED**. Automatic expiry recovery/requeue and crash reconciliation remain unimplemented.
