@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.projects import create_project
+from engine.evidence import is_snapshot_valid
 from engine.workspace_library import create_workspace_reference, link_reference_to_project
 from engine.research import create_research_item
 from engine.workspace_knowledge import (
@@ -64,6 +65,9 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         )
         original = knowledge["source_snapshots"][0]
         self.assertEqual(original["source"]["title"], "Primary source")
+        self.assertTrue(is_snapshot_valid(original))
+        corrupted = {**original, "source": {**original["source"], "title": "tampered"}}
+        self.assertFalse(is_snapshot_valid(corrupted))
         from engine.workspace_library import update_workspace_reference
         update_workspace_reference(
             self.workspace["id"], self.reference["id"],
