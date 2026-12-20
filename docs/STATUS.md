@@ -40,7 +40,7 @@
 - Workspace Gallery is implemented as a read-only index over Project Content and Project-visible media. It returns canonical resource IDs and does not duplicate files or claim that rendering/export has happened.
 - Agent context now includes linked Workspace Knowledge and ranks bounded records using the active instruction, Project brief, Workspace DNA, and Project overrides. This is lightweight lexical relevance ranking, not semantic/vector retrieval.
 - Bridge exposes Workspace media, Workspace Knowledge, Project linking, and Gallery operations. Tests have been added for these domain and Bridge flows.
-- The current media import API accepts a local filesystem path. Android Storage Access Framework/content-URI import is still NOT IMPLEMENTED.
+- Bridge media import is restricted to the dedicated CSNEXT_IMPORT_DIR staging root, mounted by the Debian launcher at /mnt/csimport. The native Android Storage Access Framework adapter that copies selected content URIs into staging is still NOT IMPLEMENTED; therefore media import is not ready for the native UI.
 - These are source changes only. **Unit tests have NOT BEEN EXECUTED** in this environment. No GitHub Actions workflow was triggered for this work. Do not treat test definitions or committed source as runtime proof.
 
 ## Verification
