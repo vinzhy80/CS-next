@@ -1,0 +1,155 @@
+"""Workspace-scoped content project persistence for CS-next."""
+from __future__ import annotations
+
+import re
+import stat
+import uuid
+from pathlib import Path
+from typing import Any
+
+from engine.workspaces import WorkspaceError, _read_record, _workspace_dir, _write_record, _now
+
+PROJECT_STATUSES = frozenset({"draft", "research", "concept", "production", "review", "ready", "archived"})
+
+
+def _validate_text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
+    if not isinstance(value, str):
+        raise WorkspaceError(f"{field} harus berupa teks")
+    cleaned = value.strip()
+    if required and not cleaned:
+        raise WorkspaceError(f"{field} wajib diisi")
+    if len(cleaned) > limit:
+        raise WorkspaceError(f"{field} maksimal {limit} karakter")
+    if any(ord(char) < 32 and char not in "\n\t" for char in cleaned):
+        raise WorkspaceError(f"{field} mengandung karakter kontrol")
+    return cleaned
+
+
+def _project_root(workspace_id: str, *, create: bool = False) -> Path:
+    workspace_dir = _workspace_dir(workspace_id)
+    _read_record(workspace_dir)
+    root = workspace_dir / "projects"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori Projects tidak aman")
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if not root.exists():
+        return root
+    if not root.is_dir():
+        raise WorkspaceError("Lokasi Projects bukan direktori")
+    resolved = root.resolve(strict=True)
+    if resolved.parent != workspace_dir:
+        raise WorkspaceError("Direktori Projects berada di luar Workspace")
+    return resolved
+
+
+def _project_dir(workspace_id: str, project_id: str) -> Path:
+    if not isinstance(project_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        project_id, re.IGNORECASE,
+    ):
+        raise WorkspaceError("ID Project tidak valid")
+    root = _project_root(workspace_id)
+    candidate = root / project_id.lower()
+    try:
+        mode = candidate.lstat().st_mode
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Project tidak ditemukan") from exc
+    if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+        raise WorkspaceError("Lokasi Project tidak aman")
+    resolved = candidate.resolve(strict=True)
+    if resolved.parent != root:
+        raise WorkspaceError("Project berada di luar Workspace")
+    return resolved
+
+
+def create_project(workspace_id: str, title: str, brief: str = "") -> dict[str, Any]:
+    """Create a draft content project inside exactly one Workspace."""
+    clean_title = _validate_text(title, "Judul Project", 120, required=True)
+    clean_brief = _validate_text(brief, "Brief Project", 8_000)
+    root = _project_root(workspace_id, create=True)
+    for child in root.iterdir():
+        if child.is_symlink() or not child.is_dir():
+            continue
+        try:
+            existing = _read_record(child)
+        except WorkspaceError:
+            continue
+        if existing.get("title", "").casefold() == clean_title.casefold():
+            raise WorkspaceError("Judul Project sudah digunakan di Workspace ini")
+
+    project_id = str(uuid.uuid4())
+    directory = root / project_id
+    directory.mkdir(mode=0o700)
+    now = _now()
+    record = {
+        "schema_version": 1, "id": project_id, "workspace_id": workspace_id,
+        "title": clean_title, "brief": clean_brief, "status": "draft",
+        "created_at": now, "updated_at": now,
+    }
+    try:
+        _write_record(directory, record)
+    except Exception:
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+        raise
+    return record
+
+
+def get_project(workspace_id: str, project_id: str) -> dict[str, Any]:
+    record = _read_record(_project_dir(workspace_id, project_id))
+    if record.get("workspace_id") != workspace_id or record.get("id") != project_id.lower():
+        raise WorkspaceError("Project tidak cocok dengan Workspace")
+    return record
+
+
+def list_projects(workspace_id: str) -> list[dict[str, Any]]:
+    root = _project_root(workspace_id)
+    if not root.exists():
+        return []
+    records: list[dict[str, Any]] = []
+    for child in root.iterdir():
+        if child.is_symlink() or not child.is_dir():
+            continue
+        try:
+            resolved = child.resolve(strict=True)
+            if resolved.parent != root:
+                continue
+            record = _read_record(resolved)
+            if record.get("workspace_id") == workspace_id and record.get("id") == child.name:
+                records.append(record)
+        except (OSError, WorkspaceError):
+            continue
+    return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
+
+
+def update_project(
+    workspace_id: str, project_id: str, *, title: str | None = None,
+    brief: str | None = None, status: str | None = None,
+) -> dict[str, Any]:
+    """Update supplied project fields; status is an explicit workflow marker."""
+    if title is None and brief is None and status is None:
+        raise WorkspaceError("Tidak ada perubahan Project yang diminta")
+    directory = _project_dir(workspace_id, project_id)
+    record = _read_record(directory)
+    if record.get("workspace_id") != workspace_id or record.get("id") != project_id.lower():
+        raise WorkspaceError("Project tidak cocok dengan Workspace")
+    if title is not None:
+        clean_title = _validate_text(title, "Judul Project", 120, required=True)
+        if any(
+            item["id"] != project_id.lower() and item["title"].casefold() == clean_title.casefold()
+            for item in list_projects(workspace_id)
+        ):
+            raise WorkspaceError("Judul Project sudah digunakan di Workspace ini")
+        record["title"] = clean_title
+    if brief is not None:
+        record["brief"] = _validate_text(brief, "Brief Project", 8_000)
+    if status is not None:
+        if status not in PROJECT_STATUSES:
+            raise WorkspaceError(f"Status Project harus salah satu dari: {', '.join(sorted(PROJECT_STATUSES))}")
+        record["status"] = status
+    record["updated_at"] = _now()
+    _write_record(directory, record)
+    return record
