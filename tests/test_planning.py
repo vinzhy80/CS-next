@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import create_research_item
 from engine.planning import (
-    create_plan, get_plan, get_plan_revision, list_plan_revisions,
+    _path, create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, update_plan,
 )
 from engine.workspaces import WorkspaceError, create_workspace
@@ -91,6 +92,20 @@ class PlanningPersistenceTests(unittest.TestCase):
         self.assertEqual(len(revisions), 51)
         with self.assertRaises(WorkspaceError):
             get_plan_revision(self.workspace["id"], self.project["id"], 1)
+
+    def test_legacy_plan_is_migrated_on_read(self):
+        create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Legacy"})
+        path = _path(self.workspace["id"], self.project["id"])
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record.pop("id")
+        record.pop("revision")
+        record.pop("history")
+        path.write_text(json.dumps(record), encoding="utf-8")
+        migrated = get_plan(self.workspace["id"], self.project["id"])
+        self.assertTrue(migrated["id"])
+        self.assertEqual(migrated["revision"], 1)
+        self.assertEqual(migrated["history"], [])
+        self.assertEqual(get_plan_revision(self.workspace["id"], self.project["id"], 1)["concept"]["angle"], "Legacy")
 
     def test_update_only_supplied_sections(self):
         create_plan(self.workspace["id"], self.project["id"], concept={"angle": "First"})
