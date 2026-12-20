@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from engine.projects import _project_dir
+from engine.projects import get_project
 from engine.workspaces import WorkspaceError, _now
 
 REFERENCE_TYPES = frozenset({"website", "article", "video", "image", "audio", "document", "social_post", "other"})
@@ -58,6 +58,8 @@ def _tags(value: Any) -> list[str]:
 
 
 def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    from engine.projects import _project_dir
     project = _project_dir(workspace_id, project_id)
     root = project / "references"
     if root.is_symlink():
@@ -135,7 +137,7 @@ def create_reference(
     source_url: str = "", source_type: str = "website",
     creator: str = "", notes: str = "", tags: list[str] | None = None,
 ) -> dict[str, Any]:
-    if source_type not in REFERENCE_TYPES:
+    if not isinstance(source_type, str) or source_type not in REFERENCE_TYPES:
         raise WorkspaceError(f"Jenis Referensi harus salah satu dari: {', '.join(sorted(REFERENCE_TYPES))}")
     root = _root(workspace_id, project_id, create=True)
     now = _now()
