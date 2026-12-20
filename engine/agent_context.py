@@ -257,7 +257,10 @@ def build_agent_context(
             "id", "title", "asset_type", "description", "tags", "size_bytes",
             "mime_type", "sha256", "source_scope", "linked_at", "created_at",
         ), query_terms),
-        "social_accounts": _select(social_accounts, (\n            "id", "platform", "display_name", "handle", "profile_url", "account_kind",\n            "status", "notes", "linked_at", "created_at", "updated_at",\n        ), query_terms),\n        "content_deliverables": _select(contents, (
+        "social_accounts": _select(social_accounts, (\n            "id", "platform", "display_name", "handle", "profile_url", "account_kind",
+            "status", "notes", "linked_at", "created_at", "updated_at",
+        ), query_terms),
+        "content_deliverables": _select(contents, (
             "id", "title", "content_type", "summary", "status", "language",
             "tags", "media_asset_ids", "platform_variants", "source_artifact_id",
             "source_artifact_version", "created_at", "updated_at",
@@ -267,7 +270,8 @@ def build_agent_context(
             "research": max(0, len(research) - MAX_RECORDS_PER_KIND),
             "workspace_knowledge": max(0, len(knowledge) - MAX_RECORDS_PER_KIND),
             "media_assets": max(0, len(assets) - MAX_RECORDS_PER_KIND),
-            "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),\n            "social_accounts": max(0, len(social_accounts) - MAX_RECORDS_PER_KIND),
+            "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),
+            "social_accounts": max(0, len(social_accounts) - MAX_RECORDS_PER_KIND),
             "creative_artifacts": max(0, len(artifacts) - MAX_RECORDS_PER_KIND),
         },
     }
