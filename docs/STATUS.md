@@ -308,3 +308,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Core tests run #48 (ID `50561252428`), triggered by the Media Library test file, concluded failure. The unit job has `steps: null` and no downloadable job log.
 - No Python test step is exposed; this is not a code-level test verdict. The 67 test definitions across the seven domain test modules remain **NOT VERIFIED**.
 - Source audit confirmed that Content references resolve against the same Project's asset registry, and Media Library verification checks file size and SHA-256. Runtime import and filesystem behavior still need an actual test execution.
+
+
+## Flexible content model correction — 20 December 2026
+
+- Re-audit found two closed-schema constraints that contradicted the general-purpose/flexible product direction: Content type validation only accepted the starter enum, and Concept rejected every unrecognized creative field.
+- Updated `engine/content.py`: built-in content types remain discoverable starter labels, while user-defined type slugs are accepted and filterable. Malformed labels are still rejected.
+- Updated `engine/planning.py`: known common Concept fields remain normalized, while additional user-defined JSON fields are preserved under `custom_fields`. Explicit `custom_fields` is also supported and bounded to 24 KB.
+- Updated tests to cover custom content types and custom niche/style/story-flow fields. Test definitions changed; they have **NOT VERIFIED** execution until a real test run completes.
+- Added `docs/FLEXIBLE_CONTENT_MODEL.md` and linked it from README. It separates Workspace DNA, Project brief, content type, format, platform/account, workflow, and deliverables; explicitly prohibits treating examples/presets as mandatory.
+- Still missing: native DNA editor; Workspace-to-Project-to-deliverable inheritance and override resolution; agent context assembly; user-defined workflow builder; deliverable/asset relationship graph and revision lineage; per-format specs/validation; automated reference/style analysis and research orchestration; actual editing/rendering/QC; connected accounts, publishing, and analytics.
+- This is a source/documentation correction, not a complete implementation of those missing systems. Full test execution and Android runtime remain **NOT VERIFIED**.
