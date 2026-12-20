@@ -88,7 +88,8 @@ def build_agent_context(
             asset["source_scope"] = "workspace_library"
             asset["linked_at"] = linked_asset_metadata[asset["id"]]
     contents = list_contents(workspace_id, project_id)
-    artifacts = list_artifacts(workspace_id, project_id)
+    stored_artifacts = list_artifacts(workspace_id, project_id)
+    artifacts = [item for item in stored_artifacts if item.get("status") not in {"rejected", "archived"}]
     query_material = " ".join((
         current_instruction, project.get("title", ""), project.get("brief", ""),
         json.dumps(workspace.get("dna", {}), ensure_ascii=False),
@@ -107,7 +108,7 @@ def build_agent_context(
     # Once independent artifacts exist, they are the canonical creative records.
     # Keep the legacy aggregate available in storage, but do not feed a second,
     # potentially stale copy of the same concept/script/scenes to the Agent.
-    planning = legacy_planning if not artifacts else None
+    planning = legacy_planning if not stored_artifacts else None
 
     # Keep arbitrary DNA fields, but never expose managed filesystem paths to a model.
     context: dict[str, Any] = {
@@ -145,9 +146,9 @@ def build_agent_context(
         ), query_terms),
         "planning": planning,
         "legacy_planning_compatibility": {
-            "available": bool(legacy_planning is not None and artifacts),
-            "revision": legacy_planning.get("revision") if legacy_planning is not None and artifacts else None,
-            "canonical_source": "creative_artifacts" if artifacts else "legacy_planning",
+            "available": bool(legacy_planning is not None and stored_artifacts),
+            "revision": legacy_planning.get("revision") if legacy_planning is not None and stored_artifacts else None,
+            "canonical_source": "creative_artifacts" if stored_artifacts else "legacy_planning",
         },
         "creative_artifacts": _select(artifacts, (
             "id", "artifact_type", "title", "status", "version", "data",
