@@ -255,3 +255,12 @@ Append a dated entry containing:
 - **Checks:** Python tests NOT RUN (no terminal runtime in this session). GitHub Actions NOT RUN by owner instruction.
 - **Remaining:** media list intentionally remains metadata-only; clients must request `verify_file: true` when they need a checksum-backed health check. Download path already opens a validated stream and checks file integrity. The larger active Research source-acquisition vertical slice remains the primary unfinished product task recorded above.
 - **Next action:** audit Research source-capture and evidence API validation for equivalent coercion/partial-state problems, then implement the next bounded source-acquisition slice.
+
+
+### 2026-12-21 — Research capture limits reject coercible and out-of-range values
+- **Task:** audit Research source-capture API validation after the media Bridge boundary fix.
+- **Changes:** `engine/source_capture.py` now rejects booleans masquerading as integers/numbers for `max_bytes` and `timeout`, and validates `max_redirects` as a non-boolean integer within the hard maximum of `MAX_REDIRECTS` (0–3). Added table-driven regression coverage in `tests/test_source_capture.py` for boolean, zero, negative, and over-limit values.
+- **Evidence:** GitHub writes returned commits `bb20e3580e8d5e5c78a4cba86dcc79dec09676a8` and `ca465d67abd75bcdfab6ac04795c204b2976092b`. Source changes are persisted on `main`; session-state read-back pending.
+- **Checks:** Python tests NOT RUN (no terminal runtime in this session). GitHub Actions NOT RUN.
+- **Remaining:** URL-to-socket pinning and DNS-rebinding/redirect transport hardening remain explicitly assigned to Codex; this change only validates caller-supplied bounds and does not claim to solve transport rebinding. Research still lacks source discovery/quality assessment and independent fact verification.
+- **Next action:** continue implementing the Research vertical slice without overlapping Codex's socket-pinning task; next inspect capture persistence/failure-state behavior and add an explicit bounded outcome for failed or partial captures.
