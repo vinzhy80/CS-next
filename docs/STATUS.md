@@ -477,3 +477,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Scene Plan Concept lineage is resolved against that pinned Script version.
 - Script history pruning now preserves versions referenced by either Content deliverables or Scene Plans, in addition to the newest 50 snapshots.
 - Added tests for exact Script version pinning and retention. Execution remains **NOT VERIFIED**.
+
+
+## Explicit legacy Planning migration — 20 December 2026
+
+- Added `engine/planning_migration.py` and the authenticated Bridge operation `planning.migrate_legacy`. Migration is explicit; it does not run during ordinary reads or app startup.
+- The migration creates independent Concept, Script, and Scene Plan artifacts from the current legacy Planning snapshot. The original `planning/plan.json` is never edited or deleted.
+- A Project-scoped manifest records the source Planning ID/revision, deterministic artifact IDs, completion state, and any section that could not be migrated. Stable IDs plus provenance allow retries after an interrupted artifact/manifest write without creating duplicate artifacts.
+- An empty legacy Script is not fabricated. If legacy Scenes exist without a Script, they remain in the migration report as `unmigrated` with reason `legacy_script_empty`.
+- The migration does not automatically convert historical Planning revisions. It migrates only the current snapshot. If the source revision changes after migration starts, the migration refuses to silently mix revisions.
+- Added unit test definitions for full migration, retry idempotency, source preservation, empty-Script handling, Project isolation, and Bridge exposure.
+- **Test execution: NOT VERIFIED.** No test runner was executed and no GitHub Actions workflow was triggered. Migration source and tests are committed but not runtime-validated. Concurrent migration calls are not protected by a cross-process lock; invoke one migration per Project at a time.
