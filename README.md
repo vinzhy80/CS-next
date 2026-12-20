@@ -64,7 +64,13 @@ Requests use `POST /v1/execute`, `Authorization: Bearer <token>`, and a JSON bod
 {"action":"workspace.create","input":{"name":"Studio Utama","dna":{"tone":"direct"}}}
 ```
 
-Actions are explicitly allowlisted in `engine/bridge.py`; unknown actions are rejected. Request bodies are limited to 256 KiB. The Bridge does not expose shell execution, arbitrary filesystem access, raw provider credentials, media file-path import, or actual publishing. Android document-picker content-URI staging must be implemented before media import is exposed to the UI.
+Actions are explicitly allowlisted in `engine/bridge.py`; unknown actions are rejected. Request bodies are limited to 256 KiB. The internal `agent.context` action assembles Workspace DNA, Project brief, references, research, planning, and safe media/content metadata into a bounded context for the selected agent. It keeps the current user instruction separate, caps records per category, and omits private media filesystem paths. Example request:
+
+```json
+{"action":"agent.context","input":{"workspace_id":"<workspace-id>","project_id":"<project-id>","current_instruction":"Buat konsep video 45 detik dengan sudut pandang yang belum klise."}}
+```
+
+This context builder is not yet connected to Cybara chat/tool execution. The Bridge does not expose shell execution, arbitrary filesystem access, raw provider credentials, media file-path import, or actual publishing. Android document-picker content-URI staging must be implemented before media import is exposed to the UI.
 
 This is a source implementation, not yet a verified Android-to-runtime connection. See [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) for the human, machine, device, and end-to-end release gates.
 
