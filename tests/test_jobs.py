@@ -153,6 +153,25 @@ class WorkflowJobTests(unittest.TestCase):
         })
         self.assertEqual(done["outputs"][0]["asset_id"], asset["id"])
 
+        claimed_job = self.create(job_type="editing")
+        claim = dispatch("job.claim", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": claimed_job["id"], "worker_id": "bridge-output-worker",
+        })
+        claimed_source = Path(self.temp.name) / "bridge-claimed-render.mp4"
+        claimed_source.write_bytes(b"bridge-claimed-render")
+        claimed_asset = import_asset(
+            self.workspace["id"], self.project["id"], str(claimed_source),
+            "Bridge claimed render", asset_type="video",
+        )
+        claimed_done = dispatch("job.complete_with_outputs", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": claimed_job["id"], "output_asset_ids": [claimed_asset["id"]],
+            "worker_id": "bridge-output-worker", "lease_token": claim["lease_token"],
+        })
+        self.assertEqual(claimed_done["status"], "succeeded")
+        self.assertEqual(claimed_done["outputs"][0]["asset_id"], claimed_asset["id"])
+
 
     def test_worker_claim_heartbeat_and_finish_requires_valid_lease(self):
         job = self.create()
