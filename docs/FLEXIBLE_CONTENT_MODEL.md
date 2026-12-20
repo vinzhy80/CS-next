@@ -10,6 +10,7 @@ CS-next is general-purpose. It must not force a Workspace into a predefined nich
 
 - **Workspace DNA:** reusable identity and preferences for one creative environment. It can contain any user-defined JSON fields and can be edited over time. Niche, audience, voice, visual language, storytelling preferences, editorial standards, exclusions, and examples are optional concepts, not required schema sections.
 - **Project brief:** the intent and constraints of one piece/campaign. It may override or temporarily depart from Workspace DNA. The user has final say.
+- **Project creative overrides:** an optional, extensible JSON object for explicit per-Project creative departures (for example tone, visual approach, format, or custom rules). It is scoped to that Project, may be empty, and never writes back into Workspace DNA. Current explicit user instructions still take precedence.
 - **Content type:** a descriptive label for the deliverable (video, article, podcast, interactive map, course, live stream, etc.). Built-in labels are suggestions; custom labels are valid.
 - **Format/specification:** technical or editorial properties (aspect ratio, duration, dimensions, language, platform-native format, accessibility, etc.). These vary by deliverable and platform; they must not be inferred from content type alone.
 - **Platform/account:** distribution destination. One deliverable may have multiple platform variants and multiple account publication records. Platform lists must remain extensible.
