@@ -1,0 +1,196 @@
+"""Project-scoped research claims and evidence ledger for CS-next."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+from engine.projects import _project_dir, get_project
+from engine.references import get_reference
+from engine.workspaces import WorkspaceError, _now
+
+RESEARCH_VERDICTS = frozenset({"unverified", "supported", "contradicted", "mixed", "insufficient_evidence"})
+
+
+def _text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
+    if not isinstance(value, str):
+        raise WorkspaceError(f"{field} harus berupa teks")
+    value = value.strip()
+    if required and not value:
+        raise WorkspaceError(f"{field} wajib diisi")
+    if len(value) > limit:
+        raise WorkspaceError(f"{field} maksimal {limit} karakter")
+    if any(ord(c) < 32 and c not in "\n\t" for c in value):
+        raise WorkspaceError(f"{field} mengandung karakter kontrol")
+    return value
+
+
+def _reference_ids(workspace_id: str, project_id: str, value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > 30:
+        raise WorkspaceError("Daftar sumber harus berisi maksimal 30 ID Referensi")
+    result = []
+    for reference_id in value:
+        if not isinstance(reference_id, str):
+            raise WorkspaceError("ID Referensi harus berupa teks")
+        normalized = reference_id.lower()
+        if normalized in result:
+            continue
+        get_reference(workspace_id, project_id, normalized)
+        result.append(normalized)
+    return result
+
+
+def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "research"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori Research tidak aman")
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if not root.exists():
+        return root
+    if not root.is_dir():
+        raise WorkspaceError("Lokasi Research bukan direktori")
+    resolved = root.resolve(strict=True)
+    if resolved.parent != project:
+        raise WorkspaceError("Direktori Research berada di luar Project")
+    return resolved
+
+
+def _path(workspace_id: str, project_id: str, research_id: str) -> Path:
+    if not isinstance(research_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        research_id, re.IGNORECASE,
+    ):
+        raise WorkspaceError("ID Research tidak valid")
+    root = _root(workspace_id, project_id)
+    candidate = root / f"{research_id.lower()}.json"
+    if candidate.is_symlink() or not candidate.is_file():
+        raise WorkspaceError("Research tidak ditemukan atau tidak aman")
+    if candidate.resolve(strict=True).parent != root:
+        raise WorkspaceError("Research berada di luar Project")
+    return candidate
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            record = json.load(stream)
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Research tidak ditemukan") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data Research rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("schema_version") != 1:
+        raise WorkspaceError("Versi data Research tidak didukung")
+    return record
+
+
+def _write(root: Path, path: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temp_path = None
+    try:
+        fd, temp_path = tempfile.mkstemp(prefix=".research-", suffix=".tmp", dir=root)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, path)
+        temp_path = None
+    except OSError as exc:
+        raise WorkspaceError("Gagal menyimpan Research") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temp_path is not None:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+
+
+def _validate_verdict(verdict: Any, source_ids: list[str]) -> str:
+    if not isinstance(verdict, str) or verdict not in RESEARCH_VERDICTS:
+        raise WorkspaceError(f"Verdict harus salah satu dari: {', '.join(sorted(RESEARCH_VERDICTS))}")
+    if verdict in {"supported", "contradicted", "mixed"} and not source_ids:
+        raise WorkspaceError("Verdict terverifikasi harus memiliki minimal satu Referensi")
+    return verdict
+
+
+def create_research_item(
+    workspace_id: str, project_id: str, claim: str, *,
+    assessment: str = "", reference_ids: list[str] | None = None,
+    verdict: str = "unverified", limitations: str = "",
+) -> dict[str, Any]:
+    root = _root(workspace_id, project_id, create=True)
+    sources = _reference_ids(workspace_id, project_id, reference_ids or [])
+    clean_verdict = _validate_verdict(verdict, sources)
+    now = _now()
+    record = {
+        "schema_version": 1, "id": str(uuid.uuid4()),
+        "workspace_id": workspace_id, "project_id": project_id,
+        "claim": _text(claim, "Klaim", 2_000, required=True),
+        "assessment": _text(assessment, "Penilaian", 10_000),
+        "reference_ids": sources, "verdict": clean_verdict,
+        "limitations": _text(limitations, "Batasan Bukti", 4_000),
+        "created_at": now, "updated_at": now,
+    }
+    _write(root, root / f"{record['id']}.json", record)
+    return record
+
+
+def get_research_item(workspace_id: str, project_id: str, research_id: str) -> dict[str, Any]:
+    record = _read(_path(workspace_id, project_id, research_id))
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != research_id.lower():
+        raise WorkspaceError("Research tidak cocok dengan Project")
+    return record
+
+
+def list_research_items(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
+    root = _root(workspace_id, project_id)
+    if not root.exists():
+        return []
+    records = []
+    for path in root.glob("*.json"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            record = _read(path)
+            if record.get("workspace_id") == workspace_id and record.get("project_id") == project_id and record.get("id") == path.stem:
+                records.append(record)
+        except (OSError, WorkspaceError):
+            continue
+    return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
+
+
+def update_research_item(
+    workspace_id: str, project_id: str, research_id: str, *,
+    claim: str | None = None, assessment: str | None = None,
+    reference_ids: list[str] | None = None, verdict: str | None = None,
+    limitations: str | None = None,
+) -> dict[str, Any]:
+    if all(value is None for value in (claim, assessment, reference_ids, verdict, limitations)):
+        raise WorkspaceError("Tidak ada perubahan Research yang diminta")
+    path = _path(workspace_id, project_id, research_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != research_id.lower():
+        raise WorkspaceError("Research tidak cocok dengan Project")
+    sources = record["reference_ids"] if reference_ids is None else _reference_ids(workspace_id, project_id, reference_ids)
+    next_verdict = record["verdict"] if verdict is None else verdict
+    record["verdict"] = _validate_verdict(next_verdict, sources)
+    record["reference_ids"] = sources
+    if claim is not None:
+        record["claim"] = _text(claim, "Klaim", 2_000, required=True)
+    if assessment is not None:
+        record["assessment"] = _text(assessment, "Penilaian", 10_000)
+    if limitations is not None:
+        record["limitations"] = _text(limitations, "Batasan Bukti", 4_000)
+    record["updated_at"] = _now()
+    _write(path.parent, path, record)
+    return record
