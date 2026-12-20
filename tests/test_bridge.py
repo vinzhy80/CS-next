@@ -62,6 +62,40 @@ class BridgeTests(unittest.TestCase):
         except HTTPError as exc:
             return exc.code, json.loads(exc.read().decode("utf-8"))
 
+    def test_media_verify_file_option_requires_a_json_boolean(self):
+        from unittest.mock import patch
+        from engine.workspaces import WorkspaceError
+
+        with patch("engine.bridge.get_asset", return_value={"id": "asset"}) as get_asset:
+            result = dispatch("media.get", {
+                "workspace_id": "workspace", "project_id": "project",
+                "id": "asset", "verify_file": True,
+            })
+        self.assertEqual(result["id"], "asset")
+        self.assertTrue(get_asset.call_args.kwargs["verify_file"])
+
+        with patch("engine.bridge.get_asset") as get_asset:
+            with self.assertRaisesRegex(WorkspaceError, "verify_file.*boolean"):
+                dispatch("media.get", {
+                    "workspace_id": "workspace", "project_id": "project",
+                    "id": "asset", "verify_file": "false",
+                })
+            get_asset.assert_not_called()
+
+        with patch("engine.bridge.get_workspace_asset", return_value={"id": "asset"}) as get_asset:
+            result = dispatch("workspace_media.get", {
+                "workspace_id": "workspace", "id": "asset", "verify_file": False,
+            })
+        self.assertEqual(result["id"], "asset")
+        self.assertFalse(get_asset.call_args.kwargs["verify_file"])
+
+        with patch("engine.bridge.get_workspace_asset") as get_asset:
+            with self.assertRaisesRegex(WorkspaceError, "verify_file.*boolean"):
+                dispatch("workspace_media.get", {
+                    "workspace_id": "workspace", "id": "asset", "verify_file": 1,
+                })
+            get_asset.assert_not_called()
+
     def test_requires_bearer_token(self):
         status, payload = self.request({"action": "workspace.list", "input": {}})
         self.assertEqual(status, 401)
