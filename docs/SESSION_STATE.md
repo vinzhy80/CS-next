@@ -156,3 +156,11 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. No terminal environment is available in this session. GitHub Actions: NOT RUN.
 - **Remaining:** DNS rebinding/transport pinning remains the separately assigned Codex task. Source discovery, source-quality/independence assessment and independent fact verification remain unimplemented. Research capture/evidence persistence is still inline in JSON records.
 - **Next action:** continue source-level audit of Research/Bridge integration and other core workflow contracts; do not claim these changes pass until Codex runs the focused tests in a real Python environment.
+
+### 2026-12-20 — Research input validation tightened
+- **Task:** close an additional API-boundary defect found during the Research source review.
+- **Changes:** `engine/research.py` now type-checks the evidence `relation` and human-review `decision` enums before set membership checks. Malformed JSON values such as arrays now produce the domain-level `WorkspaceError` instead of an uncaught `TypeError`. Added a focused regression test in `tests/test_research_evidence.py`.
+- **Evidence:** GitHub write acknowledgements: `01afc95e0519a5c24f3fd4eff95acbaf99a4a2f5` (`engine/research.py`) and `b5b8e1e272d021b06ab1faa79e8022cd5f2b6204` (`tests/test_research_evidence.py`). Repository read-back is pending; tests are NOT RUN.
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** Codex still owns terminal test execution and DNS/SSRF transport hardening. Research source discovery, quality/independence assessment and independent fact verification remain unimplemented.
+- **Next action:** read back the latest Research changes and continue source-level audit of core workflow contracts.
