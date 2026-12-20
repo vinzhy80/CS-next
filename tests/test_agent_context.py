@@ -11,6 +11,7 @@ from engine.workspaces import create_workspace
 from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import create_research_item
+from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
 from engine.planning import create_plan
 from engine.assets import import_asset
 from engine.workspaces import WorkspaceError
@@ -37,11 +38,17 @@ class AgentContextTests(unittest.TestCase):
             source_url="https://example.org/report", source_type="article",
             notes="Evidence note marker",
         )
-        create_research_item(
+        research = create_research_item(
             self.workspace_id, self.project_id, "Klaim yang diuji",
             assessment="Penilaian berdasarkan sumber primer",
             reference_ids=[self.reference["id"]], verdict="supported",
         )
+        knowledge = create_workspace_knowledge(
+            self.workspace_id, "Temuan terkurasi", "Fakta yang dapat digunakan ulang.",
+            source_reference_ids=[self.reference["id"]], status="accepted",
+            provenance={"project_id": self.project_id, "research_id": research["id"]},
+        )
+        link_knowledge_to_project(self.workspace_id, self.project_id, knowledge["id"])
         create_plan(
             self.workspace_id, self.project_id,
             concept={"angle": "Sudut pandang project"},
@@ -65,6 +72,14 @@ class AgentContextTests(unittest.TestCase):
         self.assertIn("Brief khusus project", result["system_prompt"])
         self.assertIn("Sumber primer", result["system_prompt"])
         self.assertIn("Klaim yang diuji", result["system_prompt"])
+        self.assertEqual(
+            result["context"]["workspace_knowledge"][0]["statement"],
+            "Fakta yang dapat digunakan ulang.",
+        )
+        self.assertEqual(
+            result["context"]["workspace_knowledge"][0]["source_reference_ids"],
+            [self.reference["id"]],
+        )
         self.assertEqual(
             result["user_message"],
             "Buat konsep baru tanpa menyalin topik referensi.",
