@@ -9,6 +9,7 @@ from typing import Any
 
 from engine.assets import list_assets
 from engine.content import list_contents
+from engine.jobs import list_jobs
 from engine.projects import list_projects
 from engine.workspaces import WorkspaceError, get_workspace
 
@@ -36,6 +37,18 @@ def list_gallery_items(
     items: list[dict[str, Any]] = []
     for project in projects:
         pid = project["id"]
+        production_jobs_by_asset: dict[str, list[dict[str, Any]]] = {}
+        for job in list_jobs(workspace_id, pid):
+            for output in job.get("outputs", []):
+                asset_id = output.get("asset_id")
+                if isinstance(asset_id, str):
+                    production_jobs_by_asset.setdefault(asset_id, []).append({
+                        "job_id": job.get("id", ""),
+                        "job_type": job.get("type", ""),
+                        "job_title": job.get("title", ""),
+                        "job_status": job.get("status", ""),
+                        "finished_at": job.get("finished_at", ""),
+                    })
         if item_type in (None, "content"):
             for content in list_contents(workspace_id, pid):
                 item = {
@@ -87,6 +100,7 @@ def list_gallery_items(
                     "tags": asset.get("tags", []),
                     "file_name": asset.get("file_name", ""),
                     "source_scope": asset.get("source_scope", "project"),
+                    "production_jobs": production_jobs_by_asset.get(asset["id"], []),
                     "created_at": asset.get("created_at", ""),
                     "updated_at": asset.get("updated_at", ""),
                 }
