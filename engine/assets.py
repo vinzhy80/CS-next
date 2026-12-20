@@ -74,7 +74,7 @@ def _asset_path(workspace_id: str, project_id: str, asset_id: str) -> tuple[Path
 
 def _validated_stored_path(record: dict[str, Any], asset_id: str) -> str:
     stored = record.get("stored_path", "")
-    if not isinstance(stored, str) or not re.fullmatch(rf"files/{re.escape(asset_id)}\\.[a-z0-9]{{1,12}}", stored):
+    if not isinstance(stored, str) or not re.fullmatch(rf"files/{re.escape(asset_id)}\.[a-z0-9]{{1,12}}", stored):
         raise WorkspaceError("Path file Media Asset tidak cocok dengan ID metadata")
     size = record.get("size_bytes")
     if isinstance(size, bool) or not isinstance(size, int) or size <= 0 or size > MAX_ASSET_BYTES:
