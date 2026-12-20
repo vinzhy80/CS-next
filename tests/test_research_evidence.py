@@ -148,5 +148,23 @@ class ResearchEvidenceTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             add_claim_evidence(wid, pid, rid, refid, "Tampered captured sentence.")
 
+    @patch("engine.source_capture.capture_source")
+    def test_non_string_evidence_enums_return_domain_errors(self, fetch):
+        text = "Evidence sentence."
+        fetch.return_value = {
+            "text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "capture_state": "captured",
+        }
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"],
+                                self.item["id"], self.reference["id"])
+        capture_research_source(wid, pid, rid, refid)
+        with self.assertRaises(WorkspaceError):
+            add_claim_evidence(wid, pid, rid, refid, text, relation=[])
+        add_claim_evidence(wid, pid, rid, refid, text)
+        with self.assertRaises(WorkspaceError):
+            review_research_evidence(
+                wid, pid, rid, reviewer="Reviewer", decision=[],
+            )
+
 if __name__ == "__main__":
     unittest.main()
