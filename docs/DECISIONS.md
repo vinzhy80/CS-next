@@ -1,6 +1,6 @@
 # CS-next — Product and Architecture Decisions
 
-**Status:** Initial baseline. Revise only when implementation evidence or an explicit product decision warrants it.
+**Status:** Initial baseline plus confirmed runtime decision. Revise only when implementation evidence or an explicit product decision warrants it.
 
 ## Product
 
@@ -9,7 +9,7 @@
 3. DNA describes identity, audience, voice, direction, visual language, and content standards. It informs creative decisions but does not globally restrict research, tools, engineering, or user overrides.
 4. The production flow connects brief/idea, research, reference analysis, concept/script, scene and asset planning, production/editing, quality control, Gallery, export, and user-approved publishing. Users may enter at the appropriate step; this is not a rigid wizard.
 5. Research, citations, and factual verification remain available throughout the workflow.
-6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. A selected agent runtime may own execution, planning, memory, tool orchestration, and session management when it is demonstrably better; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve a custom architecture.
+6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. The selected agent runtime owns agent execution, planning, memory, tool orchestration, and session management where its capabilities fit; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve custom architecture.
 
 ## Runtime and delivery
 
@@ -23,11 +23,15 @@
 
 ## AI and providers
 
-1. Prefer free/open tooling and user-configured BYOK.
-2. No paid provider may be invoked without explicit user opt-in and clear cost disclosure. Never silently fall back to paid inference.
-3. No required local LLM inference on the phone.
-4. Keep provider adapters replaceable and expose real provider configuration, capability, quota, and error state.
-5. Agent runtime/platform selection is **OPEN**. Evaluate ready-made agent platforms before defaulting to a framework. Cybara and Hermes Agent are parallel integration-spike candidates: Cybara through its Bun/Linux ARM64 gateway, Hermes through its Android/Bionic package and gateway. Pydantic AI remains a fallback for a thinner custom runtime, not the assumed default. Existing CS routing/orchestration is not privileged: retain, replace, or remove it based on measured capability and integration cost. No candidate is approved until Android ARM64, provider, Workspace-context, tool, approval, resource, and licensing checks have evidence.
+1. **Selected agent platform: Cybara.** It is the primary agent runtime for CS-next. Hermes Agent and OpenClaw are not parallel implementation candidates. Do not restart broad platform comparisons unless Cybara fails a concrete acceptance test or a material new fact changes the decision.
+2. Selection rationale: Cybara is an existing self-hosted agent platform (not merely an SDK), with persistent sessions, tool execution, skills, MCP, sub-agents, browser capabilities, provider routing, credential pools, and a documented Linux ARM64/Bun distribution path. Its runtime is a closer match to the intended Debian ARM64 environment than Hermes's Android/Termux package, which upstream classifies as best-effort Tier 2 and builds only on selected releases.
+3. Cybara is MIT-licensed and its runtime is free to self-host. **This does not make model inference free.** Cybara does not bundle a guaranteed free model or provider quota. Provider access, model use, quotas, and terms are controlled by each provider.
+4. Initial no-cost provider integrations to evaluate/configure are Groq's free API tier and OpenRouter's currently available free models. Their quotas and model availability can change. Never describe them as unlimited or guaranteed. Keep provider selection replaceable and show quota/errors to the user.
+5. No paid provider may be invoked without explicit user opt-in and clear cost disclosure. Never silently fall back to paid inference. A provider/model marked free must be checked against current provider terms and account eligibility before use.
+6. No required local LLM inference on the phone.
+7. CS owns Workspace/DNA context, content-domain data, user-facing workflow, and approval. Cybara owns agent orchestration and execution. Integrate through a narrow, replaceable adapter; do not duplicate Cybara's mature runtime capabilities.
+8. The selection is an architectural decision, not a claim of runtime verification. Before product integration is considered proven, validate the Cybara Linux ARM64 sidecar in the intended embedded Debian userspace, authenticated loopback API, session persistence, provider-backed chat, tool execution, CS Workspace/DNA context injection, process lifecycle, and actual-device resource use. Until those checks run, mark runtime/device compatibility NOT VERIFIED.
+9. Existing CS routing, provider, storage, and orchestration code has no privileged status. Keep, replace, or remove it based on measured quality, portability, cost, and integration effort.
 
 ## UX
 
