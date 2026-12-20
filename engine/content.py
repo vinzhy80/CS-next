@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.projects import _project_dir, get_project
+from engine.assets import get_asset
 from engine.workspaces import WorkspaceError, _now
 
 CONTENT_TYPES = frozenset({
@@ -59,7 +60,7 @@ def _tags(value: Any) -> list[str]:
     return result
 
 
-def _asset_ids(value: Any) -> list[str]:
+def _asset_ids(workspace_id: str, project_id: str, value: Any) -> list[str]:
     if not isinstance(value, list) or len(value) > 100:
         raise WorkspaceError("Media asset IDs harus berupa daftar maksimal 100 item")
     result = []
@@ -70,6 +71,7 @@ def _asset_ids(value: Any) -> list[str]:
             raise WorkspaceError("Setiap Media Asset ID harus berupa UUID")
         normalized = item.lower()
         if normalized not in result:
+            get_asset(workspace_id, project_id, normalized)
             result.append(normalized)
     return result
 
@@ -240,7 +242,7 @@ def create_content(
         "status": _enum(status, CONTENT_STATUSES, "Status Content"),
         "language": _text(language, "Bahasa", 24, required=True),
         "tags": _tags([] if tags is None else tags),
-        "media_asset_ids": _asset_ids([] if media_asset_ids is None else media_asset_ids),
+        "media_asset_ids": _asset_ids(workspace_id, project_id, [] if media_asset_ids is None else media_asset_ids),
         "platform_variants": _variants([] if platform_variants is None else platform_variants),
         "publications": [],
         "created_at": now, "updated_at": now,
@@ -315,7 +317,7 @@ def update_content(
     if tags is not None:
         record["tags"] = _tags(tags)
     if media_asset_ids is not None:
-        record["media_asset_ids"] = _asset_ids(media_asset_ids)
+        record["media_asset_ids"] = _asset_ids(workspace_id, project_id, media_asset_ids)
     if platform_variants is not None:
         record["platform_variants"] = _variants(platform_variants)
     record["updated_at"] = _now()
