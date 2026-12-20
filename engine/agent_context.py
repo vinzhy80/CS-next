@@ -17,7 +17,7 @@ from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
-from engine.research import list_research_items, get_research_review_state
+from engine.research import list_research_items, get_research_review_state, is_research_integrity_valid
 from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
@@ -150,7 +150,11 @@ def build_agent_context(
     for item in selected_research:
         # Older records lack this field; never infer verification from their verdict.
         item["verification_state"] = "assessment_only"
+        integrity_valid = is_research_integrity_valid(item)
+        item["source_integrity_state"] = "valid" if integrity_valid else "invalid"
         review_state = get_research_review_state(item)
+        if not integrity_valid and review_state == "current":
+            review_state = "stale"
         item["human_review_state"] = review_state
         review = item.get("human_review") if review_state == "current" else None
         item["human_review"] = review
@@ -167,7 +171,7 @@ def build_agent_context(
                 )
                 if key in capture
             }
-            for capture in item.pop("captures", [])
+            for capture in (item.pop("captures", []) if integrity_valid else [])
         ]
         item["claim_evidence"] = [
             {
@@ -178,7 +182,7 @@ def build_agent_context(
                 )
                 if key in evidence
             }
-            for evidence in item.pop("evidence", [])
+            for evidence in (item.pop("evidence", []) if integrity_valid else [])
         ]
         snapshots = item.get("reference_snapshots", [])
         valid_ids = {
