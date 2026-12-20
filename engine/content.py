@@ -446,7 +446,7 @@ def update_publication(
     current = next((item for item in record["publications"] if item.get("id") == publication_id.lower()), None)
     if current is None:
         raise WorkspaceError("Publication tidak ditemukan")
-    merged = {key: current[key] for key in (
+    merged = {key: current.get(key) for key in (
         "platform", "account_id", "account_label", "status", "scheduled_at", "published_at",
         "post_url", "external_post_id", "notes",
     )}
