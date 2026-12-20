@@ -6,6 +6,7 @@ research, tool execution, or content generation has occurred.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from engine.assets import list_assets
@@ -21,11 +22,26 @@ MAX_CONTEXT_CHARS = 48_000
 MAX_RECORDS_PER_KIND = 30
 
 
-def _select(records: list[dict[str, Any]], fields: tuple[str, ...]) -> list[dict[str, Any]]:
-    return [
+def _tokens(value: str) -> set[str]:
+    return {token for token in re.findall(r"\\w+", value.casefold()) if len(token) > 1}
+
+
+def _select(
+    records: list[dict[str, Any]], fields: tuple[str, ...],
+    query_terms: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    selected = [
         {key: record[key] for key in fields if key in record}
-        for record in records[:MAX_RECORDS_PER_KIND]
+        for record in records
     ]
+    if query_terms:
+        def rank(item: dict[str, Any]) -> tuple[int, str]:
+            encoded = json.dumps(item, ensure_ascii=False, sort_keys=True)
+            score = len(query_terms.intersection(_tokens(encoded)))
+            freshness = str(item.get("updated_at", item.get("created_at", "")))
+            return score, freshness
+        selected.sort(key=rank, reverse=True)
+    return selected[:MAX_RECORDS_PER_KIND]
 
 
 def build_agent_context(
@@ -48,6 +64,12 @@ def build_agent_context(
     knowledge = list_project_knowledge(workspace_id, project_id)
     assets = list_assets(workspace_id, project_id)
     contents = list_contents(workspace_id, project_id)
+    query_material = " ".join((
+        current_instruction, project.get("title", ""), project.get("brief", ""),
+        json.dumps(workspace.get("dna", {}), ensure_ascii=False),
+        json.dumps(project.get("creative_overrides", {}), ensure_ascii=False),
+    ))
+    query_terms = _tokens(query_material)
     try:
         planning = get_plan(workspace_id, project_id)
     except WorkspaceError as exc:
@@ -83,24 +105,24 @@ def build_agent_context(
         "references": _select(references, (
             "id", "title", "source_url", "source_type", "creator", "notes",
             "tags", "status", "analysis", "created_at", "updated_at",
-        )),
+        ), query_terms),
         "research": _select(research, (
             "id", "claim", "assessment", "reference_ids", "verdict",
             "limitations", "created_at", "updated_at",
-        )),
+        ), query_terms),
         "workspace_knowledge": _select([item["knowledge"] for item in knowledge], (
             "id", "title", "statement", "category", "status",
             "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
-        )),
+        ), query_terms),
         "planning": planning,
         "media_assets": _select(assets, (
             "id", "title", "asset_type", "description", "tags", "size_bytes",
             "mime_type", "sha256", "created_at",
-        )),
+        ), query_terms),
         "content_deliverables": _select(contents, (
             "id", "title", "content_type", "summary", "status", "language",
             "tags", "media_asset_ids", "platform_variants", "created_at", "updated_at",
-        )),
+        ), query_terms),
         "omitted_record_counts": {
             "references": max(0, len(references) - MAX_RECORDS_PER_KIND),
             "research": max(0, len(research) - MAX_RECORDS_PER_KIND),
