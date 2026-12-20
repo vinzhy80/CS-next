@@ -47,7 +47,7 @@ class AgentContextTests(unittest.TestCase):
             notes="Canonical shared reference",
         )
         link_reference_to_project(self.workspace_id, self.project_id, self.workspace_reference["id"])
-        research = create_research_item(
+        self.research = create_research_item(
             self.workspace_id, self.project_id, "Klaim yang diuji",
             assessment="Penilaian berdasarkan sumber primer",
             reference_ids=[self.reference["id"], self.workspace_reference["id"]], verdict="supported",
@@ -115,6 +115,8 @@ class AgentContextTests(unittest.TestCase):
             next(item for item in result["context"]["references"] if item["id"] == self.workspace_reference["id"])["source_scope"],
             "workspace_library",
         )
+        research_context = next(item for item in result["context"]["research"] if item["id"] == self.research["id"])
+        self.assertEqual(research_context["missing_reference_ids"], [])
         self.assertEqual(
             result["user_message"],
             "Buat konsep baru tanpa menyalin topik referensi.",
@@ -190,6 +192,26 @@ class AgentContextTests(unittest.TestCase):
             knowledge["id"],
             [item["id"] for item in result["context"]["workspace_knowledge"]],
         )
+
+
+    def test_agent_context_includes_workspace_sources_used_by_linked_knowledge(self):
+        source = create_workspace_reference(
+            self.workspace_id, "Knowledge-only source",
+            source_url="https://example.org/knowledge-only",
+        )
+        knowledge = create_workspace_knowledge(
+            self.workspace_id, "Shared candidate", "A candidate fact with a canonical source.",
+            source_reference_ids=[source["id"]], status="candidate",
+        )
+        link_knowledge_to_project(self.workspace_id, self.project_id, knowledge["id"])
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Review shared knowledge provenance.",
+        )
+        reference = next(item for item in result["context"]["references"] if item["id"] == source["id"])
+        self.assertEqual(reference["source_scope"], "workspace_knowledge_source")
+        knowledge_context = next(item for item in result["context"]["workspace_knowledge"] if item["id"] == knowledge["id"])
+        self.assertEqual(knowledge_context["missing_source_reference_ids"], [])
 
     def test_context_does_not_expose_private_media_filesystem_paths(self):
         source = Path(self.temp.name) / "private-footage.mp4"
