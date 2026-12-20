@@ -11,6 +11,7 @@ from engine.workspaces import (
     get_workspace,
     list_workspaces,
     update_workspace_dna,
+    patch_workspace_dna,
 )
 
 
