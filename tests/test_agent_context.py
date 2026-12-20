@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from engine.agent_context import build_agent_context
+from engine.agent_context import _select, build_agent_context
 from engine.workspaces import create_workspace
 from engine.projects import create_project
 from engine.references import create_reference
@@ -113,6 +113,16 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(asset["title"], "Footage Privat")
         self.assertNotIn("stored_path", asset)
         self.assertNotIn(str(source), result["system_prompt"])
+
+    def test_context_selection_prioritizes_instruction_relevance_over_recency(self):
+        records = [
+            {"id": str(index), "title": f"Unrelated item {index}", "updated_at": f"2026-12-{index % 28 + 1:02d}"}
+            for index in range(31)
+        ]
+        records.append({"id": "relevant", "title": "RareKeyword source", "updated_at": "2020-01-01"})
+        selected = _select(records, ("id", "title", "updated_at"), {"rarekeyword"})
+        self.assertEqual(len(selected), 30)
+        self.assertIn("relevant", [item["id"] for item in selected])
 
     def test_context_rejects_cross_workspace_project_access(self):
         other = create_workspace("Workspace Lain")
