@@ -228,6 +228,21 @@ class CreativeArtifactTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             transition_artifact(self.workspace["id"], self.project["id"], concept["id"], "approved")
 
+    def test_concept_custom_fields_reject_non_finite_json_values(self):
+        with self.assertRaises(WorkspaceError):
+            create_artifact(
+                self.workspace["id"], self.project["id"], "concept", "NaN concept",
+                {"angle": "A clear angle", "custom_fields": {"score": float("nan")}},
+            )
+        concept = self.create_concept("Finite concept")
+        with self.assertRaises(WorkspaceError):
+            update_artifact(
+                self.workspace["id"], self.project["id"], concept["id"],
+                data={"angle": "A revised angle", "custom_fields": {"score": float("inf")}},
+            )
+        saved = get_artifact(self.workspace["id"], self.project["id"], concept["id"])
+        self.assertEqual(saved["version"], 1)
+        self.assertEqual(saved["data"]["angle"], "Finite concept")
 
 if __name__ == "__main__":
     unittest.main()
