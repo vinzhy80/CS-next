@@ -93,6 +93,8 @@ def build_agent_context(
     social_accounts = []
     for linked in account_links:
         account = dict(linked["account"])
+        if account.get("status") == "archived":
+            continue
         account["linked_at"] = linked.get("linked_at", "")
         social_accounts.append(account)
     stored_artifacts = list_artifacts(workspace_id, project_id)
