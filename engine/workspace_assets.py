@@ -317,6 +317,12 @@ def unlink_asset_from_project(workspace_id: str, project_id: str, asset_id: str)
     path = root / f"{asset_id}.json"
     if path.is_symlink() or not path.is_file():
         raise WorkspaceError("Tautan Media Asset tidak ditemukan")
+    from engine.content import list_contents
+    for content in list_contents(workspace_id, project_id):
+        if asset_id in content.get("media_asset_ids", []):
+            raise WorkspaceError(
+                "Media Asset masih dipakai Content; lepaskan dari Content sebelum unlink"
+            )
     path.unlink()
 
 
