@@ -135,6 +135,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "project.reference.link":
         return link_reference_to_project(w, p, item)
     if action == "project.reference.unlink":
+        for research_item in list_research_items(w, p):
+            if item in research_item.get("reference_ids", []):
+                raise WorkspaceError(
+                    "Referensi masih dipakai Research; ganti atau lepaskan bukti Research sebelum unlink"
+                )
         unlink_reference_from_project(w, p, item)
         return {"unlinked": True, "reference_id": item}
 
