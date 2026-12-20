@@ -46,7 +46,7 @@ from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, update_plan,
 )
-from engine.projects import create_project, get_project, list_projects, update_project
+from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
@@ -58,15 +58,15 @@ from engine.research import (
 )
 from engine.workspaces import (
     WorkspaceError, create_workspace, get_workspace, list_workspaces,
-    update_workspace_dna,
+    update_workspace_dna, patch_workspace_dna,
 )
 
 MAX_BODY_BYTES = 256 * 1024
 
 CAPABILITIES = {
     "domain_operations": [
-        "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna",
-        "project.list", "project.create", "project.get", "project.update",
+        "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
+        "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
         "project.reference.link", "project.reference.unlink",
@@ -208,6 +208,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return get_workspace(w)
     if action == "workspace.update_dna":
         return update_workspace_dna(w, data.get("dna"))
+    if action == "workspace.patch_dna":
+        return patch_workspace_dna(w, data.get("patch"))
 
     if action == "project.list":
         return {"projects": list_projects(w)}
@@ -223,6 +225,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, title=data.get("title"), brief=data.get("brief"),
             status=data.get("status"), creative_overrides=data.get("creative_overrides"),
         )
+    if action == "project.patch_overrides":
+        return patch_project_creative_overrides(w, p, data.get("patch"))
 
     if action == "reference.list":
         references = list_references(w, p)
