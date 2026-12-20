@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from engine.artifacts import (
     create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
-    list_artifacts, transition_artifact, update_artifact,
+    list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
 )
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
@@ -86,6 +86,21 @@ class CreativeArtifactTests(unittest.TestCase):
         self.assertEqual(get_artifact_version(self.workspace["id"], self.project["id"], concept["id"], 1)["data"]["angle"], "Initial angle")
         self.assertEqual(get_artifact(self.workspace["id"], self.project["id"], concept["id"])["data"]["angle"], "Improved angle")
         self.assertEqual([item["version"] for item in list_artifact_versions(self.workspace["id"], self.project["id"], concept["id"])], [2, 1])
+
+    def test_restore_old_version_creates_a_new_version(self):
+        concept = self.create_concept("First angle")
+        update_artifact(
+            self.workspace["id"], self.project["id"], concept["id"],
+            data={"angle": "Second angle"},
+        )
+        restored = restore_artifact_version(
+            self.workspace["id"], self.project["id"], concept["id"], 1,
+        )
+        self.assertEqual(restored["version"], 3)
+        self.assertEqual(restored["data"]["angle"], "First angle")
+        self.assertEqual(get_artifact_version(
+            self.workspace["id"], self.project["id"], concept["id"], 2,
+        )["data"]["angle"], "Second angle")
 
     def test_archived_artifact_is_readable_but_not_editable(self):
         concept = self.create_concept("Archived angle")
