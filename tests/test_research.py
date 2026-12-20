@@ -46,6 +46,7 @@ class ResearchPersistenceTests(unittest.TestCase):
         loaded = get_research_item(self.workspace["id"], self.project["id"], item["id"])
         self.assertEqual(loaded["claim"], "The claim to verify")
         self.assertEqual(loaded["verdict"], "supported")
+        self.assertEqual(loaded["verification_state"], "assessment_only")
         self.assertEqual(loaded["reference_ids"], [self.reference["id"]])
         self.assertEqual([row["id"] for row in list_research_items(self.workspace["id"], self.project["id"])], [item["id"]])
 
@@ -104,6 +105,7 @@ class ResearchPersistenceTests(unittest.TestCase):
             verdict="supported",
         )
         self.assertEqual(updated["claim"], "Revised claim")
+        self.assertEqual(updated["verification_state"], "assessment_only")
         self.assertEqual(get_research_item(self.workspace["id"], self.project["id"], item["id"])["verdict"], "supported")
 
     def test_rejects_invalid_verdict(self):
