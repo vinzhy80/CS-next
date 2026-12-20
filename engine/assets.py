@@ -241,8 +241,11 @@ def list_assets(workspace_id: str, project_id: str, *, asset_type: str | None = 
     root = _root(workspace_id, project_id)
     records = []
     if root.exists():
-        directory = _asset_dir(root, "assets")
-        for path in directory.glob("*.json"):
+        legacy_directory = root / "assets"
+        if legacy_directory.is_symlink():
+            raise WorkspaceError("Direktori Media Asset tidak aman")
+        directory = _asset_dir(root, "assets") if legacy_directory.exists() else None
+        for path in directory.glob("*.json") if directory is not None else ():
             if path.is_symlink() or not path.is_file():
                 continue
             try:
