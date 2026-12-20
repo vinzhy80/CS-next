@@ -1,0 +1,80 @@
+# CS-next — Shared Session State
+
+**Authority:** This is the cross-session handoff record. Every ChatGPT session, coding agent, and contributor must read it before acting and update it before ending a work session.
+**Repository:** `vinzhy80/CS-next` · **Branch:** `main`
+**Last updated:** 2026-12-20
+
+## Non-negotiable operating rules
+
+1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
+2. Do not run or retry GitHub Actions. This has repeatedly wasted time without useful runner logs. Use available local/source-level checks and report their exact limits.
+3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
+4. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
+5. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
+6. Every session must update this file with what changed, evidence, current task, blockers, and the exact next action. No session should leave an ambiguous handoff.
+
+## Product objective
+
+Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Project brief → research and source evidence → reference analysis → concept → script → scene plan → production/media acquisition → editing → QC → content variants/SEO → human-approved export and publishing handoff. Do not mistake domain records or Jobs for actual media production. The user retains final approval for publishing.
+
+## Current ownership
+
+| Owner | Responsibility | Current position |
+|---|---|---|
+| ChatGPT | CS-next architecture, source implementation, module/API/MCP contracts, local checks, shared state | Continue code work in this repository; do not wait for external agents for work available here |
+| Cybara | Agent runtime, model/provider inference, tool scheduling and execution | Selected candidate; runtime, provider and CS MCP integration are NOT VERIFIED |
+| Freebuff | Android-native UI, embedded Debian/PRoot runtime, local Bridge, lifecycle and APK build | Android integration/build not yet proven; work against CS-next contracts |
+| User | Product decisions, external access where unavoidable, final content/publishing approval and physical-device acceptance | No routine repository work should be delegated to the user |
+| Android device | Install, lifecycle, resource, media-import and end-to-end acceptance | Awaiting an installable integrated candidate |
+
+## Current project state (evidence-based)
+
+- Workspace/DNA, Project boundaries, Workspace reference/media/knowledge libraries, explicit Project links, Gallery index, and parts of Bridge/domain logic exist in source.
+- Research is currently an assessment/Reference metadata ledger, **not** a functioning source-research and independent fact-verification engine. Source discovery/fetch, full content capture, claim-level evidence locators, source-quality/independence assessment, conflict handling and human review remain incomplete.
+- Research verdict labels such as `supported` are assessments only. New records carry `verification_state: assessment_only`; never present them as independently verified facts.
+- Agent context includes Workspace Knowledge and relevance ranking, but the complete Agent–Job–MCP–Provider execution path is NOT VERIFIED.
+- Job/lease and MCP foundations exist in source; a production worker/agent execution path and Cybara tool invocation are NOT VERIFIED.
+- Production/rendering, editing, QC, actual media output, export/bundling and connected publishing are NOT VERIFIED or NOT IMPLEMENTED as complete working capabilities.
+- Gallery is an index, not proof of rendered media or playback.
+- Android app is not yet the finished Content Studio UI. Debian/PRoot/Cybara runtime on the target phone is NOT VERIFIED. APK is NOT BUILT/ACCEPTED.
+- Local test evidence must be tied to the exact source snapshot, command, environment and result. Earlier reported 9/9 Workspace tests applied only to an earlier fetched snapshot; do not generalize that result to the current repository or full suite.
+- Latest previously recorded implementation commits include `f555af0`, `76f0c9e`, `50fe1fd`, and `f8976ac` (Research assessment-state correction and status documentation). Recheck the actual branch HEAD before relying on this list.
+
+## Active work
+
+**Primary active task:** implement a real Research source-acquisition and evidence pipeline in CS-next, building on the existing Research/Reference domain rather than merely expanding audit documents.
+
+Required vertical slice:
+1. Safely acquire/fetch a source through a bounded adapter (timeouts, response-size limits, redirect/content-type checks, URL/SSRF protections).
+2. Preserve source metadata and captured content with stable identity and integrity digest; distinguish fetch failure and partial extraction.
+3. Attach exact evidence excerpts and stable locators to individual claims, with supports/refutes/context relationships.
+4. Keep agent assessment separate from human review; pin reviewed evidence revisions and invalidate stale reviews.
+5. Expose truthful Research state to downstream Agent/context and prevent unsupported claims from being presented as facts.
+6. Add focused local tests for successful fetch, limits, unsafe URLs/redirects, extraction failure, evidence mapping, revision changes and review invalidation.
+
+Do not claim the full Research Engine complete until this slice is implemented and its relevant local tests have actually run.
+
+## Next external handoffs
+
+- **Cybara:** prove ARM64 Debian startup, authenticated loopback API, persistence/restart, provider-backed response with explicit cost/quota confirmation, CS MCP discovery and one real read-only tool call. Capture version, logs, resource measurements and exact results. No broad shell/filesystem/browser tools by default.
+- **Freebuff:** implement Android UI/runtime/Bridge against the current CS-next contract; do not redesign Workspace/Project/DNA or introduce paid dependencies without an owner decision. Return changed files, commit, APK hash if built, device/runtime details and test evidence.
+- Do not block independent CS-next source implementation while these external proofs are pending.
+
+## Session log
+
+### 2026-12-20 — Shared state protocol established
+- Owner requested a repository-level shared memory so every chat/agent session knows the current work and cannot repeatedly drift from decisions.
+- This file is the canonical cross-session handoff state. `AGENTS.md` and `docs/EXECUTION_CONTROL.md` must direct every contributor here before work.
+- This session's change is documentation/protocol only; no Research Engine code or tests are claimed as completed.
+- Verification: repository file creation and subsequent read-back/commit confirmation. No GitHub Actions run.
+- Next action: inspect current Research implementation and implement the smallest real source-fetch/evidence vertical slice with locally runnable tests.
+
+## Required end-of-session update format
+
+Append a dated entry containing:
+- **Task:** exact task worked on.
+- **Changes:** files and behavior changed, or explicitly “no source changes”.
+- **Evidence:** commands/environment/results; distinguish PASS, FAIL, NOT VERIFIED and SKIPPED.
+- **Commit:** exact commit SHA, or “not committed”.
+- **Remaining:** unresolved limitations/blockers.
+- **Next action:** one concrete action, not a broad plan.
