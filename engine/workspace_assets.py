@@ -105,7 +105,7 @@ def get_workspace_asset(workspace_id: str, asset_id: str, *, verify_file: bool =
     if verify_file:
         files = _child(root, "files")
         stored = record.get("stored_path", "")
-        if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\\.[a-z0-9]{1,12}", stored):
+        if not isinstance(stored, str) or not re.fullmatch(r"files/[0-9a-f-]{36}\.[a-z0-9]{1,12}", stored):
             raise WorkspaceError("Path file Media Asset tidak valid")
         file_path = root / stored
         if file_path.is_symlink() or not file_path.is_file() or file_path.resolve(strict=True).parent != files:
@@ -176,7 +176,7 @@ def import_workspace_asset(
     files = _child(root, "files", create=True)
     asset_id = str(uuid.uuid4())
     suffix = source.suffix.lower()
-    if not re.fullmatch(r"\\.[a-z0-9]{1,12}", suffix):
+    if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
         suffix = ".bin"
     stored_name = f"{asset_id}{suffix}"
     final_file = files / stored_name
@@ -295,7 +295,9 @@ def list_project_asset_links(workspace_id: str, project_id: str) -> list[dict[st
     get_project(workspace_id, project_id)
     project = _project_dir(workspace_id, project_id)
     root = project / "media_links"
-    if root.is_symlink() or not root.exists():
+    if root.is_symlink():
+        raise WorkspaceError("Direktori tautan Media tidak aman")
+    if not root.exists():
         return []
     if not root.is_dir() or root.resolve(strict=True).parent != project:
         raise WorkspaceError("Lokasi tautan Media tidak aman")
