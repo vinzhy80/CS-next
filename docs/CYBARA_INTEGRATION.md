@@ -69,7 +69,7 @@ Cybara inference is a separate action from reading CS data. Do not send a chat r
 - Initialization requires `params.protocolVersion`; the server currently advertises MCP `2024-11-05` for compatibility. It does not claim support for newer protocol revisions.
 - Source added: five read-only tools and mandatory per-process Workspace/Project allowlist.
 - Source hardened: each tool call rejects unknown argument keys, empty/oversized Workspace and Project IDs, invalid enum values, and invalid search/instruction lengths before reading project data. Tool schemas and server-side validation are both enforced.
-- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation (including malformed filter types), explicit Workspace data-root configuration, and unknown-method handling.
+- Source added: `csnext-mcp` package entry point and unit-test definitions for initialization, catalog, scope denial, context retrieval, absence of mutation tools, strict argument validation (including malformed filter types), explicit Workspace data-root configuration, unknown-method handling, and an end-to-end stdio subprocess round trip (initialize → tools/list → cs.get_context).
 - NOT VERIFIED: Python tests have not been executed. Input framing and malformed-JSON behavior are source-level changes only until exercised in the target runtime.
 - NOT VERIFIED: Cybara has not launched this MCP child process; registration, tool discovery, and real agent tool invocation have not been exercised.
 - NOT VERIFIED: Android Debian/PRoot runtime, child Python import-path setup, provider chat, or 4 GB resource behavior.
