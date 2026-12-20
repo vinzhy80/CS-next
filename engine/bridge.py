@@ -12,6 +12,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
+from engine.agent_context import build_agent_context
 from engine.assets import get_asset, list_assets
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
@@ -40,6 +41,12 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     w = data.get("workspace_id")
     p = data.get("project_id")
     item = data.get("id")
+
+    if action == "agent.context":
+        return build_agent_context(
+            w, p, current_instruction=data.get("current_instruction", ""),
+            max_chars=data.get("max_chars", 48_000),
+        )
 
     if action == "workspace.list":
         return {"workspaces": list_workspaces()}
