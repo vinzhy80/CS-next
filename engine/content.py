@@ -449,8 +449,15 @@ def update_publication(
     status: str | None = None, scheduled_at: str | None = None,
     published_at: str | None = None, post_url: str | None = None,
     external_post_id: str | None = None, notes: str | None = None,
+    detach_account: bool = False,
 ) -> dict[str, Any]:
+    if not isinstance(detach_account, bool):
+        raise WorkspaceError("detach_account harus berupa boolean")
+    if detach_account and account_id is not None:
+        raise WorkspaceError("Tidak dapat mengganti dan melepas akun dalam satu perubahan")
     changes = (platform, account_id, account_label, status, scheduled_at, published_at, post_url, external_post_id, notes)
+    if detach_account:
+        changes = (*changes, True)
     if all(value is None for value in changes):
         raise WorkspaceError("Tidak ada perubahan Publication yang diminta")
     path = _path(workspace_id, project_id, content_id)
@@ -464,6 +471,8 @@ def update_publication(
         "platform", "account_id", "account_label", "status", "scheduled_at", "published_at",
         "post_url", "external_post_id", "notes",
     )}
+    if detach_account:
+        merged["account_id"] = None
     for key, value in {
         "platform": platform, "account_id": account_id, "account_label": account_label, "status": status,
         "scheduled_at": scheduled_at, "published_at": published_at,
