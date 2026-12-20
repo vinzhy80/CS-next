@@ -174,3 +174,11 @@ No agent may report completion using phrases such as “done”, “working”, 
 - The concurrent outcome must be serializable: either Publication commits against the original account platform and the platform change is rejected, or the platform change commits first and Publication against the old platform is rejected. Both must never succeed.
 - Verify account unlink is rejected while any Publication record in that Project references the account, including when a Publication mutation races with unlink.
 - Preserve lock order: Workspace `.social-accounts-update.lock` before Content-record `.lock`. No reverse acquisition path may be introduced.
+
+
+### Reference ↔ Research ↔ Workspace Knowledge acceptance
+- Run the new `tests/test_references.py::ReferencePersistenceTests::test_cannot_unlink_reference_used_by_research` test and the full suite.
+- Verify lock order is Workspace `.reference-knowledge-update.lock` before Project `.research-update.lock`; all Research create/update, Project Reference link/unlink, Workspace Reference update, and Workspace Knowledge create/update paths must follow the shared contract.
+- Verify a Reference cannot be unlinked while cited by Project Research, and can be unlinked after Research no longer cites it.
+- Remaining limitation: source Reference content is mutable under a stable ID. A later task must decide and implement immutable Reference revisions/snapshots before claiming historical Research or Knowledge evidence is frozen.
+- These tests and target Debian `flock` behavior are not yet verified.
