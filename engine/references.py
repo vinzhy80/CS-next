@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from engine.projects import get_project
+from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
 
 REFERENCE_TYPES = frozenset({"website", "article", "video", "image", "audio", "document", "social_post", "other"})
@@ -59,7 +59,6 @@ def _tags(value: Any) -> list[str]:
 
 def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
     get_project(workspace_id, project_id)
-    from engine.projects import _project_dir
     project = _project_dir(workspace_id, project_id)
     root = project / "references"
     if root.is_symlink():
