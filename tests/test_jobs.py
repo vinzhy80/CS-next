@@ -23,10 +23,10 @@ class WorkflowJobTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
-    def create(self, **kwargs):
+    def create(self, *, title="Verify source claims", job_type="research", **kwargs):
         return create_job(
-            self.workspace["id"], self.project["id"], "research",
-            title="Verify source claims", **kwargs,
+            self.workspace["id"], self.project["id"], job_type,
+            title=title, **kwargs,
         )
 
     def test_lifecycle_persists_checkpoint_result_and_attempt(self):
