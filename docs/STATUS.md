@@ -640,3 +640,9 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added unit test definitions for nested preservation, unknown-field preservation, explicit deletion, invalid patch rejection, size limits, and HTTP Bridge round-trip. **Tests have not been executed.**
 
 - Follow-up hardening: the merge-patch helper now rejects non-standard JSON numeric values such as NaN (`allow_nan=False`); Workspace and Project test definitions cover this rejection. Still not executed.
+
+
+## Artifact restore guard correction — 20 December 2026
+- Corrected `restore_artifact_version` to check Artifact `status` (not `artifact_type`) before allowing restoration of retained versions.
+- Added a regression test asserting archived Artifact restore is rejected and its status remains unchanged.
+- Test definition only; execution remains pending.
