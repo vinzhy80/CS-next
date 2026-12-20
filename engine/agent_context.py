@@ -140,11 +140,11 @@ def build_agent_context(
     )
     selected_research = _select(research, (
         "id", "claim", "assessment", "reference_ids", "verdict",
-        "limitations", "created_at", "updated_at",
+        "limitations", "reference_snapshots", "created_at", "updated_at",
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
-        "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
+        "source_reference_ids", "source_snapshots", "notes", "tags", "provenance", "created_at", "updated_at",
     ), query_terms)
     selected_jobs = _select(jobs, (
         "id", "type", "title", "status", "input", "checkpoint", "result",
