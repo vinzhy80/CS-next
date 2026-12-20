@@ -140,7 +140,7 @@ def build_agent_context(
         "tags", "status", "analysis", "source_scope", "linked_at", "created_at", "updated_at",
     )
     selected_research = _select(research, (
-        "id", "claim", "assessment", "reference_ids", "verdict",
+        "id", "claim", "assessment", "reference_ids", "verdict", "verification_state",
         "limitations", "reference_snapshots", "created_at", "updated_at",
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
@@ -148,6 +148,8 @@ def build_agent_context(
         "source_reference_ids", "source_snapshots", "notes", "tags", "provenance", "provenance_snapshot", "created_at", "updated_at",
     ), query_terms)
     for item in selected_research:
+        # Older records lack this field; never infer verification from their verdict.
+        item["verification_state"] = "assessment_only"
         snapshots = item.get("reference_snapshots", [])
         valid_ids = {
             snapshot.get("reference_id") for snapshot in snapshots
