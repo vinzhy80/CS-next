@@ -69,6 +69,8 @@ Exit condition: no unresolved contradictory instructions; each major subsystem h
 ### Stage 1 — domain engine validation
 Location: Freebuff or another Python-capable coding environment; source remains in CS-next.
 
+Stage 1 must specifically verify the worker-lease enforcement changes in `engine/jobs.py`, `engine/bridge.py`, and `tests/test_jobs.py`, including that a claimed Job cannot be completed or transitioned without its matching live lease.
+
 - Run `python -m unittest discover -s tests -v`.
 - Fix actual failures, not hypothetical ones.
 - Add missing tests for ownership boundaries, restart/recovery, job leases, media integrity, publication handoff, and MCP protocol.
