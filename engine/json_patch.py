@@ -15,7 +15,7 @@ def merge_json_object(target: dict[str, Any], patch: Any, field: str) -> dict[st
     if not isinstance(patch, dict):
         raise ValueError(f"{field} patch harus berupa objek JSON")
     try:
-        json.dumps(patch, ensure_ascii=False)
+        json.dumps(patch, ensure_ascii=False, allow_nan=False)
         result = copy.deepcopy(target)
         for key, value in patch.items():
             if value is None:
@@ -27,7 +27,7 @@ def merge_json_object(target: dict[str, Any], patch: Any, field: str) -> dict[st
                 )
             else:
                 result[key] = copy.deepcopy(value)
-        encoded = json.dumps(result, ensure_ascii=False)
+        encoded = json.dumps(result, ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError(f"{field} harus berisi JSON yang valid") from exc
     if len(encoded.encode("utf-8")) > 32_000:
