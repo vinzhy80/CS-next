@@ -235,6 +235,13 @@ def transition_artifact(workspace_id: str, project_id: str, artifact_id: str, st
         return record
     if record["status"] == "archived" or record["status"] == "rejected":
         raise WorkspaceError("Artifact archived/rejected tidak dapat diubah statusnya")
+    if record["artifact_type"] == "concept" and status == "selected":
+        selected = [
+            item for item in list_artifacts(workspace_id, project_id, artifact_type="concept", status="selected")
+            if item["id"] != artifact_id.lower()
+        ]
+        if selected:
+            raise WorkspaceError("Project hanya boleh memiliki satu Concept terpilih; arsipkan atau ubah pilihan sebelumnya")
     path = _artifact_path(workspace_id, project_id, artifact_id)
     record.setdefault("history", []).append(_snapshot(record))
     record["history"] = record["history"][-MAX_VERSIONS:]
