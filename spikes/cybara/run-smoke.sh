@@ -99,6 +99,8 @@ if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA
   fi
   PROVIDER_SMOKE="$(dirname "${BASH_SOURCE[0]}")/run-provider-smoke.sh"
   [[ -s "$PROVIDER_SMOKE" ]] || fail "provider smoke script is missing"
+  export CYBARA_SMOKE_MODE=1
+  export CYBARA_DELETE_PROVIDER_KEY_FILE=1
   bash "$PROVIDER_SMOKE" || fail "provider-backed chat smoke failed"
 fi
 
