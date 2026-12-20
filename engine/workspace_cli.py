@@ -7,6 +7,7 @@ import sys
 
 from engine.projects import create_project, get_project, list_projects, update_project
 from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.research import create_research_item, get_research_item, list_research_items, update_research_item
 from engine.workspaces import (
     WorkspaceError,
     create_workspace,
@@ -103,6 +104,34 @@ def main(argv: list[str] | None = None) -> int:
     reference_update.add_argument("--tags")
     reference_update.add_argument("--status", choices=("inbox", "analyzed", "archived"))
 
+    research_create = commands.add_parser("create-research", help="Catat klaim dan bukti riset")
+    research_create.add_argument("workspace_id")
+    research_create.add_argument("project_id")
+    research_create.add_argument("--claim", required=True)
+    research_create.add_argument("--assessment", default="")
+    research_create.add_argument("--references", default="[]")
+    research_create.add_argument("--verdict", choices=("unverified", "supported", "contradicted", "mixed", "insufficient_evidence"), default="unverified")
+    research_create.add_argument("--limitations", default="")
+
+    research_list = commands.add_parser("list-research", help="Daftar catatan riset dalam Project")
+    research_list.add_argument("workspace_id")
+    research_list.add_argument("project_id")
+
+    research_get = commands.add_parser("get-research", help="Baca catatan riset")
+    research_get.add_argument("workspace_id")
+    research_get.add_argument("project_id")
+    research_get.add_argument("research_id")
+
+    research_update = commands.add_parser("update-research", help="Perbarui klaim dan penilaian riset")
+    research_update.add_argument("workspace_id")
+    research_update.add_argument("project_id")
+    research_update.add_argument("research_id")
+    research_update.add_argument("--claim")
+    research_update.add_argument("--assessment")
+    research_update.add_argument("--references")
+    research_update.add_argument("--verdict", choices=("unverified", "supported", "contradicted", "mixed", "insufficient_evidence"))
+    research_update.add_argument("--limitations")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
@@ -134,13 +163,30 @@ def main(argv: list[str] | None = None) -> int:
             result = {"references": list_references(args.workspace_id, args.project_id)}
         elif args.command == "get-reference":
             result = get_reference(args.workspace_id, args.project_id, args.reference_id)
-        else:
+        elif args.command == "update-reference":
             result = update_reference(
                 args.workspace_id, args.project_id, args.reference_id,
                 title=args.title, source_url=args.url, source_type=args.source_type,
                 creator=args.creator, notes=args.notes,
                 tags=_json_list(args.tags) if args.tags is not None else None,
                 status=args.status,
+            )
+        elif args.command == "create-research":
+            result = create_research_item(
+                args.workspace_id, args.project_id, args.claim,
+                assessment=args.assessment, reference_ids=_json_list(args.references),
+                verdict=args.verdict, limitations=args.limitations,
+            )
+        elif args.command == "list-research":
+            result = {"research": list_research_items(args.workspace_id, args.project_id)}
+        elif args.command == "get-research":
+            result = get_research_item(args.workspace_id, args.project_id, args.research_id)
+        else:
+            result = update_research_item(
+                args.workspace_id, args.project_id, args.research_id,
+                claim=args.claim, assessment=args.assessment,
+                reference_ids=_json_list(args.references) if args.references is not None else None,
+                verdict=args.verdict, limitations=args.limitations,
             )
         print(json.dumps({"ok": True, "data": result}, ensure_ascii=False))
         return 0
