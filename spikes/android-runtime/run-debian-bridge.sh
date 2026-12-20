@@ -45,6 +45,10 @@ DEBIAN_ROOTFS="$(cd "$DEBIAN_ROOTFS" && pwd)"
 CS_ENGINE_DIR="$(cd "$CS_ENGINE_DIR" && pwd)"
 CS_DATA_DIR="$(cd "$CS_DATA_DIR" && pwd)"
 CS_IMPORT_DIR="$(cd "$CS_IMPORT_DIR" && pwd)"
+case "$CS_IMPORT_DIR/" in
+  "$CS_DATA_DIR/"*) ;;
+  *) echo "CS_IMPORT_DIR must be inside CS_DATA_DIR" >&2; exit 2 ;;
+esac
 
 # The token is passed only in the guest process environment. Never echo it.
 exec "$PROOT_BIN" \
