@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
+from engine.file_lock import serialized_update
 from engine.planning import _concept, _script, _scenes
 from engine.workspaces import WorkspaceError, _now
 
@@ -120,6 +121,7 @@ def _linked_artifact(workspace_id: str, project_id: str, artifact_id: Any, expec
     return linked["id"]
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".artifact-update.lock")
 def create_artifact(
     workspace_id: str, project_id: str, artifact_type: str, title: str, data: Any,
     *, concept_id: str | None = None, script_id: str | None = None,
@@ -274,6 +276,7 @@ def _snapshot(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".artifact-update.lock")
 def update_artifact(
     workspace_id: str, project_id: str, artifact_id: str, *,
     title: str | None = None, data: Any = None,
@@ -328,6 +331,7 @@ def update_artifact(
     return record
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".artifact-update.lock")
 def transition_artifact(workspace_id: str, project_id: str, artifact_id: str, status: str) -> dict[str, Any]:
     record = get_artifact(workspace_id, project_id, artifact_id)
     allowed = STATUSES.get(record["artifact_type"], frozenset())
