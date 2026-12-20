@@ -45,6 +45,7 @@ DEBIAN_ROOTFS="$(cd "$DEBIAN_ROOTFS" && pwd)"
 CS_ENGINE_DIR="$(cd "$CS_ENGINE_DIR" && pwd)"
 CS_DATA_DIR="$(cd "$CS_DATA_DIR" && pwd)"
 CS_IMPORT_DIR="$(cd "$CS_IMPORT_DIR" && pwd)"
+[[ "$CS_IMPORT_DIR" != "$CS_DATA_DIR" ]] || { echo "CS_IMPORT_DIR must be a dedicated subdirectory" >&2; exit 2; }
 case "$CS_IMPORT_DIR/" in
   "$CS_DATA_DIR/"*) ;;
   *) echo "CS_IMPORT_DIR must be inside CS_DATA_DIR" >&2; exit 2 ;;
