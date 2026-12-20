@@ -1,13 +1,14 @@
 # CS-next Execution Control
 
-**Authority:** This document defines the current work order and handoff boundaries for CS-next. It supersedes older instructions that say to build the diagnostic APK immediately. The owner’s latest instruction is to complete system preparation and end-to-end readiness before APK build.
+**Authority:** This document defines the work order and handoff boundaries for CS-next. The canonical cross-session state is [docs/SESSION_STATE.md](SESSION_STATE.md); every session and agent must read it before work and append a truthful handoff before ending. The owner’s latest instruction is to complete system preparation and end-to-end readiness before APK build.
 
 ## 1. Single source of truth
 
 - Repository: `vinzhy80/CS-next`
 - Branch: `main`
 - Product: one Android-first Content Studio with an app-private Debian-compatible runtime.
-- Keep all product work, implementation, and verification within this repository. Use available verification methods (local tests or GitHub Actions) when they provide useful evidence; diagnose failures rather than treating a tool as categorically forbidden.
+- Keep all product work, implementation, and verification within this standalone repository. Do not inspect, copy from, depend on, or modify old repositories CS or HH.
+- Do not run or retry GitHub Actions. Use local tests/source checks available in the current environment and record exact evidence in docs/SESSION_STATE.md.
 - Do not build an APK until the readiness gate in section 5 is met.
 
 If this document conflicts with an older handoff, follow this document and the latest explicit owner decision.
@@ -66,7 +67,7 @@ Audit record: [docs/STAGE0_AUDIT.md](STAGE0_AUDIT.md). This is an initial source
 Exit condition: no unresolved contradictory instructions; each major subsystem has an owner, interface, and honest status.
 
 ### Stage 1 — domain engine validation
-Location: Freebuff or another Python-capable coding environment; source remains in CS-next.
+Location: ChatGPT or another Python-capable local coding environment; source remains in CS-next. Freebuff may run additional checks when its environment is available.
 
 Stage 1 must also run concurrent Workspace Media link/unlink versus Content reference tests (or equivalent controlled multiprocessing tests), confirming the shared Project lock prevents stale link validation. Stage 1 must run `tests/test_content.py` concurrent Publication append regression and verify Content update/Publication mutations preserve independent concurrent writes. Stage 1 must run the cross-process same-Job claim test in `tests/test_jobs.py` and the generic multiprocessing lock tests in `tests/test_file_lock.py`, confirming only one process can claim a Job. It must also confirm POSIX `flock` availability in the target Debian runtime. Stage 1 must specifically verify the worker-lease enforcement changes in `engine/jobs.py`, `engine/bridge.py`, and `tests/test_jobs.py`, including that a claimed Job cannot be completed or transitioned without its matching live lease. It must also verify `job.recover_expired`: live leases and unclaimed running Jobs are rejected, expired leases invalidate the old token, requeue within the attempt limit, and become failed when the attempt limit is exhausted.
 Stage 1 must also run the Workspace/Project JSON Merge Patch tests, including preservation of unknown nested metadata, explicit null deletion, size limits, malformed input, and non-standard numeric rejection.
@@ -163,7 +164,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Do not reopen settled platform selection without a concrete failed acceptance test or material new evidence.
 - Do not add a second agent runtime in parallel.
 - Do not add paid services or paid inference fallback.
-- Use GitHub Actions when useful for verification; a runner-initialization failure is infrastructure evidence, not a test failure.
+- GitHub Actions are not an approved verification path for this project; do not trigger or retry them. This is an explicit owner instruction, not a general prohibition on GitHub as source control.
 - Do not expand scope while a release-critical blocker remains.
 - If an instruction conflicts with the owner’s latest explicit decision, stop and record the conflict before changing code.
 - Update `docs/STATUS.md` only with source-backed implementation status and execution evidence. Keep planned, implemented, tested, and device-verified states separate.
@@ -197,3 +198,13 @@ No agent may report completion using phrases such as “done”, “working”, 
 
 
 Stage 1 Research validation must use [docs/RESEARCH_PIPELINE_AUDIT.md](RESEARCH_PIPELINE_AUDIT.md) as the acceptance contract. Verify that the existing Research CRUD path does not claim discovery/fetch/extraction/quality assessment/claim-level evidence verification; confirm the `research_semantics` warning reaches the Agent; and keep Research marked incomplete until source acquisition, immutable source-content capture, claim-to-evidence mapping, source-quality assessment, conflict handling, and reviewable verification are implemented and tested. A `supported` verdict with only a Reference ID must never be treated as independently verified fact.
+
+
+## 7. Mandatory cross-session continuity
+
+- Read [docs/SESSION_STATE.md](SESSION_STATE.md) before starting any task. It is the canonical record of current work, decisions, ownership, evidence and next action.
+- At the end of every session, append a dated handoff to that file. Include changed files/behavior, exact checks and results, commit SHA, unresolved items, and one concrete next action.
+- If no code changed, state that plainly. Never manufacture progress to fill the log.
+- Update the shared state immediately after a material decision or implementation milestone, not only at the end of a long project phase.
+- When the state file conflicts with a newer explicit owner instruction in the active conversation, follow the newer instruction and update the state file to reconcile it.
+- A new session must continue the recorded active task unless new evidence or an explicit owner decision changes priority. Do not restart discovery, re-plan settled decisions, or silently switch scope.
