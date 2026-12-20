@@ -164,3 +164,11 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** Codex still owns terminal test execution and DNS/SSRF transport hardening. Research source discovery, quality/independence assessment and independent fact verification remain unimplemented.
 - **Next action:** read back the latest Research changes and continue source-level audit of core workflow contracts.
+
+### 2026-12-20 — Prevent invalid Research evidence from reaching agent context
+- **Task:** close the source-integrity gap found during the continued Research/Agent Context audit.
+- **Changes:** `engine.research.is_research_integrity_valid()` now validates all captured text digests and attached evidence locators. `engine.agent_context` records `source_integrity_state`; if a capture or evidence record fails integrity validation, it suppresses both source-capture metadata and claim excerpts from the agent payload and prevents a previously current human review from being represented as current. Added a regression test that alters captured text after human acceptance and asserts the agent receives no capture/evidence excerpt and sees a stale review.
+- **Evidence:** GitHub write acknowledgements: `00a9768ff775e54c3174ca1e5b3fb03232a60d68` (`engine/research.py`), `7c2b9e1e04e7deca1c4f7b8fad1a744565cc1f1f` (`engine/agent_context.py`), and `99bed438e8a85fe4d4201956ac94a6df793f4c7e` (`tests/test_research_evidence.py`). Runtime verification remains pending.
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** DNS rebinding/transport pinning remains assigned to Codex. Source discovery, source-quality/independence assessment, and independent fact verification remain unimplemented. No end-to-end agent execution was performed.
+- **Next action:** continue auditing Research/Bridge API input handling and core Workspace/Project contracts; have Codex run the focused Research tests once its terminal environment proof is complete.
