@@ -384,7 +384,7 @@ def restore_artifact_version(
     """Restore a retained snapshot as a new version without rewinding version identity."""
     snapshot = get_artifact_version(workspace_id, project_id, artifact_id, version)
     current = get_artifact(workspace_id, project_id, artifact_id)
-    if current["artifact_type"] in {"rejected", "archived"}:
+    if current["status"] in {"rejected", "archived"}:
         raise WorkspaceError("Artifact rejected/archived tidak dapat dipulihkan sebelum statusnya diubah")
     changes: dict[str, Any] = {
         "title": snapshot["title"],
