@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.projects import create_project
-from engine.references import create_reference
+from engine.references import create_reference, update_reference
 from engine.research import create_research_item, get_research_item, list_research_items, update_research_item
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -47,6 +47,31 @@ class ResearchPersistenceTests(unittest.TestCase):
         self.assertEqual(loaded["verdict"], "supported")
         self.assertEqual(loaded["reference_ids"], [self.reference["id"]])
         self.assertEqual([row["id"] for row in list_research_items(self.workspace["id"], self.project["id"])], [item["id"]])
+
+    def test_research_pins_reference_content_until_sources_are_explicitly_refreshed(self):
+        item = create_research_item(
+            self.workspace["id"], self.project["id"], "Pinned claim",
+            reference_ids=[self.reference["id"]], verdict="supported",
+        )
+        original = item["reference_snapshots"][0]
+        self.assertEqual(original["source"]["title"], "Primary source")
+        self.assertEqual(len(original["content_sha256"]), 64)
+        update_reference(
+            self.workspace["id"], self.project["id"], self.reference["id"],
+            title="Edited source title", notes="Changed after assessment",
+        )
+        unchanged = update_research_item(
+            self.workspace["id"], self.project["id"], item["id"],
+            assessment="Rechecked claim",
+        )
+        self.assertEqual(unchanged["reference_snapshots"][0]["content_sha256"], original["content_sha256"])
+        self.assertEqual(unchanged["reference_snapshots"][0]["source"]["title"], "Primary source")
+        refreshed = update_research_item(
+            self.workspace["id"], self.project["id"], item["id"],
+            reference_ids=[self.reference["id"]],
+        )
+        self.assertEqual(refreshed["reference_snapshots"][0]["source"]["title"], "Edited source title")
+        self.assertNotEqual(refreshed["reference_snapshots"][0]["content_sha256"], original["content_sha256"])
 
     def test_verified_verdict_requires_reference(self):
         for verdict in ("supported", "contradicted", "mixed"):
