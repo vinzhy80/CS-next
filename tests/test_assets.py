@@ -61,6 +61,20 @@ class MediaAssetTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             import_asset(self.workspace["id"], self.project["id"], str(self.source), "Unknown", asset_type="teleport")
 
+
+    def test_detect_checksum_mismatch(self):
+        asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
+        stored = self.root / self.workspace["id"] / "projects" / self.project["id"] / "media" / asset["stored_path"]
+        stored.write_bytes(b"tampered-content")
+        with self.assertRaises(WorkspaceError):
+            get_asset(self.workspace["id"], self.project["id"], asset["id"], verify_file=True)
+
+    def test_invalid_metadata_does_not_import_file(self):
+        with self.assertRaises(WorkspaceError):
+            import_asset(self.workspace["id"], self.project["id"], str(self.source), " ", asset_type="video")
+        media = self.root / self.workspace["id"] / "projects" / self.project["id"] / "media"
+        self.assertFalse((media / "files").exists())
+
     def test_asset_is_project_scoped(self):
         asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
         other = create_project(self.workspace["id"], "Other")
