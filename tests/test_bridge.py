@@ -241,6 +241,13 @@ class BridgeTests(unittest.TestCase):
             "workspace_id": wid, "project_id": pid, "id": script["id"], "version": 1,
         })
         self.assertEqual(old_version["data"][0]["text"], "A factual opening line.")
+        script_deliverable = post("content.create", {
+            "workspace_id": wid, "project_id": pid, "title": "Canonical script",
+            "content_type": "script", "source_artifact_id": script["id"],
+        })
+        self.assertEqual(script_deliverable["body"], "")
+        self.assertEqual(script_deliverable["source_artifact_id"], script["id"])
+        self.assertEqual(script_deliverable["source_artifact_version"], 2)
         post("artifact.transition", {
             "workspace_id": wid, "project_id": pid, "id": concept["id"], "status": "selected",
         })
