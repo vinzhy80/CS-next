@@ -103,5 +103,35 @@ class ProjectPersistenceTests(unittest.TestCase):
             get_project(self.workspace["id"], link_id)
 
 
+    def test_patch_overrides_preserves_unknown_and_nested_fields(self):
+        project = create_project(self.workspace["id"], "Patch Overrides", creative_overrides={
+            "voice": "direct", "format": "vertical",
+            "rules": {"sources": True, "tone": "calm"},
+            "custom_vendor_field": {"preserve": "yes"},
+        })
+        updated = patch_project_creative_overrides(
+            self.workspace["id"], project["id"],
+            {"rules": {"tone": "neutral"}, "new_field": 7},
+        )
+        self.assertEqual(updated["creative_overrides"], {
+            "voice": "direct", "format": "vertical",
+            "rules": {"sources": True, "tone": "neutral"},
+            "custom_vendor_field": {"preserve": "yes"}, "new_field": 7,
+        })
+        removed = patch_project_creative_overrides(
+            self.workspace["id"], project["id"], {"rules": {"sources": None}},
+        )
+        self.assertEqual(removed["creative_overrides"]["rules"], {"tone": "neutral"})
+
+    def test_patch_overrides_rejects_non_object_and_preserves_data(self):
+        project = create_project(self.workspace["id"], "Invalid Override Patch", creative_overrides={"keep": True})
+        with self.assertRaises(WorkspaceError):
+            patch_project_creative_overrides(self.workspace["id"], project["id"], "bad")
+        self.assertEqual(
+            get_project(self.workspace["id"], project["id"])["creative_overrides"],
+            {"keep": True},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
