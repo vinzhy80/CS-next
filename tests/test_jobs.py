@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.jobs import create_job, get_job, list_jobs, transition_job
+from engine.bridge import CAPABILITIES, dispatch
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -80,6 +81,28 @@ class WorkflowJobTests(unittest.TestCase):
         job = self.create()
         with self.assertRaises(WorkspaceError):
             transition_job(self.workspace["id"], self.project["id"], job["id"], "unknown")
+
+    def test_bridge_exposes_persistent_job_operations(self):
+        self.assertIn("job.create", CAPABILITIES["domain_operations"])
+        created = dispatch("job.create", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "type": "concept", "title": "Develop creative angles",
+            "input": {"brief": "Avoid clichés"},
+        })
+        listed = dispatch("job.list", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+        })
+        fetched = dispatch("job.get", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": created["id"],
+        })
+        self.assertEqual(len(listed["jobs"]), 1)
+        self.assertEqual(fetched["input"]["brief"], "Avoid clichés")
+        transitioned = dispatch("job.transition", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": created["id"], "status": "cancelled",
+        })
+        self.assertEqual(transitioned["status"], "cancelled")
 
     def test_other_project_cannot_read_job(self):
         job = self.create()
