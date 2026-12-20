@@ -11,6 +11,7 @@ from typing import Any
 
 from engine.projects import _project_dir, get_project
 from engine.file_lock import serialized_update
+from engine.evidence import capture_research_snapshots
 from engine.workspaces import _workspace_dir
 from engine.references import get_reference
 from engine.workspace_library import get_workspace_reference, is_reference_linked
@@ -147,7 +148,7 @@ def create_research_item(
         "workspace_id": workspace_id, "project_id": project_id,
         "claim": _text(claim, "Klaim", 2_000, required=True),
         "assessment": _text(assessment, "Penilaian", 10_000),
-        "reference_ids": sources, "verdict": clean_verdict,
+        "reference_ids": sources, "reference_snapshots": capture_research_snapshots(workspace_id, project_id, sources), "verdict": clean_verdict,
         "limitations": _text(limitations, "Batasan Bukti", 4_000),
         "created_at": now, "updated_at": now,
     }
@@ -196,6 +197,8 @@ def update_research_item(
     sources = record["reference_ids"] if reference_ids is None else _reference_ids(workspace_id, project_id, reference_ids)
     next_verdict = record["verdict"] if verdict is None else verdict
     record["verdict"] = _validate_verdict(next_verdict, sources)
+    if reference_ids is not None:
+        record["reference_snapshots"] = capture_research_snapshots(workspace_id, project_id, sources)
     record["reference_ids"] = sources
     if claim is not None:
         record["claim"] = _text(claim, "Klaim", 2_000, required=True)
