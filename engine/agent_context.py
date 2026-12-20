@@ -17,6 +17,8 @@ from engine.projects import get_project
 from engine.references import list_references
 from engine.research import list_research_items
 from engine.workspace_knowledge import list_project_knowledge
+from engine.workspace_library import list_project_reference_links
+from engine.workspace_assets import list_project_asset_links
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
@@ -61,12 +63,26 @@ def build_agent_context(
     workspace = get_workspace(workspace_id)
     project = get_project(workspace_id, project_id)
     references = list_references(workspace_id, project_id)
+    legacy_reference_ids = {item.get("id") for item in references}
+    for linked in list_project_reference_links(workspace_id, project_id):
+        reference = dict(linked["reference"])
+        reference["source_scope"] = "workspace_library"
+        reference["linked_at"] = linked.get("linked_at", "")
+        if reference.get("id") not in legacy_reference_ids:
+            references.append(reference)
     research = list_research_items(workspace_id, project_id)
     knowledge = [
         item for item in list_project_knowledge(workspace_id, project_id)
         if item["knowledge"].get("status") != "deprecated"
     ]
     assets = list_assets(workspace_id, project_id)
+    project_asset_ids = {item.get("id") for item in assets}
+    for linked in list_project_asset_links(workspace_id, project_id):
+        asset = dict(linked["asset"])
+        asset["source_scope"] = "workspace_library"
+        asset["linked_at"] = linked.get("link", {}).get("linked_at", "")
+        if asset.get("id") not in project_asset_ids:
+            assets.append(asset)
     contents = list_contents(workspace_id, project_id)
     artifacts = list_artifacts(workspace_id, project_id)
     query_material = " ".join((
@@ -109,7 +125,7 @@ def build_agent_context(
         "dna_mutation_policy": "Project overrides never modify Workspace DNA",
         "references": _select(references, (
             "id", "title", "source_url", "source_type", "creator", "notes",
-            "tags", "status", "analysis", "created_at", "updated_at",
+            "tags", "status", "analysis", "source_scope", "linked_at", "created_at", "updated_at",
         ), query_terms),
         "research": _select(research, (
             "id", "claim", "assessment", "reference_ids", "verdict",
@@ -126,7 +142,7 @@ def build_agent_context(
         ), query_terms),
         "media_assets": _select(assets, (
             "id", "title", "asset_type", "description", "tags", "size_bytes",
-            "mime_type", "sha256", "created_at",
+            "mime_type", "sha256", "source_scope", "linked_at", "created_at",
         ), query_terms),
         "content_deliverables": _select(contents, (
             "id", "title", "content_type", "summary", "status", "language",
