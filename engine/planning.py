@@ -1,0 +1,214 @@
+"""Project-scoped concept, script, and scene planning records for CS-next."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from engine.projects import _project_dir, get_project
+from engine.references import get_reference
+from engine.research import get_research_item
+from engine.workspaces import WorkspaceError, _now
+
+
+def _text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
+    if not isinstance(value, str):
+        raise WorkspaceError(f"{field} harus berupa teks")
+    cleaned = value.strip()
+    if required and not cleaned:
+        raise WorkspaceError(f"{field} wajib diisi")
+    if len(cleaned) > limit:
+        raise WorkspaceError(f"{field} maksimal {limit} karakter")
+    if any(ord(char) < 32 and char not in "\n\t" for char in cleaned):
+        raise WorkspaceError(f"{field} mengandung karakter kontrol")
+    return cleaned
+
+
+def _duration(value: Any, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 86_400:
+        raise WorkspaceError(f"{field} harus berupa bilangan bulat 1–86400 detik")
+    return value
+
+
+def _id_list(workspace_id: str, project_id: str, value: Any, kind: str) -> list[str]:
+    if not isinstance(value, list) or len(value) > 100:
+        raise WorkspaceError(f"Daftar {kind} harus berisi maksimal 100 ID")
+    result: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise WorkspaceError(f"ID {kind} harus berupa teks")
+        normalized = item.lower()
+        if normalized in result:
+            continue
+        if kind == "Reference":
+            get_reference(workspace_id, project_id, normalized)
+        else:
+            get_research_item(workspace_id, project_id, normalized)
+        result.append(normalized)
+    return result
+
+
+def _concept(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise WorkspaceError("Concept harus berupa objek JSON")
+    allowed = {"angle", "hook", "audience", "promise", "format", "duration_seconds", "differentiator", "structure"}
+    unknown = set(value) - allowed
+    if unknown:
+        raise WorkspaceError(f"Field Concept tidak dikenal: {', '.join(sorted(unknown))}")
+    result = {
+        "angle": _text(value.get("angle", ""), "Angle", 2_000, required=True),
+        "hook": _text(value.get("hook", ""), "Hook", 1_000),
+        "audience": _text(value.get("audience", ""), "Target audiens", 500),
+        "promise": _text(value.get("promise", ""), "Janji konten", 1_000),
+        "format": _text(value.get("format", ""), "Format", 120),
+        "duration_seconds": _duration(value["duration_seconds"], "Durasi target") if "duration_seconds" in value else None,
+        "differentiator": _text(value.get("differentiator", ""), "Pembeda", 1_000),
+        "structure": _text(value.get("structure", ""), "Struktur narasi", 4_000),
+    }
+    return result
+
+
+def _script(value: Any) -> list[dict[str, str]]:
+    if not isinstance(value, list) or len(value) > 100:
+        raise WorkspaceError("Script harus berupa daftar maksimal 100 bagian")
+    result = []
+    for index, item in enumerate(value):
+        if not isinstance(item, dict) or set(item) - {"label", "text", "notes"}:
+            raise WorkspaceError(f"Bagian Script ke-{index + 1} tidak valid")
+        result.append({
+            "label": _text(item.get("label", f"Bagian {index + 1}"), "Label Script", 80, required=True),
+            "text": _text(item.get("text", ""), "Teks Script", 8_000, required=True),
+            "notes": _text(item.get("notes", ""), "Catatan Script", 2_000),
+        })
+    if sum(len(item["text"]) for item in result) > 60_000:
+        raise WorkspaceError("Total Script maksimal 60000 karakter")
+    return result
+
+
+def _scenes(workspace_id: str, project_id: str, value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or len(value) > 200:
+        raise WorkspaceError("Scene Plan harus berupa daftar maksimal 200 scene")
+    result = []
+    for index, item in enumerate(value):
+        if not isinstance(item, dict):
+            raise WorkspaceError(f"Scene ke-{index + 1} harus berupa objek")
+        allowed = {"title", "narration", "visual_direction", "on_screen_text", "duration_seconds", "reference_ids", "research_ids", "production_notes"}
+        if set(item) - allowed:
+            raise WorkspaceError(f"Field Scene ke-{index + 1} tidak dikenal")
+        result.append({
+            "title": _text(item.get("title", f"Scene {index + 1}"), "Judul Scene", 120, required=True),
+            "narration": _text(item.get("narration", ""), "Narasi Scene", 4_000),
+            "visual_direction": _text(item.get("visual_direction", ""), "Arahan visual", 4_000),
+            "on_screen_text": _text(item.get("on_screen_text", ""), "Teks layar", 1_000),
+            "duration_seconds": _duration(item.get("duration_seconds", 1), "Durasi Scene"),
+            "reference_ids": _id_list(workspace_id, project_id, item.get("reference_ids", []), "Reference"),
+            "research_ids": _id_list(workspace_id, project_id, item.get("research_ids", []), "Research"),
+            "production_notes": _text(item.get("production_notes", ""), "Catatan produksi", 2_000),
+        })
+    return result
+
+
+def _path(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    directory = project / "planning"
+    if directory.is_symlink():
+        raise WorkspaceError("Direktori Planning tidak aman")
+    if create:
+        directory.mkdir(mode=0o700, exist_ok=True)
+    if not directory.exists():
+        raise WorkspaceError("Planning belum dibuat untuk Project ini")
+    if not directory.is_dir() or directory.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi Planning tidak aman")
+    path = directory / "plan.json"
+    if path.is_symlink():
+        raise WorkspaceError("File Planning tidak aman")
+    return path
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            record = json.load(stream)
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Planning tidak ditemukan") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data Planning rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("schema_version") != 1:
+        raise WorkspaceError("Versi data Planning tidak didukung")
+    return record
+
+
+def _write(path: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".plan-", suffix=".tmp", dir=path.parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except OSError as exc:
+        raise WorkspaceError("Gagal menyimpan Planning") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def create_plan(
+    workspace_id: str, project_id: str, *, concept: dict[str, Any],
+    script: list[dict[str, Any]] | None = None,
+    scenes: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    path = _path(workspace_id, project_id, create=True)
+    if path.exists():
+        raise WorkspaceError("Planning sudah ada; gunakan update_plan")
+    record = {
+        "schema_version": 1, "workspace_id": workspace_id, "project_id": project_id,
+        "concept": _concept(concept), "script": _script(script or []),
+        "scenes": _scenes(workspace_id, project_id, scenes or []),
+        "created_at": _now(), "updated_at": _now(),
+    }
+    _write(path, record)
+    return record
+
+
+def get_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
+    record = _read(_path(workspace_id, project_id))
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
+        raise WorkspaceError("Planning tidak cocok dengan Project")
+    return record
+
+
+def update_plan(
+    workspace_id: str, project_id: str, *,
+    concept: dict[str, Any] | None = None,
+    script: list[dict[str, Any]] | None = None,
+    scenes: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    if concept is None and script is None and scenes is None:
+        raise WorkspaceError("Tidak ada perubahan Planning yang diminta")
+    path = _path(workspace_id, project_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
+        raise WorkspaceError("Planning tidak cocok dengan Project")
+    if concept is not None:
+        record["concept"] = _concept(concept)
+    if script is not None:
+        record["script"] = _script(script)
+    if scenes is not None:
+        record["scenes"] = _scenes(workspace_id, project_id, scenes)
+    record["updated_at"] = _now()
+    _write(path, record)
+    return record
