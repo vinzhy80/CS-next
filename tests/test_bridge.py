@@ -99,6 +99,7 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["project_knowledge_linking"])
         self.assertTrue(payload["data"]["implemented"]["planning_revision_history"])
         self.assertTrue(payload["data"]["implemented"]["independent_creative_artifacts"])
+        self.assertTrue(payload["data"]["implemented"]["legacy_planning_migration"])
         self.assertIn("workspace_knowledge.create", payload["data"]["domain_operations"])
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
         self.assertIn("planning.revisions.list", payload["data"]["domain_operations"])
