@@ -14,6 +14,7 @@ from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
 from engine.research import list_research_items
+from engine.workspace_knowledge import list_project_knowledge
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
@@ -44,6 +45,7 @@ def build_agent_context(
     project = get_project(workspace_id, project_id)
     references = list_references(workspace_id, project_id)
     research = list_research_items(workspace_id, project_id)
+    knowledge = list_project_knowledge(workspace_id, project_id)
     assets = list_assets(workspace_id, project_id)
     contents = list_contents(workspace_id, project_id)
     try:
@@ -86,6 +88,10 @@ def build_agent_context(
             "id", "claim", "assessment", "reference_ids", "verdict",
             "limitations", "created_at", "updated_at",
         )),
+        "workspace_knowledge": _select([item["knowledge"] for item in knowledge], (
+            "id", "title", "statement", "category", "status",
+            "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
+        )),
         "planning": planning,
         "media_assets": _select(assets, (
             "id", "title", "asset_type", "description", "tags", "size_bytes",
@@ -98,6 +104,7 @@ def build_agent_context(
         "omitted_record_counts": {
             "references": max(0, len(references) - MAX_RECORDS_PER_KIND),
             "research": max(0, len(research) - MAX_RECORDS_PER_KIND),
+            "workspace_knowledge": max(0, len(knowledge) - MAX_RECORDS_PER_KIND),
             "media_assets": max(0, len(assets) - MAX_RECORDS_PER_KIND),
             "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),
         },
