@@ -196,3 +196,10 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** lock behavior and full suite require runtime tests. Codex retains terminal validation. Research security transport task remains assigned to Codex.
 - **Next action:** continue reviewing domain state transitions and core workflow invariants; record source-level changes and pending runtime evidence.
+
+### 2026-12-20 — Strict JSON validation for Workspace DNA and Project overrides
+- **Task:** prevent non-standard JSON numeric values from entering core Workspace and Project metadata.
+- **Changes:** Workspace DNA creation/update and Project creative-overrides validation now serialize with `allow_nan=False`, rejecting NaN and positive/negative Infinity. Recursive serialization failures are converted to `WorkspaceError`. Added regression tests for invalid non-finite values while preserving valid metadata.
+- **Evidence:** GitHub write acknowledgements: `a2e433b699533a877a7aeced237bec6e13b64bef` (`engine/workspaces.py`), `1dfb25fb2c58b27f07d8aae5274dc120821c7002` (`engine/projects.py`), `b0f761512d5868b1cdc48373caac27d17e307e55` (`tests/test_workspaces.py`), and `b87db35f1401e936a4298bd09063be9372a9993b` (`tests/test_projects.py`).
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** runtime tests remain pending Codex terminal access. Continue reviewing shared metadata and workflow lifecycle contracts without taking over Codex's reserved environment/transport work.
