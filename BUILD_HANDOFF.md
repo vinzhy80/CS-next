@@ -96,3 +96,18 @@ If a source defect blocks the build, make the smallest focused fix, explain it, 
 - `docs/AGENT_PLATFORM_EVALUATION.md` — Cybara/Hermes evaluation; neither is approved yet.
 
 If this handoff conflicts with a newer explicit decision in those files or from the owner, follow the newer decision and update this document.
+
+
+## Selected Cybara runtime handoff
+
+Cybara is the selected agent runtime. Do not restart platform comparisons or add Hermes as a parallel runtime.
+
+The Android runtime agent should perform the following in the app-private Debian ARM64 guest after provisioning the Bionic prefix and Debian rootfs:
+
+1. Download the pinned Cybara v1.0.2628 Linux ARM64 CLI/gateway using `spikes/cybara/download-linux-arm64.sh`. The script verifies SHA-256 against the GitHub Release asset digest. The artifact is approximately 204 MB; check app-private free storage before download.
+2. Run `spikes/android-runtime/run-debian-cybara-smoke.sh` with the actual app-private `PROOT_PREFIX`, `PROOT_BIN`, `DEBIAN_ROOTFS`, `CYBARA_PACKAGE`, and `CS_DATA_DIR`. Capture the full output and Cybara gateway log if it fails.
+3. Confirm authenticated loopback health, unauthenticated rejection, sessions API, SQLite creation, SIGTERM shutdown, restart, and persistence.
+4. If a valid free-tier provider key and model are available, repeat with `CYBARA_PROVIDER`, `CYBARA_PROVIDER_KEY`, and `CYBARA_MODEL` set. Use an OpenRouter model ID ending in `:free` or a Groq model confirmed eligible under the account's current free tier. The provider test uses disposable data and must not receive a production Cybara home.
+5. Report device model, Android version, targetSdk, available storage, download/checksum result, startup time, peak/idle RSS, and background/foreground lifecycle results. Never report PASS unless the test actually ran on the target device.
+
+No provider key is to be committed, embedded in APK assets, or written to repository logs. No paid model fallback is permitted. The current diagnostic APK is not the finished Content Studio product; this handoff tests only the embedded runtime path.
