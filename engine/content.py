@@ -1,0 +1,379 @@
+"""Project-scoped content deliverables and publication tracking for CS-next.
+
+This module stores editorial content and publication records. It does not upload,
+render, schedule, or publish media to third-party platforms.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from engine.projects import _project_dir, get_project
+from engine.workspaces import WorkspaceError, _now
+
+CONTENT_TYPES = frozenset({
+    "article", "blog_post", "newsletter", "video", "short_video", "long_video",
+    "audio", "podcast", "social_post", "social_thread", "carousel", "story",
+    "image", "thumbnail", "infographic", "caption", "other",
+})
+CONTENT_STATUSES = frozenset({
+    "idea", "draft", "in_review", "approved", "scheduled", "published", "archived",
+})
+PUBLICATION_STATUSES = frozenset({"draft", "ready", "scheduled", "published", "failed", "removed"})
+
+
+def _text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
+    if not isinstance(value, str):
+        raise WorkspaceError(f"{field} harus berupa teks")
+    cleaned = value.strip()
+    if required and not cleaned:
+        raise WorkspaceError(f"{field} wajib diisi")
+    if len(cleaned) > limit:
+        raise WorkspaceError(f"{field} maksimal {limit} karakter")
+    if any(ord(char) < 32 and char not in "\n\t\r" for char in cleaned):
+        raise WorkspaceError(f"{field} mengandung karakter kontrol")
+    return cleaned
+
+
+def _enum(value: Any, allowed: frozenset[str], field: str) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise WorkspaceError(f"{field} harus salah satu dari: {', '.join(sorted(allowed))}")
+    return value
+
+
+def _tags(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > 40:
+        raise WorkspaceError("Tag harus berupa daftar maksimal 40 item")
+    result = []
+    for item in value:
+        tag = _text(item, "Tag", 60, required=True)
+        if tag.casefold() not in {x.casefold() for x in result}:
+            result.append(tag)
+    return result
+
+
+def _asset_ids(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > 100:
+        raise WorkspaceError("Media asset IDs harus berupa daftar maksimal 100 item")
+    result = []
+    for item in value:
+        if not isinstance(item, str) or not re.fullmatch(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", item, re.I
+        ):
+            raise WorkspaceError("Setiap Media Asset ID harus berupa UUID")
+        normalized = item.lower()
+        if normalized not in result:
+            result.append(normalized)
+    return result
+
+
+def _variants(value: Any) -> list[dict[str, str]]:
+    if not isinstance(value, list) or len(value) > 50:
+        raise WorkspaceError("Platform variants harus berupa daftar maksimal 50 item")
+    result = []
+    seen = set()
+    for index, item in enumerate(value):
+        if not isinstance(item, dict) or set(item) - {
+            "platform", "format", "title", "body", "caption", "hashtags", "call_to_action", "alt_text"
+        }:
+            raise WorkspaceError(f"Platform variant ke-{index + 1} tidak valid")
+        platform = _text(item.get("platform", ""), "Platform", 80, required=True)
+        fmt = _text(item.get("format", ""), "Format platform", 80)
+        key = (platform.casefold(), fmt.casefold())
+        if key in seen:
+            raise WorkspaceError("Platform dan format variant tidak boleh duplikat")
+        seen.add(key)
+        result.append({
+            "platform": platform,
+            "format": fmt,
+            "title": _text(item.get("title", ""), "Judul variant", 300),
+            "body": _text(item.get("body", ""), "Isi variant", 30_000),
+            "caption": _text(item.get("caption", ""), "Caption variant", 10_000),
+            "hashtags": _text(item.get("hashtags", ""), "Hashtag variant", 2_000),
+            "call_to_action": _text(item.get("call_to_action", ""), "CTA variant", 1_000),
+            "alt_text": _text(item.get("alt_text", ""), "Alt text variant", 1_000),
+        })
+    return result
+
+
+def _aware_datetime(value: Any, field: str) -> str:
+    cleaned = _text(value, field, 80)
+    if not cleaned:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError
+    except ValueError as exc:
+        raise WorkspaceError(f"{field} harus ISO-8601 dengan zona waktu") from exc
+    return cleaned
+
+
+def _url(value: Any, field: str) -> str:
+    cleaned = _text(value, field, 2_048)
+    if not cleaned:
+        return ""
+    try:
+        parsed = urlsplit(cleaned)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError
+        parsed.port
+    except ValueError as exc:
+        raise WorkspaceError(f"{field} harus berupa URL HTTP(S) valid tanpa kredensial") from exc
+    return cleaned
+
+
+def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "content"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori Content tidak aman")
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if not root.exists():
+        return root
+    if not root.is_dir() or root.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi Content tidak aman")
+    return root.resolve(strict=True)
+
+
+def _path(workspace_id: str, project_id: str, content_id: str) -> Path:
+    if not isinstance(content_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", content_id, re.I
+    ):
+        raise WorkspaceError("ID Content tidak valid")
+    root = _root(workspace_id, project_id)
+    candidate = root / f"{content_id.lower()}.json"
+    if candidate.is_symlink() or not candidate.is_file():
+        raise WorkspaceError("Content tidak ditemukan atau tidak aman")
+    if candidate.resolve(strict=True).parent != root:
+        raise WorkspaceError("Content berada di luar Project")
+    return candidate
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            record = json.load(stream)
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Content tidak ditemukan") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data Content rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("schema_version") != 1:
+        raise WorkspaceError("Versi data Content tidak didukung")
+    return record
+
+
+def _write(root: Path, path: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".content-", suffix=".tmp", dir=root)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except OSError as exc:
+        raise WorkspaceError("Gagal menyimpan Content") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def _publication(value: dict[str, Any], publication_id: str | None = None) -> dict[str, Any]:
+    allowed = {
+        "platform", "account_label", "status", "scheduled_at", "published_at",
+        "post_url", "external_post_id", "notes",
+    }
+    if not isinstance(value, dict) or set(value) - allowed:
+        raise WorkspaceError("Publication record tidak valid")
+    status = _enum(value.get("status", "draft"), PUBLICATION_STATUSES, "Status publikasi")
+    published_at = _aware_datetime(value.get("published_at", ""), "Waktu publikasi")
+    if status == "published" and not published_at:
+        raise WorkspaceError("Publikasi berstatus published harus memiliki published_at")
+    return {
+        "id": publication_id or str(uuid.uuid4()),
+        "platform": _text(value.get("platform", ""), "Platform publikasi", 80, required=True),
+        "account_label": _text(value.get("account_label", ""), "Akun publikasi", 120),
+        "status": status,
+        "scheduled_at": _aware_datetime(value.get("scheduled_at", ""), "Waktu jadwal"),
+        "published_at": published_at,
+        "post_url": _url(value.get("post_url", ""), "URL postingan"),
+        "external_post_id": _text(value.get("external_post_id", ""), "ID postingan eksternal", 240),
+        "notes": _text(value.get("notes", ""), "Catatan publikasi", 2_000),
+    }
+
+
+def create_content(
+    workspace_id: str, project_id: str, title: str, *, content_type: str,
+    body: str = "", summary: str = "", status: str = "draft",
+    language: str = "id", tags: list[str] | None = None,
+    media_asset_ids: list[str] | None = None,
+    platform_variants: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    root = _root(workspace_id, project_id, create=True)
+    now = _now()
+    record = {
+        "schema_version": 1, "id": str(uuid.uuid4()),
+        "workspace_id": workspace_id, "project_id": project_id,
+        "title": _text(title, "Judul Content", 240, required=True),
+        "content_type": _enum(content_type, CONTENT_TYPES, "Jenis Content"),
+        "body": _text(body, "Isi Content", 100_000),
+        "summary": _text(summary, "Ringkasan Content", 4_000),
+        "status": _enum(status, CONTENT_STATUSES, "Status Content"),
+        "language": _text(language, "Bahasa", 24, required=True),
+        "tags": _tags([] if tags is None else tags),
+        "media_asset_ids": _asset_ids([] if media_asset_ids is None else media_asset_ids),
+        "platform_variants": _variants([] if platform_variants is None else platform_variants),
+        "publications": [],
+        "created_at": now, "updated_at": now,
+    }
+    _write(root, root / f"{record['id']}.json", record)
+    return record
+
+
+def get_content(workspace_id: str, project_id: str, content_id: str) -> dict[str, Any]:
+    record = _read(_path(workspace_id, project_id, content_id))
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != content_id.lower():
+        raise WorkspaceError("Content tidak cocok dengan Project")
+    return record
+
+
+def list_contents(
+    workspace_id: str, project_id: str, *, content_type: str | None = None,
+    status: str | None = None,
+) -> list[dict[str, Any]]:
+    root = _root(workspace_id, project_id)
+    if not root.exists():
+        return []
+    if content_type is not None:
+        _enum(content_type, CONTENT_TYPES, "Jenis Content")
+    if status is not None:
+        _enum(status, CONTENT_STATUSES, "Status Content")
+    records = []
+    for path in root.glob("*.json"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            record = _read(path)
+            if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != path.stem:
+                continue
+            if content_type is not None and record.get("content_type") != content_type:
+                continue
+            if status is not None and record.get("status") != status:
+                continue
+            records.append(record)
+        except (OSError, WorkspaceError):
+            continue
+    return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
+
+
+def update_content(
+    workspace_id: str, project_id: str, content_id: str, *,
+    title: str | None = None, content_type: str | None = None,
+    body: str | None = None, summary: str | None = None,
+    status: str | None = None, language: str | None = None,
+    tags: list[str] | None = None, media_asset_ids: list[str] | None = None,
+    platform_variants: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    changes = (title, content_type, body, summary, status, language, tags, media_asset_ids, platform_variants)
+    if all(value is None for value in changes):
+        raise WorkspaceError("Tidak ada perubahan Content yang diminta")
+    path = _path(workspace_id, project_id, content_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != content_id.lower():
+        raise WorkspaceError("Content tidak cocok dengan Project")
+    if title is not None:
+        record["title"] = _text(title, "Judul Content", 240, required=True)
+    if content_type is not None:
+        record["content_type"] = _enum(content_type, CONTENT_TYPES, "Jenis Content")
+    if body is not None:
+        record["body"] = _text(body, "Isi Content", 100_000)
+    if summary is not None:
+        record["summary"] = _text(summary, "Ringkasan Content", 4_000)
+    if status is not None:
+        record["status"] = _enum(status, CONTENT_STATUSES, "Status Content")
+    if language is not None:
+        record["language"] = _text(language, "Bahasa", 24, required=True)
+    if tags is not None:
+        record["tags"] = _tags(tags)
+    if media_asset_ids is not None:
+        record["media_asset_ids"] = _asset_ids(media_asset_ids)
+    if platform_variants is not None:
+        record["platform_variants"] = _variants(platform_variants)
+    record["updated_at"] = _now()
+    _write(path.parent, path, record)
+    return record
+
+
+def add_publication(
+    workspace_id: str, project_id: str, content_id: str, *,
+    platform: str, account_label: str = "", status: str = "draft",
+    scheduled_at: str = "", published_at: str = "", post_url: str = "",
+    external_post_id: str = "", notes: str = "",
+) -> dict[str, Any]:
+    path = _path(workspace_id, project_id, content_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != content_id.lower():
+        raise WorkspaceError("Content tidak cocok dengan Project")
+    publication = _publication({
+        "platform": platform, "account_label": account_label, "status": status,
+        "scheduled_at": scheduled_at, "published_at": published_at,
+        "post_url": post_url, "external_post_id": external_post_id, "notes": notes,
+    })
+    record["publications"].append(publication)
+    record["updated_at"] = _now()
+    _write(path.parent, path, record)
+    return publication
+
+
+def update_publication(
+    workspace_id: str, project_id: str, content_id: str, publication_id: str, *,
+    platform: str | None = None, account_label: str | None = None,
+    status: str | None = None, scheduled_at: str | None = None,
+    published_at: str | None = None, post_url: str | None = None,
+    external_post_id: str | None = None, notes: str | None = None,
+) -> dict[str, Any]:
+    changes = (platform, account_label, status, scheduled_at, published_at, post_url, external_post_id, notes)
+    if all(value is None for value in changes):
+        raise WorkspaceError("Tidak ada perubahan Publication yang diminta")
+    path = _path(workspace_id, project_id, content_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != content_id.lower():
+        raise WorkspaceError("Content tidak cocok dengan Project")
+    current = next((item for item in record["publications"] if item.get("id") == publication_id.lower()), None)
+    if current is None:
+        raise WorkspaceError("Publication tidak ditemukan")
+    merged = {key: current[key] for key in (
+        "platform", "account_label", "status", "scheduled_at", "published_at",
+        "post_url", "external_post_id", "notes",
+    )}
+    for key, value in {
+        "platform": platform, "account_label": account_label, "status": status,
+        "scheduled_at": scheduled_at, "published_at": published_at,
+        "post_url": post_url, "external_post_id": external_post_id, "notes": notes,
+    }.items():
+        if value is not None:
+            merged[key] = value
+    updated = _publication(merged, publication_id=publication_id)
+    record["publications"] = [updated if item.get("id") == publication_id.lower() else item for item in record["publications"]]
+    record["updated_at"] = _now()
+    _write(path.parent, path, record)
+    return updated
