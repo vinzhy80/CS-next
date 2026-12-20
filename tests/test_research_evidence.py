@@ -232,6 +232,25 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(research_context["source_captures"], [])
         self.assertEqual(research_context["claim_evidence"], [])
 
+    @patch("engine.source_capture.capture_source")
+    def test_agent_context_exposes_capture_quality_signals(self, fetch):
+        text = "A captured source with enough detail."
+        fetch.return_value = {
+            "requested_url": "https://example.org/source",
+            "final_url": "https://example.org/source",
+            "http_status": 200, "title": "Source title",
+            "text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "capture_state": "captured",
+        }
+        wid, pid, rid, refid = (self.workspace["id"], self.project["id"], self.item["id"], self.reference["id"])
+        capture_research_source(wid, pid, rid, refid)
+        context = build_agent_context(wid, pid, current_instruction="Assess source")
+        item = next(value for value in context["research"] if value["id"] == rid)
+        quality = item["source_captures"][0]["quality_assessment"]
+        self.assertEqual(quality["method"], "capture_metadata_heuristic_v1")
+        self.assertIn("https_transport", [signal["code"] for signal in quality["signals"]])
+        self.assertTrue(quality["limitations"])
+
     def test_invalid_reference_id_inputs_raise_workspace_errors(self):
         with self.assertRaises(WorkspaceError):
             create_research_item(
