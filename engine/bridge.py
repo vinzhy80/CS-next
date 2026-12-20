@@ -334,6 +334,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             status=data.get("status", "draft"), language=data.get("language", "id"),
             tags=data.get("tags", []), media_asset_ids=data.get("media_asset_ids", []),
             platform_variants=data.get("platform_variants", []),
+            source_artifact_id=data.get("source_artifact_id"),
+            source_artifact_version=data.get("source_artifact_version"),
         )
     if action == "content.get":
         return get_content(w, p, item)
@@ -344,6 +346,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             language=data.get("language"), tags=data.get("tags"),
             media_asset_ids=data.get("media_asset_ids"),
             platform_variants=data.get("platform_variants"),
+            source_artifact_id=data.get("source_artifact_id"),
+            source_artifact_version=data.get("source_artifact_version"),
         )
 
     if action == "publication.add":
