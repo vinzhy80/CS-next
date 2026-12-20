@@ -127,6 +127,10 @@ class ProjectPersistenceTests(unittest.TestCase):
         project = create_project(self.workspace["id"], "Invalid Override Patch", creative_overrides={"keep": True})
         with self.assertRaises(WorkspaceError):
             patch_project_creative_overrides(self.workspace["id"], project["id"], "bad")
+        with self.assertRaises(WorkspaceError):
+            patch_project_creative_overrides(
+                self.workspace["id"], project["id"], {"invalid_number": float("nan")}
+            )
         self.assertEqual(
             get_project(self.workspace["id"], project["id"])["creative_overrides"],
             {"keep": True},
