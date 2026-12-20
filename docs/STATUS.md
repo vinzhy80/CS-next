@@ -736,3 +736,8 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 - SHA-256 checksums are validated when constructing agent context; missing and invalid snapshots are surfaced. Checksums detect data mismatch but are not digital signatures or proof of source authenticity.
 - Legacy records without snapshots remain unpinned and are not silently backfilled from current Reference content.
 - Regression tests were authored for snapshot persistence, explicit refresh, digest tampering, and Knowledge provenance preservation. They have not been run.
+
+
+## Research pipeline audit — 2026-12-20
+
+The detailed source-level findings and proposed implementation contract are recorded in [RESEARCH_PIPELINE_AUDIT.md](RESEARCH_PIPELINE_AUDIT.md). The current Research module is a claim/Reference metadata ledger only. It does not discover sources, fetch or extract external content, assess source quality, map claims to quotations and precise locators, or independently verify facts. Stored verdict labels are assessments, not proof. Evidence snapshots currently hash selected Reference metadata rather than complete external source content. Agent context now carries this limitation explicitly so downstream generation cannot misrepresent a stored verdict or metadata snapshot as fact-checking. Research remains an open high-priority gap; no live research adapter or verification engine is claimed implemented.
