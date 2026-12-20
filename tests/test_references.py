@@ -1,3 +1,4 @@
+import multiprocessing
 import os
 import tempfile
 import unittest
@@ -7,9 +8,31 @@ from unittest.mock import patch
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.research import create_research_item, update_research_item
-from engine.workspace_library import link_reference_to_project, list_workspace_references
+from engine.workspace_library import link_reference_to_project, list_workspace_references, is_reference_linked, unlink_reference_from_project
 from engine.workspaces import WorkspaceError, create_workspace
 
+
+
+
+def _unlink_reference_process(workspace_id, project_id, reference_id, barrier, queue):
+    try:
+        barrier.wait(10)
+        unlink_reference_from_project(workspace_id, project_id, reference_id)
+        queue.put(("unlinked", ""))
+    except Exception as exc:
+        queue.put(("blocked", str(exc)))
+
+
+def _remove_research_source_process(workspace_id, project_id, research_id, barrier, queue):
+    try:
+        barrier.wait(10)
+        update_research_item(
+            workspace_id, project_id, research_id,
+            reference_ids=[], verdict="unverified",
+        )
+        queue.put(("updated", ""))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
 
 class ReferencePersistenceTests(unittest.TestCase):
     def setUp(self):
@@ -52,6 +75,40 @@ class ReferencePersistenceTests(unittest.TestCase):
         )
         unlink_reference_from_project(self.workspace["id"], self.project["id"], item["id"])
         self.assertEqual(list_references(self.workspace["id"], self.project["id"]), [])
+
+    def test_concurrent_research_source_removal_and_reference_unlink_are_serialized(self):
+        item = create_reference(self.workspace["id"], self.project["id"], "Race source")
+        research = create_research_item(
+            self.workspace["id"], self.project["id"], "Claim",
+            reference_ids=[item["id"]], verdict="supported",
+        )
+        context = multiprocessing.get_context("spawn")
+        barrier = context.Barrier(2)
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_unlink_reference_process, args=(
+                self.workspace["id"], self.project["id"], item["id"], barrier, queue,
+            )),
+            context.Process(target=_remove_research_source_process, args=(
+                self.workspace["id"], self.project["id"], research["id"], barrier, queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(20)
+            self.assertEqual(process.exitcode, 0)
+        results = [queue.get(timeout=3)[0] for _ in processes]
+        self.assertIn("updated", results)
+        self.assertIn(results.count("blocked") + results.count("unlinked"), [1, 2])
+        self.assertEqual(
+            is_reference_linked(self.workspace["id"], self.project["id"], item["id"]),
+            "unlinked" not in results,
+        )
+        self.assertEqual(
+            get_research_item(self.workspace["id"], self.project["id"], research["id"])["reference_ids"],
+            [],
+        )
 
     def test_reference_is_isolated_to_project(self):
         other_project = create_project(self.workspace["id"], "Another video")
