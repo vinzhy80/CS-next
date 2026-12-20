@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
 from engine.agent_context import build_agent_context
+from engine.planning_migration import migrate_legacy_planning
 from engine.artifacts import (
     create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
     list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
@@ -68,7 +69,7 @@ CAPABILITIES = {
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
-        "artifact.version.restore",
+        "artifact.version.restore", "planning.migrate_legacy",
         "media.list", "media.get",
         "workspace_media.list", "workspace_media.get", "workspace_media.import",
         "project.media.link", "project.media.unlink",
@@ -250,6 +251,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             limitations=data.get("limitations"),
         )
 
+    if action == "planning.migrate_legacy":
+        return migrate_legacy_planning(w, p)
     if action == "planning.get":
         return get_plan(w, p)
     if action == "planning.create":
