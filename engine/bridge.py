@@ -95,6 +95,7 @@ CAPABILITIES = {
         "workspace_media_library": True,
         "project_media_linking": True,
         "workspace_gallery_index": True,
+        "manual_publication_handoff": True,
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
         "persistent_workflow_jobs": True,
