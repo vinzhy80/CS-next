@@ -273,6 +273,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return create_artifact(
             w, p, data.get("artifact_type"), data.get("title"), data.get("data"),
             concept_id=data.get("concept_id"), script_id=data.get("script_id"),
+            script_version=data.get("script_version"),
         )
     if action == "artifact.list":
         return {"artifacts": list_artifacts(
@@ -285,6 +286,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return update_artifact(
             w, p, item, title=data.get("title"), data=data.get("data"),
             concept_id=data.get("concept_id"), script_id=data.get("script_id"),
+            script_version=data.get("script_version"),
         )
     if action == "artifact.transition":
         return transition_artifact(w, p, item, data.get("status"))
