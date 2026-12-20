@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.content import create_content
+from engine.content import add_publication, create_content
 from engine.gallery import list_gallery_items
 from engine.projects import create_project
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
@@ -67,6 +67,53 @@ class WorkspaceGalleryTests(unittest.TestCase):
             list_gallery_items(self.workspace["id"], project_id="missing")
         with self.assertRaises(WorkspaceError):
             list_gallery_items(self.workspace["id"], item_type="other")
+
+
+    def test_gallery_exposes_publication_state_and_variant_completeness_without_content_body(self):
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Launch reel",
+            content_type="short_video", body="Private full narration body",
+            platform_variants=[
+                {"platform": "Instagram", "format": "Reel", "caption": "Approved caption", "hashtags": "#launch"}
+            ],
+        )
+        publication = add_publication(
+            self.workspace["id"], self.project_a["id"], content["id"],
+            platform="Instagram", account_label="@brand", status="scheduled",
+            scheduled_at="2026-12-21T10:00:00+07:00",
+        )
+        items = list_gallery_items(self.workspace["id"], item_type="content")
+        card = next(item for item in items if item["resource_id"] == content["id"])
+        self.assertEqual(card["publications"][0]["id"], publication["id"])
+        self.assertEqual(card["publications"][0]["account_label"], "@brand")
+        self.assertEqual(card["publications"][0]["status"], "scheduled")
+        self.assertTrue(card["platform_variants"][0]["has_caption"])
+        self.assertTrue(card["platform_variants"][0]["has_hashtags"])
+        self.assertNotIn("body", card)
+        self.assertNotIn("Approved caption", str(card))
+        self.assertNotIn("Private full narration body", str(card))
+        self.assertEqual(
+            [item["resource_id"] for item in list_gallery_items(
+                self.workspace["id"], publication_status="scheduled"
+            )],
+            [content["id"]],
+        )
+        self.assertEqual(
+            list_gallery_items(self.workspace["id"], publication_status="published"),
+            [],
+        )
+
+    def test_gallery_search_can_find_platform_and_account(self):
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Campaign output",
+            content_type="social_post",
+        )
+        add_publication(
+            self.workspace["id"], self.project_a["id"], content["id"],
+            platform="TikTok", account_label="@creator",
+        )
+        found = list_gallery_items(self.workspace["id"], search="@creator")
+        self.assertEqual([item["resource_id"] for item in found], [content["id"]])
 
 
 if __name__ == "__main__":
