@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from engine.assets import list_assets
-from engine.artifacts import list_artifacts
+from engine.artifacts import get_artifact_version, list_artifacts
 from engine.content import list_contents
 from engine.planning import get_plan
 from engine.projects import get_project
@@ -89,7 +89,20 @@ def build_agent_context(
             asset["linked_at"] = linked_asset_metadata[asset["id"]]
     contents = list_contents(workspace_id, project_id)
     stored_artifacts = list_artifacts(workspace_id, project_id)
-    artifacts = [item for item in stored_artifacts if item.get("status") not in {"rejected", "archived"}]
+    stored_artifact_map = {item.get("id"): item for item in stored_artifacts}
+
+    def is_active_artifact(item: dict[str, Any]) -> bool:
+        if item.get("status") in {"rejected", "archived"}:
+            return False
+        for parent_id in (item.get("concept_id"), item.get("script_id")):
+            if not parent_id:
+                continue
+            parent = stored_artifact_map.get(parent_id)
+            if parent is None or parent.get("status") in {"rejected", "archived"}:
+                return False
+        return True
+
+    artifacts = [item for item in stored_artifacts if is_active_artifact(item)]
     query_material = " ".join((
         current_instruction, project.get("title", ""), project.get("brief", ""),
         json.dumps(workspace.get("dna", {}), ensure_ascii=False),
@@ -173,6 +186,20 @@ def build_agent_context(
                     key: parent[key] for key in artifact_fields if key in parent
                 })
                 included_artifact_ids.add(parent_id)
+    # Scene Plans must carry the exact Script snapshot they were authored against,
+    # not merely the Script's mutable latest version.
+    for item in selected_artifacts:
+        if item.get("artifact_type") == "scene_plan":
+            pinned = get_artifact_version(
+                workspace_id, project_id, item["script_id"], item["script_version"]
+            )
+            item["pinned_script_snapshot"] = {
+                "id": item["script_id"],
+                "version": item["script_version"],
+                "title": pinned.get("title", ""),
+                "data": pinned.get("data"),
+                "concept_id": pinned.get("concept_id"),
+            }
     try:
         legacy_planning = get_plan(workspace_id, project_id)
     except WorkspaceError as exc:
