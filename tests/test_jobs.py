@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.jobs import (create_job, get_job, list_jobs, transition_job, complete_job_with_outputs, claim_job, heartbeat_job, finish_claimed_job)
+from engine.jobs import (create_job, get_job, list_jobs, transition_job, complete_job_with_outputs, claim_job, heartbeat_job, finish_claimed_job, recover_expired_job)
 from engine.assets import import_asset
 from engine.bridge import CAPABILITIES, dispatch
 from engine.projects import create_project
@@ -258,6 +258,62 @@ class WorkflowJobTests(unittest.TestCase):
         self.assertIsNotNone(renewed["lease_expires_at"])
         self.assertEqual(done["status"], "succeeded")
         self.assertIn("job.claim", CAPABILITIES["domain_operations"])
+
+
+    def test_expired_worker_lease_can_be_explicitly_recovered(self):
+        job = self.create()
+        claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-stalled")
+        with patch("engine.jobs._lease_is_live", return_value=False):
+            recovered = recover_expired_job(self.workspace["id"], self.project["id"], job["id"])
+        self.assertEqual(recovered["status"], "queued")
+        self.assertEqual(recovered["attempt"], 1)
+        self.assertEqual(recovered["last_worker_id"], "worker-stalled")
+        self.assertEqual(recovered["recovery_count"], 1)
+        self.assertIsNone(recovered["worker_id"])
+        self.assertIsNone(recovered["lease_expires_at"])
+        with self.assertRaises(WorkspaceError):
+            heartbeat_job(self.workspace["id"], self.project["id"], job["id"], "worker-stalled", claim["lease_token"])
+        next_claim = claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-next")
+        self.assertEqual(next_claim["attempt"], 2)
+
+    def test_live_lease_and_unclaimed_running_job_cannot_be_recovered(self):
+        job = self.create()
+        claim_job(self.workspace["id"], self.project["id"], job["id"], "worker-live")
+        with patch("engine.jobs._lease_is_live", return_value=True):
+            with self.assertRaises(WorkspaceError):
+                recover_expired_job(self.workspace["id"], self.project["id"], job["id"])
+        manual = self.create(title="Manual running")
+        transition_job(self.workspace["id"], self.project["id"], manual["id"], "running")
+        with self.assertRaises(WorkspaceError):
+            recover_expired_job(self.workspace["id"], self.project["id"], manual["id"])
+
+    def test_expired_lease_at_attempt_limit_becomes_failed(self):
+        job = self.create()
+        for index in range(3):
+            claim = claim_job(self.workspace["id"], self.project["id"], job["id"], f"worker-{index}")
+            if index < 2:
+                finish_claimed_job(
+                    self.workspace["id"], self.project["id"], job["id"], f"worker-{index}",
+                    claim["lease_token"], error="retry", retryable=True,
+                )
+        with patch("engine.jobs._lease_is_live", return_value=False):
+            recovered = recover_expired_job(self.workspace["id"], self.project["id"], job["id"])
+        self.assertEqual(recovered["status"], "failed")
+        self.assertIsNotNone(recovered["finished_at"])
+
+    def test_bridge_exposes_expired_lease_recovery(self):
+        job = self.create()
+        dispatch("job.claim", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": job["id"], "worker_id": "bridge-stalled",
+        })
+        with patch("engine.jobs._lease_is_live", return_value=False):
+            recovered = dispatch("job.recover_expired", {
+                "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+                "id": job["id"],
+            })
+        self.assertEqual(recovered["status"], "queued")
+        self.assertIn("job.recover_expired", CAPABILITIES["domain_operations"])
 
 if __name__ == "__main__":
     unittest.main()
