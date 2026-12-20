@@ -56,6 +56,8 @@ Do not ask the owner to perform repository work or collect data that the availab
 ### Stage 0 — source-of-truth and architecture audit
 Location: GitHub repository, coordinated here.
 
+Audit record: [docs/STAGE0_AUDIT.md](STAGE0_AUDIT.md). This is an initial source-level audit; unchecked items remain open and no runtime/test pass is implied.
+
 - Reconcile conflicting documentation and stale build instructions.
 - Audit Workspace/DNA/Project/Research/Artifacts/Jobs/Media/Gallery/Publication boundaries.
 - Identify incomplete operations and missing tests.
