@@ -218,6 +218,7 @@ The following source changes have been applied after the audit:
 - New references created through the existing Project reference API are stored canonically in the Workspace reference library and linked to the active Project. The same Workspace reference can be linked to multiple Projects without copying its source record.
 - Workspace reference library CRUD and Project link/unlink operations are exposed through the authenticated Bridge.
 - Workspace media files now have a canonical library, checksum-backed file storage, explicit Project links, and Bridge operations. Project media views and Content asset validation resolve linked Workspace assets while preserving legacy Project-local assets.
+- A read-only Workspace Gallery index now aggregates Project Content and Project-visible media by canonical resource IDs. It does not duplicate records or claim that rendering/export has occurred.
 - Legacy Project-local reference records remain readable and are not moved or deleted. They are treated as compatibility records; new records use the Workspace library.
 - A Reference cannot enter analyzed status without a persisted, non-empty JSON analysis artifact.
 - Publication records marked published now require a timestamp and a recorded post URL or external post ID. Their verification field is user_reported, never platform-confirmed; the system still does not upload or verify a post.
