@@ -19,6 +19,7 @@ from typing import Any
 from engine.assets import ASSET_TYPES, MAX_ASSET_BYTES, _text
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
+from engine.file_lock import serialized_update
 
 
 def _library_root(workspace_id: str, *, create: bool = False) -> Path:
@@ -282,6 +283,7 @@ def import_workspace_asset(
     return record
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.media-link-update.lock')
 def link_asset_to_project(workspace_id: str, project_id: str, asset_id: str) -> dict[str, Any]:
     asset_id = _normalize_id(asset_id)
     get_project(workspace_id, project_id)
@@ -304,6 +306,7 @@ def link_asset_to_project(workspace_id: str, project_id: str, asset_id: str) -> 
     return {"link": link, "asset": asset}
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.media-link-update.lock')
 def unlink_asset_from_project(workspace_id: str, project_id: str, asset_id: str) -> None:
     asset_id = _normalize_id(asset_id)
     get_project(workspace_id, project_id)
