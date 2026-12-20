@@ -197,5 +197,17 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(research_context["source_captures"], [])
         self.assertEqual(research_context["claim_evidence"], [])
 
+    def test_invalid_reference_id_inputs_raise_workspace_errors(self):
+        with self.assertRaises(WorkspaceError):
+            create_research_item(
+                self.workspace["id"], self.project["id"], "Invalid sources",
+                reference_ids="",
+            )
+        with self.assertRaises(WorkspaceError):
+            add_claim_evidence(
+                self.workspace["id"], self.project["id"], self.item["id"],
+                123, "Any quote",
+            )
+
 if __name__ == "__main__":
     unittest.main()
