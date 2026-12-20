@@ -64,6 +64,27 @@ class ContentManagementTests(unittest.TestCase):
         )
         self.assertEqual(updated["source_artifact_version"], 2)
 
+    def test_content_pinned_script_version_survives_history_pruning(self):
+        script = create_artifact(
+            self.workspace["id"], self.project["id"], "script", "Long-running script",
+            [{"label": "Hook", "text": "Pinned original."}],
+        )
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Pinned script",
+            content_type="script", source_artifact_id=script["id"],
+        )
+        for number in range(2, 54):
+            update_artifact(
+                self.workspace["id"], self.project["id"], script["id"],
+                data=[{"label": "Hook", "text": f"Revision {number}"}],
+            )
+        from engine.artifacts import get_artifact_version
+        pinned = get_artifact_version(
+            self.workspace["id"], self.project["id"], script["id"],
+            item["source_artifact_version"],
+        )
+        self.assertEqual(pinned["data"][0]["text"], "Pinned original.")
+
     def test_script_link_rejects_wrong_artifact_type_and_duplicate_body(self):
         concept = create_artifact(
             self.workspace["id"], self.project["id"], "concept", "Concept",
