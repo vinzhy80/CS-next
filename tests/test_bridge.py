@@ -253,7 +253,7 @@ class BridgeTests(unittest.TestCase):
         })
         self.assertEqual(script_deliverable["body"], "")
         self.assertEqual(script_deliverable["source_artifact_id"], script["id"])
-        self.assertEqual(script_deliverable["source_artifact_version"], 2)
+        self.assertEqual(script_deliverable["source_artifact_version"], 3)
         post("artifact.transition", {
             "workspace_id": wid, "project_id": pid, "id": concept["id"], "status": "selected",
         })
