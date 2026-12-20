@@ -182,10 +182,8 @@ def get_reference(workspace_id: str, project_id: str, reference_id: str) -> dict
 
 def list_references(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
     root = _root(workspace_id, project_id)
-    if not root.exists():
-        return []
     records = []
-    for path in root.glob("*.json"):
+    for path in root.glob("*.json") if root.exists() else ():
         if path.is_symlink() or not path.is_file():
             continue
         try:
