@@ -141,7 +141,7 @@ def create_research_item(
     verdict: str = "unverified", limitations: str = "",
 ) -> dict[str, Any]:
     root = _root(workspace_id, project_id, create=True)
-    sources = _reference_ids(workspace_id, project_id, reference_ids or [])
+    sources = _reference_ids(workspace_id, project_id, [] if reference_ids is None else reference_ids)
     clean_verdict = _validate_verdict(verdict, sources)
     now = _now()
     record = {
@@ -334,10 +334,13 @@ def add_claim_evidence(
     """Attach an exact excerpt from a captured source to an individual claim."""
     if not isinstance(relation, str) or relation not in {"supports", "refutes", "context"}:
         raise WorkspaceError("Relasi bukti harus supports, refutes, atau context")
+    reference_id = _text(reference_id, "ID Referensi", 64, required=True).lower()
     quote = _text(quote, "Kutipan bukti", 2_000, required=True)
     record = get_research_item(workspace_id, project_id, research_id)
+    if reference_id not in record.get("reference_ids", []):
+        raise WorkspaceError("Referensi tidak terhubung ke klaim Research ini")
     capture = next((item for item in record.get("captures", [])
-                    if item.get("reference_id") == reference_id.lower()), None)
+                    if item.get("reference_id") == reference_id), None)
     if not capture or capture.get("capture_state") != "captured":
         raise WorkspaceError("Sumber belum berhasil ditangkap")
     if not _capture_integrity_valid(capture):
@@ -348,7 +351,7 @@ def add_claim_evidence(
         raise WorkspaceError("Kutipan harus cocok persis dengan teks sumber yang ditangkap")
     evidence = {
         "id": str(uuid.uuid4()),
-        "reference_id": reference_id.lower(),
+        "reference_id": reference_id,
         "relation": relation,
         "quote": quote,
         "locator": {"type": "text_offset", "start": offset, "end": offset + len(quote)},
