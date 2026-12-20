@@ -5,6 +5,11 @@ import argparse
 import json
 import sys
 
+from engine.content import (
+    add_publication, create_content, get_content, list_contents,
+    update_content, update_publication,
+)
+
 from engine.projects import create_project, get_project, list_projects, update_project
 from engine.planning import create_plan, get_plan, update_plan
 from engine.references import create_reference, get_reference, list_references, update_reference
@@ -151,6 +156,72 @@ def main(argv: list[str] | None = None) -> int:
     plan_update.add_argument("--script")
     plan_update.add_argument("--scenes")
 
+
+    content_create = commands.add_parser("create-content", help="Buat artikel, video, postingan, atau deliverable konten")
+    content_create.add_argument("workspace_id")
+    content_create.add_argument("project_id")
+    content_create.add_argument("--title", required=True)
+    content_create.add_argument("--type", dest="content_type", required=True, choices=("article", "blog_post", "newsletter", "video", "short_video", "long_video", "audio", "podcast", "social_post", "social_thread", "carousel", "story", "image", "thumbnail", "infographic", "caption", "other"))
+    content_create.add_argument("--body", default="")
+    content_create.add_argument("--summary", default="")
+    content_create.add_argument("--status", choices=("idea", "draft", "in_review", "approved", "scheduled", "published", "archived"), default="draft")
+    content_create.add_argument("--language", default="id")
+    content_create.add_argument("--tags", default="[]")
+    content_create.add_argument("--media-assets", default="[]")
+    content_create.add_argument("--variants", default="[]")
+
+    content_list = commands.add_parser("list-content", help="Daftar konten dalam Project")
+    content_list.add_argument("workspace_id")
+    content_list.add_argument("project_id")
+    content_list.add_argument("--type", dest="content_type")
+    content_list.add_argument("--status")
+
+    content_get = commands.add_parser("get-content", help="Baca satu konten beserta variant dan riwayat publikasi")
+    content_get.add_argument("workspace_id")
+    content_get.add_argument("project_id")
+    content_get.add_argument("content_id")
+
+    content_update = commands.add_parser("update-content", help="Perbarui konten")
+    content_update.add_argument("workspace_id")
+    content_update.add_argument("project_id")
+    content_update.add_argument("content_id")
+    content_update.add_argument("--title")
+    content_update.add_argument("--type", dest="content_type")
+    content_update.add_argument("--body")
+    content_update.add_argument("--summary")
+    content_update.add_argument("--status")
+    content_update.add_argument("--language")
+    content_update.add_argument("--tags")
+    content_update.add_argument("--media-assets")
+    content_update.add_argument("--variants")
+
+    publication_add = commands.add_parser("add-publication", help="Catat target akun dan status publikasi; tidak mengunggah konten")
+    publication_add.add_argument("workspace_id")
+    publication_add.add_argument("project_id")
+    publication_add.add_argument("content_id")
+    publication_add.add_argument("--platform", required=True)
+    publication_add.add_argument("--account", default="")
+    publication_add.add_argument("--status", choices=("draft", "ready", "scheduled", "published", "failed", "removed"), default="draft")
+    publication_add.add_argument("--scheduled-at", default="")
+    publication_add.add_argument("--published-at", default="")
+    publication_add.add_argument("--url", default="")
+    publication_add.add_argument("--external-id", default="")
+    publication_add.add_argument("--notes", default="")
+
+    publication_update = commands.add_parser("update-publication", help="Perbarui status dan metadata publikasi")
+    publication_update.add_argument("workspace_id")
+    publication_update.add_argument("project_id")
+    publication_update.add_argument("content_id")
+    publication_update.add_argument("publication_id")
+    publication_update.add_argument("--platform")
+    publication_update.add_argument("--account")
+    publication_update.add_argument("--status", choices=("draft", "ready", "scheduled", "published", "failed", "removed"))
+    publication_update.add_argument("--scheduled-at")
+    publication_update.add_argument("--published-at")
+    publication_update.add_argument("--url")
+    publication_update.add_argument("--external-id")
+    publication_update.add_argument("--notes")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
@@ -204,6 +275,45 @@ def main(argv: list[str] | None = None) -> int:
                 concept=_json_object(args.concept) if args.concept is not None else None,
                 script=_json_list(args.script) if args.script is not None else None,
                 scenes=_json_list(args.scenes) if args.scenes is not None else None,
+            )
+
+        elif args.command == "create-content":
+            result = create_content(
+                args.workspace_id, args.project_id, args.title,
+                content_type=args.content_type, body=args.body, summary=args.summary,
+                status=args.status, language=args.language, tags=_json_list(args.tags),
+                media_asset_ids=_json_list(args.media_assets),
+                platform_variants=_json_list(args.variants),
+            )
+        elif args.command == "list-content":
+            result = {"content": list_contents(
+                args.workspace_id, args.project_id,
+                content_type=args.content_type, status=args.status,
+            )}
+        elif args.command == "get-content":
+            result = get_content(args.workspace_id, args.project_id, args.content_id)
+        elif args.command == "update-content":
+            result = update_content(
+                args.workspace_id, args.project_id, args.content_id,
+                title=args.title, content_type=args.content_type, body=args.body,
+                summary=args.summary, status=args.status, language=args.language,
+                tags=_json_list(args.tags) if args.tags is not None else None,
+                media_asset_ids=_json_list(args.media_assets) if args.media_assets is not None else None,
+                platform_variants=_json_list(args.variants) if args.variants is not None else None,
+            )
+        elif args.command == "add-publication":
+            result = add_publication(
+                args.workspace_id, args.project_id, args.content_id,
+                platform=args.platform, account_label=args.account, status=args.status,
+                scheduled_at=args.scheduled_at, published_at=args.published_at,
+                post_url=args.url, external_post_id=args.external_id, notes=args.notes,
+            )
+        elif args.command == "update-publication":
+            result = update_publication(
+                args.workspace_id, args.project_id, args.content_id, args.publication_id,
+                platform=args.platform, account_label=args.account, status=args.status,
+                scheduled_at=args.scheduled_at, published_at=args.published_at,
+                post_url=args.url, external_post_id=args.external_id, notes=args.notes,
             )
         elif args.command == "create-research":
             result = create_research_item(
