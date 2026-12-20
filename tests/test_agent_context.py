@@ -9,7 +9,7 @@ from pathlib import Path
 from engine.agent_context import _select, build_agent_context
 from engine.workspaces import create_workspace
 from engine.projects import create_project
-from engine.references import create_reference
+from engine.references import create_reference, update_reference
 from engine.research import create_research_item
 from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
 from engine.workspace_library import create_workspace_reference, link_reference_to_project
@@ -146,6 +146,33 @@ class AgentContextTests(unittest.TestCase):
 
 
 
+
+    def test_agent_context_uses_pinned_evidence_after_live_reference_edit(self):
+        original_title = "Sumber primer"
+        update_reference(
+            self.workspace_id, self.project_id, self.reference["id"],
+            title="Sumber primer versi terbaru",
+        )
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Periksa bukti yang mendasari klaim.",
+        )
+        research = next(
+            item for item in result["context"]["research"] if item["id"] == self.research["id"]
+        )
+        pinned = next(
+            item for item in research["reference_snapshots"]
+            if item["reference_id"] == self.reference["id"]
+        )
+        self.assertEqual(pinned["source"]["title"], original_title)
+        self.assertEqual(research["missing_reference_snapshot_ids"], [])
+        self.assertEqual(research["invalid_reference_snapshot_ids"], [])
+        knowledge = result["context"]["workspace_knowledge"][0]
+        self.assertTrue(knowledge["provenance_snapshot_valid"])
+        self.assertEqual(
+            knowledge["source_snapshots"][0]["source"]["title"],
+            "Sumber Workspace",
+        )
 
     def test_scene_plan_context_uses_exact_pinned_script_version(self):
         update_artifact(
