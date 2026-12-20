@@ -209,9 +209,13 @@ def import_workspace_asset(
         os.close(source_fd)
         raise WorkspaceError("Ukuran file harus lebih dari 0 dan maksimal 20 GiB")
 
-    root = _library_root(workspace_id, create=True)
-    assets = _child(root, "assets", create=True)
-    files = _child(root, "files", create=True)
+    try:
+        root = _library_root(workspace_id, create=True)
+        assets = _child(root, "assets", create=True)
+        files = _child(root, "files", create=True)
+    except Exception:
+        os.close(source_fd)
+        raise
     asset_id = str(uuid.uuid4())
     suffix = source.suffix.lower()
     if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
