@@ -1,4 +1,4 @@
-"""Assemble a bounded, Workspace-scoped context for agent execution.
+"""Assemble bounded, Workspace-scoped context for agent execution.
 
 This module prepares context only. It does not call a model or claim that
 research, tool execution, or content generation has occurred.
@@ -17,6 +17,14 @@ from engine.research import list_research_items
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
+MAX_RECORDS_PER_KIND = 30
+
+
+def _select(records: list[dict[str, Any]], fields: tuple[str, ...]) -> list[dict[str, Any]]:
+    return [
+        {key: record[key] for key in fields if key in record}
+        for record in records[:MAX_RECORDS_PER_KIND]
+    ]
 
 
 def build_agent_context(
@@ -40,10 +48,15 @@ def build_agent_context(
     contents = list_contents(workspace_id, project_id)
     try:
         planning = get_plan(workspace_id, project_id)
-    except WorkspaceError:
+    except WorkspaceError as exc:
+        if str(exc) not in {
+            "Planning belum dibuat untuk Project ini",
+            "Planning tidak ditemukan",
+        }:
+            raise
         planning = None
 
-    # Keep full user-defined DNA fields. The schema is intentionally extensible.
+    # Keep arbitrary DNA fields, but never expose managed filesystem paths to a model.
     context: dict[str, Any] = {
         "workspace": {
             "id": workspace["id"],
@@ -57,11 +70,29 @@ def build_agent_context(
             "brief": project.get("brief", ""),
             "status": project.get("status", "draft"),
         },
-        "references": references,
-        "research": research,
+        "references": _select(references, (
+            "id", "title", "source_url", "source_type", "creator", "notes",
+            "tags", "status", "created_at", "updated_at",
+        )),
+        "research": _select(research, (
+            "id", "claim", "assessment", "reference_ids", "verdict",
+            "limitations", "created_at", "updated_at",
+        )),
         "planning": planning,
-        "media_assets": assets,
-        "content_deliverables": contents,
+        "media_assets": _select(assets, (
+            "id", "title", "asset_type", "description", "tags", "size_bytes",
+            "mime_type", "sha256", "created_at",
+        )),
+        "content_deliverables": _select(contents, (
+            "id", "title", "content_type", "summary", "status", "language",
+            "tags", "media_asset_ids", "platform_variants", "created_at", "updated_at",
+        )),
+        "omitted_record_counts": {
+            "references": max(0, len(references) - MAX_RECORDS_PER_KIND),
+            "research": max(0, len(research) - MAX_RECORDS_PER_KIND),
+            "media_assets": max(0, len(assets) - MAX_RECORDS_PER_KIND),
+            "content_deliverables": max(0, len(contents) - MAX_RECORDS_PER_KIND),
+        },
     }
 
     rules = (
