@@ -234,7 +234,7 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added root-level `BUILD_HANDOFF.md` to scope the separate Android build assignment. It explicitly identifies `android/` as a runtime diagnostic APK, not the finished Content Studio app, and records toolchain versions, targetSdk 28/W^X constraint, runtime boundaries, and the evidence required from the build agent.
 - Linked the handoff from README and instructed Android build agents in AGENTS.md to read it.
 - Repository audit at this revision: private repository `vinzhy80/CS-next`, default branch `main`, one branch (`main`), no open issues, and no pull requests. Legacy `CS` and backup `HH` remain separate and untouched.
-- Latest observed Core tests runs #19–#24 (commits from `d3a609e` through `b6c0748`) all concluded **failure**. The run #24 job record explicitly reports `runner_id: 0`, empty `runner_name`, and `steps: []`; the log endpoint returns `BlobNotFound`. This is a GitHub Actions runner/log infrastructure failure with no test-step verdict. Do not report the suite as passing or failing at code level from these records.
+- Latest observed Core tests runs #19–#33 (commits from `d3a609e` through `64b7745`) all concluded **failure**. Both run #24 and the latest run #33 job records explicitly report `runner_id: 0`, empty `runner_name`, and `steps: []`; the log endpoint returns `BlobNotFound`. This is a GitHub Actions runner/log infrastructure failure with no test-step verdict. Do not report the suite as passing or failing at code level from these records.
 - Android diagnostic workflow runs #1–#7 also concluded failure without exposed build steps/logs. No APK artifact, Android installation, PRoot execution, Debian guest execution, or target-device test has been verified.
 - Current product implementation remains intentionally limited: Workspace, Project, Reference, and Research evidence persistence/CLI exist; there is no product UI, automated reference analysis, automated/web-connected research, media workflow, rendering/editing pipeline, Gallery, provider settings, integrated agent runtime, or publishing workflow yet. These are not build tasks and must not be marked complete merely because the diagnostic build is delegated.
 
@@ -245,6 +245,15 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added `engine/research.py`: Project-scoped claim/evidence records with assessment, limitations, source Reference IDs, and explicit verdicts (unverified, supported, contradicted, mixed, insufficient evidence). Supported/contradicted/mixed verdicts require at least one Reference belonging to the same Project.
 - Both modules use independent JSON records and atomic writes, validate Workspace/Project ownership, and reject symlinked record paths.
 - Extended `engine.workspace_cli` with create/list/get/update commands for References and Research; README includes example commands.
-- Added 9 Reference tests and 9 Research tests. Test definitions are committed; execution against the full repository is **NOT VERIFIED** because the available GitHub Actions runner records have no assigned runner/steps/logs and this environment has no local repository checkout or Gradle/Android SDK for an end-to-end run.
+- Added 9 Reference tests and 9 Research tests (36 test methods across the four domain test modules, including the existing 9 Workspace and 9 Project tests). Test definitions are committed; execution against the full repository is **NOT VERIFIED** because the available GitHub Actions runner records have no assigned runner/steps/logs and this environment has no local repository checkout or Gradle/Android SDK for an end-to-end run.
 - This is a local evidence ledger, not an automated research agent: no web search, source extraction, citation verification, reference media import, or AI analysis is implemented yet.
 - Current non-build product gaps still include native CS UI/navigation, Workspace/Project/Reference/Research screens, concept/script/scene planning, media library/import, editing/render pipeline, QC, Gallery/export, provider settings/adapters, agent runtime integration, account management, and publishing/performance feedback.
+
+
+## Latest repository verification snapshot — 20 December 2026
+
+- Latest `main` HEAD at this snapshot: `53bb1e4b44fe0e864a90278d53c1828d91826003`.
+- Root tree contains only the intended Android diagnostic, domain engine, tests, runtime spikes, and current documentation; no generated APK, bootstrap archive, old PWA/Vercel application, or legacy CS/HH source has been copied into the tree.
+- Branches: `main` only. Open issues: 0. Open pull requests: 0.
+- Core test workflow runs #25–#33, including commits adding Reference and Research modules, all show failure before a runner was assigned. Latest run #33 again reports `runner_id: 0`, empty runner name, and no steps. Therefore the new Reference/Research tests have not run in CI; do not infer their result.
+- The build handoff is ready for the external build agent, but the APK itself remains a diagnostic artifact target, not a finished Content Studio release.
