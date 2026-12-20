@@ -65,6 +65,7 @@ CAPABILITIES = {
         "project_reference_linking": True,
         "workspace_media_library": True,
         "project_media_linking": True,
+        "workspace_gallery_index": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
