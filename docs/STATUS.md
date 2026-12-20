@@ -328,3 +328,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Cybara itself is MIT/free to self-host; model inference is not inherently free. Initial no-cost provider paths to validate are Groq's free API tier and OpenRouter's currently available free models. Quotas, eligibility, and model availability must be checked at configuration/use time. No silent paid fallback.
 - Hermes Agent and OpenClaw are not parallel implementation candidates. Reopen the selection only if Cybara fails a concrete acceptance test or material new evidence changes the trade-off.
 - Remaining proof: Cybara sidecar in the embedded Debian ARM64 userspace; provider-backed chat/tool calling; CS Workspace/DNA injection; authenticated Bridge; process lifecycle; actual-device resource use. All remain **NOT VERIFIED** until executed.
+
+
+## Cybara runtime execution harness — 20 December 2026
+
+- Added `spikes/cybara/download-linux-arm64.sh` for the pinned Cybara v1.0.2628 Linux ARM64 CLI/gateway artifact. The SHA-256 is pinned to the GitHub Release asset digest. The artifact is approximately 204 MB; the script checks for 420,000 KiB free before downloading and verifies the checksum before installing it in the package directory.
+- Added `spikes/cybara/run-provider-smoke.sh`: registers Groq or OpenRouter in the disposable Cybara data directory, calls the provider test endpoint, creates a disposable research agent, and verifies one chat response from the exact model ID supplied by the operator.
+- Integrated the provider smoke into `run-smoke.sh` and the Debian/PRoot wrapper when provider environment values are supplied. Added jq to the Debian guest package prerequisites and syntax-check workflow.
+- **Not executed:** no binary download, checksum run, Debian/PRoot startup, provider API call, agent chat, tool execution, Workspace/DNA injection, or Android device test has been performed in this session. Do not treat source commits as runtime verification.
+- **Next executable action:** the APK/runtime build agent must provision the Debian ARM64 rootfs, run `download-linux-arm64.sh`, then run the Debian Cybara smoke. Provider smoke requires a valid Groq or OpenRouter key and a currently available model ID; no key was supplied in this session.
