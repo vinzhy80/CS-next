@@ -29,10 +29,29 @@ class CSMCPServerTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_initialize_and_tool_catalog(self):
-        initialized = handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, self.scopes)
+        initialized = handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}, self.scopes)
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-readonly")
         listed = handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.scopes)
         self.assertEqual({item["name"] for item in listed["result"]["tools"]}, {item["name"] for item in TOOLS})
+
+
+    def test_notifications_never_receive_responses(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "method": "notifications/initialized",
+        }, self.scopes)
+        self.assertIsNone(response)
+
+    def test_invalid_request_ids_are_rejected(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": None, "method": "ping",
+        }, self.scopes)
+        self.assertEqual(response["error"]["code"], -32600)
+
+    def test_initialize_requires_protocol_version(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 8, "method": "initialize", "params": {},
+        }, self.scopes)
+        self.assertEqual(response["error"]["code"], -32602)
 
     def test_scope_allowlist_blocks_other_projects(self):
         response = handle_message({
