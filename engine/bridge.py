@@ -240,10 +240,13 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "workspace_media.get":
         return get_workspace_asset(w, item, verify_file=bool(data.get("verify_file", False)))
     if action == "workspace_media.import":
+        staging_dir = os.environ.get("CSNEXT_IMPORT_DIR", "").strip()
+        if not staging_dir:
+            raise WorkspaceError("Direktori staging impor belum dikonfigurasi; Android SAF belum terhubung")
         return import_workspace_asset(
             w, data.get("source_path"), data.get("title"),
             asset_type=data.get("asset_type"), description=data.get("description", ""),
-            tags=data.get("tags", []),
+            tags=data.get("tags", []), allowed_root=staging_dir,
         )
     if action == "project.media.link":
         return link_asset_to_project(w, p, item)
