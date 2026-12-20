@@ -208,3 +208,37 @@ Stage 1 Research validation must use [docs/RESEARCH_PIPELINE_AUDIT.md](RESEARCH_
 - Update the shared state immediately after a material decision or implementation milestone, not only at the end of a long project phase.
 - When the state file conflicts with a newer explicit owner instruction in the active conversation, follow the newer instruction and update the state file to reconcile it.
 - A new session must continue the recorded active task unless new evidence or an explicit owner decision changes priority. Do not restart discovery, re-plan settled decisions, or silently switch scope.
+
+
+## 8. Execution ownership and platform routing — supersedes ambiguous handoffs
+
+The repository connector and a real execution environment are different capabilities. A successful GitHub file read/write proves repository persistence only; it does not prove that code imports, tests pass, an APK builds, or the app runs. Never use a GitHub Actions run as a substitute for the execution route below.
+
+| Work category | Responsible platform/agent | Required output |
+|---|---|---|
+| Product scope, architecture, acceptance criteria, technical review | ChatGPT | Decisions tied to source evidence; focused edits only where appropriate; no invented runtime/test claims |
+| Core Python/domain/Research/Bridge implementation and tests | GitHub Codespaces terminal + Codex CLI | Exact commit, changed files, command lines, environment, test summary, exit codes, logs |
+| Cybara gateway/provider/MCP runtime integration | Freebuff Android/runtime agent, executing the existing Cybara smoke contract inside Debian ARM64 | Full smoke logs, gateway/API/tool-call evidence, provider/model identity, lifecycle and resource measurements |
+| Android native UI, embedded Debian integration, APK packaging | Freebuff Android implementation/build environment | Source commit, Gradle command/log/exit code, APK SHA-256, installation and target-device lifecycle evidence |
+| Independent Gradle build fallback | Limrun Gradle sandbox, only after owner cost approval | Remote Gradle logs, exit code, APK/AAB artifact and checksum; no GitHub Actions |
+| Product acceptance and publication approval | Owner | Explicit acceptance; final export/publication remains owner-controlled |
+
+### Default execution environment
+
+- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` and the selected branch. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle and avoid prebuilds, which invoke Actions.
+- Use Codex CLI in that Codespace for agentic coding and shell-based verification. Codex is available on ChatGPT Free with usage limits; Codex Cloud is not included on Free. Do not describe Codex Cloud as the selected Free-plan route.
+- First execution task is a proof of environment, not a feature: clone/open CS-next, report branch and commit, Python version, install the declared project dependencies, run one existing focused unit test, capture exact output and exit code, and make no source changes. If this fails, diagnose the environment before assigning feature work.
+- After the proof passes, move the active test backlog into that same Codespace and execute the focused tests plus full suite in dependency order. Record failures as failures; do not skip them silently.
+- APK work remains gated by Stages 1–4. Do not build the current diagnostic APK and do not treat it as the finished Content Studio. When APK work becomes eligible, Freebuff is the primary assignee; Limrun is a paid fallback, not an assumed free service.
+- If the assigned platform cannot perform its task, record the exact blocker and choose another platform based on evidence. Do not silently return the work to ChatGPT or the owner.
+
+### GitHub Actions failure classification
+
+The prior repeated failures have not been diagnosed from a verified workflow log in this session. The cause is therefore **UNKNOWN**; do not attribute it to GitHub or the repository without evidence. Possible categories include workflow trigger/permissions, billing/quota, runner assignment/startup, network/dependency access, or a workflow command/configuration defect. This project does not need that diagnosis to proceed because Actions is not an approved execution route. Do not trigger, retry, or configure Actions as part of the new route.
+
+### Platform selection constraints
+
+- Replit remains rejected by the owner.
+- Firebase Studio is not a new-workspace option and is scheduled to shut down; do not select it.
+- Cloud IDE/build services with subscription or credit charges require explicit approval before use.
+- Android on-device IDE/builders are not assumed compatible with this multi-module Gradle/PRoot project until a clean build proof exists.
