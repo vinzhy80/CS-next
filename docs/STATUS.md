@@ -337,3 +337,9 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Integrated the provider smoke into `run-smoke.sh` and the Debian/PRoot wrapper when provider environment values are supplied. Added jq to the Debian guest package prerequisites and syntax-check workflow.
 - **Not executed:** no binary download, checksum run, Debian/PRoot startup, provider API call, agent chat, tool execution, Workspace/DNA injection, or Android device test has been performed in this session. Do not treat source commits as runtime verification.
 - **Next executable action:** the APK/runtime build agent must provision the Debian ARM64 rootfs, run `download-linux-arm64.sh`, then run the Debian Cybara smoke. Provider smoke requires a valid Groq or OpenRouter key and a currently available model ID; no key was supplied in this session.
+
+
+## CI result for Cybara harness changes — 20 December 2026
+
+- Core tests workflow run #65 was triggered by the Cybara harness syntax-check update. It concluded **failure**, but the job returned `steps: null` and no job logs. As with earlier runs, no runner step executed visibly; this does not provide a shell syntax verdict.
+- The new provider/download harnesses are therefore **NOT VERIFIED** by CI. No local shell execution was available in this session. The scripts have been reviewed against the documented Cybara REST API and release metadata, but that is source review only.
