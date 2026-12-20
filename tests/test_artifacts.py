@@ -134,6 +134,23 @@ class CreativeArtifactTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             update_artifact(self.workspace["id"], self.project["id"], concept["id"], title="Changed")
 
+    def test_rejected_or_archived_artifact_cannot_be_restored(self):
+        concept = create_artifact(
+            self.workspace["id"], self.project["id"], "concept", "Restore Guard",
+            {"hook": "A", "angle": "B"},
+        )
+        archived = transition_artifact(
+            self.workspace["id"], self.project["id"], concept["id"], "archived",
+        )
+        with self.assertRaises(WorkspaceError):
+            restore_artifact_version(
+                self.workspace["id"], self.project["id"], archived["id"], 1,
+            )
+        self.assertEqual(
+            get_artifact(self.workspace["id"], self.project["id"], concept["id"])["status"],
+            "archived",
+        )
+
     def test_invalid_type_and_status_are_rejected(self):
         with self.assertRaises(WorkspaceError):
             create_artifact(self.workspace["id"], self.project["id"], "publication", "Wrong", {})
