@@ -87,6 +87,9 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["workspace_media_library"])
         self.assertTrue(payload["data"]["implemented"]["project_media_linking"])
         self.assertTrue(payload["data"]["implemented"]["workspace_gallery_index"])
+        self.assertTrue(payload["data"]["implemented"]["workspace_knowledge_library"])
+        self.assertTrue(payload["data"]["implemented"]["project_knowledge_linking"])
+        self.assertIn("workspace_knowledge.create", payload["data"]["domain_operations"])
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
@@ -246,6 +249,20 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("masih dipakai Research", blocked_unlink["error"])
 
+        knowledge = post("workspace_knowledge.create", {
+            "workspace_id": wid, "title": "Temuan terverifikasi",
+            "statement": "Kesimpulan yang didukung sumber.",
+            "source_reference_ids": [reference["id"]], "status": "accepted",
+            "provenance": {"project_id": pid, "research_id": research["id"]},
+        })
+        self.assertEqual(
+            post("workspace_knowledge.list", {"workspace_id": wid, "status": "accepted"})["knowledge"][0]["id"],
+            knowledge["id"],
+        )
+        post("project.knowledge.link", {
+            "workspace_id": wid, "project_id": pid, "id": knowledge["id"],
+        })
+
         plan = post("planning.create", {
             "workspace_id": wid, "project_id": pid,
             "concept": {"angle": "Penjelasan berbasis bukti"},
@@ -270,6 +287,7 @@ class BridgeTests(unittest.TestCase):
         })
         self.assertEqual(context["context"]["workspace"]["dna"]["voice"], "jelas")
         self.assertEqual(context["context"]["research"][0]["id"], research["id"])
+        self.assertEqual(context["context"]["workspace_knowledge"][0]["id"], knowledge["id"])
         self.assertEqual(context["context"]["planning"]["id"], plan["id"])
         self.assertEqual(context["context"]["content_deliverables"][0]["id"], content["id"])
 
