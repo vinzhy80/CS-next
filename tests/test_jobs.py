@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.jobs import create_job, get_job, list_jobs, transition_job
+from engine.jobs import create_job, get_job, list_jobs, transition_job, complete_job_with_outputs
+from engine.assets import import_asset
 from engine.bridge import CAPABILITIES, dispatch
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
@@ -114,6 +115,43 @@ class WorkflowJobTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             get_job(self.workspace["id"], other["id"], job["id"])
 
+    def test_job_completion_requires_verified_project_asset_and_records_provenance(self):
+        job = self.create(job_type="editing")
+        transition_job(self.workspace["id"], self.project["id"], job["id"], "running")
+        with self.assertRaises(WorkspaceError):
+            complete_job_with_outputs(self.workspace["id"], self.project["id"], job["id"], ["missing"])
+        source = Path(self.temp.name) / "render.mp4"
+        source.write_bytes(b"rendered-output-bytes")
+        asset = import_asset(
+            self.workspace["id"], self.project["id"], str(source), "Final render", asset_type="video"
+        )
+        done = complete_job_with_outputs(
+            self.workspace["id"], self.project["id"], job["id"], [asset["id"]],
+            result={"stage": "imported_and_verified"},
+        )
+        self.assertEqual(done["status"], "succeeded")
+        self.assertEqual(done["outputs"][0]["asset_id"], asset["id"])
+        self.assertEqual(done["outputs"][0]["sha256"], asset["sha256"])
+        self.assertEqual(get_job(self.workspace["id"], self.project["id"], job["id"])["outputs"], done["outputs"])
+        with self.assertRaises(WorkspaceError):
+            complete_job_with_outputs(self.workspace["id"], self.project["id"], job["id"], [asset["id"]])
+
+    def test_bridge_exposes_verified_job_output_completion(self):
+        job = self.create(job_type="editing")
+        dispatch("job.transition", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": job["id"], "status": "running",
+        })
+        source = Path(self.temp.name) / "bridge-render.mp4"
+        source.write_bytes(b"bridge-render")
+        asset = import_asset(
+            self.workspace["id"], self.project["id"], str(source), "Bridge render", asset_type="video"
+        )
+        done = dispatch("job.complete_with_outputs", {
+            "workspace_id": self.workspace["id"], "project_id": self.project["id"],
+            "id": job["id"], "output_asset_ids": [asset["id"]],
+        })
+        self.assertEqual(done["outputs"][0]["asset_id"], asset["id"])
 
 if __name__ == "__main__":
     unittest.main()
