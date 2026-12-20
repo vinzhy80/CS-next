@@ -1,0 +1,65 @@
+"""Tests for the scoped, read-only CS MCP server."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+
+from engine.cs_mcp_server import TOOLS, handle_message
+from engine.projects import create_project
+from engine.workspaces import create_workspace
+
+class CSMCPServerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
+        os.environ["CSNEXT_WORKSPACES_DIR"] = self.temp.name
+        workspace = create_workspace("MCP Test", "Scoped MCP tests", {"voice": "precise"})
+        self.workspace_id = workspace["id"]
+        project = create_project(self.workspace_id, "Project Test", "Test brief")
+        self.project_id = project["id"]
+        self.scopes = {(self.workspace_id, self.project_id)}
+
+    def tearDown(self):
+        if self.previous is None:
+            os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+        else:
+            os.environ["CSNEXT_WORKSPACES_DIR"] = self.previous
+        self.temp.cleanup()
+
+    def test_initialize_and_tool_catalog(self):
+        initialized = handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, self.scopes)
+        self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-readonly")
+        listed = handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.scopes)
+        self.assertEqual({item["name"] for item in listed["result"]["tools"]}, {item["name"] for item in TOOLS})
+
+    def test_scope_allowlist_blocks_other_projects(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": {"name": "cs.list_research", "arguments": {"workspace_id": self.workspace_id, "project_id": "00000000-0000-4000-8000-000000000000"}},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("outside this MCP server allowlist", response["result"]["content"][0]["text"])
+
+    def test_context_tool_returns_only_allowed_project_context(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": {"name": "cs.get_context", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "current_instruction": "Inspect the active project context",
+            }},
+        }, self.scopes)
+        self.assertFalse(response["result"]["isError"])
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertEqual(payload["workspace"]["id"], self.workspace_id)
+        self.assertEqual(payload["project"]["id"], self.project_id)
+
+    def test_server_exposes_no_mutation_or_shell_tools(self):
+        names = {item["name"] for item in TOOLS}
+        self.assertTrue(names)
+        self.assertTrue(all(name.startswith("cs.") for name in names))
+        self.assertFalse(any("create" in name or "update" in name or "delete" in name for name in names))
+
+if __name__ == "__main__":
+    unittest.main()
