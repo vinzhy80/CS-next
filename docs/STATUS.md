@@ -267,3 +267,10 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added 9 persistence/validation tests and CLI commands: `create-plan`, `get-plan`, and `update-plan`. README includes usage examples.
 - Source and tests are committed. **Execution is NOT VERIFIED**: GitHub Actions previously failed before runner allocation, and no local checkout is available in this session. The new tests must not be reported as passing until a runner actually executes them.
 - This is structured planning storage, not AI concept generation, scriptwriting, reference analysis, story research, or automated scene generation. No production/rendering/editor pipeline is included in this slice.
+
+
+## Planning CI follow-up — 20 December 2026
+
+- The Core tests workflow was triggered by the new planning test file (run #35, ID `50559243815`). GitHub reports the run as failed, but the job exposes no steps (`steps: []`) and its log endpoint returns `BlobNotFound`.
+- This is not a Python test verdict. The Planning module and its 9 test methods remain **NOT VERIFIED** until a runner executes the workflow steps or a complete local test run is available.
+- The current committed test definitions total 45 methods across Workspace, Project, Reference, Research, and Planning tests. This count describes test definitions, not passing tests.
