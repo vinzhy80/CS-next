@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 import uuid
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -289,6 +290,38 @@ def _evidence_revision(record: dict[str, Any]) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+def assess_capture_quality(capture: dict[str, Any]) -> dict[str, Any]:
+    """Describe capture metadata signals; not source credibility or fact verification."""
+    requested, final = capture.get("requested_url", ""), capture.get("final_url", capture.get("requested_url", ""))
+    try:
+        left, right = urlsplit(requested), urlsplit(final)
+        left_origin = (left.scheme.lower(), left.hostname, left.port)
+        right_origin = (right.scheme.lower(), right.hostname, right.port)
+        secure = right.scheme.lower() == "https"
+    except (TypeError, ValueError):
+        left_origin = right_origin = None
+        secure = False
+    status = capture.get("http_status")
+    successful = isinstance(status, int) and not isinstance(status, bool) and 200 <= status < 300
+    title = capture.get("title")
+    has_title = isinstance(title, str) and bool(title.strip())
+    text = capture.get("text")
+    length = len(text) if isinstance(text, str) else 0
+    redirected = left_origin is not None and right_origin is not None and left_origin != right_origin
+    signals = [
+        {"code": "https_transport", "status": "pass" if secure else "warning", "detail": "URL akhir menggunakan HTTPS" if secure else "URL akhir tidak menggunakan HTTPS"},
+        {"code": "http_response", "status": "pass" if successful else "warning", "detail": "Respons HTTP sukses" if successful else "Status HTTP tidak tersedia atau bukan 2xx"},
+        {"code": "document_title", "status": "pass" if has_title else "warning", "detail": "Judul dokumen tersedia" if has_title else "Judul dokumen tidak tersedia"},
+        {"code": "extracted_text", "status": "pass" if length >= 500 else "warning", "detail": f"{length} karakter teks berhasil diekstrak" if length else "Teks hasil ekstraksi kosong atau tidak valid"},
+        {"code": "redirect_origin", "status": "warning" if redirected else "pass", "detail": "Asal URL berubah setelah pengalihan; periksa tujuan akhir" if redirected else "Asal URL tidak berubah"},
+    ]
+    return {"method": "capture_metadata_heuristic_v1", "signals": signals, "limitations": [
+        "Indikator ini hanya menilai metadata teknis tangkapan.",
+        "Tidak menilai reputasi penerbit, independensi sumber, bias, otoritas, atau kebenaran klaim.",
+        "HTTPS dan respons HTTP sukses bukan bukti bahwa isi sumber dapat dipercaya.",
+    ]}
+
+
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def capture_research_source(
     workspace_id: str, project_id: str, research_id: str, reference_id: str,
@@ -333,6 +366,7 @@ def capture_research_source(
     captures = [item for item in captures if item.get("reference_id") != reference_id]
     captured["reference_id"] = reference_id
     captured["reference_title"] = reference.get("title", "")
+    captured["quality_assessment"] = assess_capture_quality(captured)
     captures.append(captured)
     record["captures"] = captures
     record["evidence"] = [
