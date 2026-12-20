@@ -20,7 +20,7 @@ from engine.artifacts import (
     create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
     list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
 )
-from engine.jobs import create_job, get_job, list_jobs, transition_job, complete_job_with_outputs
+from engine.jobs import (create_job, get_job, list_jobs, transition_job, complete_job_with_outputs, claim_job, heartbeat_job, finish_claimed_job)
 from engine.assets import get_asset, list_assets, open_asset_stream
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
@@ -86,7 +86,7 @@ CAPABILITIES = {
         "publication.add", "publication.update", "publication.prepare",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
-        "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
+        "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",\n        "job.claim", "job.heartbeat", "job.worker_finish",
     ],
     "implemented": {
         "local_persistence": True,
