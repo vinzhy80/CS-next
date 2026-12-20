@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.assets import get_asset, list_assets
-from engine.content import create_content
+from engine.content import create_content, update_content
 from engine.projects import create_project
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, link_asset_to_project,
@@ -98,6 +98,24 @@ class WorkspaceMediaLibraryTests(unittest.TestCase):
             self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
         )
         link_asset_to_project(self.workspace["id"], self.project_a["id"], asset["id"])
+        unlink_asset_from_project(self.workspace["id"], self.project_a["id"], asset["id"])
+        self.assertEqual(list_assets(self.workspace["id"], self.project_a["id"]), [])
+        self.assertEqual(get_workspace_asset(self.workspace["id"], asset["id"])["id"], asset["id"])
+
+    def test_linked_workspace_asset_cannot_be_unlinked_while_content_references_it(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
+        )
+        link_asset_to_project(self.workspace["id"], self.project_a["id"], asset["id"])
+        content = create_content(
+            self.workspace["id"], self.project_a["id"], "Video draft",
+            content_type="video", media_asset_ids=[asset["id"]],
+        )
+        with self.assertRaisesRegex(WorkspaceError, "masih dipakai Content"):
+            unlink_asset_from_project(self.workspace["id"], self.project_a["id"], asset["id"])
+        update_content(
+            self.workspace["id"], self.project_a["id"], content["id"], media_asset_ids=[]
+        )
         unlink_asset_from_project(self.workspace["id"], self.project_a["id"], asset["id"])
         self.assertEqual(list_assets(self.workspace["id"], self.project_a["id"]), [])
         self.assertEqual(get_workspace_asset(self.workspace["id"], asset["id"])["id"], asset["id"])
