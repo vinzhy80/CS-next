@@ -720,3 +720,4 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added a multiprocessing regression test for concurrent Publication creation and account platform change. Test is authored, not executed.
 - Locking is cooperative and Workspace-wide for account-backed publication mutations; it is not a general database transaction. Account metadata that does not affect platform/status is serialized too, favoring correctness over parallel write throughput.
 - The target Debian/Android `flock` behavior and all tests remain unverified.
+Additional regression coverage: `tests/test_workspace_accounts.py` now also races Publication creation against direct account unlink. The expected serialized outcome is either Publication succeeds and unlink is rejected, or unlink succeeds and Publication is rejected because the account is no longer linked. Test authored, not executed.
