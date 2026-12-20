@@ -365,3 +365,14 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 
 - Core tests run #85 (head `5f2da09965e5fccf11a5a4d54b3dd24dbd38d860`) and Android diagnostic build run #15 (head `8b25b18909ef8bde6e8c1fb5d6c0ee1eeb874ad5`) both concluded **failure** with `steps: null` and no job logs.
 - The repeated empty-job failures do not establish a syntax, unit-test, or APK-build result. Do not mark the new Cybara scripts or Android diagnostic APK as passing based on these runs.
+
+## Pre-APK system readiness audit — 20 December 2026
+
+- User direction: do not start the APK build until system preparation and end-to-end readiness have been addressed. APK delivery remains important; this is a sequencing gate, not a cancellation.
+- Current Android module is still a diagnostic-only Activity. It has no Content Studio navigation/UI, Android document picker, local Bridge client, runtime lifecycle service, provider settings, or production Workspace screens.
+- Current Python engine implements local persistence modules for Workspace/DNA, Project, Reference, Research, Concept/Script/Scene planning, Media Library, Content deliverables, and publication tracking metadata.
+- Added `tests/test_workflow_e2e.py` to exercise one cross-module local workflow: Workspace/DNA → Project → Reference → Research → Planning → Media import/checksum → Content with linked asset/platform variant → publication record → re-read persisted records.
+- This test is a domain-engine E2E test only. It does not exercise Android, Debian/PRoot, Cybara, provider inference, AI tool orchestration, document-picker import, video processing, export, or real publishing.
+- The local engine test suite and this new E2E test remain **NOT VERIFIED** because no functioning local checkout/test runner was available in this session and the observed GitHub Actions jobs have repeatedly failed before exposing execution steps/logs.
+- APK build gate remains **NOT READY** until the Android product shell, authenticated loopback Bridge, persistent runtime lifecycle, CS↔Cybara adapter with Workspace/DNA context, provider configuration and free-model safeguards, user-facing content workflow, and end-to-end acceptance tests are implemented and executed. Device-only compatibility/resource checks then follow with the diagnostic APK; the final product APK follows only after those results.
+- Known functional gaps remain: no automated web research/reference extraction; no production AI generation adapter; no editing/render/transcode/QC; no export package; no connected account management or actual upload/scheduling/analytics. These must be implemented or explicitly scoped out of the first usable release with a user-approved product boundary, not hidden behind a successful build.
