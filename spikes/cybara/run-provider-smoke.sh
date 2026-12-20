@@ -17,6 +17,7 @@ set -Eeuo pipefail
 # used by the smoke harness. Never point this at a user's production data dir.
 
 : "${CYBARA_API_KEY:?Set CYBARA_API_KEY}"
+: "${CYBARA_SMOKE_MODE:?Run this only through the disposable Cybara smoke harness}"
 : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER to groq or openrouter}"
 : "${CYBARA_MODEL:?Set CYBARA_MODEL to an exact available model ID}"
 if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
@@ -66,24 +67,36 @@ request() {
 }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/csnext-cybara-provider.XXXXXX")"
-cleanup() { rm -rf "$TMP"; }
+PROVIDER_ID=""
+AGENT_ID=""
+cleanup() {
+  if [[ -n "$AGENT_ID" ]]; then
+    curl --silent --show-error --fail -X DELETE "${AUTH[@]}" "$BASE/api/agents/$AGENT_ID" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$PROVIDER_ID" ]]; then
+    curl --silent --show-error --fail -X DELETE "${AUTH[@]}" "$BASE/api/providers/$PROVIDER_ID" >/dev/null 2>&1 || true
+  fi
+  if [[ "${CYBARA_DELETE_PROVIDER_KEY_FILE:-0}" == "1" && -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+    rm -f "$CYBARA_PROVIDER_KEY_FILE"
+  fi
+  rm -rf "$TMP"
+}
 trap cleanup EXIT
 
 # Avoid creating duplicate providers when this script is re-run in the same
 # disposable CYBARA_HOME.
 request GET /api/providers "" "$TMP/providers.json"
-PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '(.providers // .)[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
-if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
-  if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
-    jq -n --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
-      '{provider:env.CYBARA_PROVIDER,name:env.CYBARA_PROVIDER,api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
-  else
-    jq -n '{provider:env.CYBARA_PROVIDER,name:env.CYBARA_PROVIDER,api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
-  fi
-  chmod 600 "$TMP/provider.json"
-  request POST /api/providers "$TMP/provider.json" "$TMP/provider-created.json"
-  PROVIDER_ID="$(jq -r '.id // .provider.id // .data.id // empty' "$TMP/provider-created.json")"
+PROVIDER_ID=""
+AGENT_ID=""
+if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+  jq -n --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
+    '{provider:env.CYBARA_PROVIDER,name:"CS-next disposable smoke",api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
+else
+  jq -n '{provider:env.CYBARA_PROVIDER,name:"CS-next disposable smoke",api_key:env.CYBARA_PROVIDER_KEY}' >"$TMP/provider.json"
 fi
+chmod 600 "$TMP/provider.json"
+request POST /api/providers "$TMP/provider.json" "$TMP/provider-created.json"
+PROVIDER_ID="$(jq -r '.id // .provider.id // .data.id // empty' "$TMP/provider-created.json")"
 [[ -n "$PROVIDER_ID" && "$PROVIDER_ID" != "null" ]] || {
   echo "FAIL: Cybara did not return a provider ID; inspect the response schema before retrying" >&2
   exit 1
@@ -145,7 +158,7 @@ jq -e '.. | strings | select(. == "CSNEXT_TOOL_SMOKE_MARKER")' "$TMP/plan.json" 
   exit 1
 }
 
-echo "PASS: provider test, provider-backed chat, built-in todo tool call, and persisted session plan"
+echo "PASS: provider test, provider-backed chat, synthetic Workspace DNA context, built-in todo tool call, and persisted session plan"
 echo "provider=$CYBARA_PROVIDER"
 echo "model=$CYBARA_MODEL"
 echo "provider_id=$PROVIDER_ID"
