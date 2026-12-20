@@ -22,11 +22,7 @@ set -Eeuo pipefail
 : "${CYBARA_MODEL:?Set CYBARA_MODEL to an exact available model ID}"
 
 case "$CYBARA_PROVIDER" in
-  groq)
-    DEFAULT_BASE_URL="https://api.groq.com/openai/v1"
-    ;;
-  openrouter)
-    DEFAULT_BASE_URL="https://openrouter.ai/api/v1"
+  groq|openrouter)
     ;;
   *)
     echo "Unsupported initial provider: $CYBARA_PROVIDER (use groq or openrouter)" >&2
