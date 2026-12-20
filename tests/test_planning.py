@@ -78,9 +78,21 @@ class PlanningPersistenceTests(unittest.TestCase):
                 scenes=[{"title": "Scene", "research_ids": [foreign["id"]]}],
             )
 
-    def test_rejects_unknown_concept_fields(self):
-        with self.assertRaises(WorkspaceError):
-            create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle", "trend_score": 99})
+    def test_accepts_custom_concept_fields(self):
+        plan = create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={
+                "angle": "Angle",
+                "niche": "Urban history",
+                "visual_style": {"palette": "monochrome", "references": ["film noir"]},
+                "story_flow": ["cold_open", "context", "reveal", "payoff"],
+                "custom_fields": {"creator_rule": "Avoid generic hooks"},
+            },
+        )
+        self.assertEqual(plan["concept"]["custom_fields"]["niche"], "Urban history")
+        self.assertEqual(plan["concept"]["custom_fields"]["visual_style"]["palette"], "monochrome")
+        self.assertEqual(plan["concept"]["custom_fields"]["story_flow"][-1], "payoff")
+        self.assertEqual(plan["concept"]["custom_fields"]["creator_rule"], "Avoid generic hooks")
 
     def test_rejects_invalid_duration_and_empty_script(self):
         with self.assertRaises(WorkspaceError):
