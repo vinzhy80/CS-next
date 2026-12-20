@@ -220,8 +220,12 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
         raise WorkspaceError("Publication record tidak valid")
     status = _enum(value.get("status", "draft"), PUBLICATION_STATUSES, "Status publikasi")
     published_at = _aware_datetime(value.get("published_at", ""), "Waktu publikasi")
+    post_url = _url(value.get("post_url", ""), "URL postingan")
+    external_post_id = _text(value.get("external_post_id", ""), "ID postingan eksternal", 240)
     if status == "published" and not published_at:
         raise WorkspaceError("Publikasi berstatus published harus memiliki published_at")
+    if status == "published" and not (post_url or external_post_id):
+        raise WorkspaceError("Publikasi published harus memiliki URL atau ID postingan sebagai bukti yang dicatat")
     return {
         "id": publication_id or str(uuid.uuid4()),
         "platform": _text(value.get("platform", ""), "Platform publikasi", 80, required=True),
@@ -229,8 +233,9 @@ def _publication(value: dict[str, Any], publication_id: str | None = None) -> di
         "status": status,
         "scheduled_at": _aware_datetime(value.get("scheduled_at", ""), "Waktu jadwal"),
         "published_at": published_at,
-        "post_url": _url(value.get("post_url", ""), "URL postingan"),
-        "external_post_id": _text(value.get("external_post_id", ""), "ID postingan eksternal", 240),
+        "post_url": post_url,
+        "external_post_id": external_post_id,
+        "verification": "user_reported" if status == "published" else "not_verified",
         "notes": _text(value.get("notes", ""), "Catatan publikasi", 2_000),
     }
 
