@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from engine.file_lock import serialized_update
+
 
 class WorkspaceError(ValueError):
     """A workspace operation could not be completed safely."""
@@ -201,6 +203,7 @@ def list_workspaces() -> list[dict[str, Any]]:
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / ".workspace-update.lock")
 def update_workspace_dna(workspace_id: str, dna: dict[str, Any]) -> dict[str, Any]:
     """Replace the DNA object for one Workspace; other Workspace records are untouched."""
     if not isinstance(dna, dict):
@@ -219,6 +222,7 @@ def update_workspace_dna(workspace_id: str, dna: dict[str, Any]) -> dict[str, An
     return record
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / ".workspace-update.lock")
 def patch_workspace_dna(workspace_id: str, patch: dict[str, Any]) -> dict[str, Any]:
     """Merge a partial DNA update; null values explicitly remove keys."""
     from engine.json_patch import merge_json_object
