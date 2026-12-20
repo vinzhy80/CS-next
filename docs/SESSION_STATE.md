@@ -246,3 +246,12 @@ Append a dated entry containing:
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN. This is source-level implementation and repository read-back only; runtime behavior remains unverified.
 - **Remaining:** Codex must run focused media tests and the broader regression suite in a real terminal. The source audit should next inspect media reference validation at Content/Bridge boundaries and whether missing/corrupt media is surfaced clearly to users without hashing every large file during library listing.
 - **Next action:** continue source-level review of Content media resolution and Bridge responses; do not take over Codex terminal validation or the separate Research DNS/SSRF transport task.
+
+
+### 2026-12-21 — Strict media verification flags at the Bridge boundary
+- **Task:** continue the media lifecycle audit at the API/Bridge boundary.
+- **Changes:** `engine/bridge.py` now accepts `verify_file` only as a JSON boolean for both `media.get` and `workspace_media.get`; strings such as `"false"` and integers such as `1` are rejected instead of being silently coerced by Python truthiness. Added `test_media_verify_file_option_requires_a_json_boolean` in `tests/test_bridge.py` for both operations.
+- **Evidence:** GitHub writes returned commits `fe261488d1b1fcfdbc3575ccc347579b96dc661e` and `9dff2280ed9ef8d3d8ff4f0aa828773b2adb33ba`. Fetched both files again from `main`; confirmed helper usage and regression test are present. This is source persistence/read-back only.
+- **Checks:** Python tests NOT RUN (no terminal runtime in this session). GitHub Actions NOT RUN by owner instruction.
+- **Remaining:** media list intentionally remains metadata-only; clients must request `verify_file: true` when they need a checksum-backed health check. Download path already opens a validated stream and checks file integrity. The larger active Research source-acquisition vertical slice remains the primary unfinished product task recorded above.
+- **Next action:** audit Research source-capture and evidence API validation for equivalent coercion/partial-state problems, then implement the next bounded source-acquisition slice.
