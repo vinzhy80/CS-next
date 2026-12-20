@@ -138,8 +138,8 @@ def create_workspace(name: str, description: str = "", dna: dict[str, Any] | Non
     if not isinstance(dna, dict):
         raise WorkspaceError("DNA Workspace harus berupa objek")
     try:
-        encoded_dna = json.dumps(dna, ensure_ascii=False)
-    except (TypeError, ValueError) as exc:
+        encoded_dna = json.dumps(dna, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
         raise WorkspaceError("DNA Workspace harus berisi data JSON yang valid") from exc
     if len(encoded_dna.encode("utf-8")) > 32_000:
         raise WorkspaceError("DNA Workspace maksimal 32 KB")
@@ -210,8 +210,8 @@ def update_workspace_dna(workspace_id: str, dna: dict[str, Any]) -> dict[str, An
     if not isinstance(dna, dict):
         raise WorkspaceError("DNA Workspace harus berupa objek")
     try:
-        encoded_dna = json.dumps(dna, ensure_ascii=False)
-    except (TypeError, ValueError) as exc:
+        encoded_dna = json.dumps(dna, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
         raise WorkspaceError("DNA Workspace harus berisi data JSON yang valid") from exc
     if len(encoded_dna.encode("utf-8")) > 32_000:
         raise WorkspaceError("DNA Workspace maksimal 32 KB")
