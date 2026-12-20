@@ -27,7 +27,10 @@ class AgentContextTests(unittest.TestCase):
             {"voice": "tegas", "custom_rule": "DNA_MARKER_CONTEXT_42"},
         )
         self.workspace_id = workspace["id"]
-        project = create_project(self.workspace_id, "Project Utama", "Brief khusus project")
+        project = create_project(
+            self.workspace_id, "Project Utama", "Brief khusus project",
+            creative_overrides={"voice": "lebih santai", "format": "vertical"},
+        )
         self.project_id = project["id"]
         self.reference = create_reference(
             self.workspace_id, self.project_id, "Sumber primer",
@@ -67,6 +70,17 @@ class AgentContextTests(unittest.TestCase):
             "Buat konsep baru tanpa menyalin topik referensi.",
         )
         self.assertEqual(result["context"]["workspace"]["dna"]["custom_rule"], "DNA_MARKER_CONTEXT_42")
+        self.assertEqual(result["context"]["project"]["creative_overrides"]["voice"], "lebih santai")
+        self.assertEqual(
+            result["context"]["creative_precedence"],
+            [
+                "safety_and_platform_constraints",
+                "current_explicit_user_instruction",
+                "project_brief_and_project_creative_overrides",
+                "workspace_dna_defaults",
+            ],
+        )
+        self.assertIn("never mutates Workspace DNA", result["context"]["dna_mutation_policy"])
         self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
 
     def test_context_does_not_expose_private_media_filesystem_paths(self):
