@@ -125,7 +125,9 @@ def list_workspace_assets(workspace_id: str, *, asset_type: str | None = None) -
     root = _library_root(workspace_id)
     if not root.exists():
         return []
-    if asset_type is not None and asset_type not in ASSET_TYPES:
+    if asset_type is not None and (
+        not isinstance(asset_type, str) or asset_type not in ASSET_TYPES
+    ):
         raise WorkspaceError("Jenis Media Asset tidak dikenal")
     directory = _child(root, "assets")
     records = []
