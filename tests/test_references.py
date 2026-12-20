@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, list_references, update_reference
-from engine.research import create_research_item, update_research_item
+from engine.research import create_research_item, get_research_item, update_research_item
 from engine.workspace_library import link_reference_to_project, list_workspace_references, is_reference_linked, unlink_reference_from_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -100,7 +100,7 @@ class ReferencePersistenceTests(unittest.TestCase):
             self.assertEqual(process.exitcode, 0)
         results = [queue.get(timeout=3)[0] for _ in processes]
         self.assertIn("updated", results)
-        self.assertIn(results.count("blocked") + results.count("unlinked"), [1, 2])
+        self.assertEqual(results.count("blocked") + results.count("unlinked"), 1)
         self.assertEqual(
             is_reference_linked(self.workspace["id"], self.project["id"], item["id"]),
             "unlinked" not in results,
