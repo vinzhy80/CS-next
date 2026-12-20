@@ -142,3 +142,11 @@ Source review found that `restore_artifact_version` checked `artifact_type` agai
 - Updated Workspace Media stored-file verification to use `O_NOFOLLOW`, `fstat`, regular-file and size checks, then checksum the opened descriptor. Workspace media-link metadata reads now use the no-follow JSON reader rather than a separate path read.
 - Added regression tests for source symlink rejection, stored-file symlink rejection, and checksum mismatch. Tests are authored, not executed.
 - This does not implement Android SAF. The importer still receives a backend path; SAF URI staging, cancellation, cleanup, and lifecycle remain open.
+
+
+### Social Account identity integrity follow-up — 20 December 2026
+- Found an invariant gap: Workspace social-account metadata allowed changing an account's platform after one or more Project publication records referenced that account. This could leave historical records with a platform that no longer matched the canonical account identity and could make later publication-record edits fail validation.
+- `update_workspace_account` now rejects a platform change when any publication record in a Project linked to that account references its ID. Display name, handle, profile URL, notes, and status remain independently editable under their existing validation.
+- Platform changes remain allowed before the account is used by a publication record.
+- Added regression tests for both cases in `tests/test_workspace_accounts.py`. Tests are authored, not executed.
+- This is a source-level invariant guard, not a cross-process transaction. Concurrent publication writes and account updates still require a later storage-locking/transaction design.
