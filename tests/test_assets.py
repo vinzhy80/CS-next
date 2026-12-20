@@ -89,5 +89,18 @@ class MediaAssetTests(unittest.TestCase):
             get_asset(self.workspace["id"], self.project["id"], asset["id"], verify_file=True)
 
 
+    def test_reject_symlink_stored_file(self):
+        asset = import_asset(
+            self.workspace["id"], self.project["id"], str(self.source),
+            "Footage", asset_type="video",
+        )
+        stored = self.root / self.workspace["id"] / "projects" / self.project["id"] / "media" / asset["stored_path"]
+        stored.unlink()
+        stored.symlink_to(self.source)
+        with self.assertRaises(WorkspaceError):
+            get_asset(self.workspace["id"], self.project["id"], asset["id"], verify_file=True)
+
+
+
 if __name__ == "__main__":
     unittest.main()
