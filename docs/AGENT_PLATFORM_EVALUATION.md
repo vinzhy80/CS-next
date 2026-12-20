@@ -116,7 +116,7 @@ The current official Hermes documentation changes the comparison materially:
 - Hermes has a gateway/Webapp architecture used by its desktop, mobile, CLI, and browser clients. It also documents an OpenAI-compatible API server. This offers integration surfaces for a custom CS UI, although the exact Workspace/DNA injection and tool-extension contract still needs verification.
 - Hermes Desktop is a separate Electron surface and is not the target for CS. Its runtime/gateway can be evaluated independently from the desktop UI.
 
-This makes Hermes a genuine parallel candidate for the Android runtime spike, not merely a benchmark. The Android-native Bionic package could potentially be adapted into CS's app-private runtime without installing Termux, but the upstream package currently assumes the standard Termux prefix. Relocation, package paths, Android permissions, process supervision, and license/dependency closure must be inspected before treating this as viable.
+At the time of the original comparison, this made Hermes a plausible alternative for the Android runtime spike. The subsequent package inspection found its fixed Termux prefix and upstream Android limitations. The later explicit platform decision selected Cybara; Hermes is retained here only as historical comparison evidence.
 
 ### Release freshness
 
@@ -176,7 +176,7 @@ The source-level inspection is recorded in [ANDROID_RUNTIME_SPIKE.md](ANDROID_RU
 - The upstream Hermes Termux guide currently warns that the package is broken, only canary is published, and the standard Termux prefix is required. The Android package also omits bundled Chromium, Electron, Docker, and desktop computer-use tools.
 - Cybara's inspected package manifest reports version 1.0.2628. Its release workflow defines a Linux ARM64 standalone build. The standalone build embeds UI assets but explicitly externalizes multiple optional packages; the complete runtime dependency closure must be checked rather than assuming a single binary is sufficient.
 - Cybara's normal Docker deployment includes root/UI dependencies and the built UI. Its mobile app remains a remote-first client, not an embedded runtime. Its configurable CYBARA_HOME, SQLite state, loopback host, and API-key authentication remain useful integration surfaces.
-- Updated recommendation: prioritize a minimal Cybara Linux ARM64 gateway test inside the planned Debian-compatible userspace. Keep Hermes as a comparison or custom Bionic packaging project. Neither is selected.
+- Historical recommendation at the time of this source snapshot: prioritize a minimal Cybara Linux ARM64 gateway test inside the planned Debian-compatible userspace. This was superseded by the explicit Cybara selection recorded below.
 
 
 
