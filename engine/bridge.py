@@ -92,6 +92,7 @@ CAPABILITIES = {
         "persistent_workflow_jobs": True,
         "planning_revision_history": True,
         "independent_creative_artifacts": True,
+        "legacy_planning_migration": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
