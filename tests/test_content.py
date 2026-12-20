@@ -134,7 +134,18 @@ class ContentManagementTests(unittest.TestCase):
         )
         loaded = get_content(self.workspace["id"], self.project["id"], item["id"])
         self.assertEqual(updated["status"], "published")
+        self.assertEqual(updated["verification"], "user_reported")
         self.assertEqual(loaded["publications"][0]["post_url"], "https://www.instagram.com/p/example/")
+        self.assertEqual(loaded["publications"][0]["verification"], "user_reported")
+
+    def test_published_requires_a_recorded_post_reference(self):
+        item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
+        with self.assertRaisesRegex(WorkspaceError, "URL atau ID postingan"):
+            add_publication(
+                self.workspace["id"], self.project["id"], item["id"],
+                platform="Instagram", status="published",
+                published_at="2026-12-21T10:00:00+07:00",
+            )
 
     def test_published_requires_timezone_aware_timestamp(self):
         item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")
