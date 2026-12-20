@@ -469,3 +469,11 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added test definitions for artifact lifecycle, single selected Concept, Script/Scene lineage, cross-Project rejection, version restore, pinned Script retention, Content links, and agent context inclusion.
 - The older combined `planning.get/create/update` API remains for compatibility. It is not automatically migrated into new independent artifact records, and existing Planning data is not deleted.
 - **Test execution: NOT VERIFIED.** Tests were authored/updated but not executed. No GitHub Actions workflow was triggered. This is domain-layer source work; no Android UI, worker, Cybara execution, media rendering, or APK readiness is implied.
+
+
+### Lineage hardening — exact Script versions
+
+- Scene Plans now pin an exact Script artifact version, not merely the Script's mutable current ID. Editing a Script therefore does not silently change the source text version that an existing Scene Plan was prepared against.
+- Scene Plan Concept lineage is resolved against that pinned Script version.
+- Script history pruning now preserves versions referenced by either Content deliverables or Scene Plans, in addition to the newest 50 snapshots.
+- Added tests for exact Script version pinning and retention. Execution remains **NOT VERIFIED**.
