@@ -8,7 +8,6 @@ from __future__ import annotations
 import hmac
 import ipaddress
 import json
-import mimetypes
 import os
 import re
 from urllib.parse import parse_qs, urlsplit
