@@ -251,8 +251,9 @@ def update_artifact(
     workspace_id: str, project_id: str, artifact_id: str, *,
     title: str | None = None, data: Any = None,
     concept_id: str | None = None, script_id: str | None = None,
+    script_version: int | None = None,
 ) -> dict[str, Any]:
-    if title is None and data is None and concept_id is None and script_id is None:
+    if title is None and data is None and concept_id is None and script_id is None and script_version is None:
         raise WorkspaceError("Tidak ada perubahan Artifact yang diminta")
     path = _artifact_path(workspace_id, project_id, artifact_id)
     record = get_artifact(workspace_id, project_id, artifact_id)
