@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from pathlib import Path
 
 from engine.agent_context import build_agent_context
 from engine.workspaces import create_workspace
@@ -11,6 +12,7 @@ from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import create_research_item
 from engine.planning import create_plan
+from engine.assets import import_asset
 from engine.workspaces import WorkspaceError
 
 
@@ -66,6 +68,22 @@ class AgentContextTests(unittest.TestCase):
         )
         self.assertEqual(result["context"]["workspace"]["dna"]["custom_rule"], "DNA_MARKER_CONTEXT_42")
         self.assertEqual(result["context"]["planning"]["concept"]["angle"], "Sudut pandang project")
+
+    def test_context_does_not_expose_private_media_filesystem_paths(self):
+        source = Path(self.temp.name) / "private-footage.mp4"
+        source.write_bytes(b"synthetic media bytes")
+        import_asset(
+            self.workspace_id, self.project_id, str(source), "Footage Privat",
+            asset_type="video",
+        )
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Buat ringkasan produksi.",
+        )
+        asset = result["context"]["media_assets"][0]
+        self.assertEqual(asset["title"], "Footage Privat")
+        self.assertNotIn("stored_path", asset)
+        self.assertNotIn(str(source), result["system_prompt"])
 
     def test_context_rejects_cross_workspace_project_access(self):
         other = create_workspace("Workspace Lain")
