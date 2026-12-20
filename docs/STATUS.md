@@ -609,3 +609,13 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 
 - Added a subprocess-level test that launches `python -m engine.cs_mcp_server` with an explicit Workspace root and Project allowlist, sends newline-delimited `initialize`, `tools/list`, and `cs.get_context` requests, then checks the JSON-RPC responses and returned Workspace/Project identity.
 - This exercises the actual process boundary and stdio framing when the test suite is run, rather than only calling the in-process message handler. The test is authored but **NOT EXECUTED** in this environment. Cybara registration/discovery and Android runtime remain **NOT VERIFIED**.
+
+
+## Execution control and Stage 0 audit — 20 December 2026
+
+- Added [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) as the authoritative staged work order for ChatGPT, Cybara, Freebuff, and target-device validation. It defines bounded handoffs, evidence requirements, and the APK readiness gate.
+- Updated README and BUILD_HANDOFF to defer APK build until system and end-to-end readiness gates pass. GitHub Actions are explicitly excluded from the current work sequence; the existing diagnostic workflow is retained as historical infrastructure only and must not be triggered.
+- Corrected the stale Hermes evaluation table entry that described a parallel benchmark. Cybara remains the only selected runtime; Hermes is historical comparison material, not a parallel task.
+- Source-level audit confirms important distinctions: the domain engine and MCP interfaces have source implementations, but tests have not been executed; Cybara has not been launched through the CS MCP server; provider-backed CS tool execution is not verified; production rendering/editing/QC/export are not verified; Android SAF import and finished product UI are not implemented.
+- Current known engineering boundary: Job leases are coordination primitives, not a worker; CS MCP exposes read-only tools only; manual publication handoff is metadata/verified-media references, not an upload or ZIP export.
+- No application code or runtime behavior was changed in this documentation alignment. No test runner, Android build, or GitHub Actions workflow was executed. Stage 0 remains in progress pending deeper source and interface audit.
