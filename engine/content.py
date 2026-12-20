@@ -458,7 +458,8 @@ def update_publication(
         if value is not None:
             merged[key] = value
     if merged.get("account_id"):
-        if not is_account_linked(workspace_id, project_id, merged["account_id"]):\n            raise WorkspaceError("Akun publikasi harus tertaut ke Project aktif")
+        if not is_account_linked(workspace_id, project_id, merged["account_id"]):
+            raise WorkspaceError("Akun publikasi harus tertaut ke Project aktif")
         account = get_workspace_account(workspace_id, merged["account_id"])
         if account.get("status") != "active" or account.get("platform", "").casefold() != str(merged.get("platform", "")).casefold():\n            raise WorkspaceError("Akun publikasi tidak aktif atau platform tidak cocok")
         merged["account_label"] = account.get("handle") or account.get("display_name", "")
