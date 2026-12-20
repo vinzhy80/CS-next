@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from engine.references import get_reference
-from engine.workspace_library import get_workspace_reference
+from engine.workspace_library import get_workspace_reference, is_reference_linked
 from engine.workspaces import WorkspaceError, _now
 
 SNAPSHOT_FIELDS = (
@@ -24,7 +24,7 @@ def capture_reference_snapshot(
         scope = "workspace_library"
     else:
         source = get_reference(workspace_id, project_id, reference_id)
-        scope = "project_legacy" if source.get("project_id") == project_id and not source.get("source_scope") else "workspace_library"
+        scope = "workspace_library" if is_reference_linked(workspace_id, project_id, reference_id) else "project_legacy"
     payload = {key: source[key] for key in SNAPSHOT_FIELDS if key in source}
     if payload.get("workspace_id") != workspace_id or payload.get("id") != reference_id.lower():
         raise WorkspaceError("Sumber bukti tidak cocok dengan Workspace")
