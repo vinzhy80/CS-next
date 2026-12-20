@@ -99,6 +99,8 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["project_knowledge_linking"])
         self.assertIn("workspace_knowledge.create", payload["data"]["domain_operations"])
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
+        self.assertIn("planning.revisions.list", payload["data"]["domain_operations"])
+        self.assertIn("planning.revision.restore", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 
@@ -288,6 +290,29 @@ class BridgeTests(unittest.TestCase):
             "script": [{"label": "Hook", "text": "Pertanyaan pembuka"}],
             "scenes": [{"title": "Pembuka", "description": "Tampilkan konteks"}],
         })
+        self.assertEqual(plan["revision"], 1)
+        revised_plan = post("planning.update", {
+            "workspace_id": wid, "project_id": pid,
+            "concept": {"angle": "Sudut revisi berbasis bukti"},
+        })
+        self.assertEqual(revised_plan["revision"], 2)
+        self.assertEqual(
+            post("planning.revision.get", {
+                "workspace_id": wid, "project_id": pid, "revision": 1,
+            })["concept"]["angle"],
+            "Penjelasan berbasis bukti",
+        )
+        self.assertEqual(
+            [item["revision"] for item in post("planning.revisions.list", {
+                "workspace_id": wid, "project_id": pid,
+            })["revisions"]],
+            [2, 1],
+        )
+        restored_plan = post("planning.revision.restore", {
+            "workspace_id": wid, "project_id": pid, "revision": 1,
+        })
+        self.assertEqual(restored_plan["revision"], 3)
+        self.assertEqual(restored_plan["concept"]["angle"], "Penjelasan berbasis bukti")
         content = post("content.create", {
             "workspace_id": wid, "project_id": pid,
             "title": "Naskah video E2E", "content_type": "video",
