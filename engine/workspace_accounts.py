@@ -8,7 +8,8 @@ import json, os, re, tempfile, uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-from engine.projects import _project_dir, get_project
+from engine.projects import _project_dir, get_project, list_projects
+from engine.file_lock import serialized_update
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
 
 KINDS = frozenset({"brand", "creator", "personal", "other"})
@@ -73,6 +74,7 @@ def _account_path(workspace_id: str, account_id: str) -> Path:
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root: raise WorkspaceError("Akun tidak ditemukan atau tidak aman")
     return path
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
 def create_workspace_account(workspace_id: str, platform: str, display_name: str, *, handle: str = "", profile_url: str = "", account_kind: str = "brand", status: str = "active", notes: str = "") -> dict[str, Any]:
     if account_kind not in KINDS: raise WorkspaceError("Jenis akun tidak valid")
     if status not in STATUSES: raise WorkspaceError("Status akun tidak valid")
@@ -104,6 +106,7 @@ def list_workspace_accounts(workspace_id: str, *, status: str | None = None, pla
         except (OSError, WorkspaceError): continue
     return sorted(items, key=lambda x: x.get("updated_at", ""), reverse=True)
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
 def update_workspace_account(workspace_id: str, account_id: str, **changes: Any) -> dict[str, Any]:
     allowed = {"platform", "display_name", "handle", "profile_url", "account_kind", "status", "notes"}
     if not changes or set(changes) - allowed: raise WorkspaceError("Perubahan Akun tidak valid")
@@ -114,7 +117,6 @@ def update_workspace_account(workspace_id: str, account_id: str, **changes: Any)
         if new_platform.casefold() != str(item.get("platform", "")).casefold():
             # Preserve the platform identity recorded by existing publication history.
             # Account platform changes remain possible before the account is used to publish.
-            from engine.projects import list_projects
             from engine.content import list_contents
             for project in list_projects(workspace_id):
                 if not is_account_linked(workspace_id, project["id"], account_id):
@@ -147,6 +149,7 @@ def _links_root(workspace_id: str, project_id: str, *, create: bool = False) -> 
     if not root.is_dir() or root.resolve(strict=True).parent != base: raise WorkspaceError("Lokasi tautan Akun tidak aman")
     return root.resolve(strict=True)
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
 def link_account_to_project(workspace_id: str, project_id: str, account_id: str) -> dict[str, Any]:
     account = get_workspace_account(workspace_id, account_id); root = _links_root(workspace_id, project_id, create=True)
     path = root / f"{account_id.lower()}.json"
@@ -159,8 +162,14 @@ def link_account_to_project(workspace_id: str, project_id: str, account_id: str)
     link = {"schema_version":1,"workspace_id":workspace_id,"project_id":project_id,"account_id":account_id.lower(),"linked_at":_now()}
     _write(root, path, link); return {"account":account,"linked_at":link["linked_at"]}
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
 def unlink_account_from_project(workspace_id: str, project_id: str, account_id: str) -> None:
-    path = _links_root(workspace_id, project_id) / f"{_id(account_id)}.json"
+    normalized_id = _id(account_id)
+    from engine.content import list_contents
+    for content in list_contents(workspace_id, project_id):
+        if any(item.get("account_id") == normalized_id for item in content.get("publications", [])):
+            raise WorkspaceError("Akun masih dipakai catatan publikasi; ubah atau lepaskan akun dari publikasi sebelum unlink")
+    path = _links_root(workspace_id, project_id) / f"{normalized_id}.json"
     if path.is_symlink() or not path.is_file(): raise WorkspaceError("Akun tidak tertaut ke Project ini")
     path.unlink()
 
