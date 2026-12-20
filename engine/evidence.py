@@ -62,6 +62,8 @@ def capture_knowledge_snapshots(
 def is_snapshot_valid(snapshot: Any) -> bool:
     if not isinstance(snapshot, dict) or not isinstance(snapshot.get("source"), dict):
         return False
+    if snapshot.get("reference_id") != snapshot["source"].get("id"):
+        return False
     expected = snapshot.get("content_sha256")
     if not isinstance(expected, str) or len(expected) != 64:
         return False
