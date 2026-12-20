@@ -566,3 +566,12 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - This is a worker coordination primitive, not an execution engine. It does not launch Cybara, call an LLM/provider, invoke tools, render media, or supervise a worker process. Lease expiry is rejected by heartbeat/finish; automatic expired-lease recovery/requeue and crash reconciliation are not implemented.
 - Legacy `job.transition` remains for explicit/manual state changes and is not lease-authenticated. Production worker code must use claim/heartbeat/worker_finish and must not use the legacy transition route to mutate claimed work.
 - Tests were authored for claim, heartbeat, token/worker authorization, retry, and Bridge dispatch. **They have NOT been executed.** No runtime or agent execution is verified.
+
+## Cybara MCP ↔ CS-next read-only tools — 20 December 2026
+
+- Added `engine/cs_mcp_server.py`, a stdio JSON-RPC MCP server implementing initialize, ping, tools/list, tools/call, and notification handling.
+- Exposes five read-only tools: `cs.get_context`, `cs.list_research`, `cs.list_references`, `cs.list_artifacts`, and `cs.list_gallery`. The tools read canonical CS Workspace/Project data; no generic Bridge dispatch, filesystem, shell, credential, mutation, upload, or publish tool is exposed.
+- Every MCP process requires explicit `--allow-scope WORKSPACE_UUID:PROJECT_UUID` entries. Every call is checked against that allowlist and the Project/Workspace ownership is revalidated. An unscoped MCP server refuses to start.
+- Added the `csnext-mcp` Python entry point, test definitions for protocol initialization/catalog, scope rejection, context retrieval, and read-only tool boundaries, plus `docs/CYBARA_INTEGRATION.md` with registration instructions.
+- Cybara's documented MCP registration contract supports a child command and argument list; the integration guide deliberately does not assume an undocumented per-server environment field. The gateway must inherit the correct app-private `CSNEXT_WORKSPACES_DIR` and Python package environment, or a narrowly scoped launcher must supply them.
+- **This is a real CS-owned tool interface, not proof of agent execution.** Tests have NOT been executed. Cybara has not yet launched this MCP process, discovered these tools, or invoked them. Provider-backed chat, approvals for future write tools, Android runtime compatibility, and resource use remain NOT VERIFIED.
