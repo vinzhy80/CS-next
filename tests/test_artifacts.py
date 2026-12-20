@@ -21,6 +21,14 @@ def _artifact_update_process(workspace_id, project_id, artifact_id, field, value
         result_queue.put(("error", str(exc)))
 
 
+def _select_concept_process(workspace_id, project_id, artifact_id, result_queue):
+    try:
+        transition_artifact(workspace_id, project_id, artifact_id, "selected")
+        result_queue.put(("selected", artifact_id))
+    except WorkspaceError as exc:
+        result_queue.put(("rejected", str(exc)))
+
+
 class CreativeArtifactTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -84,6 +92,32 @@ class CreativeArtifactTests(unittest.TestCase):
         self.assertEqual(saved["data"]["angle"], "Updated angle")
         self.assertEqual(saved["version"], 3)
         self.assertEqual(len(saved["history"]), 2)
+
+    def test_concurrent_concept_selection_keeps_single_selected_invariant(self):
+        first = self.create_concept("Candidate one")
+        second = self.create_concept("Candidate two")
+        context = multiprocessing.get_context("spawn")
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_select_concept_process, args=(
+                self.workspace["id"], self.project["id"], first["id"], queue,
+            )),
+            context.Process(target=_select_concept_process, args=(
+                self.workspace["id"], self.project["id"], second["id"], queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(15)
+            self.assertEqual(process.exitcode, 0)
+        results = [queue.get(timeout=2) for _ in processes]
+        self.assertEqual(sum(result[0] == "selected" for result in results), 1, results)
+        selected = list_artifacts(
+            self.workspace["id"], self.project["id"],
+            artifact_type="concept", status="selected",
+        )
+        self.assertEqual(len(selected), 1)
 
     def test_script_and_scene_plan_have_explicit_lineage(self):
         concept = self.create_concept("Evidence-led angle")
