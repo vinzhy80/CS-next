@@ -629,7 +629,7 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Legacy transitions now reject Jobs with active worker identity/lease metadata. `job.complete_with_outputs` also requires the matching worker ID and live lease token when completing a claimed Job; successful completion clears lease metadata.
 - The Bridge forwards worker lease credentials for verified output completion. Unclaimed manually-running Jobs retain the existing compatibility path.
 - Added tests for rejecting legacy transition bypass, rejecting missing/invalid lease credentials for claimed output completion, and completing a claimed Job with verified media through the Bridge.
-- Tests are authored but **NOT EXECUTED**. Automatic expiry recovery/requeue and crash reconciliation remain unimplemented.
+- Tests are authored but **NOT EXECUTED**. Explicit expired-lease recovery is implemented as a callable operation; automatic scheduling and crash-side-effect reconciliation remain unimplemented.
 
 
 ## Partial metadata patch contract — 20 December 2026
@@ -652,6 +652,6 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added explicit `job.recover_expired` domain/Bridge operation. It only accepts a `running` Job with worker lease metadata whose expiry has passed; a live lease or unclaimed manually-running Job is rejected.
 - Recovery invalidates the previous lease token, records recovery count/time and previous worker identity, then requeues while attempts remain or marks the Job failed at the attempt limit. It does not run automatically and does not prove that an interrupted worker had no external side effects; downstream work must remain idempotent/reconciled.
 - Added test definitions for live-lease rejection, unclaimed Job rejection, stale-token invalidation, requeue, attempt exhaustion, and Bridge exposure. Tests are **NOT EXECUTED**.
-- Hardened Media import to copy from a single opened file descriptor with `O_NOFOLLOW`, require a regular file via `fstat`, and use the descriptor for the entire copy. This removes the check-then-reopen path race. The import still accepts a backend filesystem staging path; Android SAF URI staging is not implemented.
+- Hardened Media import and checksum verification to use opened file descriptors with `O_NOFOLLOW`, require regular files via `fstat`, and hash/copy from those descriptors. This removes the path check-then-reopen race for source imports and stored-asset verification. The import still accepts a backend filesystem staging path; Android SAF URI staging is not implemented.
 - Inspected publication tracking: a `published` record requires a timezone-aware timestamp plus URL or external post ID, and is explicitly labelled `user_reported`. It is not platform-verified. No change was needed in this pass.
 - No tests, runtime, Cybara, Android, or APK build were executed. No GitHub Actions workflow was used.
