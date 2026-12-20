@@ -57,6 +57,21 @@ def _tags(value: Any) -> list[str]:
     return result
 
 
+
+
+def _analysis(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not value:
+        raise WorkspaceError("Hasil analisis Referensi harus berupa objek JSON yang tidak kosong")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError) as exc:
+        raise WorkspaceError("Hasil analisis Referensi harus berupa JSON yang valid") from exc
+    if len(encoded.encode("utf-8")) > 24_000:
+        raise WorkspaceError("Hasil analisis Referensi maksimal 24 KB")
+    return value
+
 def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
     get_project(workspace_id, project_id)
     project = _project_dir(workspace_id, project_id)
@@ -147,7 +162,7 @@ def create_reference(
         "source_url": _url(source_url), "source_type": source_type,
         "creator": _text(creator, "Kreator/Sumber", 160),
         "notes": _text(notes, "Catatan Referensi", 12_000),
-        "tags": _tags(tags or []), "status": "inbox",
+        "tags": _tags(tags or []), "status": "inbox", "analysis": None,
         "created_at": now, "updated_at": now,
     }
     _write(root, root / f"{record['id']}.json", record)
@@ -183,9 +198,9 @@ def update_reference(
     title: str | None = None, source_url: str | None = None,
     source_type: str | None = None, creator: str | None = None,
     notes: str | None = None, tags: list[str] | None = None,
-    status: str | None = None,
+    status: str | None = None, analysis: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if all(value is None for value in (title, source_url, source_type, creator, notes, tags, status)):
+    if all(value is None for value in (title, source_url, source_type, creator, notes, tags, status, analysis)):
         raise WorkspaceError("Tidak ada perubahan Referensi yang diminta")
     path = _path(workspace_id, project_id, reference_id)
     record = _read(path)
@@ -205,10 +220,16 @@ def update_reference(
         record["notes"] = _text(notes, "Catatan Referensi", 12_000)
     if tags is not None:
         record["tags"] = _tags(tags)
+    if analysis is not None:
+        record["analysis"] = _analysis(analysis)
     if status is not None:
         if not isinstance(status, str) or status not in REFERENCE_STATUSES:
             raise WorkspaceError(f"Status Referensi harus salah satu dari: {', '.join(sorted(REFERENCE_STATUSES))}")
+        if status == "analyzed" and not record.get("analysis"):
+            raise WorkspaceError("Referensi tidak dapat berstatus analyzed tanpa hasil analisis yang tersimpan")
         record["status"] = status
+    elif record.get("status") == "analyzed" and analysis is not None and not record.get("analysis"):
+        raise WorkspaceError("Referensi analyzed harus memiliki hasil analisis")
     record["updated_at"] = _now()
     _write(path.parent, path, record)
     return record
