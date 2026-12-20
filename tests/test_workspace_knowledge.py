@@ -56,6 +56,29 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         self.assertEqual(get_workspace_knowledge(self.workspace["id"], knowledge["id"])["status"], "accepted")
         self.assertEqual(len(list_workspace_knowledge(self.workspace["id"], status="accepted")), 1)
 
+    def test_knowledge_pins_reference_content_after_source_edit(self):
+        knowledge = create_workspace_knowledge(
+            self.workspace["id"], "Pinned finding", "A reusable sourced finding.",
+            source_reference_ids=[self.reference["id"]], status="accepted",
+            provenance={"project_id": self.project["id"], "research_id": self.research["id"]},
+        )
+        original = knowledge["source_snapshots"][0]
+        self.assertEqual(original["source"]["title"], "Primary source")
+        from engine.workspace_library import update_workspace_reference
+        update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            title="Edited source title", notes="Changed later",
+        )
+        still_pinned = get_workspace_knowledge(self.workspace["id"], knowledge["id"])
+        self.assertEqual(still_pinned["source_snapshots"][0]["source"]["title"], "Primary source")
+        self.assertEqual(still_pinned["source_snapshots"][0]["content_sha256"], original["content_sha256"])
+        refreshed = update_workspace_knowledge(
+            self.workspace["id"], knowledge["id"],
+            source_reference_ids=[self.reference["id"]],
+        )
+        self.assertEqual(refreshed["source_snapshots"][0]["source"]["title"], "Edited source title")
+        self.assertNotEqual(refreshed["source_snapshots"][0]["content_sha256"], original["content_sha256"])
+
     def test_accepted_knowledge_requires_workspace_reference_sources(self):
         with self.assertRaisesRegex(WorkspaceError, "wajib memiliki sumber"):
             create_workspace_knowledge(
