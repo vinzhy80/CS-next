@@ -2,7 +2,7 @@
 
 **Snapshot:** 20 December 2026  
 **Repository:** `vinzhy80/CS-next`  
-**Latest implementation focus:** Agent runtime/platform integration assessment. See repository history for the current commit.
+**Latest implementation focus:** Workspace-owned reference, media, and knowledge libraries; Project links; Gallery index; and relevance-ranked agent context. This is domain foundation work, not an APK/runtime completion claim.
 
 ## Completed in CS-next
 
@@ -31,6 +31,17 @@
 - Inspected Android Gradle configuration, manifest, MainActivity, StudioCoreIntegrity, Bridge entrypoint and provider registry.
 - Confirmed substantial source exists, but this inspection is not a full code audit or runtime validation.
 - Important runtime finding: legacy Android packages a Termux-derived ARM64 userspace in app-private storage; it is not a separate Linux kernel/VM and first boot downloads additional packages.
+
+## Workspace, media, Knowledge, and Gallery foundation — 20 December 2026
+
+- New Project reference creation now writes one canonical Workspace reference and adds an explicit Project link. Workspace reference CRUD and Project link/unlink operations are exposed through the Bridge. Legacy Project-local reference records remain readable; no automatic migration or deletion is performed.
+- Workspace Media Library now stores reusable media files once with SHA-256 metadata. Projects explicitly link Workspace assets; Project media listings and Content asset validation can resolve those linked assets. Legacy Project-local media remains supported.
+- Workspace Knowledge Library now stores curated findings with explicit Workspace Reference IDs, optional originating Project/Research provenance, and candidate/accepted/deprecated states. Accepted Knowledge requires at least one source. Knowledge must be explicitly linked to a Project before it enters that Project's agent context.
+- Workspace Gallery is implemented as a read-only index over Project Content and Project-visible media. It returns canonical resource IDs and does not duplicate files or claim that rendering/export has happened.
+- Agent context now includes linked Workspace Knowledge and ranks bounded records using the active instruction, Project brief, Workspace DNA, and Project overrides. This is lightweight lexical relevance ranking, not semantic/vector retrieval.
+- Bridge exposes Workspace media, Workspace Knowledge, Project linking, and Gallery operations. Tests have been added for these domain and Bridge flows.
+- The current media import API accepts a local filesystem path. Android Storage Access Framework/content-URI import is still NOT IMPLEMENTED.
+- These are source changes only. **Unit tests have NOT BEEN EXECUTED** in this environment. No GitHub Actions workflow was triggered for this work. Do not treat test definitions or committed source as runtime proof.
 
 ## Verification
 
