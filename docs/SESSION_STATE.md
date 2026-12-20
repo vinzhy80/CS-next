@@ -203,3 +203,10 @@ Append a dated entry containing:
 - **Evidence:** GitHub write acknowledgements: `a2e433b699533a877a7aeced237bec6e13b64bef` (`engine/workspaces.py`), `1dfb25fb2c58b27f07d8aae5274dc120821c7002` (`engine/projects.py`), `b0f761512d5868b1cdc48373caac27d17e307e55` (`tests/test_workspaces.py`), and `b87db35f1401e936a4298bd09063be9372a9993b` (`tests/test_projects.py`).
 - **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
 - **Remaining:** runtime tests remain pending Codex terminal access. Continue reviewing shared metadata and workflow lifecycle contracts without taking over Codex's reserved environment/transport work.
+
+### 2026-12-20 — Scene Planning supports linked Workspace Reference Library sources
+- **Task:** remove an inconsistency between Research source access and Scene Planning source references.
+- **Changes:** `engine.planning._id_list` now resolves scene Reference IDs from either legacy Project references or Workspace Reference Library records explicitly linked to the active Project. Unlinked or foreign references remain rejected. Added a regression test for a linked Workspace Library source in a scene plan.
+- **Evidence:** GitHub write acknowledgements: `0f1872990a9e7924b2dd1b4828129784a8c1b4bc` (`engine/planning.py`) and `a7d36d98c28e731ed44adf3699ff20dd7815cbb7` (`tests/test_planning.py`).
+- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Remaining:** runtime validation remains pending. Continue auditing cross-module data contracts and avoid claiming end-to-end completion.
