@@ -11,7 +11,6 @@ set -Eeuo pipefail
 #   CYBARA_MODEL         Exact currently available model ID
 #
 # Optional:
-#   CYBARA_BASE_URL      Override provider endpoint
 #   CYBARA_TEST_PORT     Gateway port (default 4269)
 #
 # This creates provider/agent records only inside the disposable CYBARA_HOME
@@ -36,7 +35,6 @@ case "$CYBARA_PROVIDER" in
 esac
 
 BASE="http://127.0.0.1:${CYBARA_TEST_PORT:-4269}"
-PROVIDER_BASE_URL="${CYBARA_BASE_URL:-$DEFAULT_BASE_URL}"
 AUTH=(-H "Authorization: Bearer $CYBARA_API_KEY")
 JSON=(-H "Content-Type: application/json")
 
@@ -64,7 +62,7 @@ trap cleanup EXIT
 # Avoid creating duplicate providers when this script is re-run in the same
 # disposable CYBARA_HOME.
 request GET /api/providers "" "$TMP/providers.json"
-PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '.providers[]?, .[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
+PROVIDER_ID="$(jq -r --arg p "$CYBARA_PROVIDER" '(.providers // .)[]? | select((.provider // .type) == $p) | .id' "$TMP/providers.json" | head -n 1)"
 if [[ -z "$PROVIDER_ID" || "$PROVIDER_ID" == "null" ]]; then
   jq -n \
     --arg provider "$CYBARA_PROVIDER" \
@@ -90,7 +88,7 @@ jq -n \
   --arg name "CS-next provider smoke" \
   --arg provider "$CYBARA_PROVIDER" \
   --arg model "$CYBARA_MODEL" \
-  '{name:$name,type:"general",provider:$provider,model:$model}' >"$TMP/agent.json"
+  '{name:$name,type:"research",provider:$provider,model:$model}' >"$TMP/agent.json"
 request POST /api/agents "$(cat "$TMP/agent.json")" "$TMP/agent-created.json"
 AGENT_ID="$(jq -r '.id // .agent.id // empty' "$TMP/agent-created.json")"
 [[ -n "$AGENT_ID" && "$AGENT_ID" != "null" ]] || {
