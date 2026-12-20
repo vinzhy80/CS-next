@@ -117,6 +117,7 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(script_context["concept_id"], concept["id"])
         scene_context = next(item for item in result["context"]["creative_artifacts"] if item["artifact_type"] == "scene_plan")
         self.assertEqual(scene_context["script_id"], script["id"])
+        self.assertEqual(scene_context["script_version"], 1)
 
     def test_context_excludes_deprecated_workspace_knowledge(self):
         knowledge = create_workspace_knowledge(
