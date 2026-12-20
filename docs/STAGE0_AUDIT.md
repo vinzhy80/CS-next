@@ -127,3 +127,10 @@ Source review found that `restore_artifact_version` checked `artifact_type` agai
 - Publication records marked `published` require a timestamp and URL or external post ID, but their verification field is `user_reported`, not platform-verified. This distinction must remain visible in UI and Agent claims.
 - Manual publication handoff verifies attached media checksums and provides authenticated download references, but it does not create a packaged export, upload, schedule, or prove publication.
 - Expired worker leases still have no automatic recovery/requeue path. Job serialization remains process-local, so multi-process claim safety is not established.
+
+### Job lease recovery and media import follow-up — 20 December 2026
+- Added an explicit expired-lease recovery operation. It invalidates the old bearer token, requeues within the attempt cap, or marks the Job failed after the final attempt. Live leases and manually-running Jobs without lease metadata cannot be recovered through this operation.
+- Recovery is an operator/adapter-triggered primitive, not a scheduler or crash-recovery service. A worker may have completed an external side effect before dying; retries therefore still require idempotency keys or reconciliation in the future production adapter.
+- Hardened media import to use one `O_NOFOLLOW` file descriptor for both validation and copying, with `fstat` regular-file and size checks. This addresses a source-path check/reopen race. App-level SAF URI import and staging lifecycle remain open.
+- Confirmed publication `published` status is a user-reported record requiring timestamp and post reference; it is not platform verification.
+- Test definitions were added, but none were executed. Multi-process Job locking, automatic recovery, production worker, SAF, and publication API integration remain open.
