@@ -123,8 +123,10 @@ def _linked_artifact(workspace_id: str, project_id: str, artifact_id: Any, expec
 def create_artifact(
     workspace_id: str, project_id: str, artifact_type: str, title: str, data: Any,
     *, concept_id: str | None = None, script_id: str | None = None,
-    script_version: int | None = None,
+    script_version: int | None = None, artifact_id: str | None = None,
 ) -> dict[str, Any]:
+    if artifact_id is not None and (not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", artifact_id, re.I)):
+        raise WorkspaceError("ID Artifact tidak valid")
     if not isinstance(artifact_type, str) or artifact_type not in ARTIFACT_TYPES:
         raise WorkspaceError("Jenis Artifact harus concept, script, atau scene_plan")
     directory = _directory(workspace_id, project_id, create=True)
@@ -151,8 +153,12 @@ def create_artifact(
     elif script_version is not None:
         raise WorkspaceError("script_version hanya berlaku untuk Scene Plan")
     now = _now()
+    record_id = artifact_id.lower() if artifact_id else str(uuid.uuid4())
+    target = directory / f"{record_id}.json"
+    if target.exists() or target.is_symlink():
+        raise WorkspaceError("ID Artifact sudah digunakan")
     record = {
-        "schema_version": 1, "id": str(uuid.uuid4()),
+        "schema_version": 1, "id": record_id,
         "workspace_id": workspace_id, "project_id": project_id,
         "artifact_type": artifact_type, "title": _title(title),
         "status": "draft", "version": 1, "history": [],
@@ -161,7 +167,7 @@ def create_artifact(
         "script_version": normalized_script_version,
         "created_at": now, "updated_at": now,
     }
-    _write(directory, directory / f"{record['id']}.json", record)
+    _write(directory, target, record)
     return record
 
 
