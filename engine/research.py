@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
+from engine.file_lock import serialized_update
 from engine.references import get_reference
 from engine.workspace_library import get_workspace_reference, is_reference_linked
 from engine.workspaces import WorkspaceError, _now
@@ -175,6 +176,7 @@ def list_research_items(workspace_id: str, project_id: str) -> list[dict[str, An
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".research-update.lock")
 def update_research_item(
     workspace_id: str, project_id: str, research_id: str, *,
     claim: str | None = None, assessment: str | None = None,
