@@ -590,3 +590,9 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added tests for notification semantics, invalid IDs, and required initialization protocol version.
 - MCP compatibility remains intentionally pinned to `2024-11-05`; newer protocol revisions are not claimed. Cybara compatibility must be checked against the actual installed Cybara build.
 - Tests remain **NOT EXECUTED**. No Cybara child launch, discovery, real tool call, Android runtime, or provider inference has been verified.
+
+## Cybara MCP validation coverage update — 20 December 2026
+
+- Extended MCP tests to cover malformed enum/filter types in addition to unexpected argument keys, oversized Project IDs, and unknown method responses.
+- Added direct links to Cybara's official API and CLI references in the integration contract. The documented registration interface remains `name`, `command`, and `args`; no undocumented environment field is assumed.
+- Test execution and live Cybara compatibility remain **NOT VERIFIED**. The current work improves the CS-side input boundary and integration documentation only.
