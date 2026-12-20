@@ -73,8 +73,8 @@ def _validate_json_object(value: Any, field: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise WorkspaceError(f"{field} harus berupa objek JSON")
     try:
-        encoded = json.dumps(value, ensure_ascii=False)
-    except (TypeError, ValueError) as exc:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
         raise WorkspaceError(f"{field} harus berisi JSON yang valid") from exc
     if len(encoded.encode("utf-8")) > 32_000:
         raise WorkspaceError(f"{field} maksimal 32 KB")
