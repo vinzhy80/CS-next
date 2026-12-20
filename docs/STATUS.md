@@ -728,3 +728,11 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 - A regression test covers the dependency guard and the valid release sequence. It has not been executed.
 - Reference content is still mutable under a stable ID; Research/Knowledge do not yet pin immutable source snapshots or Reference revisions. Evidence provenance is identity-based, not historically frozen.
 - No Reference delete API was found. Target Debian `flock` behavior and all tests remain unverified.
+
+
+### Evidence snapshots — implemented in source, not yet test-verified
+- Research stores point-in-time Reference snapshots; Workspace Knowledge stores point-in-time source snapshots and pins its originating Research assessment.
+- Existing snapshots survive later edits to their live Reference or originating Research. Explicitly supplying the source-ID list in an update refreshes the snapshot.
+- SHA-256 checksums are validated when constructing agent context; missing and invalid snapshots are surfaced. Checksums detect data mismatch but are not digital signatures or proof of source authenticity.
+- Legacy records without snapshots remain unpinned and are not silently backfilled from current Reference content.
+- Regression tests were authored for snapshot persistence, explicit refresh, digest tampering, and Knowledge provenance preservation. They have not been run.
