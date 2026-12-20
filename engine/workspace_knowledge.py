@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
+from engine.file_lock import serialized_update
 from engine.research import get_research_item
 from engine.workspace_library import _tags, _text, get_workspace_reference
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
@@ -124,6 +125,7 @@ def _provenance(workspace_id: str, value: Any, source_ids: list[str]) -> dict[st
     return {"project_id": project_id, "research_id": research_id}
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
 def create_workspace_knowledge(
     workspace_id: str, title: str, statement: str, *,
     source_reference_ids: list[str], category: str = "general",
@@ -199,6 +201,7 @@ def list_workspace_knowledge(
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
 def update_workspace_knowledge(
     workspace_id: str, knowledge_id: str, *, title: str | None = None,
     statement: str | None = None, category: str | None = None,
