@@ -293,6 +293,38 @@ class BridgeTests(unittest.TestCase):
             "selected",
         )
 
+
+    def test_workspace_reference_can_flow_into_project_research_through_bridge(self):
+        def post(action, payload):
+            status, response = self.request({"action": action, "input": payload}, token=self.token)
+            self.assertEqual(status, 200, response)
+            self.assertTrue(response["ok"], response)
+            return response["data"]
+
+        workspace = post("workspace.create", {"name": "Shared evidence"})
+        project = post("project.create", {"workspace_id": workspace["id"], "title": "Research"})
+        reference = post("workspace_reference.create", {
+            "workspace_id": workspace["id"], "title": "Shared source",
+            "source_url": "https://example.org/source", "source_type": "article",
+        })
+        post("project.reference.link", {
+            "workspace_id": workspace["id"], "project_id": project["id"], "id": reference["id"],
+        })
+        project_references = post("reference.list", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+        })["references"]
+        self.assertIn(reference["id"], [item["id"] for item in project_references])
+        self.assertEqual(
+            next(item for item in project_references if item["id"] == reference["id"])["source_scope"],
+            "workspace_library",
+        )
+        research = post("research.create", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "claim": "A claim backed by shared evidence",
+            "reference_ids": [reference["id"]], "verdict": "supported",
+        })
+        self.assertEqual(research["reference_ids"], [reference["id"]])
+
     def test_unknown_action_is_not_executable(self):
         status, payload = self.request({"action": "filesystem.delete", "input": {}}, token=self.token)
         self.assertEqual(status, 404)
