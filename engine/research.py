@@ -396,8 +396,8 @@ def get_research_review_state(record: dict[str, Any]) -> str:
     review = record.get("human_review")
     if not isinstance(review, dict):
         return "not_reviewed"
-    if review.get("evidence_revision") != _evidence_revision(record):
-        return "stale"
     if not _evidence_integrity_valid(record):
+        return "stale"
+    if review.get("evidence_revision") != _evidence_revision(record):
         return "stale"
     return "current"
