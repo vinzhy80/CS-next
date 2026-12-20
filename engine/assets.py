@@ -253,6 +253,7 @@ def open_asset_stream(workspace_id: str, project_id: str, asset_id: str):
     path = root / stored
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != files_dir:
         raise WorkspaceError("File Media Asset hilang atau tidak aman")
+    stream = None
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         stream = os.fdopen(fd, "rb")
@@ -269,8 +270,12 @@ def open_asset_stream(workspace_id: str, project_id: str, asset_id: str):
         stream.seek(0)
         return stream, record
     except WorkspaceError:
+        if stream is not None and not stream.closed:
+            stream.close()
         raise
     except OSError as exc:
+        if stream is not None and not stream.closed:
+            stream.close()
         raise WorkspaceError("File Media Asset tidak dapat dibuka") from exc
 
 
