@@ -77,12 +77,16 @@ def build_agent_context(
     ]
     assets = list_assets(workspace_id, project_id)
     project_asset_ids = {item.get("id") for item in assets}
+    linked_asset_metadata = {}
     for linked in list_project_asset_links(workspace_id, project_id):
         asset = dict(linked["asset"])
-        asset["source_scope"] = "workspace_library"
-        asset["linked_at"] = linked.get("link", {}).get("linked_at", "")
+        linked_asset_metadata[asset.get("id")] = linked.get("link", {}).get("linked_at", "")
         if asset.get("id") not in project_asset_ids:
             assets.append(asset)
+    for asset in assets:
+        if asset.get("id") in linked_asset_metadata:
+            asset["source_scope"] = "workspace_library"
+            asset["linked_at"] = linked_asset_metadata[asset["id"]]
     contents = list_contents(workspace_id, project_id)
     artifacts = list_artifacts(workspace_id, project_id)
     query_material = " ".join((
@@ -92,14 +96,18 @@ def build_agent_context(
     ))
     query_terms = _tokens(query_material)
     try:
-        planning = get_plan(workspace_id, project_id)
+        legacy_planning = get_plan(workspace_id, project_id)
     except WorkspaceError as exc:
         if str(exc) not in {
             "Planning belum dibuat untuk Project ini",
             "Planning tidak ditemukan",
         }:
             raise
-        planning = None
+        legacy_planning = None
+    # Once independent artifacts exist, they are the canonical creative records.
+    # Keep the legacy aggregate available in storage, but do not feed a second,
+    # potentially stale copy of the same concept/script/scenes to the Agent.
+    planning = legacy_planning if not artifacts else None
 
     # Keep arbitrary DNA fields, but never expose managed filesystem paths to a model.
     context: dict[str, Any] = {
@@ -136,6 +144,11 @@ def build_agent_context(
             "source_reference_ids", "notes", "tags", "provenance", "created_at", "updated_at",
         ), query_terms),
         "planning": planning,
+        "legacy_planning_compatibility": {
+            "available": bool(legacy_planning is not None and artifacts),
+            "revision": legacy_planning.get("revision") if legacy_planning is not None and artifacts else None,
+            "canonical_source": "creative_artifacts" if artifacts else "legacy_planning",
+        },
         "creative_artifacts": _select(artifacts, (
             "id", "artifact_type", "title", "status", "version", "data",
             "concept_id", "script_id", "script_version", "created_at", "updated_at",
