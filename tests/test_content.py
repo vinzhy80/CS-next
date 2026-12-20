@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.assets import import_asset
+from engine.artifacts import create_artifact, update_artifact
 from engine.content import (
     add_publication, create_content, get_content, list_contents,
     update_content, update_publication,
@@ -38,6 +39,51 @@ class ContentManagementTests(unittest.TestCase):
         loaded = get_content(self.workspace["id"], self.project["id"], item["id"])
         self.assertEqual(loaded["content_type"], "video")
         self.assertEqual(len(loaded["platform_variants"]), 2)
+
+    def test_script_content_references_canonical_artifact_version_without_copying_body(self):
+        script = create_artifact(
+            self.workspace["id"], self.project["id"], "script", "Approved script",
+            [{"label": "Hook", "text": "Canonical script text."}],
+        )
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Script deliverable",
+            content_type="script", source_artifact_id=script["id"],
+        )
+        self.assertEqual(item["body"], "")
+        self.assertEqual(item["source_artifact_id"], script["id"])
+        self.assertEqual(item["source_artifact_version"], 1)
+        update_artifact(
+            self.workspace["id"], self.project["id"], script["id"],
+            data=[{"label": "Hook", "text": "New script version."}],
+        )
+        pinned = get_content(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(pinned["source_artifact_version"], 1)
+        updated = update_content(
+            self.workspace["id"], self.project["id"], item["id"],
+            source_artifact_version=2,
+        )
+        self.assertEqual(updated["source_artifact_version"], 2)
+
+    def test_script_link_rejects_wrong_artifact_type_and_duplicate_body(self):
+        concept = create_artifact(
+            self.workspace["id"], self.project["id"], "concept", "Concept",
+            {"angle": "A distinct angle"},
+        )
+        with self.assertRaises(WorkspaceError):
+            create_content(
+                self.workspace["id"], self.project["id"], "Wrong link",
+                content_type="script", source_artifact_id=concept["id"],
+            )
+        script = create_artifact(
+            self.workspace["id"], self.project["id"], "script", "Script",
+            [{"label": "Hook", "text": "Canonical text."}],
+        )
+        with self.assertRaises(WorkspaceError):
+            create_content(
+                self.workspace["id"], self.project["id"], "Duplicated script",
+                content_type="script", body="Copy of canonical text.",
+                source_artifact_id=script["id"],
+            )
 
     def test_create_social_post_and_caption_content_types(self):
         post = create_content(self.workspace["id"], self.project["id"], "Launch post", content_type="social_post")
