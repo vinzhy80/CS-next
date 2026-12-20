@@ -86,6 +86,22 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
                 self.workspace["id"], knowledge["id"], source_reference_ids=[]
             )
 
+    def test_contradicted_research_cannot_be_promoted_to_accepted_knowledge(self):
+        contradicted = create_research_item(
+            self.workspace["id"], self.project["id"], "A contradicted claim",
+            assessment="The source contradicts this claim",
+            reference_ids=[self.reference["id"]], verdict="contradicted",
+        )
+        candidate = create_workspace_knowledge(
+            self.workspace["id"], "Candidate", "Claim under review",
+            source_reference_ids=[self.reference["id"]],
+            provenance={"project_id": self.project["id"], "research_id": contradicted["id"]},
+        )
+        with self.assertRaisesRegex(WorkspaceError, "supported atau mixed"):
+            update_workspace_knowledge(
+                self.workspace["id"], candidate["id"], status="accepted"
+            )
+
     def test_unlink_removes_only_project_link(self):
         knowledge = create_workspace_knowledge(
             self.workspace["id"], "Reusable", "Finding",
