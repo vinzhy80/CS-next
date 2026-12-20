@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from engine.projects import create_project
 from engine.references import create_reference
+from engine.workspace_library import create_workspace_reference, link_reference_to_project
 from engine.research import create_research_item
 from engine.planning import (
     _path, create_plan, get_plan, get_plan_revision, list_plan_revisions,
@@ -167,6 +168,17 @@ class PlanningPersistenceTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             get_plan(self.workspace["id"], other["id"])
 
+    def test_scene_accepts_reference_from_linked_workspace_library(self):
+        shared = create_workspace_reference(
+            self.workspace["id"], "Shared visual reference",
+            source_url="https://example.org/visual",
+        )
+        link_reference_to_project(self.workspace["id"], self.project["id"], shared["id"])
+        plan = create_plan(
+            self.workspace["id"], self.project["id"], concept={"angle": "Angle"},
+            scenes=[{"title": "Visual scene", "reference_ids": [shared["id"]]}],
+        )
+        self.assertEqual(plan["scenes"][0]["reference_ids"], [shared["id"]])
 
 if __name__ == "__main__":
     unittest.main()
