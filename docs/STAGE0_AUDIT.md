@@ -206,7 +206,7 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 - Research create/update operations acquire that Workspace lock before the Project `.research-update.lock`; Project Reference link/unlink uses the same lock order. This prevents a Research source validation from racing a Project unlink.
 - A Project Reference cannot be unlinked while any Research record in that Project still cites it. The user/agent must first revise the Research source list; unlink then succeeds.
 - Workspace Knowledge create/update shares the Workspace lock, so provenance validation and source-list edits cannot overlap Reference updates or Research mutations.
-- No Reference delete operation exists in the inspected source. Updating a Reference remains allowed and preserves its ID, but Research and Knowledge currently store source IDs rather than immutable Reference-version snapshots. Historical evidence content can therefore change when the canonical Reference is edited. This is a remaining provenance limitation, not a completed evidence-freezing design.
+- No Reference delete operation exists in the inspected source. At the time of this earlier audit finding, Research and Knowledge stored source IDs without snapshots. This limitation is superseded by the later “Immutable evidence snapshots” section below: new records now capture source content, while legacy records remain explicitly unpinned.
 - Added a deterministic regression test for unlink protection and release after Research source removal in `tests/test_references.py`. The test and the full suite are authored but not executed.
 - Locking is cooperative advisory `flock`; target Debian behavior and multiprocessing races remain unverified.
 
