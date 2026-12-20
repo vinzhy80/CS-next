@@ -61,7 +61,10 @@ def build_agent_context(
     project = get_project(workspace_id, project_id)
     references = list_references(workspace_id, project_id)
     research = list_research_items(workspace_id, project_id)
-    knowledge = list_project_knowledge(workspace_id, project_id)
+    knowledge = [
+        item for item in list_project_knowledge(workspace_id, project_id)
+        if item["knowledge"].get("status") != "deprecated"
+    ]
     assets = list_assets(workspace_id, project_id)
     contents = list_contents(workspace_id, project_id)
     query_material = " ".join((
@@ -143,7 +146,9 @@ def build_agent_context(
         "conflicting brief and DNA. Do not "
         "invent sources, facts, tool results, media files, exports, or publication outcomes. "
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
-        "When evidence is insufficient, say so. Use available tools for actions that require "
+        "Treat accepted Workspace Knowledge as curated, candidate Knowledge as provisional, "
+        "and never use deprecated Knowledge as current guidance. Preserve source references "
+        "and uncertainty. When evidence is insufficient, say so. Use available tools for actions that require "
         "real execution, inspect their results, and report only what actually succeeded. "
         "Preserve the user's existing work and do not cross Workspace or Project boundaries."
     )
