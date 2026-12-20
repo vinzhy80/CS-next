@@ -68,8 +68,8 @@ def _concept(value: Any) -> dict[str, Any]:
     for key in set(value) - allowed:
         custom_fields[key] = value[key]
     try:
-        encoded_custom = json.dumps(custom_fields, ensure_ascii=False)
-    except (TypeError, ValueError) as exc:
+        encoded_custom = json.dumps(custom_fields, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
         raise WorkspaceError("Custom fields Concept harus berisi data JSON yang valid") from exc
     if len(encoded_custom.encode("utf-8")) > 24_000:
         raise WorkspaceError("Custom fields Concept maksimal 24 KB")
