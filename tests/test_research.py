@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.projects import create_project
+from engine.evidence import is_snapshot_valid
 from engine.references import create_reference, update_reference
 from engine.research import create_research_item, get_research_item, list_research_items, update_research_item
 from engine.workspaces import WorkspaceError, create_workspace
@@ -56,6 +57,9 @@ class ResearchPersistenceTests(unittest.TestCase):
         original = item["reference_snapshots"][0]
         self.assertEqual(original["source"]["title"], "Primary source")
         self.assertEqual(len(original["content_sha256"]), 64)
+        self.assertTrue(is_snapshot_valid(original))
+        corrupted = {**original, "source": {**original["source"], "title": "tampered"}}
+        self.assertFalse(is_snapshot_valid(corrupted))
         update_reference(
             self.workspace["id"], self.project["id"], self.reference["id"],
             title="Edited source title", notes="Changed after assessment",
