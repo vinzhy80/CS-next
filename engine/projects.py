@@ -1,15 +1,57 @@
 """Workspace-scoped content project persistence for CS-next."""
 from __future__ import annotations
 
+import json
+import os
 import re
 import stat
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
 
-from engine.workspaces import WorkspaceError, _read_record, _workspace_dir, _write_record, _now
+from engine.workspaces import WorkspaceError, _read_record, _workspace_dir, _now
 
 PROJECT_STATUSES = frozenset({"draft", "research", "concept", "production", "review", "ready", "archived"})
+
+
+def _read_project_record(directory: Path) -> dict[str, Any]:
+    path = directory / "project.json"
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            record = json.load(stream)
+    except FileNotFoundError as exc:
+        raise WorkspaceError("Data Project tidak ditemukan") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data Project rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("schema_version") != 1:
+        raise WorkspaceError("Versi data Project tidak didukung")
+    return record
+
+
+def _write_project_record(directory: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".project-", suffix=".tmp", dir=directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, directory / "project.json")
+        temporary = None
+    except OSError as exc:
+        raise WorkspaceError("Gagal menyimpan data Project") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
 
 
 def _validate_text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
@@ -72,7 +114,7 @@ def create_project(workspace_id: str, title: str, brief: str = "") -> dict[str, 
         if child.is_symlink() or not child.is_dir():
             continue
         try:
-            existing = _read_record(child)
+            existing = _read_project_record(child)
         except WorkspaceError:
             continue
         if existing.get("title", "").casefold() == clean_title.casefold():
@@ -88,7 +130,7 @@ def create_project(workspace_id: str, title: str, brief: str = "") -> dict[str, 
         "created_at": now, "updated_at": now,
     }
     try:
-        _write_record(directory, record)
+        _write_project_record(directory, record)
     except Exception:
         try:
             directory.rmdir()
@@ -99,7 +141,7 @@ def create_project(workspace_id: str, title: str, brief: str = "") -> dict[str, 
 
 
 def get_project(workspace_id: str, project_id: str) -> dict[str, Any]:
-    record = _read_record(_project_dir(workspace_id, project_id))
+    record = _read_project_record(_project_dir(workspace_id, project_id))
     if record.get("workspace_id") != workspace_id or record.get("id") != project_id.lower():
         raise WorkspaceError("Project tidak cocok dengan Workspace")
     return record
@@ -117,7 +159,7 @@ def list_projects(workspace_id: str) -> list[dict[str, Any]]:
             resolved = child.resolve(strict=True)
             if resolved.parent != root:
                 continue
-            record = _read_record(resolved)
+            record = _read_project_record(resolved)
             if record.get("workspace_id") == workspace_id and record.get("id") == child.name:
                 records.append(record)
         except (OSError, WorkspaceError):
@@ -133,7 +175,7 @@ def update_project(
     if title is None and brief is None and status is None:
         raise WorkspaceError("Tidak ada perubahan Project yang diminta")
     directory = _project_dir(workspace_id, project_id)
-    record = _read_record(directory)
+    record = _read_project_record(directory)
     if record.get("workspace_id") != workspace_id or record.get("id") != project_id.lower():
         raise WorkspaceError("Project tidak cocok dengan Workspace")
     if title is not None:
