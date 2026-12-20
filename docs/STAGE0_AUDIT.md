@@ -209,3 +209,14 @@ Additional regression coverage: `tests/test_workspace_accounts.py` now also race
 - No Reference delete operation exists in the inspected source. Updating a Reference remains allowed and preserves its ID, but Research and Knowledge currently store source IDs rather than immutable Reference-version snapshots. Historical evidence content can therefore change when the canonical Reference is edited. This is a remaining provenance limitation, not a completed evidence-freezing design.
 - Added a deterministic regression test for unlink protection and release after Research source removal in `tests/test_references.py`. The test and the full suite are authored but not executed.
 - Locking is cooperative advisory `flock`; target Debian behavior and multiprocessing races remain unverified.
+
+
+### Immutable evidence snapshots — source implementation added, runtime unverified
+- Added `engine/evidence.py` to capture the exact source fields used by a Research or Workspace Knowledge record, with capture time, source scope, and SHA-256 content digest.
+- New Research records persist `reference_snapshots`. Existing snapshots are preserved when claim/assessment/verdict/limitations change; snapshots refresh only when an explicit `reference_ids` list is submitted.
+- New Workspace Knowledge records persist `source_snapshots`. Knowledge created from Research also stores `provenance_snapshot` containing the originating claim, assessment, verdict, limitations, source IDs, and the Research source snapshots at curation time.
+- Later Reference edits and Research edits do not rewrite those captured copies. Explicit source-list replacement refreshes the corresponding Reference snapshots.
+- Agent context exposes the snapshots, validates their SHA-256 digests, and flags missing/invalid snapshot IDs. Knowledge provenance snapshot validity is also exposed.
+- SHA-256 here is an integrity checksum, not a publisher signature, trusted timestamp, or proof of authenticity. Existing pre-feature Research/Knowledge records without snapshots remain explicitly unpinned; they are not backfilled using current source content.
+- Added tests for source-edit isolation, explicit refresh, digest mismatch detection, and preservation of Knowledge's originating Research snapshot. Tests have not been executed.
+- Remaining verification: run focused tests and full suite; inspect context-size behavior with large snapshots; confirm Debian filesystem/locking behavior. No APK or runtime test performed.
