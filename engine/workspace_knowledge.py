@@ -5,6 +5,7 @@ curated, reusable finding with explicit source provenance and Project links.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -140,6 +141,28 @@ def create_workspace_knowledge(
         raise WorkspaceError("Knowledge accepted wajib memiliki sumber Referensi")
     clean_tags = _tags([] if tags is None else tags)
     clean_provenance = _provenance(workspace_id, provenance, sources)
+    provenance_snapshot = None
+    if clean_provenance is not None:
+        research_record = get_research_item(
+            workspace_id, clean_provenance["project_id"], clean_provenance["research_id"]
+        )
+        pinned_research = {
+            key: research_record[key]
+            for key in (
+                "id", "project_id", "claim", "assessment", "reference_ids",
+                "reference_snapshots", "verdict", "limitations", "created_at", "updated_at",
+            )
+            if key in research_record
+        }
+        canonical_research = json.dumps(
+            pinned_research, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        provenance_snapshot = {
+            "captured_at": _now(),
+            "content_sha256": hashlib.sha256(canonical_research.encode("utf-8")).hexdigest(),
+            "research": pinned_research,
+        }
     if status == "accepted" and clean_provenance is not None:
         originating_research = get_research_item(
             workspace_id, clean_provenance["project_id"], clean_provenance["research_id"]
@@ -155,7 +178,7 @@ def create_workspace_knowledge(
         "category": _text(category, "Kategori Knowledge", 80, required=True),
         "status": status, "source_reference_ids": sources,\n        "source_snapshots": capture_knowledge_snapshots(workspace_id, sources),
         "notes": _text(notes, "Catatan Knowledge", 5000), "tags": clean_tags,
-        "provenance": clean_provenance,
+        "provenance": clean_provenance, "provenance_snapshot": provenance_snapshot,
         "created_at": _now(), "updated_at": _now(),
     }
     root = _root(workspace_id, create=True)
