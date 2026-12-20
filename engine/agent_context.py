@@ -156,6 +156,23 @@ def build_agent_context(
             reference_id for reference_id in item.get("source_reference_ids", [])
             if reference_id not in selected_reference_ids
         ]
+
+    artifact_fields = (
+        "id", "artifact_type", "title", "status", "version", "data",
+        "concept_id", "script_id", "script_version", "created_at", "updated_at",
+    )
+    selected_artifacts = _select(artifacts, artifact_fields, query_terms)
+    artifact_by_id = {item.get("id"): item for item in artifacts}
+    included_artifact_ids = {item.get("id") for item in selected_artifacts}
+    # Preserve the lineage closure of every selected Scene Plan/Script.
+    for item in list(selected_artifacts):
+        for parent_id in (item.get("concept_id"), item.get("script_id")):
+            parent = artifact_by_id.get(parent_id)
+            if parent is not None and parent_id not in included_artifact_ids:
+                selected_artifacts.append({
+                    key: parent[key] for key in artifact_fields if key in parent
+                })
+                included_artifact_ids.add(parent_id)
     try:
         legacy_planning = get_plan(workspace_id, project_id)
     except WorkspaceError as exc:
@@ -201,10 +218,7 @@ def build_agent_context(
             "revision": legacy_planning.get("revision") if legacy_planning is not None and stored_artifacts else None,
             "canonical_source": "creative_artifacts" if stored_artifacts else "legacy_planning",
         },
-        "creative_artifacts": _select(artifacts, (
-            "id", "artifact_type", "title", "status", "version", "data",
-            "concept_id", "script_id", "script_version", "created_at", "updated_at",
-        ), query_terms),
+        "creative_artifacts": selected_artifacts,
         "media_assets": _select(assets, (
             "id", "title", "asset_type", "description", "tags", "size_bytes",
             "mime_type", "sha256", "source_scope", "linked_at", "created_at",
