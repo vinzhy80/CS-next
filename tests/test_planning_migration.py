@@ -55,6 +55,39 @@ class PlanningMigrationTests(unittest.TestCase):
         self.assertEqual(get_plan(self.workspace["id"], self.project["id"]), legacy)
         self.assertEqual(len(list_artifacts(self.workspace["id"], self.project["id"])), 1)
 
+
+    def test_retry_recovers_after_artifact_creation_before_manifest_checkpoint(self):
+        create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Crash-safe migration"},
+        )
+        with patch("engine.planning_migration._write_manifest", side_effect=[
+            None, OSError("simulated checkpoint failure"),
+        ]):
+            with self.assertRaises(OSError):
+                self.migrate()
+        result = self.migrate()
+        self.assertEqual(result["state"], "completed")
+        self.assertEqual(len(list_artifacts(self.workspace["id"], self.project["id"])), 1)
+
+    def test_source_revision_change_blocks_mixed_snapshot_migration(self):
+        from engine.planning import update_plan
+        create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Initial snapshot"},
+        )
+        with patch("engine.planning_migration._write_manifest", side_effect=[
+            None, OSError("simulated checkpoint failure"),
+        ]):
+            with self.assertRaises(OSError):
+                self.migrate()
+        update_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Changed snapshot"},
+        )
+        with self.assertRaisesRegex(Exception, "Planning berubah"):
+            self.migrate()
+
     def test_migration_manifest_is_project_scoped(self):
         create_plan(self.workspace["id"], self.project["id"], concept={"angle": "One"})
         first = self.migrate()
