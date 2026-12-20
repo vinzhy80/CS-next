@@ -405,8 +405,8 @@ def update_content(
     return record
 
 
-@serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
 @serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
+@serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
 def add_publication(
     workspace_id: str, project_id: str, content_id: str, *,
     platform: str, account_id: str | None = None, account_label: str = "", status: str = "draft",
@@ -438,8 +438,8 @@ def add_publication(
     return publication
 
 
-@serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
 @serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.social-accounts-update.lock')
+@serialized_update(lambda args, kwargs: _path(args[0], args[1], args[2]).with_suffix('.lock'))
 def update_publication(
     workspace_id: str, project_id: str, content_id: str, publication_id: str, *,
     platform: str | None = None, account_id: str | None = None, account_label: str | None = None,
