@@ -285,3 +285,9 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - Added create/list/get/update content and add/update publication operations to the JSON CLI. README documents content types and usage.
 - Added 10 content-management tests. Total test definitions across Workspace, Project, Reference, Research, Planning, and Content modules: 55. Test execution remains **NOT VERIFIED** until a runner exposes actual test steps or a complete local test run is available.
 - Media asset IDs are currently UUID-validated placeholders for the forthcoming Media Library; existence and file integrity are not yet checked against an asset registry. No actual media file import, storage, preview, transcoding, rendering, or upload is implemented by this module.
+
+
+## Content CI observation — 20 December 2026
+
+- Core tests run #39 (ID `50561088278`), triggered by the new `tests/test_content.py`, concluded failure. The job has no exposed steps (`steps: null`); no runner output or test log was available.
+- This is not a code-level test result. Content module tests remain **NOT VERIFIED**. No test pass is claimed.
