@@ -540,3 +540,5 @@ Hermes's existing Termux package no longer needs a relocation investigation: sou
 - The same endpoint works for Project media and Workspace Library media only when the latter is linked to the active Project through the asset resolver.
 - Added `media.download` to the Bridge capability manifest and tests for authentication, successful byte-for-byte download, and rejection of tampered content.
 - This is a local Bridge transport primitive, not an Android SAF integration or a ZIP/export generator. It has no HTTP Range/resume support yet. **Execution remains NOT VERIFIED**; tests have not been run and no GitHub Actions workflow was triggered.
+
+- Each verified media entry in the manual handoff now carries the authenticated relative `download_path` for the Bridge endpoint, allowing a native client to retrieve the referenced binary without receiving a managed filesystem path.
