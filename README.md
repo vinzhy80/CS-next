@@ -185,6 +185,6 @@ Use **PASS**, **FAIL**, **NOT VERIFIED**, and **SKIPPED** only for checks that a
 
 A minimal native diagnostic app lives in `android/`. It is deliberately separate from the future product UI. The app tests the app-private bootstrap → Bionic PRoot → Debian ARM64 path before agent-runtime integration.
 
-The APK is built by the **Android runtime diagnostic APK** GitHub Actions workflow. The build downloads the pinned Termux ARM64 bootstrap and verifies its SHA-256 before packaging. The first on-device run requires network access to install PRoot-Distro and the Debian OCI rootfs; it can consume substantial storage and data.
+A diagnostic APK workflow remains in the repository as historical build infrastructure, but it is **deferred and must not be triggered** under the current execution order. Do not use GitHub Actions. Any future approved build must use the assigned external build environment and the readiness gates in [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md). The bootstrap download and first on-device Debian provisioning require network access and can consume substantial storage and data.
 
 This diagnostic APK uses targetSdk 28 only for private sideload testing of app-private executable files. It is not the final distribution configuration. A successful APK build alone does not prove runtime compatibility; the final gate is a successful probe on the target Android device.
