@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.content import add_publication, create_content
+from engine.bridge import dispatch
 from engine.gallery import list_gallery_items
 from engine.projects import create_project
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
@@ -114,6 +115,32 @@ class WorkspaceGalleryTests(unittest.TestCase):
         )
         found = list_gallery_items(self.workspace["id"], search="@creator")
         self.assertEqual([item["resource_id"] for item in found], [content["id"]])
+
+
+    def test_bridge_gallery_defaults_to_workspace_scope_and_accepts_project_filter(self):
+        alpha = create_content(
+            self.workspace["id"], self.project_a["id"], "Alpha deliverable",
+            content_type="video",
+        )
+        beta = create_content(
+            self.workspace["id"], self.project_b["id"], "Beta deliverable",
+            content_type="article",
+        )
+        workspace_result = dispatch("gallery.list", {
+            "workspace_id": self.workspace["id"], "item_type": "content",
+        })
+        self.assertEqual(
+            {item["resource_id"] for item in workspace_result["items"]},
+            {alpha["id"], beta["id"]},
+        )
+        project_result = dispatch("gallery.list", {
+            "workspace_id": self.workspace["id"], "project_id": self.project_a["id"],
+            "item_type": "content",
+        })
+        self.assertEqual(
+            [item["resource_id"] for item in project_result["items"]],
+            [alpha["id"]],
+        )
 
 
 if __name__ == "__main__":
