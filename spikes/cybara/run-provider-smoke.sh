@@ -79,7 +79,6 @@ fi
   exit 1
 }
 
-request POST "/api/providers/$PROVIDER_ID/models/discover" "" "$TMP/models-discovery.json"
 request GET "/api/providers/$PROVIDER_ID/models" "" "$TMP/models.json"
 jq -e --arg model "$CYBARA_MODEL" '(.models // .) | any(.[]?; (if type == "string" then . else (.model_id // .id // .model // "") end) == $model)' "$TMP/models.json" >/dev/null || {
   echo "FAIL: requested model ID was not present in Cybara's discovered provider catalog" >&2
