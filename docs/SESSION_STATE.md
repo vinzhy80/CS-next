@@ -340,3 +340,11 @@ Append a dated entry containing:
 - **Correction:** Agent Context intentionally strips captured source text after validating integrity. The corroboration helper now accepts a sanitized capture metadata record only when it contains a captured state and a well-formed SHA-256; direct full-record callers still receive full text-integrity validation. Added an Agent Context regression test proving the summary reaches the agent with one explicitly independent evidence group.
 - **Checks:** GitHub read-back pending; Python tests NOT RUN; GitHub Actions NOT RUN.
 - **Commits:** pending.
+
+### 2026-12-21 — Provider-neutral Research source discovery registry
+- **Task:** implement the first source-discovery layer without inventing a search service or introducing an unapproved paid dependency.
+- **Changes:** `engine/research.py` now accepts bounded normalized search-provider results, validates HTTP(S) candidate URLs, canonicalizes host/scheme/default ports/fragments, rejects credential-bearing and non-global literal-IP URLs, deduplicates candidates by canonical URL, retains bounded provider/query provenance, and persists discovery sessions separately from captured source text and claim evidence. `engine/bridge.py` exposes `research.discovery.record`; candidate registration is marked implemented, while live provider-backed search remains not implemented. Added focused tests for separation, deduplication/provenance, and unsafe URLs.
+- **Evidence:** GitHub source writes and read-back are the only checks performed in this session. **Tests: NOT RUN**; no local Python runtime was used. GitHub Actions: NOT RUN.
+- **Commit:** pending.
+- **Remaining:** this is the normalized provider-ingestion and candidate registry contract, not a live search adapter. No external provider, credentials, free quota, or actual network search was selected or claimed. Candidate promotion/linking into References and real provider adapter execution remain next steps.
+- **Next action:** implement explicit candidate-to-Reference promotion with a durable link to the originating discovery candidate, then define the first provider adapter only after its availability/cost model is verified.
