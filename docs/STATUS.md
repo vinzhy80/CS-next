@@ -4,7 +4,7 @@
 **Repository:** `vinzhy80/CS-next`  
 **Latest implementation focus:** Workspace-owned reference, media, and knowledge libraries; Project links; Gallery index; and relevance-ranked agent context. This is domain foundation work, not an APK/runtime completion claim.
 
-**Current cross-session authority:** Read [docs/SESSION_STATE.md](SESSION_STATE.md) before every session and append a handoff after every session. Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) for ownership and stage gates. Do not run or retry GitHub Actions; use local/source-level checks and record exact evidence. APK build remains gated until system and end-to-end readiness conditions pass.
+**Current cross-session authority:** Read [docs/SESSION_STATE.md](SESSION_STATE.md) before every session and append a handoff after every session. Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) for ownership and stage gates. ChatGPT must not initiate or retry GitHub Actions; this restriction is not project-wide and does not prohibit other assigned agents. Record exact execution evidence. APK build remains gated until system and end-to-end readiness conditions pass.
 
 ## Completed in CS-next
 
