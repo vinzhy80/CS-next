@@ -355,3 +355,14 @@ Append a dated entry containing:
 - Historical diagnosis remains **UNKNOWN**: observed runs included failures before runner allocation (`runner_id: 0`, `steps: []`) and unavailable job logs (`BlobNotFound`). This does not establish whether the cause was GitHub infrastructure, workflow configuration/permissions, account/quota, or another factor. It also does not establish a code/test failure.
 - Going forward: ChatGPT will not initiate or retry Actions. Do not describe Actions as globally prohibited or automatically exclude it from another agent's options. Preserve the historical run evidence without rewriting it as a proven root cause.
 - This correction changes policy wording only; no workflow was triggered and no diagnosis run was attempted.
+
+### 2026-12-21 — Research Discovery candidate promotion
+- **Task:** complete the next source-acquisition workflow step by promoting a selected discovery candidate into the canonical Workspace Reference Library and linking it to its originating Project Research item.
+- **Changes:** `engine/research.py` adds `promote_research_discovery_candidate`. It validates candidate ownership and URL, reuses an existing Workspace Reference with the same canonical URL, otherwise creates one with bounded discovery provenance, creates/verifies the Project link, records the `reference_id` and promoted state on the candidate, and adds the Reference plus evidence snapshot to the Research item. Repeated promotion is idempotent. Promotion does not fetch source content or create evidence; capture remains an explicit separate action.
+- **Bridge:** `engine/bridge.py` exposes `research.discovery.promote`.
+- **Tests added:** `tests/test_research_evidence.py` covers promotion/linking without capture, idempotent repeat promotion, and rejection of a candidate belonging to another Research item.
+- **Commits:** `3fe80ba9aa060d3a7e0c6ed8d5869339330027a8` (promotion); `4f2fa83329a737ac1822556cb707f6ccf0edc980` (Bridge); `c6e26d6fc658430927812bd45445f9e3d14f7905` (metadata bounds); `3ccd8991ba8c5ad5a9a042224cbe8e04221acccc` (tests).
+- **Read-back:** GitHub confirms the implementation, Bridge capability/dispatch and test definitions on `main`.
+- **Checks:** tests NOT RUN in this session; no runtime behavior or concurrency outcome is claimed. Codex retains execution responsibility.
+- **Remaining:** live provider-backed search is not implemented; promoted candidates still require explicit capture, evidence extraction, review, and real provider integration before the Research workflow is complete.
+- **Next action:** Codex executes the focused Research evidence tests and full suite against the current `main` HEAD; fix any failures before adding another Research feature.
