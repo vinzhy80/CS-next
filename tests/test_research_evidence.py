@@ -279,6 +279,20 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(summarize_claim_corroboration(record)["independent_support_group_count"], 0)
 
     @patch("engine.source_capture.capture_source")
+    def test_agent_context_exposes_independent_corroboration_summary(self, fetch):
+        text = "The report directly supports the research claim."
+        fetch.return_value = {"text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(), "capture_state": "captured"}
+        wid, pid, rid, refid = self.workspace["id"], self.project["id"], self.item["id"], self.reference["id"]
+        capture_research_source(wid, pid, rid, refid)
+        add_claim_evidence(wid, pid, rid, refid, text, relation="supports")
+        assess_research_source(wid, pid, rid, refid, reviewer="Editor", relationship="independent", independence_group="primary-report-1")
+        context = build_agent_context(wid, pid, current_instruction="Assess corroboration")
+        item = next(value for value in context["research"] if value["id"] == rid)
+        summary = item["corroboration_summary"]
+        self.assertEqual(summary["independent_support_group_count"], 1)
+        self.assertEqual(summary["independent_support_groups"], ["primary-report-1"])
+        self.assertFalse(summary["conflict"])
+    @patch("engine.source_capture.capture_source")
     def test_source_assessment_is_explicit_and_bound_to_capture_revision(self, fetch):
         text = "Captured source text for editorial assessment."
         fetch.return_value = {"text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(), "capture_state": "captured"}
