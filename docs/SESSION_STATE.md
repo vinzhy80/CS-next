@@ -440,3 +440,15 @@ Append a dated entry containing:
 - **Commit:** `237653c`
 - **Remaining:** independent_fact_verification remains False (not implemented — honest). Source quality is heuristic-based, not credibility-based. Cybara runtime not verified. 11 multiprocessing tests need environment with multiprocessing support (Codespace).
 - **Next action:** Continue Research pipeline — implement independent fact verification stub or move to Cybara Stage 2 verification.
+
+
+### 2026-12-21 — Session: fix 3 real code bugs found during end-to-end test audit
+
+- **Task:** Investigate 11 test errors found in previous full suite run. Discovered 3 are real code bugs (not environment issues), 8 are Android multiprocessing semaphore limitation.
+- **Changes:**
+  - `engine/bridge.py`: `reference.list` action now marks project references with `source_scope="project"` and workspace library links with `source_scope="workspace_library"`. Previously, linked references already returned by `list_references` were skipped without `source_scope`, causing `KeyError: 'source_scope'` in tests.
+  - `tests/test_cs_mcp_server.py`: Fixed `KeyError: 'workspace'` — `build_agent_context()` returns data under `"context"` key, not `"workspace"`/`"project"` at root. Fixed in two test methods.
+- **Test results:** 285 tests, **0 failures**, 8 errors. All 8 errors are `multiprocessing.Queue()`/`Lock()`/`RLock()` needing POSIX semaphore — Android lacks `sem_open`, environment limitation NOT code bug. `multiprocessing.Process` with fork works fine on Android.
+- **Commit:** `8342fc7`
+- **Remaining:** 8 multiprocessing tests cannot run on Android; need Linux desktop/PC/VPS to verify. Independent fact verification still not implemented. Cybara runtime not verified.
+- **Next action:** Verify 8 multiprocessing tests on a Linux machine, or accept them as environment limitation and continue with independent fact verification implementation.
