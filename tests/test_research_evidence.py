@@ -10,7 +10,7 @@ from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import (
     add_claim_evidence, assess_capture_quality, capture_research_source, create_research_item,
-    get_research_item, get_research_review_state, review_research_evidence,
+    get_research_item, get_research_review_state, review_research_evidence, assess_research_source,
 )
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -250,6 +250,37 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(quality["method"], "capture_metadata_heuristic_v1")
         self.assertIn("https_transport", [signal["code"] for signal in quality["signals"]])
         self.assertTrue(quality["limitations"])
+
+    @patch("engine.source_capture.capture_source")
+    def test_source_assessment_is_explicit_and_bound_to_capture_revision(self, fetch):
+        text = "Captured source text for editorial assessment."
+        fetch.return_value = {"text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(), "capture_state": "captured"}
+        wid, pid, rid, refid = self.workspace["id"], self.project["id"], self.item["id"], self.reference["id"]
+        capture_research_source(wid, pid, rid, refid)
+        assessment = assess_research_source(wid, pid, rid, refid, reviewer="Editor",
+            publisher_name="Example Publisher", source_role="secondary",
+            independence_group="wire-report-2026-01", relationship="syndicated", methodology="partial")
+        self.assertEqual(assessment["assessment_kind"], "human_editorial_observation")
+        self.assertEqual(assessment["relationship"], "syndicated")
+        loaded = get_research_item(wid, pid, rid)
+        self.assertEqual(loaded["source_assessments"][0]["capture_text_sha256"], loaded["captures"][0]["text_sha256"])
+        with self.assertRaises(WorkspaceError):
+            assess_research_source(wid, pid, rid, refid, reviewer="Editor", relationship="maybe")
+
+    @patch("engine.source_capture.capture_source")
+    def test_source_assessment_requires_capture_and_recapture_invalidates_it(self, fetch):
+        wid, pid, rid, refid = self.workspace["id"], self.project["id"], self.item["id"], self.reference["id"]
+        with self.assertRaises(WorkspaceError):
+            assess_research_source(wid, pid, rid, refid, reviewer="Editor")
+        first, second = "First captured revision.", "Second captured revision."
+        fetch.side_effect = [
+            {"text": first, "text_sha256": hashlib.sha256(first.encode()).hexdigest(), "capture_state": "captured"},
+            {"text": second, "text_sha256": hashlib.sha256(second.encode()).hexdigest(), "capture_state": "captured"},
+        ]
+        capture_research_source(wid, pid, rid, refid)
+        assess_research_source(wid, pid, rid, refid, reviewer="Editor")
+        capture_research_source(wid, pid, rid, refid)
+        self.assertEqual(get_research_item(wid, pid, rid).get("source_assessments", []), [])
 
     def test_invalid_reference_id_inputs_raise_workspace_errors(self):
         with self.assertRaises(WorkspaceError):
