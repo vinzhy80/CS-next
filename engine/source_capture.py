@@ -2,19 +2,45 @@
 
 This adapter captures textual HTTP(S) sources only. It does not treat fetched
 content as verified evidence; callers must attach reviewed excerpts to claims.
+
+Transport hardening (validated-IP socket pinning):
+
+- Each hostname is resolved exactly once per connection attempt through the
+  injected resolver; every returned address must be a global unicast address.
+  Hostnames whose DNS answers include loopback, private, link-local,
+  multicast, reserved, unspecified, CGNAT or IPv4-mapped-unsafe addresses are
+  rejected in full before any connection is attempted.
+- The TCP socket connects only to one of the pre-validated addresses
+  (validated-IP pinning). The transport never performs its own second name
+  resolution, so DNS answers cannot change between validation and use
+  (DNS rebinding / time-of-check-time-of-use mitigation).
+- The HTTP Host header always carries the original hostname. For HTTPS, TLS
+  SNI and certificate hostname verification use the original hostname against
+  the pinned connection; certificate verification is never disabled.
+- Redirect destinations are revalidated and pinned independently per hop,
+  the redirect budget is enforced, and HTTPS-to-HTTP downgrades are rejected
+  before the next connection is attempted.
+- Environment-configured HTTP(S) proxies are ignored: this adapter always
+  makes direct pinned connections through ``http.client``, so a proxy cannot
+  bypass validation.
+
+Residual risks: pinning prevents connections to unvalidated addresses, but it
+does not authenticate remote content, protect against a compromised public
+host, or defend against a malicious resolver that only returns attacker-
+controlled public addresses.
 """
 from __future__ import annotations
 
 import hashlib
+import http.client
 import ipaddress
 import socket
+import ssl
 import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import Any
-from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 MAX_SOURCE_BYTES = 1_000_000
@@ -23,53 +49,163 @@ MAX_REDIRECTS = 3
 ALLOWED_CONTENT_TYPES = frozenset({
     "text/html", "application/xhtml+xml", "text/plain",
 })
+_HTML_CONTENT_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+_UNSAFE_HOST_ERROR = "URL sumber mengarah ke host/IP yang tidak diizinkan"
+
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+_CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 
 
 class SourceCaptureError(ValueError):
     """A source could not be captured safely or completely."""
 
 
-def _validate_public_http_url(url: str, resolver=socket.getaddrinfo) -> str:
+def _parse_public_http_url(url: str) -> tuple[Any, str, int]:
+    """Structurally validate a public HTTP(S) URL.
+
+    Returns (parsed, normalized_host, port). Raises SourceCaptureError on
+    structural problems: bad scheme, embedded credentials, disallowed or
+    invalid port, IDN failure, loopback hostnames, over-long URLs. This
+    helper never touches DNS.
+    """
     if not isinstance(url, str) or len(url) > 2048:
         raise SourceCaptureError("URL sumber tidak valid")
     try:
         parsed = urlsplit(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            raise ValueError
-        if parsed.username or parsed.password:
-            raise ValueError
-        if parsed.port not in (None, 80, 443):
-            raise ValueError
+        port = parsed.port
+    except ValueError as exc:
+        raise SourceCaptureError("URL sumber tidak valid") from exc
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise SourceCaptureError("URL sumber tidak valid")
+    if parsed.username or parsed.password:
+        raise SourceCaptureError("URL sumber tidak valid")
+    if port not in (None, 80, 443):
+        raise SourceCaptureError("URL sumber tidak valid")
+    try:
         host = parsed.hostname.rstrip(".").encode("idna").decode("ascii")
-        if not host or host == "localhost" or host.endswith(".localhost"):
-            raise ValueError
-        addresses = resolver(host, parsed.port or (443 if parsed.scheme == "https" else 80),
-                             type=socket.SOCK_STREAM)
-        if not addresses:
-            raise ValueError
-        for item in addresses:
-            address = ipaddress.ip_address(item[4][0].split("%", 1)[0])
-            if not address.is_global:
-                raise ValueError
-        return url
-    except (ValueError, UnicodeError, OSError, socket.gaierror) as exc:
-        raise SourceCaptureError("URL sumber mengarah ke host/IP yang tidak diizinkan") from exc
+    except (UnicodeError, ValueError, OSError) as exc:
+        raise SourceCaptureError("URL sumber tidak valid") from exc
+    if not host or host == "localhost" or host.endswith(".localhost"):
+        raise SourceCaptureError("URL sumber tidak valid")
+    return parsed, host, port or (443 if parsed.scheme == "https" else 80)
 
 
-class _SafeRedirectHandler(HTTPRedirectHandler):
-    def __init__(self, resolver, max_redirects: int):
-        super().__init__()
-        self.resolver = resolver
-        self.max_redirects = max_redirects
-        self.redirect_count = 0
+def _is_unsafe_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """True when an address must never be connected to."""
+    if address.version == 6:
+        mapped = address.ipv4_mapped
+        if mapped is not None:
+            # Validate the embedded IPv4 address of IPv4-mapped IPv6 answers.
+            address = mapped
+    return (
+        address.is_loopback
+        or address.is_private
+        or address.is_link_local
+        or address.is_multicast
+        or address.is_reserved
+        or address.is_unspecified
+        or not address.is_global
+        or address in _CGNAT_NETWORK
+    )
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        self.redirect_count += 1
-        if self.redirect_count > self.max_redirects:
-            raise SourceCaptureError("Batas pengalihan sumber terlampaui")
-        target = urljoin(req.full_url, newurl)
-        _validate_public_http_url(target, self.resolver)
-        return super().redirect_request(req, fp, code, msg, headers, target)
+
+def _validated_pinned_addresses(host: str, port: int, resolver) -> list[str]:
+    """Resolve host once; every DNS answer must be a safe global address.
+
+    Returns the validated address strings in resolver order. Raises
+    SourceCaptureError if resolution fails or any answer is unsafe. Callers
+    must pin every connection attempt to these addresses only.
+    """
+    try:
+        answers = resolver(host, port, type=socket.SOCK_STREAM)
+    except (OSError, socket.gaierror, UnicodeError) as exc:
+        raise SourceCaptureError(_UNSAFE_HOST_ERROR) from exc
+    if not answers:
+        raise SourceCaptureError(_UNSAFE_HOST_ERROR)
+    pinned: list[str] = []
+    for item in answers:
+        try:
+            raw = item[4][0].split("%", 1)[0]
+            address = ipaddress.ip_address(raw)
+        except (ValueError, IndexError, AttributeError, TypeError) as exc:
+            raise SourceCaptureError(_UNSAFE_HOST_ERROR) from exc
+        if _is_unsafe_address(address):
+            raise SourceCaptureError(_UNSAFE_HOST_ERROR)
+        pinned.append(raw)
+    if not pinned:
+        raise SourceCaptureError(_UNSAFE_HOST_ERROR)
+    return pinned
+
+
+def _validate_public_http_url(url: str, resolver=socket.getaddrinfo) -> str:
+    """Validate structure and DNS answers of a public HTTP(S) URL."""
+    parsed, host, port = _parse_public_http_url(url)
+    _validated_pinned_addresses(host, port, resolver)
+    return url
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """HTTP connection whose socket is pinned to validated public IPs.
+
+    ``host`` stays the original hostname so the Host header is preserved; the
+    socket only ever connects to addresses returned by
+    ``_validated_pinned_addresses``. The hostname is never resolved here.
+    """
+
+    def __init__(self, host: str, port: int, *, timeout: float,
+                 pinned_addresses: list[str]):
+        super().__init__(host, port, timeout=timeout)
+        self._pinned_addresses = tuple(pinned_addresses)
+
+    def connect(self) -> None:
+        """Connect only to validated addresses; never re-resolve the hostname."""
+        last_error: OSError | None = None
+        for address in self._pinned_addresses:
+            try:
+                # type: ignore[attr-defined]
+                self.sock = self._create_connection(
+                    (address, self.port), self.timeout, self.source_address)
+            except OSError as exc:
+                last_error = exc
+                continue
+            try:
+                self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
+            return
+        raise SourceCaptureError(
+        f"Gagal mengambil sumber: {last_error}") from last_error
+
+
+class _PinnedHTTPSConnection(_PinnedHTTPConnection):
+    """HTTPS connection pinned to validated IPs with SNI + certificate checks.
+
+    The TLS layer uses the original hostname for SNI and certificate hostname
+    verification; verification is never disabled.
+    """
+
+    def __init__(self, host: str, port: int, *, timeout: float,
+                 pinned_addresses: list[str],
+                 ssl_context: ssl.SSLContext | None = None):
+        super().__init__(host, port, timeout=timeout,
+                         pinned_addresses=pinned_addresses)
+        self._ssl_context = ssl_context or ssl.create_default_context()
+
+    def connect(self) -> None:
+        super().connect()
+        # server_hostname = original hostname -> TLS SNI and certificate
+        # hostname verification against the pinned connection; never disabled.
+        self.sock = self._ssl_context.wrap_socket(self.sock, server_hostname=self.host)
+
+
+def _open_pinned_connection(scheme: str, host: str, port: int, *,
+                            timeout: float, pinned_addresses: list[str]):
+    """Build the pinned connection for one hop. Direct connection only."""
+    if scheme == "https":
+        return _PinnedHTTPSConnection(
+            host, port, timeout=timeout, pinned_addresses=pinned_addresses)
+    return _PinnedHTTPConnection(
+        host, port, timeout=timeout, pinned_addresses=pinned_addresses)
 
 
 class _TextExtractor(HTMLParser):
@@ -92,7 +228,8 @@ class _TextExtractor(HTMLParser):
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if tag in {"script", "style", "noscript", "svg", "nav", "footer"} and self.hidden:
+        forbidden = {"script", "style", "noscript", "svg", "nav", "footer"}
+        if tag in forbidden and self.hidden:
             self.hidden -= 1
         if tag == "title":
             self.in_title = False
@@ -116,7 +253,8 @@ def _extract(body: bytes, content_type: str) -> tuple[str, str, str]:
         decoded = body.decode(charset, errors="replace")
     except LookupError:
         decoded = body.decode("utf-8", errors="replace")
-    if content_type.split(";", 1)[0].strip().lower() in {"text/html", "application/xhtml+xml"}:
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type in _HTML_CONTENT_TYPES:
         parser = _TextExtractor()
         try:
             parser.feed(decoded)
@@ -129,7 +267,8 @@ def _extract(body: bytes, content_type: str) -> tuple[str, str, str]:
         text, title = decoded, ""
     normalized = "\n".join(line.strip() for line in text.splitlines() if line.strip())
     if not normalized:
-        raise SourceCaptureError("Sumber berhasil diambil tetapi teks tidak dapat diekstrak")
+        raise SourceCaptureError(
+            "Sumber berhasil diambil tetapi teks tidak dapat diekstrak")
     return title, normalized, charset
 
 
@@ -137,8 +276,23 @@ def capture_source(
     url: str, *, timeout: float = DEFAULT_TIMEOUT,
     max_bytes: int = MAX_SOURCE_BYTES, max_redirects: int = MAX_REDIRECTS,
     resolver=socket.getaddrinfo,
+    connection_factory=_open_pinned_connection,
 ) -> dict[str, Any]:
-    """Fetch and persistable-capture a public textual source with strict bounds."""
+    """Fetch and persistable-capture a public textual source with strict bounds.
+
+    Transport guarantees for every hop (initial request and each redirect):
+
+    - The hostname is resolved exactly once; every returned address must be
+      a safe global address (``_validated_pinned_addresses``).
+    - The TCP connection is pinned to one of those validated addresses; the
+      transport never performs its own second name resolution.
+    - For HTTPS, the original hostname is used for SNI and TLS certificate
+      hostname verification; verification is never disabled.
+    - The HTTP Host header retains the original hostname.
+    - HTTPS-to-HTTP downgrade on a redirect is rejected before the next
+      connection is attempted.
+    - Direct pinned connections only; environment proxies are ignored.
+    """
     if (not isinstance(max_bytes, int) or isinstance(max_bytes, bool)
             or not 1 <= max_bytes <= MAX_SOURCE_BYTES):
         raise SourceCaptureError("Batas ukuran sumber tidak valid")
@@ -148,30 +302,59 @@ def capture_source(
     if (not isinstance(max_redirects, int) or isinstance(max_redirects, bool)
             or not 0 <= max_redirects <= MAX_REDIRECTS):
         raise SourceCaptureError("Batas pengalihan sumber tidak valid")
-    _validate_public_http_url(url, resolver)
-    handler = _SafeRedirectHandler(resolver, max_redirects)
-    opener = build_opener(handler)
-    request = Request(url, headers={"User-Agent": "CS-next-Research/1.0",
-                                    "Accept": "text/html,application/xhtml+xml,text/plain"})
+
     started = time.monotonic()
+    current_url = url
+    redirects_used = 0
+    seen_https = False
+    conn = None
     try:
-        with opener.open(request, timeout=timeout) as response:
-            final_url = response.geturl()
-            _validate_public_http_url(final_url, resolver)
-            status = getattr(response, "status", 200)
+        while True:
+            parsed, host, port = _parse_public_http_url(current_url)
+            if parsed.scheme == "https":
+                seen_https = True
+            elif seen_https:
+                raise SourceCaptureError("Pengalihan HTTPS ke HTTP ditolak")
+            # Resolve exactly once for this connection attempt and pin to the
+            # validated answers; the transport never resolves again.
+            pinned = _validated_pinned_addresses(host, port, resolver)
+            conn = connection_factory(
+                parsed.scheme, host, port,
+                timeout=timeout, pinned_addresses=pinned)
+            target = parsed.path or "/"
+            if parsed.query:
+                target += "?" + parsed.query
+            headers = {
+                "User-Agent": "CS-next-Research/1.0",
+                "Accept": "text/html,application/xhtml+xml,text/plain",
+            }
+            conn.request("GET", target, headers=headers)
+            response = conn.getresponse()
+            location = response.headers.get("Location")
+            if response.status in _REDIRECT_STATUSES and location:
+                redirects_used += 1
+                if redirects_used > max_redirects:
+                    raise SourceCaptureError("Batas pengalihan sumber terlampaui")
+                current_url = urljoin(current_url, location)
+                response.close()
+                conn.close()
+                conn = None
+                continue
+            status = response.status
             if status < 200 or status >= 300:
                 raise SourceCaptureError(f"HTTP sumber gagal: {status}")
-            content_type = response.headers.get("Content-Type", "").lower()
+            content_type = (response.headers.get("Content-Type") or "").lower()
             media_type = content_type.split(";", 1)[0].strip()
             if media_type not in ALLOWED_CONTENT_TYPES:
                 raise SourceCaptureError("Jenis konten sumber tidak didukung")
             declared = response.headers.get("Content-Length")
             if declared:
                 try:
-                    if int(declared) > max_bytes:
-                        raise SourceCaptureError("Ukuran sumber melampaui batas")
+                    declared_bytes = int(declared)
                 except ValueError:
                     raise SourceCaptureError("Content-Length sumber tidak valid")
+                if declared_bytes > max_bytes:
+                    raise SourceCaptureError("Ukuran sumber melampaui batas")
             body = response.read(max_bytes + 1)
             if len(body) > max_bytes:
                 raise SourceCaptureError("Ukuran sumber melampaui batas")
@@ -180,7 +363,7 @@ def capture_source(
             return {
                 "schema_version": 1,
                 "requested_url": url,
-                "final_url": final_url,
+                "final_url": current_url,
                 "http_status": status,
                 "content_type": media_type,
                 "charset": charset,
@@ -195,5 +378,11 @@ def capture_source(
             }
     except SourceCaptureError:
         raise
-    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+    except (http.client.HTTPException, TimeoutError, OSError) as exc:
         raise SourceCaptureError(f"Gagal mengambil sumber: {exc}") from exc
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except OSError:
+                pass
