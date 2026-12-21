@@ -66,12 +66,16 @@ def build_agent_context(
     workspace = get_workspace(workspace_id)
     project = get_project(workspace_id, project_id)
     references = list_references(workspace_id, project_id)
-    legacy_reference_ids = {item.get("id") for item in references}
     for linked in list_project_reference_links(workspace_id, project_id):
         reference = dict(linked["reference"])
         reference["source_scope"] = "workspace_library"
         reference["linked_at"] = linked.get("linked_at", "")
-        if reference.get("id") not in legacy_reference_ids:
+        # Replace or append reference with source_scope
+        for i in range(len(references)):
+            if references[i].get("id") == linked["reference"]["id"]:
+                references[i] = reference
+                break
+        else:
             references.append(reference)
     research = list_research_items(workspace_id, project_id)
     knowledge = [

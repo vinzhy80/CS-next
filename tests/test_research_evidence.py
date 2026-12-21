@@ -296,7 +296,7 @@ class ResearchEvidenceTests(unittest.TestCase):
             wid, pid, current_instruction="Use available research carefully",
         )
         research_context = next(
-            item for item in context["research"] if item["id"] == rid
+            item for item in context["context"]["research"] if item["id"] == rid
         )
         self.assertEqual(research_context["source_integrity_state"], "invalid")
         self.assertEqual(research_context["human_review_state"], "stale")
@@ -316,7 +316,7 @@ class ResearchEvidenceTests(unittest.TestCase):
         wid, pid, rid, refid = (self.workspace["id"], self.project["id"], self.item["id"], self.reference["id"])
         capture_research_source(wid, pid, rid, refid)
         context = build_agent_context(wid, pid, current_instruction="Assess source")
-        item = next(value for value in context["research"] if value["id"] == rid)
+        item = next(value for value in context["context"]["research"] if value["id"] == rid)
         quality = item["source_captures"][0]["quality_assessment"]
         self.assertEqual(quality["method"], "capture_metadata_heuristic_v1")
         self.assertIn("https_transport", [signal["code"] for signal in quality["signals"]])
@@ -362,7 +362,7 @@ class ResearchEvidenceTests(unittest.TestCase):
         add_claim_evidence(wid, pid, rid, refid, text, relation="supports")
         assess_research_source(wid, pid, rid, refid, reviewer="Editor", relationship="independent", independence_group="primary-report-1")
         context = build_agent_context(wid, pid, current_instruction="Assess corroboration")
-        item = next(value for value in context["research"] if value["id"] == rid)
+        item = next(value for value in context["context"]["research"] if value["id"] == rid)
         summary = item["corroboration_summary"]
         self.assertEqual(summary["independent_support_group_count"], 1)
         self.assertEqual(summary["independent_support_groups"], ["primary-report-1"])
@@ -434,7 +434,7 @@ class ResearchEvidenceTests(unittest.TestCase):
             wid, pid, current_instruction="Check the research record",
         )
         research_context = next(
-            item for item in context["research"] if item["id"] == rid
+            item for item in context["context"]["research"] if item["id"] == rid
         )
         self.assertEqual(research_context["source_integrity_state"], "invalid")
         self.assertEqual(research_context["claim_evidence"], [])
