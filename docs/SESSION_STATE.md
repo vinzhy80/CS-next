@@ -326,3 +326,12 @@ Append a dated entry containing:
 - **Commits:** `26ba1094afa600b23bf5048fdadb147e14d5724a` (Research API); `365540c6813d545755364ef4f67cce14b913003d` (Bridge action); `91413c29b21577675158f003512f232c7e3ec6d5` (Agent context); `23c75e413dc5541d60a2e94ca0b7a06f7bb0348f` (tests); `e22ddac3400a1e44091bcd67c3c3edf3c4cc26db` (session log).
 - **Remaining:** independent corroboration aggregation/conflict analysis and source discovery are not implemented. Codex owns test execution.
 - **Next action:** review the new API/context path, then implement deterministic corroboration grouping without claiming truth.
+
+
+### 2026-12-21 — Deterministic independent corroboration and conflict flags
+- **Task:** prevent syndicated/duplicated coverage from being counted as independent corroboration and surface opposing evidence without deciding factual truth.
+- **Changes:** `engine.research.summarize_claim_corroboration` groups current supports/refutes evidence by explicit reviewer-assigned independence group. A group counts only when capture integrity is valid, the evidence digest matches, and the source assessment explicitly says `relationship=independent`. Multiple references in one group count once. Unknown, missing, stale, same-origin, and syndicated relationships are excluded. Opposing non-empty group sets produce a conflict flag. Agent Context exposes the summary. Added tests for duplicate-group collapse, conflicts, and exclusions.
+- **Semantics:** group assignment is a reviewer assertion, not automatic discovery of common ownership or copied reporting. Conflict is a review flag, not a truth verdict.
+- **Commits:** pending.
+- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Next action:** read back modified files and commit IDs, then implement source discovery.
