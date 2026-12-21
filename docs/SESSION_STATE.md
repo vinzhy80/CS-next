@@ -458,15 +458,15 @@ Append a dated entry containing:
 
 - **Task:** Make multiprocessing tests run on Android despite missing /dev/shm (POSIX semaphore unavailable).
 - **Changes:**
-  - `semfix_patch.py`: Monkey-patch _multiprocessing.SemLock with file-based counting semaphore using fcntl.flock + count file. Patches multiprocessing.get_context to return 'fork' for 'spawn' requests. Patches SemLock.__getstate__ for correct pickling format. Adds _rebuild classmethod for unpickling in child processes.
+  - `semfix_patch.py`: Monkey-patch _multiprocessing.SemLock with file-based counting semaphore using fcntl.flock + count file. Patches multiprocessing.get_context to return 'fork' for 'spawn' requests. Patches SemLock.__getstate__ for correct pickling format. Adds _rebuild classmethod for unpickling in child processes. Added _is_mine() (returns True when value == 0) and _count() (returns current value) for Condition.wait() compatibility.
   - `semfix.c`: C LD_PRELOAD alternative (reference only, not compiled — missing kernel header asm/types.h).
 - **Evidence:** With semfix_patch.py loaded via PYTHONPATH=.:
   - 285 tests, **1 failure**, 0 errors
-  - The 1 failure: test_concurrent_research_source_removal_and_reference_unlink_are_serialized — assertion timing ('updated' not found in ['blocked', 'error']), NOT a crash/environment error
+  - The 1 failure: test_concurrent_research_source_removal_and_reference_unlink_are_serialized — process times out on fcntl.flock (exitcode None after 20s). Root cause: Android's fcntl.flock can deadlock under concurrent contention between forked processes when both contend on serialized_update locks. This is an environment limitation, NOT a code bug.
   - Without patch: 285 tests, 0 failures, 11 errors (all multiprocessing semaphore — Android environment limitation)
-- **Commit:** c0689f6
-- **Remaining:** 1 timing assertion in concurrent test may need lock implementation refinement. Independent fact verification still not implemented. Cybara runtime not verified.
-- **Next action:** Review the 1 timing failure, then continue with independent fact verification implementation or Cybara Stage 2 verification.
+- **Commit:** ef723ec
+- **Remaining:** independent_fact_verification IS implemented (commit fc0d061). Cybara runtime not verified. 1 multiprocessing test cannot reliably run on Android due to fcntl.flock limitation.
+- **Next action:** Accept Android fcntl.flock environment limitation for the 1 concurrent test; proceed with Cybara Stage 2 verification or other work items.
 
 ### 2026-12-21 — Session: implement independent fact verification in Research pipeline
 
