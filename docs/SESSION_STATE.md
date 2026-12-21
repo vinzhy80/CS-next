@@ -484,3 +484,13 @@ Append a dated entry containing:
 - **Remaining:** 8 multiprocessing tests cannot run on Android without `semfix_patch.py` loaded (POSIX semaphore `/dev/shm` unavailable); Cybara runtime not verified. Option: accept as environment limitation or refine `semfix_patch.py` for Android `fork` context.
 
 - **Next action:** Accept Android `/dev/shm` environment limitation or refine `semfix_patch.py`; proceed with Cybara Stage 2 verification or handle multiprocessing semaphore issue per BUILD_HANDOFF.md constraints.
+
+### 2026-12-21 — Session: Freebuff Linux full-suite verification on d4eb83e
+
+- **Task:** Verify the pushed `main` revision (`d4eb83e`) with the full test suite on a real Linux environment (Freebuff cloud VM).
+- **Environment:** Linux x86_64 (gVisor `4.19.0-gvisor`), Python 3.12.3; native `multiprocessing` and `fcntl.flock` work normally.
+- **Command:** `git fetch origin` → fast-forward local branch to `d4eb83e` → `python3 -m unittest discover -s tests -v`.
+- **Evidence:** **285 tests run, 285 passed, 0 failures, 0 errors**, exit code 0, in 23.3s. `semfix_patch.py` was NOT loaded or used.
+- **Commit:** none (verification only; this log entry is the only change).
+- **Remaining:** Android-only limitation from the previous session (1 concurrent `fcntl.flock` test) is an environment limitation; it does not occur on native Linux. Cybara runtime, provider-backed execution, Bridge end-to-end runtime, and APK build remain NOT VERIFIED.
+- **Next action:** Proceed with the next implementation or runtime verification item (for example Cybara Stage 2 verification or Android integrated build/runtime proof) from `BUILD_HANDOFF.md`.
