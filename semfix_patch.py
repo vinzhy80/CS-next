@@ -78,6 +78,18 @@ class FileSemLock:
         finally:
             os.close(fd)
 
+    def _is_mine(self):
+        """Return True if this semaphore is 'locked' (value == 0).
+
+        Matches CPython's _SemLock_ismine() which checks sem_value == 0.
+        Used by Condition.wait() to verify the caller holds the lock.
+        """
+        return self._read_value() == 0
+
+    def _count(self):
+        """Return the current semaphore value."""
+        return self._read_value()
+
     @classmethod
     def _rebuild(cls, kind, value, maxvalue, name):
         """Rebuild semlock from pickled state (for __setstate__)."""
