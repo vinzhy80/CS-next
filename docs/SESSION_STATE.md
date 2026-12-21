@@ -397,3 +397,12 @@ Append a dated entry containing:
 - **Checks:** test execution NOT RUN in this session. GitHub Actions NOT RUN. The new test is source-level regression coverage only until Codex executes it.
 - **Remaining:** execute `python -m unittest tests.test_agent_context tests.test_research_evidence tests.test_research_discovery_provider tests.test_source_capture`, then the full suite. Review any new failures against the reported base-suite failures. Research quality/independence assessment and independent fact verification remain limited/not implemented.
 - **Next action:** Codex runs the four focused Research/Agent Context/transport modules on current `main` and reports exact output; then continue only from actual failures or verified gaps.
+
+### 2026-12-21 — Repair Research test blockers found by Codex
+- **Confirmed runtime blocker from Codex report:** `engine/agent_context.py` used JavaScript-style lowercase `true`/`false` inside a Python dictionary. Replaced all four Research semantics literals with Python `True`/`False`; this was a real Python `NameError`, not a socket-transport issue.
+- **Corroboration fixture correction:** the test supplied arbitrary 64-character digests that did not match its own captured text, so the integrity guard correctly excluded those sources. The fixture now computes SHA-256 from each actual source string, preserving the production integrity rule.
+- **Locator expectation correction:** text offsets use an exclusive end index. For the tested quote starting at offset 9, the correct end is 35, not 36; corrected the assertion without changing production locator behavior.
+- **Commits:** `b5f4cdabdda313ad58fbe21acf3b158f3a830291` (Python boolean fix); `e939bcd06fbdc14c955ec0b54724bd03cb36c824` (Research evidence test fixtures and offset assertion).
+- **Read-back:** `engine/agent_context.py` blob `9a19b55476f9084e54d45ab4764476956a3ec7a6`; `tests/test_research_evidence.py` blob `4b968014fefdcd4cfc05fdd76a4a9f341d3667e8`.
+- **Checks:** no tests executed in this session. Codex must rerun the four focused modules on this new `main` head. Any remaining import errors should be reported with full traceback; current `tests/test_research_evidence.py` already imports `hashlib`.
+- **Next action:** rerun the four focused modules; do not classify the corrected NameError or corrected invalid fixtures as pre-existing without testing this exact commit.
