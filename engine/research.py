@@ -341,7 +341,7 @@ def _discovery_url(value: Any) -> str:
             raise ValueError
         netloc = f"[{host}]" if ":" in host else host
         if port is not None and not ((parsed.scheme.lower() == "http" and port == 80) or (parsed.scheme.lower() == "https" and port == 443)):
-            netloc = f"{host}:{port}"
+            netloc = f"{netloc}:{port}"
         return parsed._replace(scheme=parsed.scheme.lower(), netloc=netloc, fragment="").geturl()
     except (UnicodeError, ValueError) as exc:
         raise WorkspaceError("URL hasil pencarian harus HTTP(S), valid, dan tanpa kredensial/host privat") from exc
