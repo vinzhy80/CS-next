@@ -369,6 +369,10 @@ def capture_research_source(
     captured["quality_assessment"] = assess_capture_quality(captured)
     captures.append(captured)
     record["captures"] = captures
+    record["source_assessments"] = [
+        item for item in record.get("source_assessments", [])
+        if not isinstance(item, dict) or item.get("reference_id") != reference_id
+    ]
     record["evidence"] = [
         item for item in record.get("evidence", [])
         if item.get("reference_id") != reference_id
@@ -377,6 +381,60 @@ def capture_research_source(
     record_attempt("captured")
     return captured
 
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def assess_research_source(workspace_id: str, project_id: str, research_id: str, reference_id: str, *,
+                           reviewer: str, publisher_name: str = '', author_name: str = '',
+                           source_role: str = 'unknown', independence_group: str = '',
+                           relationship: str = 'unknown', methodology: str = 'unknown',
+                           expertise: str = 'unknown', editorial_standards: str = 'unknown',
+                           funding_disclosure: str = 'unknown', notes: str = '') -> dict[str, Any]:
+    """Store reviewer-supplied source observations pinned to one captured revision."""
+    reference_id = _text(reference_id, 'ID Referensi', 64, required=True).lower()
+    reviewer = _text(reviewer, 'Peninjau', 120, required=True)
+    allowed = {
+        'source_role': {'primary', 'secondary', 'tertiary', 'unknown'},
+        'relationship': {'independent', 'same_origin', 'syndicated', 'unknown'},
+        'methodology': {'transparent', 'partial', 'not_disclosed', 'unknown'},
+        'expertise': {'documented', 'claimed', 'not_documented', 'unknown'},
+        'editorial_standards': {'published', 'partly_visible', 'not_visible', 'unknown'},
+        'funding_disclosure': {'disclosed', 'partial', 'not_disclosed', 'unknown'},
+    }
+    values = {'source_role': source_role, 'relationship': relationship, 'methodology': methodology,
+              'expertise': expertise, 'editorial_standards': editorial_standards,
+              'funding_disclosure': funding_disclosure}
+    for field, choices in allowed.items():
+        if not isinstance(values[field], str) or values[field] not in choices:
+            raise WorkspaceError(f'Nilai {field} tidak valid')
+    record = get_research_item(workspace_id, project_id, research_id)
+    if reference_id not in record.get('reference_ids', []):
+        raise WorkspaceError('Referensi tidak terhubung ke klaim Research ini')
+    capture = next((item for item in record.get('captures', [])
+                    if isinstance(item, dict) and item.get('reference_id') == reference_id), None)
+    if not capture or capture.get('capture_state') != 'captured' or not _capture_integrity_valid(capture):
+        raise WorkspaceError('Sumber harus ditangkap dan integritasnya valid sebelum dinilai')
+    assessment = {
+        'id': str(uuid.uuid4()), 'reference_id': reference_id,
+        'capture_text_sha256': capture['text_sha256'], 'reviewer': reviewer,
+        'publisher_name': _text(publisher_name, 'Nama penerbit', 200),
+        'author_name': _text(author_name, 'Nama penulis', 160), **values,
+        'independence_group': _text(independence_group, 'Kelompok independensi', 160),
+        'notes': _text(notes, 'Catatan penilaian sumber', 2000),
+        'assessment_kind': 'human_editorial_observation', 'assessed_at': _now(),
+        'limitations': ['Observasi reviewer, bukan verifikasi reputasi atau kebenaran sumber.',
+                        'Sumber syndicated/same-origin atau dalam kelompok sama bukan konfirmasi independen.',
+                        'unknown berarti belum diketahui/diperiksa, bukan bukti negatif.'],
+    }
+    assessments = record.get('source_assessments', [])
+    if not isinstance(assessments, list):
+        raise WorkspaceError('Data penilaian sumber rusak')
+    record['source_assessments'] = [item for item in assessments
+                                    if not isinstance(item, dict) or item.get('reference_id') != reference_id]
+    record['source_assessments'].append(assessment)
+    record['human_review'] = None
+    record['updated_at'] = _now()
+    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    return assessment
 
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def add_claim_evidence(
