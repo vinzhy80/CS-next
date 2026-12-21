@@ -306,3 +306,13 @@ Append a dated entry containing:
 - **Commit:** `6ccfcd8` — "Implement validated public-IP socket pinning in Research source capture"
 - **Remaining:** actual source discovery, publisher credibility/independence assessment, independent claim verification remain unimplemented; those are out of scope for this transport-only change. DNS pinning does not authenticate remote content or protect against a compromised public host. Other tests in the repo remain NOT RUN / pre-existing failures.
 - **Next action:** commit the scoped changes on branch `main`.
+
+
+### 2026-12-21 — Verify integrated Research transport hardening commit
+
+- **Repository verification:** GitHub confirms `main` HEAD is `d321ae4ffa51d2c9ac269a03f9148ea77a2508e3`. The commit exists and changes exactly `engine/source_capture.py`, `tests/test_source_capture.py`, and this session log.
+- **Source review:** read back the committed transport implementation and tests. The implementation includes per-hop DNS validation and pinned TCP connections, original-host HTTP Host/SNI/certificate verification, redirect revalidation, HTTPS-to-HTTP downgrade rejection, and direct connections that ignore environment proxies. The test file contains 28 test methods.
+- **Execution evidence:** the 28 focused tests, Ruff, Bandit, and full-suite results are reported by the Kilo execution session, not independently executed in this ChatGPT session. The reported full suite is 247 tests with 5 failures and 30 errors described as pre-existing on base `df54635`; that baseline comparison has not been independently reproduced here.
+- **Log correction:** the immediately preceding duplicate transport entries contain stale statements (`Commit: not committed yet`, `6ccfcd8`, and `Next action: commit`). The integrated GitHub commit is `d321ae4ffa51d2c9ac269a03f9148ea77a2508e3`; treat those earlier commit-status/next-action lines as superseded.
+- **Remaining Research work:** source discovery, publisher credibility/independence assessment, and independent claim verification remain unimplemented. Do not treat transport safety or technical capture metadata as evidence of source credibility or factual truth.
+- **Next action:** continue the assistant-owned Research source-acquisition and assessment work without overlapping Codex transport ownership. Codex retains responsibility for independently reproducing runtime tests and the full-suite baseline comparison.
