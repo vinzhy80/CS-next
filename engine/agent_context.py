@@ -141,7 +141,7 @@ def build_agent_context(
     )
     selected_research = _select(research, (
         "id", "claim", "assessment", "reference_ids", "verdict", "verification_state",
-        "limitations", "reference_snapshots", "captures", "evidence", "human_review", "capture_attempts", "created_at", "updated_at",
+        "limitations", "reference_snapshots", "captures", "evidence", "source_assessments", "human_review", "capture_attempts", "created_at", "updated_at",
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
@@ -196,6 +196,20 @@ def build_agent_context(
             for capture in (item.pop("captures", []) if integrity_valid else [])
             if isinstance(capture, dict)
         ]
+        raw_assessments = item.pop("source_assessments", [])
+        captures_by_reference = {capture.get("reference_id"): capture
+                                 for capture in item.get("source_captures", []) if isinstance(capture, dict)}
+        item["source_assessments"] = [
+            {key: assessment.get(key) for key in (
+                "id", "reference_id", "reviewer", "publisher_name", "author_name",
+                "source_role", "independence_group", "relationship", "methodology",
+                "expertise", "editorial_standards", "funding_disclosure", "notes",
+                "assessment_kind", "limitations", "assessed_at",
+            ) if key in assessment} | {
+                "state": "current" if captures_by_reference.get(assessment.get("reference_id"), {}).get("text_sha256") == assessment.get("capture_text_sha256") else "stale"
+            }
+            for assessment in raw_assessments if isinstance(assessment, dict)
+        ][:30] if isinstance(raw_assessments, list) else []
         item["claim_evidence"] = [
             {
                 key: evidence.get(key)
@@ -362,7 +376,7 @@ def build_agent_context(
             "current_capability": "bounded_source_capture_claim_evidence_and_human_review",
             "source_discovery": false,
             "source_fetch_and_extraction": true,
-            "source_quality_assessment": false,
+            "source_quality_assessment": "human_editorial_observations_only",
             "claim_to_quote_evidence_mapping": true,
             "human_review": true,
             "independent_fact_verification": false,
