@@ -316,3 +316,13 @@ Append a dated entry containing:
 - **Log correction:** the immediately preceding duplicate transport entries contain stale statements (`Commit: not committed yet`, `6ccfcd8`, and `Next action: commit`). The integrated GitHub commit is `d321ae4ffa51d2c9ac269a03f9148ea77a2508e3`; treat those earlier commit-status/next-action lines as superseded.
 - **Remaining Research work:** source discovery, publisher credibility/independence assessment, and independent claim verification remain unimplemented. Do not treat transport safety or technical capture metadata as evidence of source credibility or factual truth.
 - **Next action:** continue the assistant-owned Research source-acquisition and assessment work without overlapping Codex transport ownership. Codex retains responsibility for independently reproducing runtime tests and the full-suite baseline comparison.
+
+
+### 2026-12-21 — Explicit editorial source assessment and independence metadata
+- **Task:** add source-quality dimensions without inferring publisher credibility from technical capture signals.
+- **Changes:** `engine/research.py` adds `assess_research_source`, storing reviewer-attributed publisher/author details, source role, methodology transparency, expertise evidence, editorial standards, funding disclosure, and a human-assigned independence group/relationship. Assessments are pinned to the captured text SHA-256; recapturing that reference clears its assessment. `engine/bridge.py` exposes `research.source.assess`. `engine/agent_context.py` exposes bounded assessment metadata and marks it current/stale against the captured digest. Tests cover explicit values, invalid enums, missing capture and recapture invalidation.
+- **Semantics:** these are reviewer observations, not automated trust scores or factual verification. `syndicated`/`same_origin` relationships and shared independence groups must not count as independent corroboration. `unknown` means not known/not assessed, not negative evidence.
+- **Evidence:** GitHub persistence/read-back to be confirmed after writes. Python tests NOT RUN; no shell execution evidence. GitHub Actions NOT RUN.
+- **Commit:** pending.
+- **Remaining:** independent corroboration aggregation/conflict analysis and source discovery are not implemented. Codex owns test execution.
+- **Next action:** review the new API/context path, then implement deterministic corroboration grouping without claiming truth.
