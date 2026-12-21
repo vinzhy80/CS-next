@@ -765,3 +765,9 @@ The detailed source-level findings and proposed implementation contract are reco
 - Search response size is capped at 1 MB, request timeout is bounded, and HTTP redirects are rejected. Search results are candidates only; they are not captured sources, evidence, or verified facts.
 - Focused mocked-provider tests were added. **Tests NOT RUN** and no live provider request was made in this session. Availability and behavior inside the Android runtime remain unverified.
 - Scope is deliberately limited to encyclopedia and scholarly metadata indexes; this is not general web search or independent fact verification.
+
+
+### Research discovery provider metadata sanitization — 21 December 2026
+- Wikipedia search snippets and Crossref abstracts are now converted from provider HTML fragments to bounded plain text before candidate persistence. Script/style/noscript content is discarded; character references are decoded. This reduces markup injection risk in downstream consumers but is not a substitute for output-context escaping in the UI.
+- Regression test authored for markup removal and active-content suppression. **Not executed.** Live provider compatibility and Android runtime networking remain unverified.
+- This does not complete the Research pipeline. Explicit candidate promotion, capture, evidence extraction, editorial review, and agent-context integration still require test execution and end-to-end verification.
