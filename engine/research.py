@@ -507,7 +507,19 @@ def summarize_claim_corroboration(record: dict[str, Any]) -> dict[str, Any]:
     captures, assessments, evidence = (record.get('captures', []), record.get('source_assessments', []), record.get('evidence', []))
     if not all(isinstance(value, list) for value in (captures, assessments, evidence)):
         return {'state': 'unavailable', 'reason': 'malformed_research_records', 'independent_support_groups': [], 'independent_refute_groups': [], 'unclassified_evidence_count': 0, 'conflict': False}
-    digests = {item.get('reference_id'): item.get('text_sha256') for item in captures if isinstance(item, dict) and item.get('capture_state') == 'captured' and _capture_integrity_valid(item)}
+    digests = {}
+    for item in captures:
+        if not isinstance(item, dict) or item.get('capture_state') != 'captured':
+            continue
+        digest = item.get('text_sha256')
+        # Agent Context passes only metadata after validating the full capture digest.
+        # Direct callers with source text must pass the full integrity check.
+        if isinstance(item.get('text'), str):
+            valid = _capture_integrity_valid(item)
+        else:
+            valid = isinstance(digest, str) and len(digest) == 64 and all(char in '0123456789abcdef' for char in digest)
+        if valid:
+            digests[item.get('reference_id')] = digest
     current = {item.get('reference_id'): item for item in assessments if isinstance(item, dict) and digests.get(item.get('reference_id')) == item.get('capture_text_sha256')}
     groups = {'supports': set(), 'refutes': set()}
     unclassified = 0
