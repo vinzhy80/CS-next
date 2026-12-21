@@ -52,6 +52,7 @@ from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
     link_reference_to_project, unlink_reference_from_project, update_workspace_reference,
 )
+from engine.research_discovery import search_public_sources
 from engine.research import (
     create_research_item, get_research_item, list_research_items,
     update_research_item, capture_research_source, record_research_discovery,
@@ -75,7 +76,7 @@ CAPABILITIES = {
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
-        "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
+        "research.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
@@ -117,6 +118,7 @@ CAPABILITIES = {
         "partial_metadata_patch": True,
         "research_source_capture": True,
         "research_discovery_candidate_registry": True,
+        "research_public_search_wikipedia_crossref": True,
         "research_claim_evidence": True,
         "research_human_review": True,
     },
@@ -348,6 +350,15 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             reference_ids=data.get("reference_ids"), verdict=data.get("verdict"),
             limitations=data.get("limitations"),
         )
+    if action == "research.discovery.search":
+        found = search_public_sources(
+            data.get("query"), provider=data.get("provider", "wikipedia"),
+            limit=data.get("limit", 10), timeout=data.get("timeout", 8.0),
+        )
+        stored = record_research_discovery(
+            w, p, item, found["query"], found["provider"], found["results"],
+        )
+        return {**stored, "notice": found["notice"]}
     if action == "research.discovery.record":
         return record_research_discovery(
             w, p, item, data.get("query"), data.get("provider"), data.get("results", []),
