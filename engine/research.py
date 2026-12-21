@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -322,6 +323,96 @@ def assess_capture_quality(capture: dict[str, Any]) -> dict[str, Any]:
     ]}
 
 
+def _discovery_url(value: Any) -> str:
+    raw = _text(value, "URL hasil pencarian", 2_048, required=True)
+    try:
+        parsed = urlsplit(raw)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+            raise ValueError
+        if parsed.username or parsed.password:
+            raise ValueError
+        port = parsed.port
+        host = parsed.hostname.encode("idna").decode("ascii").lower()
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                raise ValueError
+        except ValueError as exc:
+            if isinstance(exc, ValueError) and "address" not in str(exc).lower():
+                # Non-IP hostnames are permitted; malformed IP literals are rejected below.
+                if ":" in host or host.startswith("["):
+                    raise
+            elif isinstance(exc, ValueError) and str(exc):
+                raise
+        netloc = host
+        if port is not None and not ((parsed.scheme.lower() == "http" and port == 80) or (parsed.scheme.lower() == "https" and port == 443)):
+            netloc = f"{host}:{port}"
+        return parsed._replace(scheme=parsed.scheme.lower(), netloc=netloc, fragment="").geturl()
+    except (UnicodeError, ValueError) as exc:
+        raise WorkspaceError("URL hasil pencarian harus HTTP(S), valid, dan tanpa kredensial/host privat") from exc
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def record_research_discovery(
+    workspace_id: str, project_id: str, research_id: str, query: str, provider: str,
+    results: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Persist normalized provider search results as candidates, never as captured evidence."""
+    query = _text(query, "Query pencarian", 500, required=True)
+    provider = _text(provider, "Provider pencarian", 80, required=True)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}", provider):
+        raise WorkspaceError("ID provider pencarian tidak valid")
+    if not isinstance(results, list) or len(results) > 30:
+        raise WorkspaceError("Hasil pencarian harus berupa daftar maksimal 30 kandidat")
+    record = get_research_item(workspace_id, project_id, research_id)
+    candidates = record.get("discovery_candidates", [])
+    sessions = record.get("discovery_sessions", [])
+    if not isinstance(candidates, list) or not isinstance(sessions, list):
+        raise WorkspaceError("Data kandidat Discovery rusak")
+    by_url = {item.get("canonical_url"): item for item in candidates if isinstance(item, dict) and isinstance(item.get("canonical_url"), str)}
+    now = _now()
+    accepted = []
+    for raw in results:
+        if not isinstance(raw, dict):
+            raise WorkspaceError("Setiap hasil pencarian harus berupa objek")
+        url = _discovery_url(raw.get("url"))
+        title = _text(raw.get("title", ""), "Judul kandidat", 300, required=True)
+        snippet = _text(raw.get("snippet", ""), "Ringkasan kandidat", 1_500)
+        publisher = _text(raw.get("publisher", ""), "Penerbit kandidat", 200)
+        author = _text(raw.get("author", ""), "Penulis kandidat", 160)
+        published_at = _text(raw.get("published_at", ""), "Tanggal publikasi kandidat", 80)
+        provider_result_id = _text(raw.get("provider_result_id", ""), "ID hasil provider", 200)
+        candidate = by_url.get(url)
+        if candidate is None:
+            if len(candidates) >= 100:
+                continue
+            candidate = {"id": str(uuid.uuid4()), "canonical_url": url, "title": title,
+                         "snippet": snippet, "publisher": publisher, "author": author,
+                         "published_at": published_at, "discovery_sources": [],
+                         "candidate_state": "discovered", "discovered_at": now}
+            candidates.append(candidate)
+            by_url[url] = candidate
+        else:
+            # Refresh descriptive metadata, but never overwrite captured source text/evidence.
+            candidate.update({"title": title, "snippet": snippet, "publisher": publisher,
+                              "author": author, "published_at": published_at})
+        sources = candidate.setdefault("discovery_sources", [])
+        provenance = {"provider": provider, "provider_result_id": provider_result_id, "query": query, "seen_at": now}
+        if not any(item.get("provider") == provider and item.get("provider_result_id") == provider_result_id and item.get("query") == query for item in sources if isinstance(item, dict)):
+            sources.append(provenance)
+            candidate["discovery_sources"] = sources[-10:]
+        candidate["last_seen_at"] = now
+        accepted.append(candidate["id"])
+    session = {"provider": provider, "query": query, "received_count": len(results),
+               "accepted_candidate_ids": accepted, "discovered_at": now}
+    sessions.append(session)
+    record["discovery_candidates"] = candidates[-100:]
+    record["discovery_sessions"] = sessions[-20:]
+    record["updated_at"] = now
+    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    return {"provider": provider, "query": query, "received_count": len(results),
+            "accepted_count": len(accepted), "candidate_ids": accepted,
+            "candidates": [by_url[url] for url in dict.fromkeys(_discovery_url(item.get("url")) for item in results)] if results else []}
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def capture_research_source(
     workspace_id: str, project_id: str, research_id: str, reference_id: str,
