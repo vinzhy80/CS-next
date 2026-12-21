@@ -17,7 +17,11 @@ from engine.file_lock import serialized_update
 from engine.evidence import capture_research_snapshots
 from engine.workspaces import _workspace_dir
 from engine.references import get_reference
-from engine.workspace_library import get_workspace_reference, is_reference_linked
+from engine.workspace_library import (
+    get_workspace_reference, is_reference_linked, list_workspace_references,
+    create_workspace_reference, _library_root, _project_links_root,
+    _write as _write_workspace_library, _read as _read_workspace_library,
+)
 from engine.workspaces import WorkspaceError, _now
 
 RESEARCH_VERDICTS = frozenset({"unverified", "supported", "contradicted", "mixed", "insufficient_evidence"})
@@ -408,6 +412,69 @@ def record_research_discovery(
     return {"provider": provider, "query": query, "received_count": len(results),
             "accepted_count": len(accepted), "candidate_ids": accepted,
             "candidates": [item for item in candidates if item.get("id") in set(accepted)]}
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
+def promote_research_discovery_candidate(workspace_id: str, project_id: str, research_id: str, candidate_id: str) -> dict[str, Any]:
+    """Promote one discovered URL into the Workspace Reference Library and link it to this Research item."""
+    candidate_id = _text(candidate_id, "ID kandidat", 36, required=True).lower()
+    if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", candidate_id):
+        raise WorkspaceError("ID kandidat Discovery tidak valid")
+    record = get_research_item(workspace_id, project_id, research_id)
+    candidates = record.get("discovery_candidates", [])
+    if not isinstance(candidates, list):
+        raise WorkspaceError("Daftar kandidat Discovery rusak")
+    candidate = next((item for item in candidates if isinstance(item, dict) and item.get("id") == candidate_id), None)
+    if candidate is None:
+        raise WorkspaceError("Kandidat tidak ditemukan pada Research ini")
+    if candidate.get("candidate_state") == "promoted" and isinstance(candidate.get("reference_id"), str):
+        reference = get_workspace_reference(workspace_id, candidate["reference_id"])
+        if not is_reference_linked(workspace_id, project_id, reference["id"]):
+            raise WorkspaceError("Referensi hasil promosi tidak lagi tertaut ke Project")
+        if reference["id"] not in record.get("reference_ids", []):
+            record["reference_ids"] = _reference_ids(workspace_id, project_id, record.get("reference_ids", []) + [reference["id"]])
+            record["reference_snapshots"] = capture_research_snapshots(workspace_id, project_id, record["reference_ids"])
+            record["updated_at"] = _now()
+            _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+        return {"candidate": candidate, "reference": {**reference, "project_id": project_id}, "reused": True}
+    source_url = _discovery_url(candidate.get("canonical_url"))
+    title = _text(candidate.get("title", ""), "Judul kandidat", 160, required=True)
+    library = list_workspace_references(workspace_id)
+    reference = next((item for item in library if item.get("source_url") and _discovery_url(item["source_url"]) == source_url), None)
+    reused = reference is not None
+    if reference is None:
+        notes = "Discovery candidate: " + candidate_id
+        snippet = candidate.get("snippet", "")
+        if isinstance(snippet, str) and snippet.strip():
+            notes += "\n\nSearch snippet (unverified): " + snippet.strip()[:1500]
+        reference = create_workspace_reference(workspace_id, title, source_url=source_url, source_type="article",
+            creator=candidate.get("publisher", "") if isinstance(candidate.get("publisher", ""), str) else "",
+            notes=notes, tags=["discovery"])
+        reference["discovery_origin"] = {"project_id": project_id, "research_id": research_id, "candidate_id": candidate_id}
+        reference["discovery_sources"] = candidate.get("discovery_sources", [])[-10:]
+        library_root = _library_root(workspace_id)
+        _write_workspace_library(library_root, library_root / (reference["id"] + ".json"), reference)
+    links_root = _project_links_root(workspace_id, project_id, create=True)
+    link_path = links_root / (reference["id"] + ".json")
+    if link_path.is_symlink():
+        raise WorkspaceError("Project reference link tidak aman")
+    if link_path.exists():
+        link = _read_workspace_library(link_path)
+        if link.get("workspace_id") != workspace_id or link.get("project_id") != project_id or link.get("reference_id") != reference["id"]:
+            raise WorkspaceError("Project reference link sudah ada dengan data yang tidak cocok")
+    else:
+        _write_workspace_library(links_root, link_path, {"schema_version": 1, "workspace_id": workspace_id, "project_id": project_id, "reference_id": reference["id"], "linked_at": _now()})
+    reference_ids = record.get("reference_ids", [])
+    if reference["id"] not in reference_ids:
+        reference_ids = _reference_ids(workspace_id, project_id, reference_ids + [reference["id"]])
+        record["reference_ids"] = reference_ids
+        record["reference_snapshots"] = capture_research_snapshots(workspace_id, project_id, reference_ids)
+    candidate["candidate_state"] = "promoted"
+    candidate["reference_id"] = reference["id"]
+    candidate["promoted_at"] = _now()
+    record["discovery_candidates"] = candidates
+    record["updated_at"] = _now()
+    _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
+    return {"candidate": candidate, "reference": {**reference, "project_id": project_id}, "reused": reused}
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def capture_research_source(
     workspace_id: str, project_id: str, research_id: str, reference_id: str,
