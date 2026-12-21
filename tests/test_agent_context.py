@@ -1,6 +1,7 @@
 """Agent context tests: identity, scope, evidence, and user-instruction precedence."""
 from __future__ import annotations
 
+import hashlib
 import os
 import tempfile
 import unittest
@@ -523,6 +524,102 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(candidate["canonical_url"], "https://en.wikipedia.org/wiki/Test_topic")
         self.assertEqual(research["source_captures"], [])
         self.assertTrue(result["context"]["research_semantics"]["source_discovery"]["available"])
+
+
+    def test_discovery_promotion_capture_evidence_review_reach_agent_context(self):
+        source_text = "Opening. The primary report records the verified observation. Closing."
+        found = dispatch("research.discovery.record", {
+            "workspace_id": self.workspace_id,
+            "project_id": self.project_id,
+            "id": self.research["id"],
+            "query": "primary report observation",
+            "provider": "test.provider",
+            "results": [{
+                "url": "https://example.org/discovered-primary-report",
+                "title": "Discovered primary report",
+                "snippet": "Search snippet is not evidence.",
+                "publisher": "Example Publisher",
+                "provider_result_id": "result-1",
+            }],
+        })
+        candidate_id = found["candidate_ids"][0]
+        promoted = dispatch("research.discovery.promote", {
+            "workspace_id": self.workspace_id,
+            "project_id": self.project_id,
+            "id": self.research["id"],
+            "candidate_id": candidate_id,
+        })
+        reference_id = promoted["reference"]["id"]
+        self.assertEqual(promoted["candidate"]["candidate_state"], "promoted")
+        self.assertEqual(promoted["reference"]["source_url"], "https://example.org/discovered-primary-report")
+
+        captured = {
+            "schema_version": 1,
+            "requested_url": "https://example.org/discovered-primary-report",
+            "final_url": "https://example.org/discovered-primary-report",
+            "http_status": 200,
+            "content_type": "text/html",
+            "charset": "utf-8",
+            "title": "Discovered primary report",
+            "text": source_text,
+            "text_sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
+            "body_bytes": len(source_text.encode("utf-8")),
+            "captured_at": "2026-12-21T00:00:00+00:00",
+            "duration_ms": 10,
+            "capture_state": "captured",
+            "verification_state": "not_verified",
+        }
+        with patch("engine.source_capture.capture_source", return_value=captured):
+            capture = dispatch("research.capture_source", {
+                "workspace_id": self.workspace_id,
+                "project_id": self.project_id,
+                "id": self.research["id"],
+                "reference_id": reference_id,
+            })
+        self.assertEqual(capture["capture_state"], "captured")
+
+        quote = "The primary report records the verified observation."
+        evidence = dispatch("research.evidence.add", {
+            "workspace_id": self.workspace_id,
+            "project_id": self.project_id,
+            "id": self.research["id"],
+            "reference_id": reference_id,
+            "quote": quote,
+            "relation": "supports",
+        })
+        self.assertEqual(evidence["quote"], quote)
+        review = dispatch("research.evidence.review", {
+            "workspace_id": self.workspace_id,
+            "project_id": self.project_id,
+            "id": self.research["id"],
+            "reviewer": "Human reviewer",
+            "decision": "accepted",
+            "notes": "The excerpt and locator were checked.",
+        })
+        self.assertEqual(review["decision"], "accepted")
+
+        context = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Use the promoted and reviewed source evidence.",
+        )
+        research = next(
+            item for item in context["context"]["research"]
+            if item["id"] == self.research["id"]
+        )
+        candidate = next(
+            item for item in research["discovery_candidates"]
+            if item["id"] == candidate_id
+        )
+        self.assertEqual(candidate["candidate_state"], "promoted")
+        self.assertEqual(candidate["reference_id"], reference_id)
+        self.assertEqual(candidate["trust_state"], "unverified_candidate")
+        self.assertIn(reference_id, research["reference_ids"])
+        self.assertEqual(research["source_captures"][0]["reference_id"], reference_id)
+        self.assertEqual(research["claim_evidence"][0]["quote"], quote)
+        self.assertEqual(research["human_review_state"], "current")
+        self.assertEqual(research["human_review"]["decision"], "accepted")
+        self.assertEqual(research["verification_state"], "assessment_only")
+        self.assertNotIn(source_text, context["system_prompt")
 
 
 if __name__ == "__main__":
