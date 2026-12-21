@@ -83,8 +83,8 @@ class CSMCPServerTests(unittest.TestCase):
         }, self.scopes)
         self.assertFalse(response["result"]["isError"])
         payload = json.loads(response["result"]["content"][0]["text"])
-        self.assertEqual(payload["workspace"]["id"], self.workspace_id)
-        self.assertEqual(payload["project"]["id"], self.project_id)
+        self.assertEqual(payload["context"]["workspace"]["id"], self.workspace_id)
+        self.assertEqual(payload["context"]["project"]["id"], self.project_id)
 
     def test_tool_arguments_are_strictly_validated(self):
         extra = handle_message({
@@ -134,8 +134,8 @@ class CSMCPServerTests(unittest.TestCase):
         tool_names = {item['name'] for item in responses[1]['result']['tools']}
         self.assertEqual(tool_names, {item['name'] for item in TOOLS})
         context = json.loads(responses[2]['result']['content'][0]['text'])
-        self.assertEqual(context['workspace']['id'], self.workspace_id)
-        self.assertEqual(context['project']['id'], self.project_id)
+        self.assertEqual(context["context"]["workspace"]["id"], self.workspace_id)
+        self.assertEqual(context["context"]["project"]["id"], self.project_id)
     def test_server_exposes_no_mutation_or_shell_tools(self):
         names = {item["name"] for item in TOOLS}
         self.assertTrue(names)

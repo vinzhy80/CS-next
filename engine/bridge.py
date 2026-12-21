@@ -253,6 +253,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
 
     if action == "reference.list":
         references = list_references(w, p)
+        for ref in references:
+            ref["source_scope"] = "project"
         known_ids = {item.get("id") for item in references}
         for linked in list_project_reference_links(w, p):
             reference = dict(linked["reference"])
@@ -260,6 +262,12 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             reference["linked_at"] = linked.get("linked_at", "")
             if reference.get("id") not in known_ids:
                 references.append(reference)
+            else:
+                for existing in references:
+                    if existing.get("id") == reference.get("id"):
+                        existing["source_scope"] = "workspace_library"
+                        existing["linked_at"] = linked.get("linked_at", "")
+                        break
         return {"references": references}
     if action == "reference.create":
         return create_reference(
