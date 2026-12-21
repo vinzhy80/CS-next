@@ -428,3 +428,15 @@ Append a dated entry containing:
 - **Gradle build:** Route B (Gradle) fails on this device — native library `libnative-platform.so` not loadable and `java.io.tmpdir` misconfigured. Route A (manual build-apk.sh) works.
 - **Commits:** `cd49b36` (fix test bugs + add build-apk.sh)
 - **Next action:** Review EXECUTION_CONTROL.md readiness gate (Stages 1–4) before any further APK work; APK build remains gated per BUILD_HANDOFF.md
+
+
+### 2026-12-21 — Session: implement source quality and independence assessment for Research pipeline
+
+- **Task:** Implement source quality/independence assessment — the missing Research pipeline slice identified in end-to-end audit.
+- **Changes:**
+  - `engine/research.py`: Added `assess_source_independence(captures, assessments)` — evaluates source independence by origin (scheme+hostname) and publisher name. Returns independent groups, shared groups, ungrouped sources, group counts. Added `assess_source_quality(capture)` — broader quality assessment combining technical signals (HTTPS, HTTP status, document title, text length, redirect) with publisher signals (publisher disclosed, author disclosed, date disclosed, descriptive snippet). Returns quality tier (low/medium/high), signals passed/total, limitations. Both functions explicitly state they do not assess factual truth or publisher credibility.
+  - `engine/agent_context.py`: Imported `assess_source_independence` and `assess_source_quality`. Wired `source_quality` into each source_capture entry (method, origin, quality_tier, signals_passed, signals_total, signals, limitations). Added `source_independence` to research item context (independent, total_sources, independent_groups, shared_groups, ungrouped, group_count, independent_group_count, limitations).
+- **Evidence:** Both files compile. Ran 74 Research/Agent Context/Discovery/Source Capture tests — all OK. Full suite: 285 tests, 0 failures, 11 errors (all multiprocessing — Android environment limitation, NOT code bugs).
+- **Commit:** `237653c`
+- **Remaining:** independent_fact_verification remains False (not implemented — honest). Source quality is heuristic-based, not credibility-based. Cybara runtime not verified. 11 multiprocessing tests need environment with multiprocessing support (Codespace).
+- **Next action:** Continue Research pipeline — implement independent fact verification stub or move to Cybara Stage 2 verification.
