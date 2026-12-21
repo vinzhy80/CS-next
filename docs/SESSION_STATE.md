@@ -644,3 +644,14 @@ Append a dated entry containing:
 - **Commit:** this session entry is committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
 - **Remaining:** Kotlin and Gradle compile is now verified for the current sources. Device runtime behavior, ARM64 Debian guest, Cybara gateway service lifecycle, and APK build remain unverified and gated.
 - **Next action:** when Stages 1–4 satisfy the APK gate and an Android device is available, run the gated APK build, install it, and verify gateway start/stop, security policy apply, and provider save on device with captured logs.
+
+### 2026-12-21 — Remove Android deprecation warnings
+
+- **Task:** fix the two deprecation warnings reported by the Kotlin compile check.
+- **Changes:** `android/app/src/main/java/app/csnext/diagnostic/CybaraGatewayService.kt`: replaced `stopForeground(true)` with `stopForeground(STOP_FOREGROUND_REMOVE)` (API 24+, matches `minSdk 24`); added a scoped `@Suppress("DEPRECATION")` on the channel-less `Notification.Builder(this)` constructor, which is still required on API 24–25 because the app uses framework APIs only and has no AndroidX dependency.
+- **Evidence:**
+  - **PASS — Kotlin/Gradle compile (Linux x86_64, no APK packaging):** `gradle :app:compileDebugKotlin --no-daemon --console=plain` in `android/` exited 0 with `BUILD SUCCESSFUL` and no warnings or errors.
+  - **NOT VERIFIED:** Android device runtime; no device or emulator is present. The notification and stop behavior changes were not run on a device.
+- **Commit:** committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
+- **Remaining:** device runtime behavior, ARM64 Debian guest, Cybara gateway service lifecycle, and APK build remain unverified and gated.
+- **Next action:** when Stages 1–4 satisfy the APK gate and an Android device is available, run the gated APK build, install it, and verify gateway start/stop, security policy apply, and provider save on device with captured logs.

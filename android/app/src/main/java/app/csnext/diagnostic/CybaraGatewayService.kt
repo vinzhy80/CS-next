@@ -152,7 +152,7 @@ class CybaraGatewayService : Service() {
         isRunning = false
         currentProcess?.destroy()
         currentProcess = null
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
@@ -208,6 +208,9 @@ class CybaraGatewayService : Service() {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
+            // The channel-less constructor is required on API 24-25; it is deprecated
+            // only because API 26+ notifications must use a channel.
+            @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
         return builder
