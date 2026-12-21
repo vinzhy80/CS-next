@@ -28,6 +28,17 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         self.assertEqual(row["author"], "Ada Lovelace")
         self.assertEqual(row["published_at"], "2024-3")
 
+    @patch("engine.research_discovery._get_json")
+    def test_provider_html_is_reduced_to_inert_plain_text(self, get_json):
+        get_json.return_value = {"query": {"search": [{"pageid": 7, "title": "Safe",
+            "snippet": "A <b>useful</b> result<script>alert(1)</script><style>.x{}</style>."}]}}
+        result = search_public_sources("safe")
+        self.assertEqual(result["results"][0]["snippet"], "A useful result.")
+
+        get_json.return_value = {"message": {"items": [{"DOI": "10.1234/safe",
+            "title": ["Safe paper"], "abstract": "<jats:p>Evidence <i>summary</i>.</jats:p><script>bad()</script>"}]}}
+        crossref = search_public_sources("safe", provider="crossref")
+        self.assertEqual(crossref["results"][0]["snippet"], "Evidence summary.")
     def test_unknown_provider_and_invalid_limits_are_rejected(self):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", provider="unknown")
