@@ -335,3 +335,9 @@ Append a dated entry containing:
 - **Commits:** pending.
 - **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
 - **Next action:** read back modified files and commit IDs, then implement source discovery.
+
+
+### 2026-12-21 — Correct corroboration summary for sanitized Agent Context
+- **Correction:** Agent Context intentionally strips captured source text after validating integrity. The corroboration helper now accepts a sanitized capture metadata record only when it contains a captured state and a well-formed SHA-256; direct full-record callers still receive full text-integrity validation. Added an Agent Context regression test proving the summary reaches the agent with one explicitly independent evidence group.
+- **Checks:** GitHub read-back pending; Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Commits:** pending.
