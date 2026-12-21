@@ -17,7 +17,8 @@ from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
-from engine.research import list_research_items, get_research_review_state, is_research_integrity_valid, summarize_claim_corroboration
+from engine.research import (assess_source_independence, assess_source_quality,
+    list_research_items, get_research_review_state, is_research_integrity_valid, summarize_claim_corroboration)
 from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
@@ -203,8 +204,14 @@ def build_agent_context(
         ] if isinstance(raw_attempts, list) else []
         # Do not send entire captured pages to the model. Pass capture identity,
         # digest and metadata plus exact claim excerpts with stable locators.
-        item["source_captures"] = [
-            {
+        captured_list = []
+        full_captures = item.get("captures", []) if integrity_valid else []
+        item.pop("captures", None)
+        for capture in full_captures:
+            if not isinstance(capture, dict):
+                continue
+            source_quality = assess_source_quality(capture)
+            captured_list.append({
                 key: capture.get(key)
                 for key in (
                     "reference_id", "reference_title", "requested_url", "final_url",
@@ -222,11 +229,22 @@ def build_agent_context(
                         if isinstance(signal, dict) and signal.get("status") in {"pass", "warning"}
                     ][:10],
                     "limitations": [value for value in capture["quality_assessment"].get("limitations", []) if isinstance(value, str)][:5],
+                },
+                "source_quality": {
+                    "method": source_quality.get("method"),
+                    "origin": source_quality.get("origin"),
+                    "quality_tier": source_quality.get("quality_tier"),
+                    "signals_passed": source_quality.get("signals_passed"),
+                    "signals_total": source_quality.get("signals_total"),
+                    "signals": [
+                        {"code": s.get("code"), "status": s.get("status"), "detail": s.get("detail")}
+                        for s in source_quality.get("signals", [])
+                        if isinstance(s, dict)
+                    ][:10],
+                    "limitations": [value for value in source_quality.get("limitations", []) if isinstance(value, str)][:5],
                 }
-            } if isinstance(capture.get("quality_assessment"), dict) else {})
-            for capture in (item.pop("captures", []) if integrity_valid else [])
-            if isinstance(capture, dict)
-        ]
+            }))
+        item["source_captures"] = captured_list
         raw_assessments = item.pop("source_assessments", [])
         captures_by_reference = {capture.get("reference_id"): capture
                                  for capture in item.get("source_captures", []) if isinstance(capture, dict)}
@@ -257,6 +275,7 @@ def build_agent_context(
             "source_assessments": item.get("source_assessments", []),
             "evidence": item.get("claim_evidence", []),
         })
+        item["source_independence"] = assess_source_independence(full_captures, item.get("source_assessments", []))
         snapshots = item.get("reference_snapshots", [])
         valid_ids = {
             snapshot.get("reference_id") for snapshot in snapshots

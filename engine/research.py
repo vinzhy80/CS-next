@@ -327,6 +327,153 @@ def assess_capture_quality(capture: dict[str, Any]) -> dict[str, Any]:
     ]}
 
 
+def _origin(value: str | None) -> tuple[str, str] | None:
+    """Return (scheme, hostname) for independence comparison, or None if invalid."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+        if not parsed.scheme or not parsed.hostname:
+            return None
+        return (parsed.scheme.lower(), parsed.hostname.lower())
+    except (TypeError, ValueError):
+        return None
+
+
+def assess_source_independence(captures: list[dict[str, Any]],
+                               assessments: list[dict[str, Any]]) -> dict[str, Any]:
+    """Assess whether captured sources are independent of each other.
+
+    Independence is determined by origin (scheme+hostname) and publisher name.
+    Sources sharing the same origin or publisher are NOT independent.
+    Does not assess credibility, truth, or bias.
+    """
+    if not isinstance(captures, list) or not isinstance(assessments, list):
+        return {
+            "method": "source_independence_v1",
+            "independent": False,
+            "reason": "invalid_input",
+            "groups": [],
+            "group_count": 0,
+            "limitations": ["Independensi hanya berdasarkan origin dan nama penerbit yang tersedia."],
+        }
+
+    capture_by_ref: dict[str, dict[str, Any]] = {}
+    for item in captures:
+        if isinstance(item, dict) and item.get("reference_id"):
+            capture_by_ref[item["reference_id"]] = item
+
+    assessment_by_ref: dict[str, dict[str, Any]] = {}
+    for item in assessments:
+        if isinstance(item, dict) and item.get("reference_id"):
+            assessment_by_ref[item["reference_id"]] = item
+
+    groups: dict[str, list[str]] = {}
+    ungrouped: list[str] = []
+
+    for ref_id, capture in capture_by_ref.items():
+        assessment = assessment_by_ref.get(ref_id)
+        origin = _origin(capture.get("final_url") or capture.get("requested_url"))
+        publisher = ""
+        if isinstance(assessment, dict):
+            publisher = str(assessment.get("publisher_name", "") or "").strip().lower()
+        elif isinstance(capture, dict):
+            publisher = str(capture.get("publisher", "") or "").strip().lower()
+
+        key = f"{origin[0]}:{origin[1]}|{publisher}" if origin and publisher else (
+            f"origin:{origin[0]}:{origin[1]}" if origin else f"publisher:{publisher}" if publisher else "unidentified"
+        )
+        if key.startswith("unidentified"):
+            ungrouped.append(ref_id)
+        else:
+            groups.setdefault(key, []).append(ref_id)
+
+    independent_groups = [g for g in groups.values() if len(g) == 1]
+    all_independent = (
+        len(ungrouped) == 0
+        and len(groups) == len(capture_by_ref)
+        and all(len(g) == 1 for g in groups.values())
+    )
+
+    return {
+        "method": "source_independence_v1",
+        "independent": all_independent,
+        "total_sources": len(capture_by_ref),
+        "independent_groups": sorted(g for g in groups.values() if len(g) == 1),
+        "shared_groups": sorted(g for g in groups.values() if len(g) > 1),
+        "ungrouped": sorted(ungrouped),
+        "group_count": len(groups),
+        "independent_group_count": len(independent_groups),
+        "limitations": [
+            "Independensi hanya berdasarkan origin (skema+nama host) dan nama penerbit yang tersedia.",
+            "Sumber dalam domain berbeda tetapi milik korporasi sama tidak terdeteksi sebagai terikat.",
+            "Tidak menilai kredibilitas, bias, otoritas, atau kebenaran isi.",
+        ],
+    }
+
+
+def assess_source_quality(capture: dict[str, Any]) -> dict[str, Any]:
+    """Broader source quality assessment combining technical and publisher signals.
+
+    Does not assess factual truth or publisher credibility beyond available signals.
+    """
+    technical = assess_capture_quality(capture)
+
+    requested = capture.get("requested_url", "")
+    final = capture.get("final_url", requested)
+    origin = _origin(final)
+
+    publisher = capture.get("publisher", "")
+    author = capture.get("author", "")
+    published_at = capture.get("published_at", "")
+    snippet = capture.get("snippet", "")
+
+    publisher_signals = []
+    if isinstance(publisher, str) and publisher.strip():
+        publisher_signals.append({"code": "publisher_disclosed", "status": "pass", "detail": "Nama penerbit tertera"})
+    else:
+        publisher_signals.append({"code": "publisher_disclosed", "status": "warning", "detail": "Nama penerbit tidak tertera"})
+
+    if isinstance(author, str) and author.strip():
+        publisher_signals.append({"code": "author_disclosed", "status": "pass", "detail": "Nama penulis tertera"})
+    else:
+        publisher_signals.append({"code": "author_disclosed", "status": "warning", "detail": "Nama penulis tidak tertera"})
+
+    if isinstance(published_at, str) and published_at.strip():
+        publisher_signals.append({"code": "date_disclosed", "status": "pass", "detail": "Tanggal publikasi tertera"})
+    else:
+        publisher_signals.append({"code": "date_disclosed", "status": "warning", "detail": "Tanggal publikasi tidak tertera"})
+
+    if isinstance(snippet, str) and len(snippet.strip()) >= 50:
+        publisher_signals.append({"code": "descriptive_snippet", "status": "pass", "detail": "Ringkasan deskriptif tersedia"})
+    else:
+        publisher_signals.append({"code": "descriptive_snippet", "status": "warning", "detail": "Ringkasan deskriptif tidak tersedia atau terlalu pendek"})
+
+    all_signals = technical["signals"] + publisher_signals
+    passed = sum(1 for s in all_signals if s.get("status") == "pass")
+    total = len(all_signals)
+
+    quality_tier = "low"
+    if total > 0 and passed >= total * 0.8:
+        quality_tier = "high"
+    elif total > 0 and passed >= total * 0.5:
+        quality_tier = "medium"
+
+    return {
+        "method": "source_quality_heuristic_v1",
+        "origin": {"scheme": origin[0], "hostname": origin[1]} if origin else None,
+        "quality_tier": quality_tier,
+        "signals_passed": passed,
+        "signals_total": total,
+        "signals": all_signals,
+        "limitations": [
+            "Kualitas sumber hanya berdasarkan sinyal yang tersedia dalam metadata tangkapan.",
+            "Tidak menilai reputasi penerbit, independensi, bias, otoritas, atau kebenaran fakta.",
+            "Sinyal publisher tersedia hanya jika sebelumnya dicatat pada referensi atau penangkapan.",
+        ],
+    }
+
+
 def _discovery_url(value: Any) -> str:
     raw = _text(value, "URL hasil pencarian", 2_048, required=True)
     try:
