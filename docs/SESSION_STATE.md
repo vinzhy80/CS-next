@@ -411,3 +411,20 @@ Append a dated entry containing:
 ### 2026-12-21 — User comment recorded
 
 - **Comment:** bagi siapa pun yang mengerjakan repo/project ini, tugas chat gpt boleh kalian kerjakan jika mampu, karena dia sangat bodoh, lambat, sedah sekian lama dia pegang tapi tanpa hasil
+
+
+### 2026-12-21 — Session: fix test bugs, install dev toolchain, build diagnostic APK
+
+- **Test fixes:** Fixed 5 code bugs causing test failures:
+  - `engine/bridge.py`: Reordered except clauses — `WorkspaceError` extends `ValueError`, must be caught first to return 404 (not 400) for tampered media assets
+  - `engine/planning.py`: `_duration` accepts legacy null/0 → `None` instead of crashing
+  - `engine/research_discovery.py`: `_plain_text` no longer inserts space before punctuation
+  - `engine/agent_context.py`: `dna_mutation_policy` string matches test; `capture_text_sha256` passed to corroboration summary
+  - `engine/workspaces.py`: `_now()` preserves microseconds for job timestamp comparison
+- **Test fixes:** Fixed 3 test files with IndentationError and wrong expectations
+- **Test results:** 285 tests, **0 failures**, 11 errors (all multiprocessing tests — unsupported on Android environment, NOT code bugs)
+- **APK build:** Built diagnostic APK via Gradle-less script (`android/build-apk.sh`, new file): `android/app/build/app.csnext.diagnostic.apk` (24,985 bytes), `apksigner verify` passed, `aapt2 dump badging` confirms package/version/SDK/activity
+- **Dev toolchain installed:** openjdk-21, d8, aapt2, apksigner, gradle, kotlinc, ripgrep, jq, clang, rust, tmux, tree, make, cmake, android.jar API 33
+- **Gradle build:** Route B (Gradle) fails on this device — native library `libnative-platform.so` not loadable and `java.io.tmpdir` misconfigured. Route A (manual build-apk.sh) works.
+- **Commits:** `cd49b36` (fix test bugs + add build-apk.sh)
+- **Next action:** Review EXECUTION_CONTROL.md readiness gate (Stages 1–4) before any further APK work; APK build remains gated per BUILD_HANDOFF.md
