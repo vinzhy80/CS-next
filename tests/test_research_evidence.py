@@ -37,6 +37,42 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
+    def test_discovery_candidates_are_separate_from_captures(self):
+        from engine.research import record_research_discovery
+        wid, pid, rid = self.workspace["id"], self.project["id"], self.item["id"]
+        result = record_research_discovery(wid, pid, rid, "test topic", "provider.demo", [{
+            "url": "https://Example.org/story#section", "title": "A reported story",
+            "snippet": "Search snippet only", "publisher": "Example Publisher",
+            "provider_result_id": "r-1",
+        }])
+        self.assertEqual(result["accepted_count"], 1)
+        loaded = get_research_item(wid, pid, rid)
+        self.assertEqual(len(loaded["discovery_candidates"]), 1)
+        self.assertEqual(loaded["discovery_candidates"][0]["canonical_url"], "https://example.org/story")
+        self.assertEqual(loaded.get("captures", []), [])
+        self.assertEqual(loaded.get("evidence", []), [])
+
+    def test_discovery_deduplicates_url_and_preserves_provider_provenance(self):
+        from engine.research import record_research_discovery
+        wid, pid, rid = self.workspace["id"], self.project["id"], self.item["id"]
+        first = record_research_discovery(wid, pid, rid, "query one", "provider.a", [{
+            "url": "https://example.org/a", "title": "First title", "provider_result_id": "1"
+        }])
+        second = record_research_discovery(wid, pid, rid, "query two", "provider.b", [{
+            "url": "https://example.org/a#fragment", "title": "Updated title", "provider_result_id": "2"
+        }])
+        loaded = get_research_item(wid, pid, rid)
+        self.assertEqual(first["candidate_ids"][0], second["candidate_ids"][0])
+        self.assertEqual(len(loaded["discovery_candidates"]), 1)
+        self.assertEqual(len(loaded["discovery_candidates"][0]["discovery_sources"]), 2)
+        self.assertEqual(loaded["discovery_candidates"][0]["title"], "Updated title")
+
+    def test_discovery_rejects_non_http_and_private_ip_urls(self):
+        from engine.research import record_research_discovery
+        wid, pid, rid = self.workspace["id"], self.project["id"], self.item["id"]
+        for url in ("file:///etc/passwd", "http://127.0.0.1/private", "https://user:pass@example.org/"):
+            with self.subTest(url=url), self.assertRaises(WorkspaceError):
+                record_research_discovery(wid, pid, rid, "query", "provider", [{"url": url, "title": "Unsafe"}])
     @patch("engine.source_capture.capture_source")
     def test_capture_persists_text_and_metadata(self, fetch):
         fetch.return_value = {
