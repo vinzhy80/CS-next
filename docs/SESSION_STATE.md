@@ -7,7 +7,7 @@
 ## Non-negotiable operating rules
 
 1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
-2. Do not run or retry GitHub Actions. This has repeatedly wasted time without useful runner logs. Use available local/source-level checks and report their exact limits.
+2. ChatGPT must not initiate or retry GitHub Actions. This is a ChatGPT-specific restriction, not a project-wide ban on Actions and not a restriction on Codex/Kilo. The historical runner failures remain undiagnosed; report their exact evidence and limits.
 3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
 4. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
 5. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
@@ -348,3 +348,10 @@ Append a dated entry containing:
 - **Commits:** `60b107a85e8dc7a9c6a492e0707bdcf09397c916` (Research discovery registry); `00c3b51101b1d9a4892fa516375c0ffff0eb72bd` (Bridge action); `57f59a17bc89f68a13486a10a5d8f1b19127dbf7` (focused tests); `bcce310bc5391584ea21a522c5063e3f75fdf0c3` and `e2355bc054f1953c3831f4b54d77ee2806b16303` (URL validation corrections); `25eb4db9380a7f5cd45cf20c2015718e4c3d8339` (initial session log; superseded by this update).
 - **Remaining:** this is the normalized provider-ingestion and candidate registry contract, not a live search adapter. No external provider, credentials, free quota, or actual network search was selected or claimed. Candidate promotion/linking into References and real provider adapter execution remain next steps.
 - **Next action:** implement explicit candidate-to-Reference promotion with a durable link to the originating discovery candidate, then define the first provider adapter only after its availability/cost model is verified.
+## 2026-12-21 — Correction: GitHub Actions restriction scope
+
+- The prior documentation incorrectly generalized ChatGPT's no-trigger/no-retry constraint into a project-wide prohibition and attributed it to an explicit owner-wide ban.
+- The owner clarified that the restriction applies specifically to ChatGPT. Codex/Kilo and other assigned agents are not prohibited by this rule from using GitHub Actions within their task authority.
+- Historical diagnosis remains **UNKNOWN**: observed runs included failures before runner allocation (`runner_id: 0`, `steps: []`) and unavailable job logs (`BlobNotFound`). This does not establish whether the cause was GitHub infrastructure, workflow configuration/permissions, account/quota, or another factor. It also does not establish a code/test failure.
+- Going forward: ChatGPT will not initiate or retry Actions. Do not describe Actions as globally prohibited or automatically exclude it from another agent's options. Preserve the historical run evidence without rewriting it as a proven root cause.
+- This correction changes policy wording only; no workflow was triggered and no diagnosis run was attempted.
