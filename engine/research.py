@@ -502,6 +502,36 @@ def review_research_evidence(
     return record["human_review"]
 
 
+def summarize_claim_corroboration(record: dict[str, Any]) -> dict[str, Any]:
+    """Summarize evidence by explicitly reviewed independence group, never URL count."""
+    captures, assessments, evidence = (record.get('captures', []), record.get('source_assessments', []), record.get('evidence', []))
+    if not all(isinstance(value, list) for value in (captures, assessments, evidence)):
+        return {'state': 'unavailable', 'reason': 'malformed_research_records', 'independent_support_groups': [], 'independent_refute_groups': [], 'unclassified_evidence_count': 0, 'conflict': False}
+    digests = {item.get('reference_id'): item.get('text_sha256') for item in captures if isinstance(item, dict) and item.get('capture_state') == 'captured' and _capture_integrity_valid(item)}
+    current = {item.get('reference_id'): item for item in assessments if isinstance(item, dict) and digests.get(item.get('reference_id')) == item.get('capture_text_sha256')}
+    groups = {'supports': set(), 'refutes': set()}
+    unclassified = 0
+    for item in evidence:
+        if not isinstance(item, dict) or item.get('relation') not in {'supports', 'refutes', 'context'}:
+            unclassified += 1
+            continue
+        if item.get('relation') == 'context':
+            continue
+        ref_id = item.get('reference_id')
+        assessment = current.get(ref_id)
+        group = assessment.get('independence_group', '').strip() if isinstance(assessment, dict) and isinstance(assessment.get('independence_group'), str) else ''
+        if not assessment or assessment.get('relationship') != 'independent' or not group or item.get('source_text_sha256') != digests.get(ref_id):
+            unclassified += 1
+            continue
+        groups[item['relation']].add(group)
+    support, refute = sorted(groups['supports']), sorted(groups['refutes'])
+    return {'state': 'assessed' if support or refute else 'insufficient_independence_metadata',
+            'independent_support_groups': support[:50], 'independent_refute_groups': refute[:50],
+            'independent_support_group_count': len(support), 'independent_refute_group_count': len(refute),
+            'unclassified_evidence_count': unclassified, 'conflict': bool(support and refute),
+            'conflict_semantics': 'Opposing evidence exists across explicitly distinct independent groups; review flag, not truth verdict.',
+            'counting_policy': 'Only current digest-valid evidence with relationship=independent and a non-empty reviewer-assigned group counts. Multiple references in one group count once.'}
+
 def get_research_review_state(record: dict[str, Any]) -> str:
     review = record.get("human_review")
     if not isinstance(review, dict):
