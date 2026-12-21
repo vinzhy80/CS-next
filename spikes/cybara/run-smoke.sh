@@ -26,6 +26,9 @@ export CYBARA_RESOURCE_DIR="$RESOURCES"
 export CYBARA_HOST=127.0.0.1
 export PORT
 export NODE_ENV=production
+# Upstream enables a localhost browser auth bypass by default; the smoke test
+# must prove that unauthenticated API requests are rejected.
+export CYBARA_REQUIRE_AUTH=1
 export CYBARA_API_KEY="${CYBARA_API_KEY:-$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')}"
 mkdir -p "$HOME" "$CYBARA_HOME"
 
@@ -107,9 +110,10 @@ if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA
   bash "$PROVIDER_SMOKE" || fail "provider-backed chat smoke failed"
 fi
 
-UNAUTH_CODE="$(curl --silent --show-error -o "$ROOT/unauth.txt" -w '%{http_code}' "$BASE/api/health")"
-if [[ "$UNAUTH_CODE" == 2* ]]; then
-  fail "unauthenticated health request unexpectedly returned HTTP $UNAUTH_CODE"
+# /api/health is public in Cybara; prove auth rejection on a protected route.
+UNAUTH_CODE="$(curl --silent --show-error -o "$ROOT/unauth.txt" -w '%{http_code}' "$BASE/api/sessions")"
+if [[ "$UNAUTH_CODE" != "401" ]]; then
+  fail "unauthenticated sessions request returned HTTP $UNAUTH_CODE instead of 401"
 fi
 
 curl --silent --show-error --fail \

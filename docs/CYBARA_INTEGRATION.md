@@ -39,21 +39,17 @@ python3 -m engine.cs_mcp_server \
   --allow-scope WORKSPACE_UUID:PROJECT_UUID
 ```
 
-The last command is a stdio server and will wait for JSON-RPC input; it is not a daemon or HTTP service. Cybara launches it as a child process. Register it through Cybara `POST /api/mcp/servers` using the documented command/args contract:
+The last command is a stdio server and will wait for JSON-RPC input; it is not a daemon or HTTP service. Cybara launches it as a child process. Register it through Cybara `POST /api/mcp/servers`, then start it with `POST /api/mcp/{id}/start`. The Cybara v1.0.2628 route treats `args` as one string, not a JSON array (an array is dropped and the server starts with no arguments); send it as a single space-separated string:
 
 ```json
 {
   "name": "cs-next-project-readonly",
   "command": "python3",
-  "args": [
-    "-m", "engine.cs_mcp_server",
-    "--workspaces-dir", "/app-private/cs-data/workspaces",
-    "--allow-scope", "WORKSPACE_UUID:PROJECT_UUID"
-  ]
+  "args": "-m engine.cs_mcp_server --workspaces-dir /app-private/cs-data/workspaces --allow-scope WORKSPACE_UUID:PROJECT_UUID"
 }
 ```
 
-Then inspect `GET /api/mcp/servers` and `GET /api/mcp/tools`. Confirm that only the five `cs.*` tools appear for this server. Do not register a broad filesystem MCP server as a substitute for these domain tools.
+Then inspect `GET /api/mcp/servers` and `GET /api/mcp/tools`. Confirm that only the five `cs.*` tools appear for this server. Do not register a broad filesystem MCP server as a substitute for these domain tools. A single tool can be called through `POST /api/mcp/{id}/call` with `{"tool": "cs.list_research", "args": {...}}`.
 
 **Runtime configuration:** The MCP child accepts `--workspaces-dir` so Cybara does not need undocumented per-server environment injection. Pass the absolute app-private Workspace data directory as an ordinary argument in the registered `args` list. The server rejects relative, missing, and symlink directory paths, then sets `CSNEXT_WORKSPACES_DIR` inside its own process before any CS data operation. The directory path is configuration, not a credential; do not pass a bearer token or other secret in command-line arguments. The gateway still needs a Python environment where the installed CS-next package is importable. The Cybara registration contract remains only `name`, `command`, and `args`.
 
@@ -65,6 +61,10 @@ Cybara inference is a separate action from reading CS data. Do not send a chat r
 
 ## Verification state
 
+- **PASS (Linux x86_64, not ARM64/Android) — gateway smoke:** ran the pinned Cybara v1.0.2628 Linux x64 CLI (SHA-256 `8567b7fbdcd5aa4930649e17397e521841917bd931f5c44cb0c1755f76234114`, matches the release checksum file) with `spikes/cybara/run-smoke.sh` in a disposable `CYBARA_HOME` on 2026-12-21. Authenticated `/api/health`, unauthenticated `/api/sessions` rejection (401), authenticated `/api/sessions`, `/api/sse/status` event stream, SQLite creation at `CYBARA_HOME/data/platform.db`, SIGTERM shutdown, restart, and SQLite persistence passed. `CYBARA_REQUIRE_AUTH=1` is required to disable the localhost browser-auth bypass. `/api/health` is public (200 without a key); auth rejection must be checked on a protected route such as `/api/sessions`. The smoke script was corrected for both findings.
+- **PASS (Linux x86_64, not ARM64/Android) — CS MCP discovery and real tool call:** registered `engine.cs_mcp_server` through `POST /api/mcp/servers` (args as one string), started it with `POST /api/mcp/{id}/start`, and confirmed `GET /api/mcp/tools` listed only the five `cs.*` tools (`cs.get_context`, `cs.list_research`, `cs.list_references`, `cs.list_artifacts`, `cs.list_gallery`). `POST /api/mcp/{id}/call` for `cs.list_research` returned the synthetic claim, `cs.get_context` returned Workspace DNA and the claim, and an out-of-scope Workspace/Project call returned `isError: true` with the allowlist message.
+- **NOT VERIFIED — provider-backed chat or agent tool invocation:** no provider key or account was used. `POST /api/chat` with no configured agent returned HTTP 200 with "No agent available. Please create or select an agent first.", so provider inference and Cybara agent execution remain unproven.
+- **NOT VERIFIED — ARM64 Debian/PRoot and Android device:** the smoke and MCP runs used the x86_64 CLI in the Freebuff Linux VM, not the Linux ARM64 artifact inside the app-private Debian userspace.
 - Source added: stdio JSON-RPC initialize, ping, tools/list, tools/call, notification handling, parse-error responses, and bounded 2 MiB input frames. Notifications without IDs are consumed without a response; invalid null/boolean IDs are rejected.
 - Initialization requires `params.protocolVersion`; the server currently advertises MCP `2024-11-05` for compatibility. It does not claim support for newer protocol revisions.
 - Source added: five read-only tools and mandatory per-process Workspace/Project allowlist.
@@ -73,6 +73,14 @@ Cybara inference is a separate action from reading CS data. Do not send a chat r
 - NOT VERIFIED: Python tests have not been executed. Input framing and malformed-JSON behavior are source-level changes only until exercised in the target runtime.
 - NOT VERIFIED: Cybara has not launched this MCP child process; registration, tool discovery, and real agent tool invocation have not been exercised.
 - NOT VERIFIED: Android Debian/PRoot runtime, child Python import-path setup, provider chat, or 4 GB resource behavior.
+
+## CS-side runtime settings, loopback client, and bounded worker
+
+- `engine/runtime_settings.py` stores Workspace-scoped provider/model selection records (`runtime-settings.json`, mode 0600) for `groq` and `openrouter`. It stores only provider, model, tier, label, notes, and explicit confirmation flags. Provider API keys are never accepted or persisted. A free setting requires `free_tier_confirmed: true`; an OpenRouter free model must end with `:free`. A paid model requires explicit `paid_use_approved: true`. There is no automatic provider/model fallback. Selecting a setting is exclusive; deleting the selected setting clears the selection.
+- Bridge actions: `runtime_settings.list`, `runtime_settings.get`, `runtime_settings.create`, `runtime_settings.update`, `runtime_settings.delete`, `runtime_settings.select`. `provider_model_settings` is now listed under implemented capabilities; `cybara_agent_execution` remains under not implemented until a live gateway run is verified.
+- `engine/cybara_adapter.py` is a narrow HTTP client for a loopback-only Cybara gateway. It validates a loopback host, sends the bearer key only to that loopback URL, ignores environment proxies, refuses redirects, bounds response size, never logs the key, classifies HTTP 5xx and transport errors as retryable, and exposes only `health` and `chat`.
+- `engine/worker.py` is a bounded single-Job worker for `cybara.chat` Jobs. It recovers expired worker leases, claims one queued Job at a time through the existing lease API, keeps the lease alive with heartbeats, runs the injected executor, and records success, retryable requeue within the attempt limit, or failure. The Cybara executor refuses to run until the Workspace has a selected provider/model setting and never falls back to another provider. CLI: `python3 -m engine.worker --workspace-id UUID --project-id UUID --once` with `CSNEXT_CYBARA_URL`, `CSNEXT_CYBARA_API_KEY`, and optional `CSNEXT_CYBARA_AGENT_ID` in the environment.
+- Verification: focused tests passed on Linux x86_64 in the Freebuff VM; see the session entry in `docs/SESSION_STATE.md`. The worker/executor path was tested against fake executors and a local loopback HTTP test server, not against a live provider or Android device.
 
 ## Upstream interface basis
 

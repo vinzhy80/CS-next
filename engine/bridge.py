@@ -21,6 +21,11 @@ from engine.artifacts import (
     list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
 )
 from engine.jobs import (create_job, get_job, list_jobs, transition_job, complete_job_with_outputs, claim_job, heartbeat_job, finish_claimed_job, recover_expired_job)
+from engine.runtime_settings import (
+    create_runtime_setting, delete_runtime_setting, get_runtime_setting,
+    get_selected_runtime_setting, list_runtime_settings, select_runtime_setting,
+    update_runtime_setting,
+)
 from engine.assets import get_asset, list_assets, open_asset_stream
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
@@ -92,6 +97,8 @@ CAPABILITIES = {
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
         "job.claim", "job.heartbeat", "job.worker_finish", "job.recover_expired",
+        "runtime_settings.list", "runtime_settings.get", "runtime_settings.create",
+        "runtime_settings.update", "runtime_settings.delete", "runtime_settings.select",
     ],
     "implemented": {
         "local_persistence": True,
@@ -122,10 +129,11 @@ CAPABILITIES = {
         "research_discovery_candidates_in_agent_context": True,
         "research_claim_evidence": True,
         "research_human_review": True,
+        "provider_model_settings": True,
+        "job_worker_scheduler": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
-        "provider_model_settings": True,
         "android_document_picker": True,
         "media_rendering_and_editing": True,
         "export_generation": True,
@@ -195,6 +203,31 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             result=data.get("result"), error=data.get("error"),
             retryable=data.get("retryable", False), checkpoint=data.get("checkpoint"),
         )
+
+    if action == "runtime_settings.list":
+        return {"settings": list_runtime_settings(w), "selected": get_selected_runtime_setting(w)}
+    if action == "runtime_settings.get":
+        return get_runtime_setting(w, item)
+    if action == "runtime_settings.create":
+        return create_runtime_setting(
+            w, data.get("provider"), data.get("model"),
+            label=data.get("label", ""), tier=data.get("tier", "free"),
+            free_tier_confirmed=data.get("free_tier_confirmed", False),
+            paid_use_approved=data.get("paid_use_approved", False),
+            notes=data.get("notes", ""),
+        )
+    if action == "runtime_settings.update":
+        changes = {
+            key: data[key] for key in (
+                "provider", "model", "tier", "label", "notes",
+                "free_tier_confirmed", "paid_use_approved",
+            ) if key in data
+        }
+        return update_runtime_setting(w, item, **changes)
+    if action == "runtime_settings.select":
+        return select_runtime_setting(w, item)
+    if action == "runtime_settings.delete":
+        return delete_runtime_setting(w, item)
 
     if action == "workspace_account.create":
         return create_workspace_account(
