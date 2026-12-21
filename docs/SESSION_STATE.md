@@ -2,7 +2,7 @@
 
 **Authority:** This is the cross-session handoff record. Every ChatGPT session, coding agent, and contributor must read it before acting and update it before ending a work session.
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 ## Non-negotiable operating rules
 
@@ -389,3 +389,11 @@ Append a dated entry containing:
 - **Commits:** `c7743544b9c5aa8a821d1b3d100e2538c2b2ab55` (candidate context projection); `77c60dd700c4439de26a3fef3401aab9c067482e` (Bridge capability alignment); `9b35d150cb2563aacfabd874fd68f1c089ff5f2e` (Research semantics); `1ea964e8fbd12fd2c69a5cfac4e8812b3113db2c` (regression test).
 - **Checks:** GitHub read-back performed. Python tests NOT RUN; no live provider request or Android runtime validation. Codex must run the focused Research/Agent Context tests and full suite.
 - **Remaining:** this is a source-level integration slice, not proof of end-to-end runtime behavior. Research discovery → candidate selection → promotion → explicit capture → exact evidence quotation → editorial review → agent consumption still requires execution verification.
+### 2026-12-21 — Codex transport verification and Research vertical-slice regression
+- **External verification reported by Codex:** environment Python 3.13.5; `tests.test_source_capture` 28/28 PASS; `tests.test_research_discovery_provider` 3/3 PASS; full suite 260 tests with 6 failures and 31 errors, reported as pre-existing after comparison against base commit `df54635`. Commit `d321ae4ffa51d2c9ac269a03f9148ea77a2508e3` is an ancestor of `origin/main`. This report is recorded as Codex-provided evidence, not independently reproduced in this session. No live provider connection was tested.
+- **Research changes:** added an integrated Bridge-to-Agent-Context regression in `tests/test_agent_context.py` for discovery record → explicit candidate promotion → mocked source capture → exact claim excerpt → human review → downstream context. It asserts the candidate remains marked unverified, the promoted reference is linked, captured text is not leaked into the system prompt, the review is current, and Research remains `assessment_only`. Added the missing `hashlib` test import used by the existing capture/review test.
+- **Commits:** `88692d158a66fcb8c9dfe9f0ba4da3dcc70048e9` (integrated test authored); `7792f11273cc8c832f88230f8394c99cc14d2e8e` (test assertion correction).
+- **Read-back:** `tests/test_agent_context.py` fetched from `main`; current blob SHA `4b9ac44e8ea2ac0d0fa76b6e0835d04d1f0dc3f2`.
+- **Checks:** test execution NOT RUN in this session. GitHub Actions NOT RUN. The new test is source-level regression coverage only until Codex executes it.
+- **Remaining:** execute `python -m unittest tests.test_agent_context tests.test_research_evidence tests.test_research_discovery_provider tests.test_source_capture`, then the full suite. Review any new failures against the reported base-suite failures. Research quality/independence assessment and independent fact verification remain limited/not implemented.
+- **Next action:** Codex runs the four focused Research/Agent Context/transport modules on current `main` and reports exact output; then continue only from actual failures or verified gaps.
