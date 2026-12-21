@@ -17,7 +17,7 @@ from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
-from engine.research import list_research_items, get_research_review_state, is_research_integrity_valid
+from engine.research import list_research_items, get_research_review_state, is_research_integrity_valid, summarize_claim_corroboration
 from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
@@ -221,6 +221,11 @@ def build_agent_context(
             }
             for evidence in (item.pop("evidence", []) if integrity_valid else [])
         ]
+        item["corroboration_summary"] = summarize_claim_corroboration({
+            "captures": item.get("source_captures", []),
+            "source_assessments": item.get("source_assessments", []),
+            "evidence": item.get("claim_evidence", []),
+        })
         snapshots = item.get("reference_snapshots", [])
         valid_ids = {
             snapshot.get("reference_id") for snapshot in snapshots
@@ -377,6 +382,7 @@ def build_agent_context(
             "source_discovery": false,
             "source_fetch_and_extraction": true,
             "source_quality_assessment": "human_editorial_observations_only",
+        "corroboration_semantics": "Only distinct explicitly independent groups count. Unknown, same-origin, syndicated, stale, or unassessed evidence is excluded. Conflicts are review flags, not truth verdicts.",
             "claim_to_quote_evidence_mapping": true,
             "human_review": true,
             "independent_fact_verification": false,
