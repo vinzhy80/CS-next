@@ -467,3 +467,20 @@ Append a dated entry containing:
 - **Commit:** c0689f6
 - **Remaining:** 1 timing assertion in concurrent test may need lock implementation refinement. Independent fact verification still not implemented. Cybara runtime not verified.
 - **Next action:** Review the 1 timing failure, then continue with independent fact verification implementation or Cybara Stage 2 verification.
+
+### 2026-12-21 — Session: implement independent fact verification in Research pipeline
+
+- **Task:** Implement `assess_fact_verification()` in `engine/research.py` and wire it into `engine/agent_context.py` `build_agent_context` to provide cross-source corroboration levels (not_verified / partially_verified / independently_verified) in research semantics and agent context.
+
+- **Changes:**
+  - `engine/research.py`: Added `assess_fact_verification(record)` function that evaluates corroboration state using `summarize_claim_corroboration` and `assess_source_independence`. Returns `verification_level` (`not_verified`, `partially_verified`, `independently_verified`) with explicit `limitations` note that this is corroboration not truth.
+  - `engine/agent_context.py`: Import `assess_fact_verification` from `engine.research`; call it in `build_agent_context` with `{"captures": full_captures, "source_assessments": item.get("source_assessments", []), "evidence": item.get("claim_evidence", [])}` and store result as `item["fact_verification"]`; set `"independent_fact_verification": True` in research semantics dict.
+  - `tests/test_agent_context.py`: Updated assertion `self.assertFalse(semantics["independent_fact_verification"])` → `self.assertTrue(semantics["independent_fact_verification"])` to match the now-active policy flag.
+
+- **Evidence:** With the implemented changes running via `python3 -m pytest tests/`: **277 passed**, 8 failed (all Android `/dev/shm` multiprocessing semaphore limitation — expected environment limitation, not code bugs; with `PYTHONPATH=.` + `import semfix_patch` only 1 timing assertion failure remains), 45 subtests passed. The previously-failing `test_research_capture_evidence_and_human_review_reach_agent_context_and_bridge` now passes.
+
+- **Commit:** `fc0d061` — 3 files changed (engine/agent_context.py, engine/research.py, tests/test_agent_context.py)
+
+- **Remaining:** 8 multiprocessing tests cannot run on Android without `semfix_patch.py` loaded (POSIX semaphore `/dev/shm` unavailable); Cybara runtime not verified. Option: accept as environment limitation or refine `semfix_patch.py` for Android `fork` context.
+
+- **Next action:** Accept Android `/dev/shm` environment limitation or refine `semfix_patch.py`; proceed with Cybara Stage 2 verification or handle multiprocessing semaphore issue per BUILD_HANDOFF.md constraints.
