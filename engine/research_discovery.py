@@ -48,7 +48,8 @@ def _plain_text(value: Any, limit: int = 1_500) -> str:
         text = " ".join(parser.parts)
     except Exception:
         text = value
-    return re.sub(r"\\s+", " ", text).strip()[:limit]
+    return re.sub(r"\s+", " ", text).strip()[:limit]
+
 
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req: Request, fp: Any, code: int, msg: str,
