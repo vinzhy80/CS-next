@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from typing import Any
 
@@ -60,7 +60,7 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
             if not title:
                 continue
             page = row.get("pageid")
-            results.append({"url": "https://en.wikipedia.org/wiki/" + title.replace(" ", "_"),
+            results.append({"url": "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"), safe="()"),
                 "title": title, "snippet": str(row.get("snippet", ""))[:1500],
                 "publisher": "Wikipedia", "provider_result_id": str(page or "")})
         return {"provider": provider, "query": query, "results": results,
