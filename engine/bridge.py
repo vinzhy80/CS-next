@@ -55,7 +55,7 @@ from engine.workspace_library import (
 from engine.research import (
     create_research_item, get_research_item, list_research_items,
     update_research_item, capture_research_source, add_claim_evidence,
-    review_research_evidence,
+    review_research_evidence, assess_research_source,
 )
 from engine.workspaces import (
     WorkspaceError, create_workspace, get_workspace, list_workspaces,
@@ -74,7 +74,7 @@ CAPABILITIES = {
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
-        "research.capture_source", "research.evidence.add", "research.evidence.review",
+        "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
@@ -352,6 +352,16 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             timeout=data.get("timeout", 8.0),
             max_bytes=data.get("max_bytes", 1_000_000),
         )
+    if action == "research.source.assess":
+        return assess_research_source(
+            w, p, item, data.get("reference_id"), reviewer=data.get("reviewer"),
+            publisher_name=data.get("publisher_name", ""), author_name=data.get("author_name", ""),
+            source_role=data.get("source_role", "unknown"), independence_group=data.get("independence_group", ""),
+            relationship=data.get("relationship", "unknown"), methodology=data.get("methodology", "unknown"),
+            expertise=data.get("expertise", "unknown"), editorial_standards=data.get("editorial_standards", "unknown"),
+            funding_disclosure=data.get("funding_disclosure", "unknown"), notes=data.get("notes", ""),
+        )
+
     if action == "research.evidence.add":
         return add_claim_evidence(
             w, p, item, data.get("reference_id"), data.get("quote"),
