@@ -366,3 +366,11 @@ Append a dated entry containing:
 - **Checks:** tests NOT RUN in this session; no runtime behavior or concurrency outcome is claimed. Codex retains execution responsibility.
 - **Remaining:** live provider-backed search is not implemented; promoted candidates still require explicit capture, evidence extraction, review, and real provider integration before the Research workflow is complete.
 - **Next action:** Codex executes the focused Research evidence tests and full suite against the current `main` HEAD; fix any failures before adding another Research feature.
+
+### 2026-12-21 — No-key Research discovery providers connected
+- **Task:** add a real provider-backed source-discovery path without introducing API keys or paid services.
+- **Changes:** added `engine/research_discovery.py` with bounded, no-auth Wikipedia and Crossref search adapters; JSON response size and timeout limits; redirects rejected; normalized provider metadata. Added Bridge action `research.discovery.search`, which stores returned results through the existing candidate registry. Search results remain candidates only and are explicitly not treated as captured evidence or verified facts. Added focused mocked-provider tests in `tests/test_research_discovery_provider.py`.
+- **Commits:** `9e60ab9c3a9c8c67f8ea01adca351b558da1f59c` (provider adapters); `6a5e9a6eea11e3b25754653ddbdca0259e91f6b6` (Bridge action); `8490ea4eb094cce2a2033d7dabfc1745d04630a2` (tests).
+- **Checks:** GitHub write acknowledgements only. Tests NOT RUN; no live provider request made from this session. Provider availability, response compatibility, and Android runtime networking remain unverified.
+- **Remaining:** this is a limited public-index search path, not general web search. Discovery → promote → capture → evidence → editorial review still needs execution and integration verification. Codex must run the new focused tests and existing Research tests.
+- **Next action:** Codex runs `python -m unittest tests.test_research_discovery_provider tests.test_research_evidence tests.test_agent_context` and reports output; then run the full suite and fix failures before expanding provider coverage.
