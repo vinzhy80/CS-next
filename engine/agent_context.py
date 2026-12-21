@@ -405,8 +405,8 @@ def build_agent_context(
         "metadata_update_policy": "Use workspace.patch_dna and project.patch_overrides for partial updates; explicit update_dna and project.update creative_overrides replace the complete supplied object.",
         "references": selected_references,
         "research_semantics": {
-            "current_capability": "bounded_source_capture_claim_evidence_and_human_review",
-            "source_discovery": false,
+            "current_capability": "public_index_discovery_candidate_registry_source_capture_claim_evidence_and_human_review",
+            "source_discovery": {"available": True, "providers": ["wikipedia", "crossref"], "scope": "limited_public_indexes", "results_are": "unverified_candidates"},
             "source_fetch_and_extraction": true,
             "source_quality_assessment": "human_editorial_observations_only",
         "corroboration_semantics": "Only distinct explicitly independent groups count. Unknown, same-origin, syndicated, stale, or unassessed evidence is excluded. Conflicts are review flags, not truth verdicts.",
