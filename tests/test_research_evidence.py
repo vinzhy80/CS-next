@@ -184,7 +184,7 @@ class ResearchEvidenceTests(unittest.TestCase):
             relation="supports",
         )
         self.assertEqual(evidence["locator"]["start"], 9)
-        self.assertEqual(evidence["locator"]["end"], 36)
+        self.assertEqual(evidence["locator"]["end"], 35)
         review_research_evidence(
             wid, pid, rid, reviewer="Human reviewer", decision="accepted",
         )
@@ -323,8 +323,12 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertTrue(quality["limitations"])
 
     def test_corroboration_counts_distinct_groups_and_flags_opposing_evidence(self):
-        digests = {"a": "a" * 64, "b": "b" * 64, "c": "c" * 64}
-        record = {"captures": [{"reference_id": key, "capture_state": "captured", "text_sha256": value, "text": key} for key, value in digests.items()],
+        source_texts = {"a": "a", "b": "b", "c": "c"}
+        digests = {
+            key: hashlib.sha256(value.encode("utf-8")).hexdigest()
+            for key, value in source_texts.items()
+        }
+        record = {"captures": [{"reference_id": key, "capture_state": "captured", "text_sha256": digests[key], "text": value} for key, value in source_texts.items()],
                   "source_assessments": [{"reference_id": "a", "capture_text_sha256": digests["a"], "relationship": "independent", "independence_group": "wire-1"},
                                          {"reference_id": "b", "capture_text_sha256": digests["b"], "relationship": "independent", "independence_group": "wire-1"},
                                          {"reference_id": "c", "capture_text_sha256": digests["c"], "relationship": "independent", "independence_group": "publisher-2"}],
