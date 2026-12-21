@@ -11,7 +11,7 @@ from engine.agent_context import _select, build_agent_context
 from engine.workspaces import create_workspace
 from engine.projects import create_project
 from engine.references import create_reference, update_reference
-from engine.research import create_research_item, update_research_item
+from engine.research import create_research_item, update_research_item, record_research_discovery
 from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
 from engine.workspace_library import create_workspace_reference, link_reference_to_project
 from engine.workspace_assets import import_workspace_asset, link_asset_to_project
@@ -500,6 +500,30 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(stale_research["human_review_state"], "stale")
         self.assertIsNone(stale_research["human_review"])
         self.assertEqual(stale_research["verification_state"], "assessment_only")
+    def test_discovery_candidates_reach_agent_context_as_unverified_candidates(self):
+        recorded = record_research_discovery(
+            self.workspace_id, self.project_id, self.research["id"],
+            "test query", "wikipedia", [{
+                "url": "https://en.wikipedia.org/wiki/Test_topic",
+                "title": "Test topic", "snippet": "Candidate summary",
+                "publisher": "Wikipedia", "provider_result_id": "42",
+            }],
+        )
+        result = build_agent_context(
+            self.workspace_id, self.project_id,
+            current_instruction="Evaluate discovered research candidates.",
+        )
+        research = next(
+            item for item in result["context"]["research"]
+            if item["id"] == self.research["id"]
+        )
+        candidate = research["discovery_candidates"][0]
+        self.assertEqual(candidate["id"], recorded["candidate_ids"][0])
+        self.assertEqual(candidate["trust_state"], "unverified_candidate")
+        self.assertEqual(candidate["canonical_url"], "https://en.wikipedia.org/wiki/Test_topic")
+        self.assertEqual(research["source_captures"], [])
+        self.assertTrue(result["context"]["research_semantics"]["source_discovery"]["available"])
+
 
 if __name__ == "__main__":
     unittest.main()
