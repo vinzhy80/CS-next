@@ -632,3 +632,15 @@ Append a dated entry containing:
 - **Commit:** all accumulated provider, policy, gateway-service, and documentation changes committed and pushed on branch `freebuff/8b6890c44b72bc2555020ed4`.
 - **Remaining:** APK build is still gated by `docs/EXECUTION_CONTROL.md`; no Kotlin/Android build was run. Device verification of gateway service, PRoot wrapper, policy button, provider picker, and Kilo provider smoke inside ARM64 Debian is still needed.
 - **Next action:** build and install the APK in an environment with JDK 17, Kotlin, and Android SDK (only when the APK gate allows it), then run Debian setup, Start Cybara gateway, Apply security policy, Save provider (kilo / kilo-auto/free), and capture device logs.
+
+### 2026-12-21 — Android Kotlin compile check in local toolchain
+
+- **Task:** install JDK 17, Gradle, and Android SDK in the workspace and compile the Android sources to catch Kotlin/Gradle errors.
+- **Changes:** no Android source changes were needed. Installed user-local Temurin JDK 17.0.21.1, Gradle 8.7, Android SDK command-line tools, `platforms;android-34`, `build-tools;34.0.0`, and `platform-tools` under `$HOME/tools`. Appended this session entry.
+- **Evidence:**
+  - **PASS — Kotlin/Gradle compile (Linux x86_64, no APK packaging):** `JAVA_HOME=$HOME/tools/jdk17 ANDROID_HOME=$HOME/tools/android-sdk gradle :app:compileDebugKotlin --no-daemon --console=plain` in `android/` exited 0 with `BUILD SUCCESSFUL`. Kotlin plugin 2.0.21 and Android Gradle Plugin 8.5.1 compiled `MainActivity.kt` and `CybaraGatewayService.kt`. Resource and manifest processing tasks also ran.
+  - **WARNINGS (not errors):** `CybaraGatewayService.kt:155` uses deprecated `stopForeground(Boolean)`; `CybaraGatewayService.kt:211` uses deprecated `Notification.Builder(Context)` for pre-O devices. Both are compatible with `minSdk 24`; no fix was required for compilation.
+  - **NOT RUN / NOT VERIFIED:** APK packaging and signing (still gated by `docs/EXECUTION_CONTROL.md`); Android device or emulator installation, service startup, PRoot gateway wrapper, provider registration, and security policy on device.
+- **Commit:** this session entry is committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
+- **Remaining:** Kotlin and Gradle compile is now verified for the current sources. Device runtime behavior, ARM64 Debian guest, Cybara gateway service lifecycle, and APK build remain unverified and gated.
+- **Next action:** when Stages 1–4 satisfy the APK gate and an Android device is available, run the gated APK build, install it, and verify gateway start/stop, security policy apply, and provider save on device with captured logs.
