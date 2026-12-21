@@ -655,3 +655,21 @@ Append a dated entry containing:
 - **Commit:** committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
 - **Remaining:** device runtime behavior, ARM64 Debian guest, Cybara gateway service lifecycle, and APK build remain unverified and gated.
 - **Next action:** when Stages 1–4 satisfy the APK gate and an Android device is available, run the gated APK build, install it, and verify gateway start/stop, security policy apply, and provider save on device with captured logs.
+
+### 2026-12-21 — Stage 1 full suite and concurrency/lock/lease tests run in workspace
+
+- **Task:** run the full test suite and the Stage 1 concurrency, lock, and lease tests on the current code in the Freebuff workspace, and fix real failures.
+- **Commit tested:** `ce68bbf` (branch `freebuff/8b6890c44b72bc2555020ed4`), working tree clean before the run.
+- **Environment:** Freebuff Linux VM, Python 3.12.3, no changes made while testing.
+- **Evidence:**
+  - **PASS — full suite:** `python3 -m unittest discover -s tests -v` exited 0. Output: `Ran 320 tests in 29.103s`, `OK`. 320 passed, 0 failed, 0 errors, 0 skipped.
+  - **PASS — focused Stage 1 concurrency/lock/lease set:** `python3 -m unittest -v` on 20 named tests (file-lock multiprocessing, cross-process Job claim, worker lease claim/heartbeat/finish, legacy transition lease guard, lease Bridge operations, expired-lease recovery, live-lease rejection, attempt-limit exhaustion, concurrent Publication appends, concurrent Research partial updates, concurrent Artifact partial updates and Concept selection, concurrent Publication/account platform change and unlink, concurrent Research source removal/Reference unlink, Reference unlink guard) exited 0. Output: `Ran 20 tests in 4.406s`, `OK`.
+  - **PASS — POSIX `flock`:** `fcntl.flock(fd, LOCK_EX | LOCK_NB)` succeeded in the workspace Linux filesystem.
+  - **NOT VERIFIED:** POSIX `flock` behavior on the target Debian ARM64 runtime inside Android PRoot; no device is available.
+- **No failures found; no source changes made.**
+- **Gaps found against the Stage 1 acceptance list in `docs/EXECUTION_CONTROL.md`:**
+  - No controlled multiprocessing test exists for concurrent Workspace Media link/unlink versus Content reference in `tests/test_workspace_assets.py`; only a sequential test exists.
+  - No dedicated concurrent test for Content update versus Publication mutation preserving independent writes in `tests/test_content.py`; only concurrent Publication append is covered.
+- **Commit:** this session entry is committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
+- **Remaining:** the two missing concurrency tests above, target-Debian `flock` verification, and the rest of Stage 1 acceptance items needing a device/runtime.
+- **Next action:** add the two missing controlled multiprocessing tests (Workspace Media link/unlink versus Content reference; Content update versus Publication mutation) and run them in this workspace.
