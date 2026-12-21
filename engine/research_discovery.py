@@ -1,0 +1,91 @@
+"""No-key Research discovery adapters for public scholarly and encyclopedia indexes."""
+from __future__ import annotations
+
+import json
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from typing import Any
+
+from engine.workspaces import WorkspaceError
+
+MAX_RESPONSE_BYTES = 1_000_000
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req: Request, fp: Any, code: int, msg: str,
+                         headers: Any, newurl: str) -> None:
+        return None
+
+
+def _get_json(url: str, *, timeout: float) -> dict[str, Any]:
+    request = Request(url, headers={"Accept": "application/json",
+        "User-Agent": "CS-next-Research/1.0 (public metadata discovery)"})
+    opener = build_opener(_NoRedirect)
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            if response.status != 200:
+                raise WorkspaceError(f"Provider Research merespons HTTP {response.status}")
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+        if len(body) > MAX_RESPONSE_BYTES:
+            raise WorkspaceError("Respons provider Research melebihi batas 1 MB")
+        value = json.loads(body.decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError(f"Pencarian Research gagal: {exc}") from exc
+    if not isinstance(value, dict):
+        raise WorkspaceError("Format respons provider Research tidak valid")
+    return value
+
+
+def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int = 10,
+                          timeout: float = 8.0) -> dict[str, Any]:
+    """Search a no-auth public index; results are candidates, never verified evidence."""
+    if not isinstance(query, str) or not query.strip() or len(query) > 500:
+        raise WorkspaceError("Query pencarian wajib diisi dan maksimal 500 karakter")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
+        raise WorkspaceError("Limit pencarian harus antara 1 dan 20")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 20:
+        raise WorkspaceError("Timeout pencarian harus antara 1 dan 20 detik")
+    query = query.strip()
+    if provider == "wikipedia":
+        params = urlencode({"action": "query", "list": "search", "srsearch": query,
+                            "format": "json", "utf8": "1", "srlimit": limit})
+        payload = _get_json("https://en.wikipedia.org/w/api.php?" + params, timeout=float(timeout))
+        rows = payload.get("query", {}).get("search", [])
+        results = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or not isinstance(row.get("title"), str):
+                continue
+            title = row["title"].strip()
+            if not title:
+                continue
+            page = row.get("pageid")
+            results.append({"url": "https://en.wikipedia.org/wiki/" + title.replace(" ", "_"),
+                "title": title, "snippet": str(row.get("snippet", ""))[:1500],
+                "publisher": "Wikipedia", "provider_result_id": str(page or "")})
+        return {"provider": provider, "query": query, "results": results,
+                "notice": "Kandidat indeks ensiklopedia; bukan sumber terverifikasi."}
+    if provider == "crossref":
+        params = urlencode({"query.bibliographic": query, "rows": limit})
+        payload = _get_json("https://api.crossref.org/works?" + params, timeout=float(timeout))
+        rows = payload.get("message", {}).get("items", [])
+        results = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or not isinstance(row.get("DOI"), str):
+                continue
+            titles = row.get("title") or []
+            title = titles[0].strip() if titles and isinstance(titles[0], str) else ""
+            if not title:
+                continue
+            authors = row.get("author") or []
+            author = ", ".join(" ".join(filter(None, [item.get("given"), item.get("family")]))
+                               for item in authors[:4] if isinstance(item, dict))
+            date_parts = (row.get("published-print") or row.get("published-online") or {}).get("date-parts", [[]])
+            date = "-".join(str(part) for part in (date_parts[0] if date_parts else []))
+            results.append({"url": "https://doi.org/" + row["DOI"], "title": title,
+                "snippet": str(row.get("abstract", ""))[:1500],
+                "publisher": str(row.get("publisher", ""))[:200], "author": author[:160],
+                "published_at": date[:80], "provider_result_id": row["DOI"][:200]})
+        return {"provider": provider, "query": query, "results": results,
+                "notice": "Metadata Crossref; abstrak dan metadata tidak membuktikan kebenaran klaim."}
+    raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia atau crossref.")
