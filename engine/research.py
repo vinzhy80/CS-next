@@ -437,7 +437,7 @@ def promote_research_discovery_candidate(workspace_id: str, project_id: str, res
             _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
         return {"candidate": candidate, "reference": {**reference, "project_id": project_id}, "reused": True}
     source_url = _discovery_url(candidate.get("canonical_url"))
-    title = _text(candidate.get("title", ""), "Judul kandidat", 160, required=True)
+    title = _text(candidate.get("title", "")[:160] if isinstance(candidate.get("title", ""), str) else candidate.get("title"), "Judul kandidat", 160, required=True)
     library = list_workspace_references(workspace_id)
     reference = next((item for item in library if item.get("source_url") and _discovery_url(item["source_url"]) == source_url), None)
     reused = reference is not None
@@ -447,7 +447,7 @@ def promote_research_discovery_candidate(workspace_id: str, project_id: str, res
         if isinstance(snippet, str) and snippet.strip():
             notes += "\n\nSearch snippet (unverified): " + snippet.strip()[:1500]
         reference = create_workspace_reference(workspace_id, title, source_url=source_url, source_type="article",
-            creator=candidate.get("publisher", "") if isinstance(candidate.get("publisher", ""), str) else "",
+            creator=candidate.get("publisher", "")[:160] if isinstance(candidate.get("publisher", ""), str) else "",
             notes=notes, tags=["discovery"])
         reference["discovery_origin"] = {"project_id": project_id, "research_id": research_id, "candidate_id": candidate_id}
         reference["discovery_sources"] = candidate.get("discovery_sources", [])[-10:]
