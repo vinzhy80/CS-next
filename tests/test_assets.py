@@ -94,7 +94,8 @@ class MediaAssetTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             get_asset(self.workspace["id"], self.project["id"], asset["id"], verify_file=True)
 
-    def test_asset_is_project_scoped(self):        asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
+    def test_asset_is_project_scoped(self):
+        asset = import_asset(self.workspace["id"], self.project["id"], str(self.source), "Footage", asset_type="video")
         other = create_project(self.workspace["id"], "Other")
         with self.assertRaises(WorkspaceError):
             get_asset(self.workspace["id"], other["id"], asset["id"])

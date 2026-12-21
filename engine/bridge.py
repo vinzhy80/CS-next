@@ -592,11 +592,11 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                             break
                         self.wfile.write(chunk)
                     return
-                except ValueError as exc:
-                    self._send(400, {"ok": False, "error": str(exc)})
-                    return
                 except WorkspaceError:
                     self._send(404, {"ok": False, "error": "Media Asset tidak ditemukan atau tidak dapat diverifikasi"})
+                    return
+                except ValueError as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
                     return
                 finally:
                     if stream is not None:

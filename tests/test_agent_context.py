@@ -476,7 +476,7 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(research["verification_state"], "assessment_only")
         self.assertEqual(research["human_review_state"], "current")
         self.assertEqual(research["human_review"]["decision"], "accepted")
-        self.assertEqual(research["source_captures"][0]["text_sha256"], "a" * 64)
+        self.assertEqual(research["source_captures"][0]["text_sha256"], hashlib.sha256(source_text.encode("utf-8")).hexdigest())
         self.assertEqual(research["claim_evidence"][0]["quote"], quote)
         self.assertEqual(research["claim_evidence"][0]["locator"]["start"], source_text.index(quote))
         self.assertNotIn("text", research["source_captures"][0])

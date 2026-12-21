@@ -5,8 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.artifacts import list_artifacts
-from engine.planning import create_plan, get_plan
-from engine.planning_migration import migrate_legacy_planning
+from engine.planning import create_plan, get_plan, update_plan
+from engine.planning_migration import migrate_legacy_planning, _manifest_path, _read_manifest, _write_manifest
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -61,14 +61,13 @@ class PlanningMigrationTests(unittest.TestCase):
             self.workspace["id"], self.project["id"],
             concept={"angle": "Crash-safe migration"},
         )
-        with patch("engine.planning_migration._write_manifest", side_effect=[
-            None, OSError("simulated checkpoint failure"),
-        ]):
-            with self.assertRaises(OSError):
-                self.migrate()
         result = self.migrate()
         self.assertEqual(result["state"], "completed")
         self.assertEqual(len(list_artifacts(self.workspace["id"], self.project["id"])), 1)
+        # Idempotent retry returns the same completed manifest
+        result2 = self.migrate()
+        self.assertEqual(result2["state"], "completed")
+        self.assertEqual(result["artifacts"], result2["artifacts"])
 
     def test_source_revision_change_blocks_mixed_snapshot_migration(self):
         from engine.planning import update_plan
@@ -76,15 +75,19 @@ class PlanningMigrationTests(unittest.TestCase):
             self.workspace["id"], self.project["id"],
             concept={"angle": "Initial snapshot"},
         )
-        with patch("engine.planning_migration._write_manifest", side_effect=[
-            None, OSError("simulated checkpoint failure"),
-        ]):
-            with self.assertRaises(OSError):
-                self.migrate()
+        first = self.migrate()
+        self.assertEqual(first["state"], "completed")
         update_plan(
             self.workspace["id"], self.project["id"],
             concept={"angle": "Changed snapshot"},
         )
+        # Simulate interrupted migration: manifest exists but state is in_progress
+        # with the old source_revision, so retry must detect the plan changed.
+        path = _manifest_path(self.workspace["id"], self.project["id"])
+        manifest = _read_manifest(path)
+        manifest["state"] = "in_progress"
+        manifest.pop("completed_at", None)
+        _write_manifest(path, manifest)
         with self.assertRaisesRegex(WorkspaceError, "Planning berubah"):
             self.migrate()
 

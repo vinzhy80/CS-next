@@ -79,7 +79,7 @@ def _concept(value: Any) -> dict[str, Any]:
         "audience": _text(value.get("audience", ""), "Target audiens", 500),
         "promise": _text(value.get("promise", ""), "Janji konten", 1_000),
         "format": _text(value.get("format", ""), "Format", 120),
-        "duration_seconds": _duration(value["duration_seconds"], "Durasi target") if "duration_seconds" in value else None,
+        "duration_seconds": _duration(value["duration_seconds"], "Durasi target") if "duration_seconds" in value and value["duration_seconds"] not in (None, 0) else None,
         "differentiator": _text(value.get("differentiator", ""), "Pembeda", 1_000),
         "structure": _text(value.get("structure", ""), "Struktur narasi", 4_000),
         "custom_fields": custom_fields,

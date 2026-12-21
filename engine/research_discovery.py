@@ -45,7 +45,7 @@ def _plain_text(value: Any, limit: int = 1_500) -> str:
     try:
         parser.feed(value)
         parser.close()
-        text = " ".join(parser.parts)
+        text = "".join(parser.parts)
     except Exception:
         text = value
     return re.sub(r"\s+", " ", text).strip()[:limit]

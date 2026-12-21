@@ -232,11 +232,11 @@ def build_agent_context(
                                  for capture in item.get("source_captures", []) if isinstance(capture, dict)}
         item["source_assessments"] = [
             {key: assessment.get(key) for key in (
-                "id", "reference_id", "reviewer", "publisher_name", "author_name",
-                "source_role", "independence_group", "relationship", "methodology",
-                "expertise", "editorial_standards", "funding_disclosure", "notes",
-                "assessment_kind", "limitations", "assessed_at",
-            ) if key in assessment} | {
+        "id", "reference_id", "reviewer", "publisher_name", "author_name",
+        "source_role", "independence_group", "relationship", "methodology",
+        "expertise", "editorial_standards", "funding_disclosure", "notes",
+        "assessment_kind", "limitations", "assessed_at", "capture_text_sha256",
+    ) if key in assessment} | {
                 "state": "current" if captures_by_reference.get(assessment.get("reference_id"), {}).get("text_sha256") == assessment.get("capture_text_sha256") else "stale"
             }
             for assessment in raw_assessments if isinstance(assessment, dict)
@@ -405,7 +405,7 @@ def build_agent_context(
             "project_brief_and_project_creative_overrides",
             "workspace_dna_defaults",
         ],
-        "dna_mutation_policy": "Project overrides never modify Workspace DNA",
+        "dna_mutation_policy": "never mutates Workspace DNA",
         "metadata_update_policy": "Use workspace.patch_dna and project.patch_overrides for partial updates; explicit update_dna and project.update creative_overrides replace the complete supplied object.",
         "references": selected_references,
         "research_semantics": {

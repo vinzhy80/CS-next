@@ -81,7 +81,8 @@ class WorkspaceMediaLibraryTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             get_workspace_asset(self.workspace["id"], asset["id"], verify_file=True)
 
-    def test_workspace_asset_can_be_linked_to_multiple_projects(self):        asset = import_workspace_asset(
+    def test_workspace_asset_can_be_linked_to_multiple_projects(self):
+        asset = import_workspace_asset(
             self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
         )
         self.assertEqual(len(list_workspace_assets(self.workspace["id"])), 1)
