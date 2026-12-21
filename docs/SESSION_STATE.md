@@ -374,3 +374,11 @@ Append a dated entry containing:
 - **Checks:** GitHub write acknowledgements only. Tests NOT RUN; no live provider request made from this session. Provider availability, response compatibility, and Android runtime networking remain unverified.
 - **Remaining:** this is a limited public-index search path, not general web search. Discovery → promote → capture → evidence → editorial review still needs execution and integration verification. Codex must run the new focused tests and existing Research tests.
 - **Next action:** Codex runs `python -m unittest tests.test_research_discovery_provider tests.test_research_evidence tests.test_agent_context` and reports output; then run the full suite and fix failures before expanding provider coverage.
+
+### 2026-12-21 — Sanitize public Research discovery snippets
+- **Finding:** Wikipedia search snippets and Crossref abstracts may contain HTML markup. Persisting raw fragments would pass provider markup into candidate metadata and downstream UI/agent context.
+- **Change:** `engine/research_discovery.py` now converts provider HTML fragments to bounded plain text, decodes character references through `HTMLParser`, and discards script/style/noscript content. Both Wikipedia snippets and Crossref abstracts use the same normalizer. Added a focused regression test for markup removal and active-content suppression.
+- **Commits:** `8e63843084d447f3f878391a7c106a2400cb6a39` (adapter + normalizer); `826d8887ea4108a2b71d5b0b1a86ce60f1374f8e` (tests); `e1d37d4b2d83dde2082a6569f05b5fc8a00bac7d` (whitespace-normalization correction).
+- **Read-back:** implementation and test file fetched again from `main`; source contains `re.sub(r"\s+", ...)` normalization.
+- **Checks:** Python tests NOT RUN; no live Wikipedia/Crossref request; no Android runtime validation. GitHub Actions NOT RUN.
+- **Remaining:** Codex must execute `python -m unittest tests.test_research_discovery_provider tests.test_research_evidence tests.test_agent_context`, then the full suite and report actual output. Research is still not complete end-to-end: candidate selection/promotion, explicit capture, evidence quotation, editorial review, and agent-context consumption require integrated runtime verification.
