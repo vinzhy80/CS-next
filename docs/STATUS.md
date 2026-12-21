@@ -781,3 +781,9 @@ The detailed source-level findings and proposed implementation contract are reco
 - Codex reports 6 failures and 31 errors in the 260-test full suite, attributed to pre-existing bridge/planning/migration issues after comparison against base `df54635`. This is externally reported evidence and has not been independently reproduced here. No live provider connection was tested.
 - Added an integrated Bridge-to-Agent-Context regression covering Discovery record → explicit promotion → mocked capture → exact excerpt evidence → human review → downstream context. It preserves the distinction between unverified discovery candidates, captured evidence, human review and independent fact verification.
 - Test source was read back from `main`; **new integrated test NOT RUN** in this session. Codex should run the focused modules and full suite on the current commit before this path is marked verified.
+
+### Research focused-test blocker repairs — 21 December 2026
+- Fixed invalid lowercase Python boolean literals in `engine/agent_context.py` Research semantics that caused `NameError` during Agent Context construction.
+- Corrected the corroboration test fixture to use SHA-256 digests matching the captured source text. The prior fixture was invalid under the intended integrity check, so the production code correctly excluded it.
+- Corrected the exact excerpt locator assertion to the exclusive end offset (35, not 36); production offset calculation was already correct.
+- Commits: `b5f4cdabdda313ad58fbe21acf3b158f3a830291`, `e939bcd06fbdc14c955ec0b54724bd03cb36c824`. Read-back completed. **Tests NOT RUN in this session**; Codex must rerun all four focused modules on current `main`.
