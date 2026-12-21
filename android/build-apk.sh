@@ -52,6 +52,9 @@ ASSET_ARGS=""
 if [ -d ../../../spikes/android-runtime ] && [ -n "$(ls -A ../../../spikes/android-runtime 2>/dev/null)" ]; then
     mkdir -p ../../build/assets
     cp ../../../spikes/android-runtime/* ../../build/assets/
+    if [ -d ../../../spikes/cybara ]; then
+        cp ../../../spikes/cybara/*.sh ../../build/assets/
+    fi
     ASSET_ARGS="-A ../../build/assets"
 fi
 

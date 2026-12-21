@@ -66,9 +66,16 @@ done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SMOKE_SOURCE="$SCRIPT_DIR/../cybara/run-smoke.sh"
+if [[ ! -s "$SMOKE_SOURCE" && -s "$SCRIPT_DIR/run-smoke.sh" ]]; then
+  # Android APK assets place the shared Cybara scripts beside this wrapper.
+  SMOKE_SOURCE="$SCRIPT_DIR/run-smoke.sh"
+fi
 [[ -s "$SMOKE_SOURCE" ]] || { echo "Cybara smoke script not found: $SMOKE_SOURCE" >&2; exit 2; }
 cp "$SMOKE_SOURCE" "$CS_DATA_DIR/run-smoke.sh"
 PROVIDER_SMOKE_SOURCE="$SCRIPT_DIR/../cybara/run-provider-smoke.sh"
+if [[ ! -s "$PROVIDER_SMOKE_SOURCE" && -s "$SCRIPT_DIR/run-provider-smoke.sh" ]]; then
+  PROVIDER_SMOKE_SOURCE="$SCRIPT_DIR/run-provider-smoke.sh"
+fi
 [[ -s "$PROVIDER_SMOKE_SOURCE" ]] || { echo "Cybara provider smoke script not found: $PROVIDER_SMOKE_SOURCE" >&2; exit 2; }
 cp "$PROVIDER_SMOKE_SOURCE" "$CS_DATA_DIR/run-provider-smoke.sh"
 chmod 700 "$CS_DATA_DIR/run-smoke.sh" "$CS_DATA_DIR/run-provider-smoke.sh"

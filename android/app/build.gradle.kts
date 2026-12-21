@@ -23,7 +23,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    sourceSets["main"].assets.srcDir("../../spikes/android-runtime")
+    sourceSets["main"].assets.srcDirs("../../spikes/android-runtime", "../../spikes/cybara")
     packaging {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }

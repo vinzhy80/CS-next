@@ -141,6 +141,9 @@ See:
 - [Cybara gateway smoke harness](spikes/cybara/run-smoke.sh)
 - [Cybara provider-backed chat smoke](spikes/cybara/run-provider-smoke.sh)
 - [Debian PRoot runtime smoke wrapper](spikes/android-runtime/run-debian-cybara-smoke.sh)
+- [Debian PRoot persistent gateway wrapper](spikes/android-runtime/run-debian-cybara-gateway.sh)
+- [Cybara gateway security policy script](spikes/cybara/apply-gateway-policy.sh)
+- [Cybara gateway security policy disposable test](spikes/cybara/test-gateway-policy.sh)
 - [Standalone Debian PRoot execution probe](spikes/android-runtime/run-debian-proot-probe.sh)
 - [Prepare and verify the Bionic PRoot host package](spikes/android-runtime/prepare-proot.sh)
 - [Install the digest-pinned Debian ARM64 rootfs](spikes/android-runtime/install-debian-rootfs.sh)
@@ -183,6 +186,10 @@ PROOT_PREFIX="..." PROOT_BIN="..." DEBIAN_ROOTFS="..." \
 CYBARA_PACKAGE="..." CS_DATA_DIR="..." \
 bash spikes/android-runtime/run-debian-cybara-smoke.sh
 ```
+
+To register a provider and a CS-next agent persistently in an already running gateway (the Android runtime path), use `spikes/cybara/register-provider.sh` on the host or `spikes/android-runtime/run-debian-register-provider.sh` inside the Debian guest. For Kilo, pass `CYBARA_PROVIDER=kilo` and a free model such as `kilo-auto/free`; no provider key is needed for anonymous free access, and a real key switches the same endpoint to BYOK. Reruns update the existing provider and agent by name.
+
+To run the persistent gateway inside the Debian guest (foreground process supervised by the Android foreground service), use `spikes/android-runtime/run-debian-cybara-gateway.sh` with `PROOT_BIN`, `DEBIAN_ROOTFS`, `CYBARA_PACKAGE`, and `CYBARA_API_KEY`. It binds to `127.0.0.1:${CYBARA_GATEWAY_PORT:-4269}` with auth required. After the gateway is healthy, apply the baseline security policy with `spikes/cybara/apply-gateway-policy.sh` (host) or `spikes/android-runtime/run-debian-apply-gateway-policy.sh` (Debian guest): approval `ask`, dangerous tools `block`, empty web allowlists, self-improving skills off, and agent wallet access off. The disposable host check is `CYBARA_BIN=/abs/cybara CYBARA_RESOURCE_DIR=/abs/resources bash spikes/cybara/test-gateway-policy.sh`.
 
 The provider test uses disposable Cybara state created by the smoke harness and checks a synthetic Workspace DNA marker in the model response, a built-in todo tool call, and persisted session state. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. For Groq, set `CYBARA_CONFIRM_GROQ_FREE=1` only after confirming the account/model is covered by the current free tier. For Google AI (`CYBARA_PROVIDER=google`), set `CYBARA_CONFIRM_GOOGLE_FREE=1` only after confirming the selected model is on the free tier. For Z.AI (`CYBARA_PROVIDER=z.ai`), the smoke script accepts only a GLM Flash model such as `glm-4.7-flash`. For Kilo (`CYBARA_PROVIDER=kilo`), the model must end in `:free` or `/free`; when no provider key is present, the script registers Kilo Gateway as a custom OpenAI-compatible provider at `https://ai-gateway.kilo.ai/api/v1` with the placeholder key `anonymous`. A real Kilo API key in `provider-key` switches the same endpoint to BYOK. Kilo free access is anonymous and limited to 200 requests per hour per IP; some routes log prompts, so do not send private data. Free-tier eligibility and current quota must be confirmed from the provider account before running. The provider key is read from the app-private file `CS_DATA_DIR/provider-key`; do not place it in committed files, APK resources, or command-line arguments.
 

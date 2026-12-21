@@ -557,3 +557,78 @@ Append a dated entry containing:
 - **Commit:** not committed.
 - **Remaining:** same as the Kilo entry above (Kilo BYOK live check with a real key, Android UI/wiring, ARM64 Debian/Android gateway proof).
 - **Next action:** Wire the Android/CS settings path to register Kilo as a Cybara `custom` provider (placeholder `anonymous` for keyless, real key for BYOK).
+
+### 2026-12-21 — Commit Kilo changes and add Android provider-registration wiring
+
+- **Task:** Commit all uncommitted Kilo/provider changes locally, then continue Android wiring so Kilo can be chosen as the provider in Cybara.
+- **Commit:** `2f438e6` (all prior Kilo/free-provider changes: runtime settings, tests, smoke scripts, docs, session log).
+- **New changes:**
+  - `spikes/cybara/register-provider.sh`: registers or updates a provider and a CS-next agent in an existing Cybara gateway by stable name. Kilo registers as `custom` at `https://ai-gateway.kilo.ai/api/v1` with the `anonymous` placeholder when no key is supplied, or BYOK via key/key file. Free-model guards match the smoke script. Keys are never printed and temp files are cleared on exit.
+  - `spikes/android-runtime/run-debian-register-provider.sh`: PRoot wrapper that runs the registration script inside the app-private Debian ARM64 guest against the loopback gateway, passes any key only as a mode-600 `/mnt/csdata/provider-key`, and removes stale key files first.
+  - `spikes/android-runtime/run-debian-cybara-smoke.sh`: falls back to shared Cybara scripts beside the wrapper when `../cybara` is absent (Android APK asset layout).
+  - `android/app/build.gradle.kts`, `android/build-apk.sh`: include the shared `spikes/cybara` scripts beside the Android runtime scripts in APK assets.
+  - `README.md`, `BUILD_HANDOFF.md`, `docs/CYBARA_INTEGRATION.md`: documented the persistent registration path and evidence.
+- **Evidence:**
+  - **PASS — unit tests:** `python3 -m unittest discover -s tests` = 320 tests, 320 passed, 0 errors (run before the new script-only changes; no Python changed since).
+  - **PASS — live registration on Linux x86_64 (not ARM64/Android):** started the disposable pinned Cybara v1.0.2628 x64 gateway and ran `register-provider.sh` with `CYBARA_PROVIDER=kilo CYBARA_MODEL=kilo-auto/free`. First run created provider `CS-next kilo` and agent `CS-next kilo agent`; catalog check and provider test passed. Second run updated the same IDs, confirming idempotence. `GET /api/providers` and `GET /api/agents` showed the expected records.
+  - **NOT VERIFIED:** Android PRoot wrapper on a device, Android UI/provider picker, Gradle/Kotlin build, Kilo BYOK with a real key, ARM64 Debian guest.
+- **Commit (new wiring):** not committed.
+- **Next action:** connect the Android native runtime service to `run-debian-register-provider.sh` (provider picker that calls it after the guest gateway is healthy), then repeat the registration and smoke inside the ARM64 Debian guest on the target device.
+
+### 2026-12-21 — Android native provider picker wired to Cybara registration
+
+- **Task:** Continue the Android wiring so Kilo (or another free provider) can be chosen as the Cybara provider from the app.
+- **Changes:**
+  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added a provider form: provider selector (Kilo Gateway default, Groq, Google AI, OpenRouter, Z.AI), model ID (default `kilo-auto/free` for Kilo), optional provider key, loopback Cybara gateway URL (`http://127.0.0.1:4269`), gateway API key, and a Groq/Google free-tier confirmation checkbox. "Save provider to Cybara" calls `run-debian-register-provider.sh` from app-private `runtime-scripts`. The activity now also extracts `run-debian-register-provider.sh` and `register-provider.sh` from APK assets. Provider key goes to a mode-600 temporary host file passed as `CYBARA_PROVIDER_KEY_FILE` and is deleted after the run; only provider ID, model, and gateway URL are saved in app-private preferences.
+  - `docs/CYBARA_INTEGRATION.md`, `BUILD_HANDOFF.md`: documented the picker wiring and the remaining gap (no persistent gateway service start/supervision yet).
+- **Evidence:** `bash -n` on changed shell scripts; Kotlin/Gradle compile NOT RUN (no `kotlinc`, Gradle, or Android SDK in this environment). Android device/ARM64 PRoot registration NOT VERIFIED. Live registration on Linux x86_64 remains the earlier PASS.
+- **Commit:** not committed.
+- **Remaining:** start and supervise the persistent Cybara gateway in the Android foreground service, then open the activity picker against it; verify on an ARM64 Android device; Kilo BYOK with a real key.
+- **Next action:** add a foreground service that runs the guest Cybara gateway persistently and exposes its loopback port/key to the provider picker, then test on the target device.
+
+### 2026-12-21 — Cybara feature selection for CS-next
+
+- **Task:** Check Cybara's full feature list against CS-next and select only the useful parts.
+- **Changes:** created `docs/CYBARA_FEATURE_SELECTION.md` with a per-feature decision table based on the fetched Cybara v1.0.2628 docs (`/tmp/cybara/api.md`, `/tmp/cybara/configuration.md`).
+  - Adopted: providers and dynamic model discovery, session plan/todo, CS MCP read-only tools, tool approval `ask`, dangerous tool block policy, web URL policy, Bots role presets, limited router config (free/approved models only), provider plan monitoring and metrics (read-only), limited local agent memory.
+  - Later: Group Rooms/MoA, subagents, skills (operator-created only), speech, provider account pools (free accounts only).
+  - Not adopted: wallet/crypto, channels, terminal, browser control, execute_code sandbox, computer_use, LSP, cron tasks (CS worker stays the only scheduler), filesystem checkpoints, hook configs, Anthropic caching.
+- **Evidence:** source-only review of fetched official docs; no Cybara feature beyond the earlier smoke/MCP tests was executed. No code changed.
+- **Commit:** not committed.
+- **Remaining:** baseline Android gateway policy is not applied yet; MoA/rooms, subagents, roles and policy endpoints are untested in CS-next.
+- **Next action:** add a small policy-application step to the Android gateway setup (approval `ask`, dangerous tool block, wallet off, self-improving skills off) and test it against the disposable Linux gateway.
+
+### 2026-12-21 — Cybara gateway security policy script and disposable Linux test
+
+- **Task:** add a script that applies the baseline Cybara gateway security policy (agent approval `ask`, dangerous tool block, wallet off) and test it on the disposable Linux gateway.
+- **Changes:**
+  - `spikes/cybara/apply-gateway-policy.sh`: idempotent policy application through the loopback API. `PUT /api/config` sets `tool_approval_mode=ask`, `dangerous_tool_policy={enabled:true, mode:"block"}`, `web_tool_url_policy={enabled:true, fetch_allowlist:[], search_result_allowlist:[]}`, `self_improving_skills_enabled=false`, and `wallet_agent_access_enabled=false`. It also calls `PUT /api/wallet/agent-access` with `{"enabled":false}`; HTTP 500 with "Wallet module unavailable" is recorded as a warning, any other error fails. `GET /api/config` is checked with `jq` before printing PASS.
+  - `spikes/android-runtime/run-debian-apply-gateway-policy.sh`: PRoot wrapper that runs the policy script inside the app-private Debian ARM64 guest against the loopback gateway.
+  - `spikes/cybara/test-gateway-policy.sh`: disposable Linux gateway test that starts a temporary gateway, applies the policy twice, verifies the config each time, restarts the gateway, and verifies persistence.
+  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: extracts the two new scripts and adds an "Apply security policy to Cybara" button using the gateway URL and gateway API key fields.
+  - `docs/CYBARA_FEATURE_SELECTION.md`, `docs/CYBARA_INTEGRATION.md`, `BUILD_HANDOFF.md`: recorded the policy script, wrapper, button, and test evidence.
+- **Evidence:**
+  - **PASS — syntax:** `bash -n` passed for `apply-gateway-policy.sh`, `test-gateway-policy.sh`, and `run-debian-apply-gateway-policy.sh`.
+  - **PASS — disposable Linux x86_64 gateway (not ARM64/Android):** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-gateway-policy.sh` exited 0. Output: policy applied, idempotent re-apply, and persistence after gateway restart. `GET /api/config` returned `tool_approval_mode=ask`, `dangerous_tool_policy={enabled:true,mode:"block"}`, `web_tool_url_policy.enabled=true` with empty allowlists, `self_improving_skills_enabled=false`, `wallet_agent_access_enabled=false`.
+  - **Finding:** the pinned Cybara v1.0.2628 Linux x64 CLI cannot run wallet endpoints: `GET /api/wallet/status`, `GET /api/wallet/agent-policy`, and `PUT /api/wallet/agent-access` return HTTP 500 `Wallet module unavailable: ENOENT ... /$bunfs/root/secp256k1.wasm`. The config key `wallet_agent_access_enabled=false` still stores and persists. Wallet behavior on ARM64 Debian/Android is NOT VERIFIED.
+  - **NOT VERIFIED:** Kotlin/Gradle compile (no toolchain in this environment); Android device/PRoot wrapper; actual tool-approval enforcement or dangerous-tool blocking during an agent tool call.
+- **Commit:** not committed.
+- **Remaining:** foreground gateway service is still not implemented; policy enforcement during real tool calls and wallet behavior on ARM64 Debian/Android remain untested; other uncommitted provider/Android wiring stays uncommitted.
+- **Next action:** run the policy script inside the ARM64 Debian guest on the target device after the persistent gateway service is added, and verify agent tool approval behavior with a real tool call.
+
+### 2026-12-21 — Android foreground Cybara gateway service
+
+- **Task:** finish the persistent Android gateway path so the provider picker and security policy can run against an app-supervised Cybara gateway, then commit and push the accumulated changes.
+- **Changes:**
+  - `spikes/android-runtime/run-debian-cybara-gateway.sh`: runs `/opt/cybara/cybara` in the foreground inside the app-private Debian ARM64 guest through PRoot. It requires `PROOT_BIN`, `DEBIAN_ROOTFS`, `CYBARA_PACKAGE`, and `CYBARA_API_KEY`; binds `CYBARA_HOST=127.0.0.1`, validates a port in 1024–65535, sets `CYBARA_REQUIRE_AUTH=1`, and uses persistent `CYBARA_HOME=/root/.cybara`.
+  - `android/app/src/main/java/app/csnext/diagnostic/CybaraGatewayService.kt`: new foreground service. It extracts the wrapper, starts the PRoot process with app-private paths, appends output to `files/logs/cybara-gateway.log`, restarts the gateway after 3 seconds if it exits unexpectedly, and stops it on the Stop action/destroy.
+  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: generates and stores a random gateway API key in app-private `provider-settings` preferences, fills the gateway API key field with it, adds "Start Cybara gateway" and "Stop Cybara gateway" buttons, saves the loopback URL/port/key before starting, and requests notification permission on API 33+.
+  - `android/app/src/main/AndroidManifest.xml`: declares `FOREGROUND_SERVICE` and `POST_NOTIFICATIONS` permissions and the non-exported `CybaraGatewayService`.
+  - `README.md`, `BUILD_HANDOFF.md`, `docs/CYBARA_INTEGRATION.md`: documented the gateway wrapper, service, buttons, policy scripts, and unverified device status.
+- **Evidence:**
+  - **PASS — syntax:** `bash -n spikes/android-runtime/run-debian-cybara-gateway.sh` passed.
+  - **NOT VERIFIED:** Kotlin/Gradle compile (no `kotlinc`, JDK, or Android SDK in the environment); Android foreground service start/stop/restart, notification, PRoot gateway wrapper on ARM64 Debian, and device lifecycle. No Android device or emulator is available.
+  - **PASS (earlier this session, Linux x86_64):** `spikes/cybara/test-gateway-policy.sh` passed policy apply, idempotence, and restart persistence; `register-provider.sh` and Kilo anonymous smoke passed in prior sessions.
+- **Commit:** all accumulated provider, policy, gateway-service, and documentation changes committed and pushed on branch `freebuff/8b6890c44b72bc2555020ed4`.
+- **Remaining:** APK build is still gated by `docs/EXECUTION_CONTROL.md`; no Kotlin/Android build was run. Device verification of gateway service, PRoot wrapper, policy button, provider picker, and Kilo provider smoke inside ARM64 Debian is still needed.
+- **Next action:** build and install the APK in an environment with JDK 17, Kotlin, and Android SDK (only when the APK gate allows it), then run Debian setup, Start Cybara gateway, Apply security policy, Save provider (kilo / kilo-auto/free), and capture device logs.

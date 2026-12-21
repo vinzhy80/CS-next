@@ -1,22 +1,59 @@
 package app.csnext.diagnostic
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.system.Os
+import android.text.InputType
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
 class MainActivity : Activity() {
+    private data class ProviderOption(val id: String, val label: String, val defaultModel: String)
+
+    private val providers = listOf(
+        ProviderOption("kilo", "Kilo Gateway (free, key optional)", "kilo-auto/free"),
+        ProviderOption("groq", "Groq (free tier key)", ""),
+        ProviderOption("google", "Google AI (free tier key)", ""),
+        ProviderOption("openrouter", "OpenRouter (:free model)", ""),
+        ProviderOption("z.ai", "Z.AI (GLM Flash)", "")
+    )
+    private val runtimeScripts = listOf(
+        "prepare-proot.sh",
+        "install-debian-rootfs.sh",
+        "run-debian-proot-probe.sh",
+        "run-debian-register-provider.sh",
+        "register-provider.sh",
+        "run-debian-apply-gateway-policy.sh",
+        "apply-gateway-policy.sh",
+        "run-debian-cybara-gateway.sh"
+    )
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
     private lateinit var runButton: Button
+    private lateinit var providerSpinner: Spinner
+    private lateinit var modelInput: EditText
+    private lateinit var keyInput: EditText
+    private lateinit var gatewayUrlInput: EditText
+    private lateinit var gatewayKeyInput: EditText
+    private lateinit var confirmFree: CheckBox
+    private lateinit var registerButton: Button
+    private lateinit var policyButton: Button
+    private lateinit var startGatewayButton: Button
+    private lateinit var stopGatewayButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,15 +78,158 @@ class MainActivity : Activity() {
                 }
             }
         }
+        providerSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                providers.map { it.label }
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    if (!::modelInput.isInitialized) return
+                    val option = providers[position]
+                    val previousDefaults = providers.map { it.defaultModel }.filter { it.isNotBlank() }
+                    if (modelInput.text.isBlank() || modelInput.text.toString() in previousDefaults) {
+                        modelInput.setText(option.defaultModel)
+                    }
+                }
+            }
+        }
+        modelInput = EditText(this).apply {
+            hint = "Exact free model ID"
+            setText(providers[0].defaultModel)
+        }
+        keyInput = EditText(this).apply {
+            hint = "Provider API key (optional for Kilo anonymous)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        gatewayUrlInput = EditText(this).apply {
+            hint = "Cybara gateway loopback URL"
+            setText("http://127.0.0.1:4269")
+        }
+        gatewayKeyInput = EditText(this).apply {
+            hint = "Cybara gateway API key"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        gatewayKeyInput.setText(gatewayApiKey())
+        confirmFree = CheckBox(this).apply {
+            text = "I confirmed this model is on the provider's free tier (Groq / Google AI)"
+        }
+        registerButton = Button(this).apply {
+            text = "Save provider to Cybara"
+            setOnClickListener {
+                isEnabled = false
+                appendLog("\nRegistering provider…")
+                worker.execute {
+                    try {
+                        registerProvider()
+                    } catch (e: Exception) {
+                        appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { registerButton.isEnabled = true }
+                    }
+                }
+            }
+        }
+        policyButton = Button(this).apply {
+            text = "Apply security policy to Cybara"
+            setOnClickListener {
+                isEnabled = false
+                appendLog("\nApplying gateway security policy…")
+                worker.execute {
+                    try {
+                        applyGatewayPolicy()
+                    } catch (e: Exception) {
+                        appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { policyButton.isEnabled = true }
+                    }
+                }
+            }
+        }
+        startGatewayButton = Button(this).apply {
+            text = "Start Cybara gateway"
+            setOnClickListener {
+                try {
+                    startGateway()
+                } catch (e: Exception) {
+                    appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                }
+            }
+        }
+        stopGatewayButton = Button(this).apply {
+            text = "Stop Cybara gateway"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, CybaraGatewayService::class.java))
+                appendLog("Cybara gateway stop requested.")
+            }
+        }
+        val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        gatewayUrlInput.setText(prefs.getString("gateway_url", "http://127.0.0.1:4269"))
+        val savedProvider = providers.indexOfFirst { it.id == prefs.getString("provider", "kilo") }
+        if (savedProvider > 0) providerSpinner.setSelection(savedProvider)
+        prefs.getString("model", null)?.let { modelInput.setText(it) }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 16, 16, 16)
             addView(runButton)
+            addView(providerSpinner)
+            addView(modelInput)
+            addView(keyInput)
+            addView(gatewayUrlInput)
+            addView(gatewayKeyInput)
+            addView(confirmFree)
+            addView(startGatewayButton)
+            addView(stopGatewayButton)
+            addView(registerButton)
+            addView(policyButton)
             addView(ScrollView(this@MainActivity).apply {
                 addView(output)
             }, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         setContentView(root)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    private fun gatewayApiKey(): String {
+        val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val existing = prefs.getString("gateway_api_key", null)
+        if (!existing.isNullOrBlank()) return existing
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val key = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        prefs.edit().putString("gateway_api_key", key).apply()
+        return key
+    }
+
+    private fun startGateway() {
+        val gatewayUrl = gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
+            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
+        }
+        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
+        val port = Uri.parse(gatewayUrl).port
+        check(port in 1024..65535) { "Gateway port must be between 1024 and 65535" }
+        getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
+            .putString("gateway_url", gatewayUrl)
+            .putString("gateway_api_key", gatewayKey)
+            .putInt("gateway_port", port)
+            .apply()
+        extractRuntimeScripts()
+        val intent = Intent(this, CybaraGatewayService::class.java)
+            .setAction(CybaraGatewayService.ACTION_START)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        appendLog("Cybara gateway start requested on 127.0.0.1:$port")
+        appendLog("Gateway log: ${File(filesDir, "logs/cybara-gateway.log").absolutePath}")
     }
 
     private fun appendLog(line: String) {
@@ -73,17 +253,7 @@ class MainActivity : Activity() {
         }
         verifyBootstrap(prefix)
 
-        val scriptNames = listOf(
-            "prepare-proot.sh",
-            "install-debian-rootfs.sh",
-            "run-debian-proot-probe.sh"
-        )
-        for (name in scriptNames) {
-            assets.open(name).use { input ->
-                File(scripts, name).outputStream().use { input.copyTo(it) }
-            }
-            File(scripts, name).setExecutable(true, true)
-        }
+        extractRuntimeScripts()
 
         val env = mapOf(
             "PREFIX" to prefix.absolutePath,
@@ -98,6 +268,101 @@ class MainActivity : Activity() {
         runScript(File(scripts, "install-debian-rootfs.sh"), env)
         runScript(File(scripts, "run-debian-proot-probe.sh"), env)
         appendLog("\nPASS: Debian ARM64 runtime probe completed.")
+    }
+
+    private fun extractRuntimeScripts() {
+        val scripts = File(filesDir, "runtime-scripts")
+        scripts.mkdirs()
+        for (name in runtimeScripts) {
+            assets.open(name).use { input ->
+                File(scripts, name).outputStream().use { input.copyTo(it) }
+            }
+            File(scripts, name).setExecutable(true, true)
+        }
+    }
+
+    private fun registerProvider() {
+        val option = providers[providerSpinner.selectedItemPosition]
+        val model = modelInput.text.toString().trim()
+        val gatewayUrl = gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        val providerKey = keyInput.text.toString().trim()
+        check(model.isNotEmpty()) { "Enter an exact model ID" }
+        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
+            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
+        }
+        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
+        if (option.id != "kilo") check(providerKey.isNotEmpty()) { "Enter the provider API key" }
+
+        getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
+            .putString("provider", option.id)
+            .putString("model", model)
+            .putString("gateway_url", gatewayUrl)
+            .apply()
+
+        extractRuntimeScripts()
+        val scripts = File(filesDir, "runtime-scripts")
+        val dataDir = File(filesDir, "csdata")
+        dataDir.mkdirs()
+        val prefix = File(filesDir, "usr")
+        val keyFile = File(filesDir, "provider-key-input")
+        try {
+            keyFile.delete()
+            if (providerKey.isNotEmpty()) {
+                keyFile.outputStream().use { it.write(providerKey.toByteArray(Charsets.UTF_8)) }
+                Os.chmod(keyFile.absolutePath, 384)
+            }
+            val env = mutableMapOf(
+                "PREFIX" to prefix.absolutePath,
+                "TERMUX_PREFIX" to prefix.absolutePath,
+                "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
+                "PROOT_PREFIX" to prefix.absolutePath,
+                "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
+                "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
+                "CS_DATA_DIR" to dataDir.absolutePath,
+                "CYBARA_GATEWAY_URL" to gatewayUrl,
+                "CYBARA_API_KEY" to gatewayKey,
+                "CYBARA_PROVIDER" to option.id,
+                "CYBARA_MODEL" to model,
+                "CYBARA_PROVIDER_KEY_FILE" to keyFile.absolutePath
+            )
+            if (confirmFree.isChecked) {
+                env["CYBARA_CONFIRM_GROQ_FREE"] = "1"
+                env["CYBARA_CONFIRM_GOOGLE_FREE"] = "1"
+            }
+            runScript(File(scripts, "run-debian-register-provider.sh"), env)
+            appendLog("PASS: provider '${option.id}' saved to Cybara.")
+        } finally {
+            keyFile.delete()
+        }
+    }
+
+    private fun applyGatewayPolicy() {
+        val gatewayUrl = gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
+            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
+        }
+        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
+
+        extractRuntimeScripts()
+        val scripts = File(filesDir, "runtime-scripts")
+        val dataDir = File(filesDir, "csdata")
+        dataDir.mkdirs()
+        val prefix = File(filesDir, "usr")
+        val env = mutableMapOf(
+            "PREFIX" to prefix.absolutePath,
+            "TERMUX_PREFIX" to prefix.absolutePath,
+            "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
+            "PROOT_PREFIX" to prefix.absolutePath,
+            "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
+            "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
+            "CS_DATA_DIR" to dataDir.absolutePath,
+            "CYBARA_GATEWAY_URL" to gatewayUrl,
+            "CYBARA_API_KEY" to gatewayKey
+        )
+        runScript(File(scripts, "run-debian-apply-gateway-policy.sh"), env)
+        appendLog("PASS: Cybara gateway security policy applied.")
     }
 
     private fun runScript(script: File, env: Map<String, String>) {
