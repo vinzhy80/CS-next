@@ -619,7 +619,7 @@ class AgentContextTests(unittest.TestCase):
         self.assertEqual(research["human_review_state"], "current")
         self.assertEqual(research["human_review"]["decision"], "accepted")
         self.assertEqual(research["verification_state"], "assessment_only")
-        self.assertNotIn(source_text, context["system_prompt")
+        self.assertNotIn(source_text, context["system_prompt"])
 
 
 if __name__ == "__main__":
