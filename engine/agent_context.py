@@ -141,13 +141,40 @@ def build_agent_context(
     )
     selected_research = _select(research, (
         "id", "claim", "assessment", "reference_ids", "verdict", "verification_state",
-        "limitations", "reference_snapshots", "captures", "evidence", "source_assessments", "human_review", "capture_attempts", "created_at", "updated_at",
+        "limitations", "reference_snapshots", "captures", "evidence", "source_assessments", "human_review", "capture_attempts", "discovery_candidates", "discovery_sessions", "created_at", "updated_at",
     ), query_terms)
     selected_knowledge = _select([item["knowledge"] for item in knowledge], (
         "id", "title", "statement", "category", "status",
         "source_reference_ids", "source_snapshots", "notes", "tags", "provenance", "provenance_snapshot", "created_at", "updated_at",
     ), query_terms)
     for item in selected_research:
+        raw_candidates = item.pop("discovery_candidates", [])
+        item["discovery_candidates"] = [
+            {
+                "id": candidate.get("id"),
+                "canonical_url": candidate.get("canonical_url"),
+                "title": candidate.get("title", ""),
+                "snippet": candidate.get("snippet", "")[:1500] if isinstance(candidate.get("snippet"), str) else "",
+                "publisher": candidate.get("publisher", ""),
+                "author": candidate.get("author", ""),
+                "published_at": candidate.get("published_at", ""),
+                "candidate_state": candidate.get("candidate_state", "discovered"),
+                "reference_id": candidate.get("reference_id"),
+                "discovery_sources": [
+                    {key: source.get(key) for key in ("provider", "query", "seen_at") if key in source}
+                    for source in candidate.get("discovery_sources", [])[-10:]
+                    if isinstance(source, dict)
+                ] if isinstance(candidate.get("discovery_sources", []), list) else [],
+                "trust_state": "unverified_candidate",
+            }
+            for candidate in raw_candidates[-100:]
+            if isinstance(candidate, dict)
+        ] if isinstance(raw_candidates, list) else []
+        raw_sessions = item.pop("discovery_sessions", [])
+        item["discovery_sessions"] = [
+            {key: session.get(key) for key in ("provider", "query", "received_count", "accepted_count", "discovered_at") if key in session}
+            for session in raw_sessions[-20:] if isinstance(session, dict)
+        ] if isinstance(raw_sessions, list) else []
         # Older records lack this field; never infer verification from their verdict.
         item["verification_state"] = "assessment_only"
         integrity_valid = is_research_integrity_valid(item)
