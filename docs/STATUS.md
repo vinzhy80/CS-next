@@ -757,3 +757,11 @@ The detailed source-level findings and proposed implementation contract are reco
 - Updated `AGENTS.md` and `docs/EXECUTION_CONTROL.md` to require reading the shared state before work and updating it after each session.
 - Recorded ChatGPT's no-run/no-retry operating constraint for GitHub Actions and the owner's instruction to keep CS-next independent from old CS/HH repositories. The former was later clarified as ChatGPT-specific, not a project-wide prohibition.
 - This protocol change does not implement Research Engine features and does not claim tests or runtime checks passed.
+
+
+## Research discovery provider slice — 21 December 2026
+
+- Added no-key, public-index search adapters for Wikipedia and Crossref. Bridge action: `research.discovery.search`; results are persisted as Discovery candidates with provider/query provenance.
+- Search response size is capped at 1 MB, request timeout is bounded, and HTTP redirects are rejected. Search results are candidates only; they are not captured sources, evidence, or verified facts.
+- Focused mocked-provider tests were added. **Tests NOT RUN** and no live provider request was made in this session. Availability and behavior inside the Android runtime remain unverified.
+- Scope is deliberately limited to encyclopedia and scholarly metadata indexes; this is not general web search or independent fact verification.
