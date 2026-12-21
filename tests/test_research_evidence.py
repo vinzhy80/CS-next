@@ -67,6 +67,41 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(len(loaded["discovery_candidates"][0]["discovery_sources"]), 2)
         self.assertEqual(loaded["discovery_candidates"][0]["title"], "Updated title")
 
+    def test_discovery_candidate_promotes_to_linked_reference_without_capture(self):
+        from engine.research import record_research_discovery, promote_research_discovery_candidate
+        from engine.references import list_references
+        wid, pid, rid = self.workspace["id"], self.project["id"], self.item["id"]
+        found = record_research_discovery(wid, pid, rid, "topic", "provider.demo", [{
+            "url": "https://example.org/discovered-story", "title": "Discovered story",
+            "snippet": "Unverified search snippet", "publisher": "Example Publisher",
+            "provider_result_id": "candidate-1",
+        }])
+        candidate_id = found["candidate_ids"][0]
+        promoted = promote_research_discovery_candidate(wid, pid, rid, candidate_id)
+        loaded = get_research_item(wid, pid, rid)
+        self.assertEqual(promoted["candidate"]["candidate_state"], "promoted")
+        self.assertEqual(promoted["candidate"]["reference_id"], promoted["reference"]["id"])
+        self.assertIn(promoted["reference"]["id"], loaded["reference_ids"])
+        self.assertEqual(promoted["reference"]["source_url"], "https://example.org/discovered-story")
+        self.assertEqual(loaded.get("captures", []), [])
+        self.assertEqual(loaded.get("evidence", []), [])
+        self.assertEqual(len([item for item in list_references(wid, pid) if item["source_url"] == "https://example.org/discovered-story"]), 1)
+
+    def test_discovery_candidate_promotion_is_idempotent_and_rejects_foreign_candidate(self):
+        from engine.research import record_research_discovery, promote_research_discovery_candidate
+        wid, pid, rid = self.workspace["id"], self.project["id"], self.item["id"]
+        found = record_research_discovery(wid, pid, rid, "topic", "provider.demo", [{
+            "url": "https://example.org/another-story", "title": "Another story",
+        }])
+        candidate_id = found["candidate_ids"][0]
+        other = create_research_item(wid, pid, "Different claim")
+        with self.assertRaises(WorkspaceError):
+            promote_research_discovery_candidate(wid, pid, other["id"], candidate_id)
+        first = promote_research_discovery_candidate(wid, pid, rid, candidate_id)
+        second = promote_research_discovery_candidate(wid, pid, rid, candidate_id)
+        self.assertEqual(first["reference"]["id"], second["reference"]["id"])
+        self.assertEqual(len(get_research_item(wid, pid, rid)["reference_ids"]), 2)
+
     def test_discovery_rejects_non_http_and_private_ip_urls(self):
         from engine.research import record_research_discovery
         wid, pid, rid = self.workspace["id"], self.project["id"], self.item["id"]
