@@ -335,16 +335,11 @@ def _discovery_url(value: Any) -> str:
         host = parsed.hostname.encode("idna").decode("ascii").lower()
         try:
             address = ipaddress.ip_address(host)
-            if not address.is_global:
-                raise ValueError
-        except ValueError as exc:
-            if isinstance(exc, ValueError) and "address" not in str(exc).lower():
-                # Non-IP hostnames are permitted; malformed IP literals are rejected below.
-                if ":" in host or host.startswith("["):
-                    raise
-            elif isinstance(exc, ValueError) and str(exc):
-                raise
-        netloc = host
+        except ValueError:
+            address = None
+        if address is not None and not address.is_global:
+            raise ValueError
+        netloc = f"[{host}]" if ":" in host else host
         if port is not None and not ((parsed.scheme.lower() == "http" and port == 80) or (parsed.scheme.lower() == "https" and port == 443)):
             netloc = f"{host}:{port}"
         return parsed._replace(scheme=parsed.scheme.lower(), netloc=netloc, fragment="").geturl()
@@ -412,7 +407,7 @@ def record_research_discovery(
     _write(_root(workspace_id, project_id, create=True), _path(workspace_id, project_id, research_id), record)
     return {"provider": provider, "query": query, "received_count": len(results),
             "accepted_count": len(accepted), "candidate_ids": accepted,
-            "candidates": [by_url[url] for url in dict.fromkeys(_discovery_url(item.get("url")) for item in results)] if results else []}
+            "candidates": [item for item in candidates if item.get("id") in set(accepted)]}
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.research-update.lock')
 def capture_research_source(
     workspace_id: str, project_id: str, research_id: str, reference_id: str,
