@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import re
+from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -11,6 +13,42 @@ from engine.workspaces import WorkspaceError
 
 MAX_RESPONSE_BYTES = 1_000_000
 
+
+class _PlainText(HTMLParser):
+    """Extract inert text from provider HTML fragments; discard active content."""
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        if tag.lower() in {"script", "style", "noscript"}:
+            self.hidden_depth += 1
+        elif not self.hidden_depth and tag.lower() in {"br", "p", "div", "li"}:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in {"script", "style", "noscript"} and self.hidden_depth:
+            self.hidden_depth -= 1
+        elif not self.hidden_depth and tag.lower() in {"p", "div", "li"}:
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if not self.hidden_depth:
+            self.parts.append(data)
+
+
+def _plain_text(value: Any, limit: int = 1_500) -> str:
+    if not isinstance(value, str):
+        return ""
+    parser = _PlainText()
+    try:
+        parser.feed(value)
+        parser.close()
+        text = " ".join(parser.parts)
+    except Exception:
+        text = value
+    return re.sub(r"\\s+", " ", text).strip()[:limit]
 
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req: Request, fp: Any, code: int, msg: str,
@@ -61,7 +99,7 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
                 continue
             page = row.get("pageid")
             results.append({"url": "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"), safe="()"),
-                "title": title, "snippet": str(row.get("snippet", ""))[:1500],
+                "title": title, "snippet": _plain_text(row.get("snippet", "")),
                 "publisher": "Wikipedia", "provider_result_id": str(page or "")})
         return {"provider": provider, "query": query, "results": results,
                 "notice": "Kandidat indeks ensiklopedia; bukan sumber terverifikasi."}
@@ -83,7 +121,7 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
             date_parts = (row.get("published-print") or row.get("published-online") or {}).get("date-parts", [[]])
             date = "-".join(str(part) for part in (date_parts[0] if date_parts else []))
             results.append({"url": "https://doi.org/" + row["DOI"], "title": title,
-                "snippet": str(row.get("abstract", ""))[:1500],
+                "snippet": _plain_text(row.get("abstract", "")),
                 "publisher": str(row.get("publisher", ""))[:200], "author": author[:160],
                 "published_at": date[:80], "provider_result_id": row["DOI"][:200]})
         return {"provider": provider, "query": query, "results": results,
