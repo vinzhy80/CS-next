@@ -220,12 +220,12 @@ The repository connector and a real execution environment are different capabili
 | Core Python/domain/Research/Bridge implementation and tests | GitHub Codespaces terminal + Codex CLI | Exact commit, changed files, command lines, environment, test summary, exit codes, logs |
 | Cybara gateway/provider/MCP runtime integration | Freebuff Android/runtime agent, executing the existing Cybara smoke contract inside Debian ARM64 | Full smoke logs, gateway/API/tool-call evidence, provider/model identity, lifecycle and resource measurements |
 | Android native UI, embedded Debian integration, APK packaging | Freebuff Android implementation/build environment | Source commit, Gradle command/log/exit code, APK SHA-256, installation and target-device lifecycle evidence |
-| Independent Gradle build fallback | Limrun Gradle sandbox, only after owner cost approval | Remote Gradle logs, exit code, APK/AAB artifact and checksum; no GitHub Actions |
+| Independent Gradle build fallback | Limrun Gradle sandbox, only after owner cost approval | Remote Gradle logs, exit code, APK/AAB artifact and checksum; this fallback does not require GitHub Actions |
 | Product acceptance and publication approval | Owner | Explicit acceptance; final export/publication remains owner-controlled |
 
 ### Default execution environment
 
-- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` and the selected branch. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle and avoid prebuilds, which invoke Actions.
+- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` and the selected branch. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle. ChatGPT must not initiate prebuilds that invoke Actions; this does not prohibit other agents from doing so within their assignment.
 - Use Codex CLI in that Codespace for agentic coding and shell-based verification. Codex is available on ChatGPT Free with usage limits; Codex Cloud is not included on Free. Do not describe Codex Cloud as the selected Free-plan route.
 - First execution task is a proof of environment, not a feature: clone/open CS-next, report branch and commit, Python version, install the declared project dependencies, run one existing focused unit test, capture exact output and exit code, and make no source changes. If this fails, diagnose the environment before assigning feature work.
 - After the proof passes, move the active test backlog into that same Codespace and execute the focused tests plus full suite in dependency order. Record failures as failures; do not skip them silently.
