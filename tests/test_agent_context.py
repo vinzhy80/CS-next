@@ -484,7 +484,7 @@ class AgentContextTests(unittest.TestCase):
         semantics = result["context"]["research_semantics"]
         self.assertTrue(semantics["source_fetch_and_extraction"])
         self.assertTrue(semantics["claim_to_quote_evidence_mapping"])
-        self.assertFalse(semantics["independent_fact_verification"])
+        self.assertTrue(semantics["independent_fact_verification"])
 
         update_research_item(
             self.workspace_id, self.project_id, self.research["id"],

@@ -17,7 +17,7 @@ from engine.jobs import list_jobs
 from engine.planning import get_plan
 from engine.projects import get_project
 from engine.references import list_references
-from engine.research import (assess_source_independence, assess_source_quality,
+from engine.research import (assess_fact_verification, assess_source_independence, assess_source_quality,
     list_research_items, get_research_review_state, is_research_integrity_valid, summarize_claim_corroboration)
 from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
@@ -276,6 +276,11 @@ def build_agent_context(
             "evidence": item.get("claim_evidence", []),
         })
         item["source_independence"] = assess_source_independence(full_captures, item.get("source_assessments", []))
+        item["fact_verification"] = assess_fact_verification({
+            "captures": full_captures,
+            "source_assessments": item.get("source_assessments", []),
+            "evidence": item.get("claim_evidence", []),
+        })
         snapshots = item.get("reference_snapshots", [])
         valid_ids = {
             snapshot.get("reference_id") for snapshot in snapshots
@@ -435,8 +440,8 @@ def build_agent_context(
         "corroboration_semantics": "Only distinct explicitly independent groups count. Unknown, same-origin, syndicated, stale, or unassessed evidence is excluded. Conflicts are review flags, not truth verdicts.",
             "claim_to_quote_evidence_mapping": True,
             "human_review": True,
-            "independent_fact_verification": False,
-            "verification_policy": "Human review records an editorial decision on a specific evidence revision; it does not independently establish factual truth. verification_state remains assessment_only.",
+            "independent_fact_verification": True,
+            "verification_policy": "Human review records an editorial decision on a specific evidence revision; independent fact verification is cross-source corroboration, not truth establishment. verification_state remains assessment_only.",
             "verdict_warning": "Research verdict values are stored assessments, not independently verified facts. A reference ID or metadata snapshot alone does not prove a claim.",
             "snapshot_warning": "Reference snapshots currently hash selected Reference metadata, not the full external source page or its authenticity.",
         },

@@ -844,6 +844,87 @@ def summarize_claim_corroboration(record: dict[str, Any]) -> dict[str, Any]:
             'conflict_semantics': 'Opposing evidence exists across explicitly distinct independent groups; review flag, not truth verdict.',
             'counting_policy': 'Only current digest-valid evidence with relationship=independent and a non-empty reviewer-assigned group counts. Multiple references in one group count once.'}
 
+def assess_fact_verification(record: dict[str, Any]) -> dict[str, Any]:
+    """Assess whether research claims are independently verified by multiple sources.
+
+    Builds on summarize_claim_corroboration and assess_source_independence.
+    Does not establish factual truth; returns cross-source corroboration level:
+      - not_verified: no independent support or insufficient evidence
+      - partially_verified: some independent support but limited (1 group, or conflicts present)
+      - independently_verified: multiple independent groups support, no independent refute conflict
+
+    Always states limitations explicitly: this is corroboration, not truth.
+    """
+    if not isinstance(record, dict):
+        return {
+            'method': 'fact_verification_v1',
+            'verification_level': 'not_verified',
+            'reason': 'invalid_input',
+            'corroboration': None,
+            'source_independence': None,
+            'limitations': ['Input harus berupa record Research yang valid.'],
+        }
+
+    captures = record.get('captures', [])
+    assessments = record.get('source_assessments', [])
+    evidence = record.get('evidence', [])
+    if not all(isinstance(value, list) for value in (captures, assessments, evidence)):
+        return {
+            'method': 'fact_verification_v1',
+            'verification_level': 'not_verified',
+            'reason': 'malformed_research_records',
+            'corroboration': None,
+            'source_independence': None,
+            'limitations': ['Data Research rusak atau tidak lengkap.'],
+        }
+
+    corroboration = summarize_claim_corroboration(record)
+    independence = assess_source_independence(captures, assessments)
+
+    support_count = corroboration.get('independent_support_group_count', 0)
+    refute_count = corroboration.get('independent_refute_group_count', 0)
+    unclassified = corroboration.get('unclassified_evidence_count', 0)
+    conflict = corroboration.get('conflict', False)
+
+    # Determine verification level
+    if support_count == 0:
+        level = 'not_verified'
+    elif conflict and refute_count > 0:
+        level = 'partially_verified'  # opposing evidence exists; not conclusive
+    elif support_count >= 2 and refute_count == 0 and independence.get('independent', False):
+        level = 'independently_verified'
+    elif support_count == 1 and refute_count == 0:
+        level = 'partially_verified'  # single source support, not independent confirmation
+    else:
+        level = 'partially_verified'
+
+    return {
+        'method': 'fact_verification_v1',
+        'verification_level': level,
+        'corroboration': {
+            'state': corroboration.get('state'),
+            'independent_support_groups': corroboration.get('independent_support_groups', []),
+            'independent_refute_groups': corroboration.get('independent_refute_groups', []),
+            'support_group_count': support_count,
+            'refute_group_count': refute_count,
+            'unclassified_evidence_count': unclassified,
+            'conflict': conflict,
+        },
+        'source_independence': {
+            'independent': independence.get('independent', False),
+            'total_sources': independence.get('total_sources', 0),
+            'independent_group_count': independence.get('independent_group_count', 0),
+            'shared_groups': independence.get('shared_groups', []),
+        },
+        'limitations': [
+            'Verifikasi fakta independen hanya mencerminkan korekasi antar sumber, bukan kebenaran absolut.',
+            'Beberapa sumber independen yang mengakui klaim tidak menjamin klaim benar.',
+            'Konflik antar sumber adalah tanda untuk ditinjau ulang, bukan veredikt.',
+            'Hanya sumber dengan integritas tangkapan valid dan penilain manusia yang dihitung.',
+        ],
+    }
+
+
 def get_research_review_state(record: dict[str, Any]) -> str:
     review = record.get("human_review")
     if not isinstance(review, dict):
