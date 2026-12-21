@@ -332,8 +332,7 @@ Append a dated entry containing:
 - **Task:** prevent syndicated/duplicated coverage from being counted as independent corroboration and surface opposing evidence without deciding factual truth.
 - **Changes:** `engine.research.summarize_claim_corroboration` groups current supports/refutes evidence by explicit reviewer-assigned independence group. A group counts only when capture integrity is valid, the evidence digest matches, and the source assessment explicitly says `relationship=independent`. Multiple references in one group count once. Unknown, missing, stale, same-origin, and syndicated relationships are excluded. Opposing non-empty group sets produce a conflict flag. Agent Context exposes the summary. Added tests for duplicate-group collapse, conflicts, and exclusions.
 - **Semantics:** group assignment is a reviewer assertion, not automatic discovery of common ownership or copied reporting. Conflict is a review flag, not a truth verdict.
-- **Commits:** pending.
-- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Commits:** `cd45680e68c0add028c7f5f0ce8c804f72762349` (corroboration helper); `f65bc03b64bf4f0c054538c57b5fbe380f3af673` (Agent Context); `e3c3c74fa88d3bec694bacb372dae620f7a4d748` (tests); `1410fe677c5c6ede8f0b63acaeb3dcd813ef2de8` (session log); `451457c36a956989d9428384b02d94add58648cf` (sanitized digest handling); `d9d2339fca88b767121d5b723a260665685eb2a2` (Agent Context regression); `f8be3e6a7cbb93c19d3131b3f0b382e276e5f9fa` (correction log).- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
 - **Next action:** read back modified files and commit IDs, then implement source discovery.
 
 
