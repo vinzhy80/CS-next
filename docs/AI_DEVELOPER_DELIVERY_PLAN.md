@@ -13,7 +13,7 @@ This plan separates repository editing from execution. A GitHub connector can in
 | Owner | Assign only this work | Do not assign |
 |---|---|---|
 | ChatGPT with repository access | Inspect source; trace domain flows; design contracts; make bounded, reviewable source/documentation edits through GitHub; add or refine tests when the change is well-contained; review diffs and reconcile state. | Claiming tests ran; shell/terminal work; dependency installation; APK builds; device checks; taking over the currently reserved Codex environment-proof task. |
-| Codex in a real terminal | Clone/open repository; inspect whole tree; install declared dependencies; run tests/type/lint/security checks; reproduce failures; execute focused implementation tasks that need filesystem/runtime feedback; capture logs and exit codes. | Choosing product direction or silently redesigning architecture; changing unrelated modules; paid services; GitHub Actions. |
+| Codex in a real terminal | Clone/open repository; inspect whole tree; install declared dependencies; run tests/type/lint/security checks; reproduce failures; execute focused implementation tasks that need filesystem/runtime feedback; capture logs and exit codes. | Choosing product direction or silently redesigning architecture; changing unrelated modules; paid services without approval. |
 | Freebuff / Android build agent | Native Android UI, embedded Debian/PRoot lifecycle, document picker, Bridge integration, Gradle/APK build and target-device evidence, when its environment is actually available. | Redefining Workspace/DNA/Project semantics; inventing backend capabilities; adding paid services without approval. |
 | Cybara runtime agent | Prove selected agent runtime, provider selection, MCP discovery and invocation, worker lifecycle, persistence and resource use. | Broad unrestricted shell/filesystem access; treating generated prose as tool execution; paid provider fallback. |
 | Owner | Product decisions, private credential authorization, unavoidable device acceptance, final content/publication approval. | Routine repository inspection, code editing, test execution or documentation chores that AI can perform. |
@@ -21,7 +21,7 @@ This plan separates repository editing from execution. A GitHub connector can in
 ## Delivery rules
 
 1. Work only in this standalone repository and current approved branch. Do not inspect or copy the legacy CS/HH repositories.
-2. Do not use GitHub Actions. Do not retry it as a workaround.
+2. ChatGPT must not initiate or retry GitHub Actions. This is a ChatGPT-specific constraint, not a project-wide ban; other assigned agents are not prohibited by this rule.
 3. One bounded task at a time. Each task names exact scope, acceptance evidence and owner.
 4. Keep implemented, locally tested, integration-tested and device-verified as separate statuses.
 5. No paid API, hosted service, build service or inference fallback without explicit approval.
@@ -55,7 +55,7 @@ Codex task (reserved; do not perform from this session):
 - Report HEAD SHA, OS/architecture, Python version, dependency installation result.
 - Run one existing focused test, capture full command, output and exit code.
 - Make no source changes during this proof.
-- Do not use Actions or a paid environment.
+- ChatGPT must not initiate or retry Actions. Other assigned agents are not covered by that restriction. Do not use a paid environment without approval.
 
 Exit evidence: reproducible environment report and one passing focused test. If it fails, report the exact blocker; do not start feature implementation.
 
