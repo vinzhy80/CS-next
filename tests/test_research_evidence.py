@@ -10,7 +10,7 @@ from engine.projects import create_project
 from engine.references import create_reference
 from engine.research import (
     add_claim_evidence, assess_capture_quality, capture_research_source, create_research_item,
-    get_research_item, get_research_review_state, review_research_evidence, assess_research_source,
+    get_research_item, get_research_review_state, review_research_evidence, assess_research_source, summarize_claim_corroboration,
 )
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -250,6 +250,33 @@ class ResearchEvidenceTests(unittest.TestCase):
         self.assertEqual(quality["method"], "capture_metadata_heuristic_v1")
         self.assertIn("https_transport", [signal["code"] for signal in quality["signals"]])
         self.assertTrue(quality["limitations"])
+
+    def test_corroboration_counts_distinct_groups_and_flags_opposing_evidence(self):
+        digests = {"a": "a" * 64, "b": "b" * 64, "c": "c" * 64}
+        record = {"captures": [{"reference_id": key, "capture_state": "captured", "text_sha256": value, "text": key} for key, value in digests.items()],
+                  "source_assessments": [{"reference_id": "a", "capture_text_sha256": digests["a"], "relationship": "independent", "independence_group": "wire-1"},
+                                         {"reference_id": "b", "capture_text_sha256": digests["b"], "relationship": "independent", "independence_group": "wire-1"},
+                                         {"reference_id": "c", "capture_text_sha256": digests["c"], "relationship": "independent", "independence_group": "publisher-2"}],
+                  "evidence": [{"reference_id": "a", "relation": "supports", "source_text_sha256": digests["a"]},
+                               {"reference_id": "b", "relation": "supports", "source_text_sha256": digests["b"]},
+                               {"reference_id": "c", "relation": "refutes", "source_text_sha256": digests["c"]}]}
+        summary = summarize_claim_corroboration(record)
+        self.assertEqual(summary["independent_support_group_count"], 1)
+        self.assertEqual(summary["independent_refute_group_count"], 1)
+        self.assertEqual(summary["independent_support_groups"], ["wire-1"])
+        self.assertTrue(summary["conflict"])
+
+    def test_corroboration_excludes_syndicated_and_stale_assessments(self):
+        digest = "d" * 64
+        record = {"captures": [{"reference_id": "ref", "capture_state": "captured", "text_sha256": digest, "text": "text"}],
+                  "source_assessments": [{"reference_id": "ref", "capture_text_sha256": digest, "relationship": "syndicated", "independence_group": "wire"}],
+                  "evidence": [{"reference_id": "ref", "relation": "supports", "source_text_sha256": digest}]}
+        summary = summarize_claim_corroboration(record)
+        self.assertEqual(summary["state"], "insufficient_independence_metadata")
+        self.assertEqual(summary["unclassified_evidence_count"], 1)
+        record["source_assessments"][0]["relationship"] = "independent"
+        record["source_assessments"][0]["capture_text_sha256"] = "e" * 64
+        self.assertEqual(summarize_claim_corroboration(record)["independent_support_group_count"], 0)
 
     @patch("engine.source_capture.capture_source")
     def test_source_assessment_is_explicit_and_bound_to_capture_revision(self, fetch):
