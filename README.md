@@ -174,7 +174,17 @@ CYBARA_PACKAGE="..." CS_DATA_DIR="..." \
 bash spikes/android-runtime/run-debian-cybara-smoke.sh
 ```
 
-The provider test uses disposable Cybara state created by the smoke harness and checks a synthetic Workspace DNA marker in the model response, a built-in todo tool call, and persisted session state. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. For Groq, also set `CYBARA_CONFIRM_GROQ_FREE=1` only after confirming the account/model is covered by the current free tier; the smoke script refuses Groq otherwise. Groq model free-tier eligibility and current quota must be confirmed from the account/provider before running. The provider key is read from the app-private file `CS_DATA_DIR/provider-key`; do not place it in committed files, APK resources, or command-line arguments.
+To try the keyless Kilo Gateway path (free models, no account or key):
+
+```bash
+CYBARA_PROVIDER="kilo" \
+CYBARA_MODEL="kilo-auto/free" \
+PROOT_PREFIX="..." PROOT_BIN="..." DEBIAN_ROOTFS="..." \
+CYBARA_PACKAGE="..." CS_DATA_DIR="..." \
+bash spikes/android-runtime/run-debian-cybara-smoke.sh
+```
+
+The provider test uses disposable Cybara state created by the smoke harness and checks a synthetic Workspace DNA marker in the model response, a built-in todo tool call, and persisted session state. It does not silently select paid models; for OpenRouter, supply a model ID ending in `:free`. For Groq, set `CYBARA_CONFIRM_GROQ_FREE=1` only after confirming the account/model is covered by the current free tier. For Google AI (`CYBARA_PROVIDER=google`), set `CYBARA_CONFIRM_GOOGLE_FREE=1` only after confirming the selected model is on the free tier. For Z.AI (`CYBARA_PROVIDER=z.ai`), the smoke script accepts only a GLM Flash model such as `glm-4.7-flash`. For Kilo (`CYBARA_PROVIDER=kilo`), the model must end in `:free` or `/free`; when no provider key is present, the script registers Kilo Gateway as a custom OpenAI-compatible provider at `https://ai-gateway.kilo.ai/api/v1` with the placeholder key `anonymous`. A real Kilo API key in `provider-key` switches the same endpoint to BYOK. Kilo free access is anonymous and limited to 200 requests per hour per IP; some routes log prompts, so do not send private data. Free-tier eligibility and current quota must be confirmed from the provider account before running. The provider key is read from the app-private file `CS_DATA_DIR/provider-key`; do not place it in committed files, APK resources, or command-line arguments.
 
 ## Evidence
 

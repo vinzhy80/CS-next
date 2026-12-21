@@ -515,3 +515,45 @@ Append a dated entry containing:
 - **Commit:** `4f8db93`
 - **Remaining:** ARM64 Debian/PRoot gateway proof on the target device; provider-backed chat and tool execution with an explicitly consented free/owned provider; Android UI/wiring for provider settings and worker lifecycle. The worker CLI was exercised only through tests and argument checks, not yet as a device supervisor child process.
 - **Next action:** Run the ARM64 smoke harness with the Linux ARM64 CLI inside the target app-private Debian userspace and capture version, checksum, startup, RSS, and restart evidence; then configure an approved free provider and repeat `run-provider-smoke.sh` with a real key provided privately.
+
+### 2026-12-21 — Free cloud model providers added to runtime settings and smoke harness
+
+- **Task:** Resolve the owner's concern that Cybara has no free model other than a local model. Checked Cybara's official FAQ/providers/API docs: Cybara is a self-hosted runtime with no bundled hosted model; it uses the user's own provider keys across 50+ providers, and free cloud access comes from providers with free tiers (Google AI, Groq, OpenRouter free variants, Z.AI GLM Flash). Local inference is optional, not required.
+- **Changes:**
+  - `engine/runtime_settings.py`: added `google` (Google AI) and `z.ai` (Z.AI) providers. Free settings still require `free_tier_confirmed: true`; Z.AI free models must match a GLM Flash model such as `glm-4.7-flash`; OpenRouter still requires the `:free` suffix. No API key is stored.
+  - `spikes/cybara/run-provider-smoke.sh`: added `google` and `z.ai` provider branches. Google requires `CYBARA_CONFIRM_GOOGLE_FREE=1`; Z.AI accepts only GLM Flash model IDs.
+  - `tests/test_runtime_settings.py`: added tests for Google confirmation and Z.AI GLM Flash restrictions.
+  - `docs/CYBARA_INTEGRATION.md`, `README.md`, `AGENTS.md`: documented the added providers and the fact that Cybara requires a user provider key.
+- **Evidence:**
+  - Provider facts checked against official Cybara pages (`cybara.ai/faq`, `cybara.ai/providers`) and upstream docs (`docs/providers.md`, `docs/api.md`); no provider key was used, so provider-backed inference remains NOT VERIFIED.
+  - Tests and shell syntax check run in the Freebuff Linux VM after these edits; see the check result in this session output/commit record.
+- **Commit:** not committed.
+- **Remaining:** a real free-tier provider key must be configured privately in Cybara and `run-provider-smoke.sh` must be run to verify provider-backed chat and tool calls. Android UI for selecting/configuring a provider is still not implemented. ARM64 Debian/Android gateway proof still open.
+- **Next action:** Owner obtains a free API key (for example Google AI Studio or Groq), stores it in the app-private `provider-key` file, and runs `run-provider-smoke.sh` with the matching provider and exact available model ID.
+
+### 2026-12-21 — Kilo Gateway provider with anonymous free access and optional BYOK
+
+- **Task:** Add Kilo Gateway as a simpler provider option: free models without an account or API key, with BYOK still available on the same endpoint.
+- **Changes:**
+  - `engine/runtime_settings.py`: added provider `kilo`. Free Kilo models must end with `:free` or `/free` (for example `kilo-auto/free`) and still require `free_tier_confirmed: true`. No key is stored.
+  - `tests/test_runtime_settings.py`: added Kilo validation test.
+  - `spikes/cybara/run-provider-smoke.sh`: added `kilo` branch. Registers Cybara `custom` provider `https://ai-gateway.kilo.ai/api/v1` with placeholder key `anonymous` when no key is supplied; a supplied key switches to BYOK. Free-model suffix check added. Fixed model catalog parsing for array responses.
+  - `spikes/cybara/run-smoke.sh`: Kilo no longer requires a provider key file/secret.
+  - `spikes/android-runtime/run-debian-cybara-smoke.sh`: forwards `CYBARA_CONFIRM_GOOGLE_FREE` (previously missing).
+  - `README.md`, `AGENTS.md`, `docs/CYBARA_INTEGRATION.md`, `BUILD_HANDOFF.md`: documented Kilo anonymous access, limits (200 requests/hour/IP, free models only, some routes log prompts), and BYOK on the same endpoint.
+- **Evidence:**
+  - **PASS — unit tests:** `python3 -m unittest discover -s tests` in Freebuff Linux VM: **320 tests, 320 passed, 0 errors**; shell `bash -n` passed for changed scripts.
+  - **PASS — live provider-backed smoke on Linux x86_64 (not ARM64/Android):** `CYBARA_PROVIDER=kilo CYBARA_MODEL=kilo-auto/free bash spikes/cybara/run-smoke.sh` with pinned Cybara v1.0.2628 x64 CLI and no user key passed: provider test, provider-backed chat containing the Workspace DNA marker, built-in todo tool call, persisted session plan, gateway auth/SSE/SQLite, restart and persistence. Anonymous Kilo model list and chat were also checked directly with HTTP 200.
+  - **NOT VERIFIED:** Kilo BYOK with a real Kilo API key; ARM64 Debian/PRoot and Android device; Android UI for provider settings.
+- **Commit:** not committed.
+- **Remaining:** Android UI/wiring for provider selection and Kilo setup; Kilo BYOK live check with a real key; ARM64/Android gateway proof. Kilo anonymous limits and prompt-logging caveat must stay documented for users.
+- **Next action:** Wire the Android/CS settings path to register Kilo as a Cybara `custom` provider (placeholder `anonymous` for keyless, real key for BYOK), then repeat the smoke inside the ARM64 Debian guest on the target device.
+
+### 2026-12-21 — Review pass on the uncommitted Kilo/provider changes
+
+- **Task:** Review the uncommitted Kilo Gateway and free-provider changes with fresh eyes, simplify where useful, and confirm nothing broke.
+- **Changes:** `spikes/cybara/run-provider-smoke.sh`: print a warning on stderr when a Kilo key file is unreadable and anonymous access is used. `docs/CYBARA_INTEGRATION.md`: corrected stale NOT VERIFIED bullets so they no longer contradict the Kilo PASS and scope keyed-provider, Kilo BYOK, and Android verification correctly. Reviewed `run-smoke.sh`, the Kilo provider JSON branches, the array model-catalog parsing, `engine/runtime_settings.py`, and its tests; no other simplification was safe without touching verified behavior.
+- **Evidence:** `bash -n` passed for the three smoke scripts. `python3 -m unittest discover -s tests` = **320 tests, 320 passed, 0 errors**, exit 0. Live Kilo anonymous smoke re-run on Linux x86_64 with pinned Cybara v1.0.2628 x64 CLI: provider test, provider-backed chat, Workspace DNA marker, todo tool call, persisted plan, gateway auth/SSE/SQLite, restart, and persistence all passed, exit 0.
+- **Commit:** not committed.
+- **Remaining:** same as the Kilo entry above (Kilo BYOK live check with a real key, Android UI/wiring, ARM64 Debian/Android gateway proof).
+- **Next action:** Wire the Android/CS settings path to register Kilo as a Cybara `custom` provider (placeholder `anonymous` for keyless, real key for BYOK).

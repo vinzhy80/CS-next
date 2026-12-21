@@ -100,7 +100,7 @@ start_gateway
 if [[ -n "${CYBARA_PROVIDER:-}" || -n "${CYBARA_PROVIDER_KEY:-}" || -n "${CYBARA_MODEL:-}" ]]; then
   : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER}"
   : "${CYBARA_MODEL:?Set CYBARA_MODEL}"
-  if [[ -z "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+  if [[ "$CYBARA_PROVIDER" != "kilo" && -z "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
     : "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY or CYBARA_PROVIDER_KEY_FILE}"
   fi
   PROVIDER_SMOKE="$(dirname "${BASH_SOURCE[0]}")/run-provider-smoke.sh"

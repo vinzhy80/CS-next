@@ -19,10 +19,11 @@ from typing import Any
 from engine.file_lock import serialized_update
 from engine.workspaces import WorkspaceError, _now, _workspace_dir, get_workspace
 
-PROVIDERS = frozenset({"groq", "openrouter"})
+PROVIDERS = frozenset({"groq", "openrouter", "google", "z.ai", "kilo"})
 TIERS = frozenset({"free", "paid"})
 SETTINGS_FILE = "runtime-settings.json"
 _MODEL_PATTERN = re.compile(r"[A-Za-z0-9._:/@+-]{1,200}")
+_ZAI_FREE_MODEL = re.compile(r"glm-[0-9]+(?:\.[0-9]+)?v?-flash", re.I)
 _ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 _LOCK_NAME = ".runtime-settings-update.lock"
 
@@ -58,7 +59,7 @@ def _settings_path(workspace_id: str) -> Path:
 def _normalize(values: dict[str, Any]) -> dict[str, Any]:
     provider = values["provider"]
     if not isinstance(provider, str) or provider not in PROVIDERS:
-        raise WorkspaceError("Provider harus groq atau openrouter")
+        raise WorkspaceError("Provider harus groq, openrouter, google, z.ai, atau kilo")
     model = values["model"]
     if not isinstance(model, str) or not _MODEL_PATTERN.fullmatch(model):
         raise WorkspaceError("ID model tidak valid")
@@ -70,6 +71,10 @@ def _normalize(values: dict[str, Any]) -> dict[str, Any]:
     if tier == "free":
         if provider == "openrouter" and not model.endswith(":free"):
             raise WorkspaceError("Model OpenRouter gratis harus berakhiran :free")
+        if provider == "kilo" and not (model.endswith(":free") or model.endswith("/free")):
+            raise WorkspaceError("Model Kilo gratis harus berakhiran :free atau /free (misalnya kilo-auto/free)")
+        if provider == "z.ai" and not _ZAI_FREE_MODEL.fullmatch(model):
+            raise WorkspaceError("Model Z.AI gratis harus model GLM Flash (misalnya glm-4.7-flash)")
         if not free_confirmed:
             raise WorkspaceError("Konfirmasi free_tier_confirmed diperlukan sebelum memakai kuota gratis")
         if paid_approved:

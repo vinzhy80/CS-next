@@ -6,9 +6,14 @@ set -Eeuo pipefail
 #
 # Required:
 #   CYBARA_API_KEY       Gateway bearer key
-#   CYBARA_PROVIDER      "groq" or "openrouter"
-#   CYBARA_PROVIDER_KEY Provider API key (never printed)
+#   CYBARA_PROVIDER      "groq", "openrouter", "google", "z.ai", or "kilo"
 #   CYBARA_MODEL         Exact currently available model ID
+#
+# Provider key (never printed):
+#   CYBARA_PROVIDER_KEY or CYBARA_PROVIDER_KEY_FILE
+#   Required for groq, openrouter, google, and z.ai.
+#   Optional for kilo: when absent, the smoke uses Kilo Gateway anonymous
+#   access with the placeholder key "anonymous" (free models only).
 #
 # Optional:
 #   CYBARA_TEST_PORT     Gateway port (default 4269)
@@ -18,9 +23,15 @@ set -Eeuo pipefail
 
 : "${CYBARA_API_KEY:?Set CYBARA_API_KEY}"
 : "${CYBARA_SMOKE_MODE:?Run this only through the disposable Cybara smoke harness}"
-: "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER to groq or openrouter}"
+: "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER to groq, openrouter, google, z.ai, or kilo}"
 : "${CYBARA_MODEL:?Set CYBARA_MODEL to an exact available model ID}"
-if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+if [[ "$CYBARA_PROVIDER" == "kilo" ]]; then
+  if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" && ! -r "$CYBARA_PROVIDER_KEY_FILE" ]]; then
+    # No readable key file: use anonymous Kilo free-model access.
+    echo "Kilo: provider key file is not readable; using anonymous free access" >&2
+    CYBARA_PROVIDER_KEY_FILE=""
+  fi
+elif [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
   [[ -r "$CYBARA_PROVIDER_KEY_FILE" ]] || { echo "Provider key file is not readable" >&2; exit 2; }
 else
   : "${CYBARA_PROVIDER_KEY:?Set CYBARA_PROVIDER_KEY or CYBARA_PROVIDER_KEY_FILE}"
@@ -39,8 +50,27 @@ case "$CYBARA_PROVIDER" in
       exit 2
     }
     ;;
+  google)
+    [[ "${CYBARA_CONFIRM_GOOGLE_FREE:-}" == "1" ]] || {
+      echo "Set CYBARA_CONFIRM_GOOGLE_FREE=1 only after confirming this model is on the Google AI free tier" >&2
+      exit 2
+    }
+    ;;
+  z.ai)
+    model_lower="${CYBARA_MODEL,,}"
+    [[ "$model_lower" =~ ^glm-[0-9]+(\.[0-9]+)?v?-flash$ ]] || {
+      echo "Z.AI smoke requires a free GLM Flash model (for example glm-4.7-flash); refusing a potentially paid model" >&2
+      exit 2
+    }
+    ;;
+  kilo)
+    [[ "$CYBARA_MODEL" == *:free || "$CYBARA_MODEL" == */free ]] || {
+      echo "Kilo smoke requires an explicit :free or /free model ID; refusing a potentially paid model" >&2
+      exit 2
+    }
+    ;;
   *)
-    echo "Unsupported initial provider: $CYBARA_PROVIDER (use groq or openrouter)" >&2
+    echo "Unsupported initial provider: $CYBARA_PROVIDER (use groq, openrouter, google, z.ai, or kilo)" >&2
     exit 2
     ;;
 esac
@@ -84,7 +114,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+if [[ "$CYBARA_PROVIDER" == "kilo" ]]; then
+  # Cybara has no built-in anonymous Kilo Gateway type. Register it as a
+  # custom OpenAI-compatible provider. Kilo treats "anonymous" as keyless
+  # free-model access; a real key switches the same endpoint to BYOK.
+  if [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
+    jq -n --arg name "$SMOKE_PROVIDER_NAME" --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
+      '{provider:"custom",name:$name,api_key:($api_key|rtrimstr("\n")),base_url:"https://ai-gateway.kilo.ai/api/v1"}' >"$TMP/provider.json"
+  elif [[ -n "${CYBARA_PROVIDER_KEY:-}" ]]; then
+    jq -n --arg name "$SMOKE_PROVIDER_NAME" \
+      '{provider:"custom",name:$name,api_key:env.CYBARA_PROVIDER_KEY,base_url:"https://ai-gateway.kilo.ai/api/v1"}' >"$TMP/provider.json"
+  else
+    jq -n --arg name "$SMOKE_PROVIDER_NAME" \
+      '{provider:"custom",name:$name,api_key:"anonymous",base_url:"https://ai-gateway.kilo.ai/api/v1"}' >"$TMP/provider.json"
+  fi
+elif [[ -n "${CYBARA_PROVIDER_KEY_FILE:-}" ]]; then
   jq -n --arg name "$SMOKE_PROVIDER_NAME" --rawfile api_key "$CYBARA_PROVIDER_KEY_FILE" \
     '{provider:env.CYBARA_PROVIDER,name:$name,api_key:($api_key|rtrimstr("\n"))}' >"$TMP/provider.json"
 else
@@ -104,9 +148,9 @@ fi
 }
 
 request GET "/api/providers/$PROVIDER_ID/models" "" "$TMP/models.json"
-jq -e --arg model "$CYBARA_MODEL" '(.models // .) | any(.[]?; (if type == "string" then . else (.model_id // .id // .model // "") end) == $model)' "$TMP/models.json" >/dev/null || {
+jq -e --arg model "$CYBARA_MODEL" '(if type == "array" then . else (.models // .) end) | any(.[]?; (if type == "string" then . else (.model_id // .id // .model // "") end) == $model)' "$TMP/models.json" >/dev/null || {
   echo "FAIL: requested model ID was not present in Cybara's discovered provider catalog" >&2
-  jq -c '(.models // .) | map(if type == "string" then . else {id,model_id,name,model} end)' "$TMP/models.json" >&2 || true
+  jq -c '(if type == "array" then . else (.models // .) end) | map(if type == "string" then . else {id,model_id,name,model} end)' "$TMP/models.json" >&2 || true
   exit 1
 }
 

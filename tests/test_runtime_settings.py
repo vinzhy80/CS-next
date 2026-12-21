@@ -60,6 +60,47 @@ class RuntimeSettingsTests(unittest.TestCase):
         )
         self.assertEqual(created["provider"], "groq")
 
+    def test_google_free_requires_explicit_confirmation(self):
+        ws = self.workspace["id"]
+        with self.assertRaisesRegex(WorkspaceError, "free_tier_confirmed"):
+            create_runtime_setting(ws, "google", "gemini-3.5-flash-lite")
+        created = create_runtime_setting(
+            ws, "google", "gemini-3.5-flash-lite", free_tier_confirmed=True,
+        )
+        self.assertEqual(created["provider"], "google")
+        self.assertTrue(created["free_tier_confirmed"])
+
+    def test_zai_free_requires_glm_flash_model_and_confirmation(self):
+        ws = self.workspace["id"]
+        with self.assertRaisesRegex(WorkspaceError, "free_tier_confirmed"):
+            create_runtime_setting(ws, "z.ai", "glm-4.7-flash")
+        with self.assertRaisesRegex(WorkspaceError, "GLM Flash"):
+            create_runtime_setting(
+                ws, "z.ai", "glm-4.7", free_tier_confirmed=True,
+            )
+        for model in ("glm-4.7-flash", "GLM-4.5-Flash", "glm-4.6v-flash"):
+            created = create_runtime_setting(
+                ws, "z.ai", model, free_tier_confirmed=True,
+            )
+            self.assertEqual(created["provider"], "z.ai")
+            self.assertEqual(created["model"], model)
+
+    def test_kilo_free_requires_free_model_and_confirmation(self):
+        ws = self.workspace["id"]
+        with self.assertRaisesRegex(WorkspaceError, "free_tier_confirmed"):
+            create_runtime_setting(ws, "kilo", "kilo-auto/free")
+        with self.assertRaisesRegex(WorkspaceError, ":free"):
+            create_runtime_setting(
+                ws, "kilo", "kilo-auto/efficient", free_tier_confirmed=True,
+            )
+        for model in ("kilo-auto/free", "scaledown/toolcall:free", "openrouter/free"):
+            created = create_runtime_setting(
+                ws, "kilo", model, free_tier_confirmed=True,
+            )
+            self.assertEqual(created["provider"], "kilo")
+            self.assertEqual(created["model"], model)
+            self.assertTrue(created["free_tier_confirmed"])
+
     def test_paid_model_requires_explicit_consent_and_is_never_silent(self):
         ws = self.workspace["id"]
         with self.assertRaisesRegex(WorkspaceError, "paid_use_approved"):
