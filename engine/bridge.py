@@ -54,7 +54,8 @@ from engine.workspace_library import (
 )
 from engine.research import (
     create_research_item, get_research_item, list_research_items,
-    update_research_item, capture_research_source, record_research_discovery, add_claim_evidence,
+    update_research_item, capture_research_source, record_research_discovery,
+    promote_research_discovery_candidate, add_claim_evidence,
     review_research_evidence, assess_research_source,
 )
 from engine.workspaces import (
@@ -74,7 +75,7 @@ CAPABILITIES = {
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
-        "research.discovery.record", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
+        "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
@@ -351,6 +352,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return record_research_discovery(
             w, p, item, data.get("query"), data.get("provider"), data.get("results", []),
         )
+    if action == "research.discovery.promote":
+        return promote_research_discovery_candidate(w, p, item, data.get("candidate_id"))
     if action == "research.capture_source":
         return capture_research_source(
             w, p, item, data.get("reference_id"),
