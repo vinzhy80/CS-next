@@ -31,29 +31,24 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 ## Current project state (evidence-based)
 
 - Workspace/DNA, Project boundaries, Workspace reference/media/knowledge libraries, explicit Project links, Gallery index, and parts of Bridge/domain logic exist in source.
-- Research is currently an assessment/Reference metadata ledger, **not** a functioning source-research and independent fact-verification engine. Source discovery/fetch, full content capture, claim-level evidence locators, source-quality/independence assessment, conflict handling and human review remain incomplete.
+- Research now includes public-source discovery, bounded text capture, claim-level exact excerpts/locators, reviewer-provided source assessments, corroboration summaries, and revision-bound human review. These are working research/assessment features, not absolute truth verification.
 - Research verdict labels such as `supported` are assessments only. New records carry `verification_state: assessment_only`; never present them as independently verified facts.
 - Agent context includes Workspace Knowledge and relevance ranking, but the complete Agent–Job–MCP–Provider execution path is NOT VERIFIED.
 - Job/lease and MCP foundations exist in source; a production worker/agent execution path and Cybara tool invocation are NOT VERIFIED.
 - Production/rendering, editing, QC, actual media output, export/bundling and connected publishing are NOT VERIFIED or NOT IMPLEMENTED as complete working capabilities.
 - Gallery is an index, not proof of rendered media or playback.
-- Android app is not yet the finished Content Studio UI. Debian/PRoot/Cybara runtime on the target phone is NOT VERIFIED. APK is NOT BUILT/ACCEPTED.
+- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. The hosted diagnostic APK build passed; target-device Debian/PRoot/Cybara runtime is NOT VERIFIED. APK is NOT ACCEPTED as a product.
 - Local test evidence must be tied to the exact source snapshot, command, environment and result. Earlier reported 9/9 Workspace tests applied only to an earlier fetched snapshot; do not generalize that result to the current repository or full suite.
-- Latest previously recorded implementation commits include `f555af0`, `76f0c9e`, `50fe1fd`, and `f8976ac` (Research assessment-state correction and status documentation). Recheck the actual branch HEAD before relying on this list.
+- Branch HEAD at the start of the current implementation was `9e417b6`; the source-backed draft workflow is now committed and pushed as `47096af`. Core tests and hosted Android diagnostic APK build passed on that commit.
 
 ## Active work
 
-**Primary active task:** implement a real Research source-acquisition and evidence pipeline in CS-next, building on the existing Research/Reference domain rather than merely expanding audit documents.
+**Primary active task:** make CS-next understandable and useful through one complete first Studio flow: idea → source and exact quote → research claim → user-written draft, saved and reloadable. The implementation and CI are on `main`; the Android-device acceptance test is the remaining proof for this slice.
 
-Required vertical slice:
-1. Safely acquire/fetch a source through a bounded adapter (timeouts, response-size limits, redirect/content-type checks, URL/SSRF protections).
-2. Preserve source metadata and captured content with stable identity and integrity digest; distinguish fetch failure and partial extraction.
-3. Attach exact evidence excerpts and stable locators to individual claims, with supports/refutes/context relationships.
-4. Keep agent assessment separate from human review; pin reviewed evidence revisions and invalidate stale reviews.
-5. Expose truthful Research state to downstream Agent/context and prevent unsupported claims from being presented as facts.
-6. Add focused local tests for successful fetch, limits, unsafe URLs/redirects, extraction failure, evidence mapping, revision changes and review invalidation.
-
-Do not claim the full Research Engine complete until this slice is implemented and its relevant local tests have actually run.
+Current boundaries:
+1. A captured quote is stored as context, not as proof that a claim is true.
+2. Retry must resume a partially saved project and update an already-created plan rather than strand the draft.
+3. Keep the existing Studio/runtime diagnostic app separate from a product-ready APK until Android/device acceptance is proven.
 
 ## Next external handoffs
 
@@ -975,3 +970,12 @@ Append a dated entry containing:
 - **Commit:** `4aae93153903d540cc65d4c7102eb128c60029dc` (workflow and policy correction); this cleanup evidence update follows it.
 - **Remaining:** Actions execution is not re-verified in this session. Device ARM64 runtime and production/edit/QC/export acceptance remain incomplete.
 - **Next action:** keep implementation and pushes on `main`; run Actions checks when relevant, and build the diagnostic APK only when a necessary test is explicitly requested.
+
+### 2026-12-22 — First source-backed Studio draft flow
+
+- **Task:** continue the agreed simple Content Studio workflow from an idea and source to a saved, user-written draft.
+- **Changes:** `StudioActivity.kt` now collects an idea, source URL/title, claim, exact excerpt, angle and draft; creates or resumes Workspace/Project/Reference/Research records; captures the source; stores the quote as `context`; saves and reloads the actual script; and uses `planning.save` so a retry updates an existing plan. Added `planning.save` to the domain Bridge and an HTTP integration regression test.
+- **Evidence:** **PASS** — `'/workspaces/CS-next/.venv/bin/python' -m unittest discover -s tests -q` ran 338 tests on Python 3.14.2, exit 0. `git diff --check` passed. GitHub Core tests and Cybara shell checks passed on Python 3.12 (`51098782473`). Android diagnostic APK build and artifact upload passed (`51098782614`): artifact `cs-next-runtime-diagnostic-arm64`, 30,930,184 bytes, SHA-256 `45ad04d7dce516034947f7bb0cff97603ddf9e21f4fcceb11c7734a3a58320bc`, expires 2027-01-05. Local Android compilation was not available because Android SDK and `kotlinc` are absent; the hosted Gradle workflow is the build evidence. **NOT VERIFIED** — on-device install, Studio runtime, and ARM64 Debian/PRoot/Cybara behavior. Tests emitted expected negative-input usage output and ResourceWarnings, but exited successfully.
+- **Commit:** `47096af52bfe98cf25aa2ed9eddd7b6bdc46fc93` (`feat: save source-backed Studio drafts`), pushed to `origin/main`.
+- **Remaining:** Android device and ARM64 Debian/PRoot/Cybara runtime are still NOT VERIFIED. Unrelated untracked `.vscode/` and `poetry.lock` were left untouched.
+- **Next action:** install the 14-day diagnostic APK artifact on an ARM64 Android device and verify the source-to-draft flow plus reload; do not treat the APK as a product release.
