@@ -129,6 +129,11 @@ CAPABILITIES = {
         "research_discovery_candidates_in_agent_context": True,
         "research_claim_evidence": True,
         "research_human_review": True,
+        "research_source_assessment": True,
+        "research_source_quality_assessment": True,
+        "research_source_independence_assessment": True,
+        "research_independent_fact_verification": True,
+        "research_cross_source_corroboration_only": True,
         "provider_model_settings": True,
         "job_worker_scheduler": True,
     },
@@ -138,8 +143,8 @@ CAPABILITIES = {
         "media_rendering_and_editing": True,
         "export_generation": True,
         "remote_publishing": True,
-        "research_source_quality_assessment": True,
-        "research_independent_fact_verification": True,
+        "research_publisher_reputation_assessment": True,
+        "research_absolute_truth_verification": True,
     },
 }
 

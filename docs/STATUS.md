@@ -4,6 +4,8 @@
 **Repository:** `vinzhy80/CS-next`  
 **Latest implementation focus:** Workspace-owned reference, media, and knowledge libraries; Project links; Gallery index; and relevance-ranked agent context. This is domain foundation work, not an APK/runtime completion claim.
 
+**Current readiness verdict (2026-12-22):** **NOT RELEASE READY.** The Python domain suite passes locally and the Cybara contract is proven on Linux x86_64, but the Android product shell, target-device ARM64/PRoot proof, and real production/export path are still missing. See [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for the evidence and completion steps. Older snapshot sections below are historical records, not current status.
+
 **Current cross-session authority:** Read [docs/SESSION_STATE.md](SESSION_STATE.md) before every session and append a handoff after every session. Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) for ownership and stage gates. ChatGPT must not initiate or retry GitHub Actions; this restriction is not project-wide and does not prohibit other assigned agents. Record exact execution evidence. APK build remains gated until system and end-to-end readiness conditions pass.
 
 ## Completed in CS-next

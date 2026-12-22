@@ -149,6 +149,12 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("artifact.versions.list", payload["data"]["domain_operations"])
         self.assertIn("artifact.version.restore", payload["data"]["domain_operations"])
         self.assertIn("planning.migrate_legacy", payload["data"]["domain_operations"])
+        self.assertTrue(payload["data"]["implemented"]["research_source_quality_assessment"])
+        self.assertTrue(payload["data"]["implemented"]["research_source_independence_assessment"])
+        self.assertTrue(payload["data"]["implemented"]["research_independent_fact_verification"])
+        self.assertNotIn("research_source_quality_assessment", payload["data"]["not_implemented"])
+        self.assertNotIn("research_independent_fact_verification", payload["data"]["not_implemented"])
+        self.assertTrue(payload["data"]["not_implemented"]["research_publisher_reputation_assessment"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
 

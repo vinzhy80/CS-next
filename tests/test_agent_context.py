@@ -485,6 +485,12 @@ class AgentContextTests(unittest.TestCase):
         self.assertTrue(semantics["source_fetch_and_extraction"])
         self.assertTrue(semantics["claim_to_quote_evidence_mapping"])
         self.assertTrue(semantics["independent_fact_verification"])
+        self.assertEqual(semantics["independent_fact_verification_limits"], "cross_source_corroboration_only_not_truth_establishment")
+        self.assertEqual(semantics["source_quality_assessment"], "metadata_heuristics_and_human_editorial_observations")
+        self.assertEqual(semantics["source_independence_assessment"], "origin_publisher_and_reviewer_assigned_groups")
+        self.assertIn("discover candidate sources from limited public indexes", result["system_prompt"])
+        self.assertNotIn("These capabilities still do not include source discovery", result["system_prompt"])
+        self.assertIn("do not establish publisher reputation, authority, bias, or factual truth", result["system_prompt"])
 
         update_research_item(
             self.workspace_id, self.project_id, self.research["id"],

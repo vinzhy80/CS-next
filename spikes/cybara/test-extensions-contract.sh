@@ -7,6 +7,8 @@ set -Eeuo pipefail
 #   - the extension MCP tools are discovered and expose live registry search
 #   - the agent can save its own local skill and an operator-created skill is visible
 #   - extension install calls are audited; invalid installs fail truthfully
+#   - one live registry skill install succeeds and is visible and audited
+#   - one live registry MCP install succeeds and is registered and audited
 #
 # Usage:
 #   CYBARA_BIN=/abs/path/cybara CYBARA_RESOURCE_DIR=/path/to/resources \
@@ -252,7 +254,48 @@ fi
 echo "PASS: extension install attempts are audited and failures are truthful"
 jq -c '{error: (.content[0].text[:160])}' "$ROOT/install-skill.json"
 
-# 6. Operator CLI can create a local content skill.
+# 6. A live registry skill install succeeds through the extension manager.
+jq -n '{slug:"tavily",registry:"clawhub"}' >"$ROOT/args-install-live.json"
+call_extension "extensions.install_skill" "$ROOT/args-install-live.json" "$ROOT/install-live.json"
+jq -e '.isError == false' "$ROOT/install-live.json" >/dev/null || fail "live skill install returned isError=true"
+jq -r '.content[0].text' "$ROOT/install-live.json" | jq -e '.success == true and .slug == "tavily" and .registry == "clawhub"' >/dev/null \
+  || fail "live skill install did not report success"
+curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/skills/status" >"$ROOT/skills-status.json" \
+  || fail "GET /api/skills/status failed after live install"
+jq -e '.skills[] | select(.name == "tavily" and .source == "local" and .eligible == true and .disabled == false)' \
+  "$ROOT/skills-status.json" >/dev/null || fail "installed skill is not visible and eligible"
+[[ "$(stat -c '%a' "$ROOT/extension-audit.jsonl")" == "600" ]] || fail "extension audit log mode is not 600"
+jq -e -s '([.[] | select(.event == "install_attempt" and .tool == "extensions.install_skill" and .args.slug == "tavily" and .args.registry == "clawhub" and .outcome == "started")] | length == 1) and ([.[] | select(.event == "install_result" and .tool == "extensions.install_skill" and .args.slug == "tavily" and .args.registry == "clawhub" and .outcome == "success")] | length == 1)' \
+  "$ROOT/extension-audit.jsonl" >/dev/null || fail "audit log missing successful live install attempt/result records"
+if grep -q "$CYBARA_API_KEY" "$ROOT/extension-audit.jsonl"; then
+  fail "audit log contains the gateway key after live install"
+fi
+echo "PASS: live registry skill install succeeded, is visible, and is audited"
+jq -r '.content[0].text' "$ROOT/install-live.json" | jq -c .
+jq -e -s '[.[] | select(.args.slug == "tavily") | {event, tool, args, outcome}]' "$ROOT/extension-audit.jsonl"
+
+# 7. A live registry MCP install succeeds through the extension manager.
+jq -n '{package:"@modelcontextprotocol/server-filesystem"}' >"$ROOT/args-install-mcp-live.json"
+call_extension "extensions.install_mcp" "$ROOT/args-install-mcp-live.json" "$ROOT/install-mcp-live.json"
+jq -e '.isError == false' "$ROOT/install-mcp-live.json" >/dev/null || fail "live MCP install returned isError=true"
+jq -r '.content[0].text' "$ROOT/install-mcp-live.json" \
+  | jq -e '.success == true and (.server_id | test("^[0-9a-f-]{36}$"))' >/dev/null \
+  || fail "live MCP install did not report success with a server ID"
+SERVER_ID="$(jq -r '.content[0].text' "$ROOT/install-mcp-live.json" | jq -r '.server_id')"
+curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/servers.json" \
+  || fail "GET /api/mcp/servers failed after live MCP install"
+jq -e --arg id "$SERVER_ID" '.[] | select(.id == $id and .name == "Filesystem" and .transport == "stdio")' \
+  "$ROOT/servers.json" >/dev/null || fail "installed MCP server is not registered"
+jq -e -s '([.[] | select(.event == "install_attempt" and .tool == "extensions.install_mcp" and .args.id == null and .args.package == "@modelcontextprotocol/server-filesystem" and .outcome == "started")] | length == 1) and ([.[] | select(.event == "install_result" and .tool == "extensions.install_mcp" and .args.id == null and .args.package == "@modelcontextprotocol/server-filesystem" and .outcome == "success")] | length == 1)' \
+  "$ROOT/extension-audit.jsonl" >/dev/null || fail "audit log missing successful live MCP install attempt/result records"
+if grep -q "$CYBARA_API_KEY" "$ROOT/extension-audit.jsonl"; then
+  fail "audit log contains the gateway key after live MCP install"
+fi
+echo "PASS: live registry MCP install succeeded, is registered, and is audited"
+jq -r '.content[0].text' "$ROOT/install-mcp-live.json" | jq -c .
+jq -e -s '[.[] | select(.tool == "extensions.install_mcp") | {event, tool, args, outcome}]' "$ROOT/extension-audit.jsonl"
+
+# 8. Operator CLI can create a local content skill.
 cat >"$ROOT/content-skill.md" <<'MD'
 ---
 name: cs-content-brief

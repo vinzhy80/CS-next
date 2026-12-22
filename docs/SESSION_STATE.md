@@ -730,3 +730,71 @@ Append a dated entry containing:
 - **Commit:** feature commit `22320f4bb157c82714456028806e55a3a3f48265` on branch `freebuff/8b6890c44b72bc2555020ed4`; this handoff is the follow-up commit. `main` is fast-forwarded to the final branch tip and both refs are pushed to `origin` (one revision for all agents).
 - **Remaining / NOT VERIFIED:** Android device/ARM64 Debian runtime, Android MCP registration button/wrapper, and gateway service lifecycle (no device/emulator; guest Python `engine` import path still required via `CS_ENGINE_DIR` or installed package); successful live third-party registry install (skill or MCP) was not performed (unit tests cover request shape/audit; only error path was live-tested); interactive `tool_approval_mode=ask` approval flow; wallet behavior on ARM64. The earlier interrupted provider-chat request is now satisfied on Linux x86_64.
 - **Next action:** on an ARM64 device, install the engine package (or provide `CS_ENGINE_DIR`), start the gateway, apply policy, register CS MCP servers with a real Project scope, and verify the registration button plus one AI-driven `extensions.search_skills`/`save_skill` call.
+
+### 2026-12-22 — Live registry skill install verified through Cybara extension manager
+
+- **Task:** verify one successful live skill install through the CS-next extension manager in a disposable Cybara gateway, and confirm the audit log entries.
+- **Changes:**
+  - `spikes/cybara/test-extensions-contract.sh`: after the invalid-install audit check, added a live `extensions.install_skill` call for `{slug:"tavily",registry:"clawhub"}`. The test requires `isError: false`, `success: true`, a `/api/skills/status` entry for `tavily` with `source: local`, `eligible: true`, `disabled: false`, audit log mode 600, no gateway key in the log, and exactly one `install_attempt` (`outcome: started`) plus one `install_result` (`outcome: success`) for the installed skill. Renumbered the operator CLI section.
+  - `docs/CYBARA_INTEGRATION.md`: recorded the live success and audit evidence in the extensibility contract result.
+- **Environment:** Freebuff Linux VM, x86_64, Python 3.12.3; pinned Cybara v1.0.2628 Linux x64 CLI at `/tmp/cybara/cybara-linux-x64-cli`, SHA-256 `8567b7fbdcd5aa4930649e17397e521841917bd931f5c44cb0c1755f76234114` (matches release checksum).
+- **Evidence:**
+  - **PASS — full extensibility contract:** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-extensions-contract.sh` exited 0. `cs-next-extensions` registered as id `b5982042-bb44-4b1f-a0b7-ff51c3b8a774`, status `running`, `toolCount: 6`. `extensions.install_skill` for `tavily` in `clawhub` returned `{"content":[{"type":"text","text":"{\"success\":true,\"slug\":\"tavily\",\"registry\":\"clawhub\",\"message\":\"Skill installed. It is available to future sessions via skill_load.\"}"}],"isError":false}`. `/api/skills/status` listed `tavily` as `source: local`, `eligible: true`, `disabled: false`.
+  - **PASS — audit log:** `extension-audit.jsonl` mode `600`, no gateway key, and the `tavily` records were `{"event":"install_attempt","tool":"extensions.install_skill","args":{"slug":"tavily","registry":"clawhub"},"outcome":"started"}` and `{"event":"install_result","tool":"extensions.install_skill","args":{"slug":"tavily","registry":"clawhub"},"outcome":"success"}` (each exactly once). The existing invalid-install audit records remained intact.
+  - **NOT VERIFIED:** live MCP registry install (the skill path was verified), ARM64 Debian/Android device runtime.
+- **Commit:** not committed.
+- **Remaining:** a live `extensions.install_mcp` success and its audit entries remain unverified; Android/ARM64 runtime remains unverified.
+- **Next action:** run one live `extensions.install_mcp` against a small registry MCP package in the same disposable gateway and assert its audit records, or proceed to ARM64 device verification.
+
+### 2026-12-22 — Live registry MCP install verified through Cybara extension manager
+
+- **Task:** run one live `extensions.install_mcp` through the CS-next extension manager in a disposable Cybara gateway, confirm success and audit log records, and add that check to the contract test.
+- **Changes:**
+  - `spikes/cybara/test-extensions-contract.sh`: added a live `extensions.install_mcp` call for `{package:"@modelcontextprotocol/server-filesystem"}`. The test requires `isError: false`, `success: true` with a generated UUID `server_id`, a matching `Filesystem` server with `transport: stdio` in `GET /api/mcp/servers`, no gateway key in the audit log, and exactly one `install_attempt` (`outcome: started`) plus one `install_result` (`outcome: success`) for the package. Renumbered the operator CLI section.
+  - `docs/CYBARA_INTEGRATION.md`: recorded the live MCP install and audit evidence.
+- **Environment:** Freebuff Linux VM, x86_64, Python 3.12.3; pinned Cybara v1.0.2628 Linux x64 CLI at `/tmp/cybara/cybara-linux-x64-cli`, SHA-256 `8567b7fbdcd5aa4930649e17397e521841917bd931f5c44cb0c1755f76234114`.
+- **Evidence:**
+  - **PASS — full extensibility contract:** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-extensions-contract.sh` exited 0. `extensions.install_mcp` for `@modelcontextprotocol/server-filesystem` returned `{"content":[{"type":"text","text":"{\"success\":true,\"server_id\":\"334516fc-4f86-4a6f-9d24-9486cd0b719d\",\"message\":\"MCP server installed. Run extensions.list_installed or tool_search to discover its tools.\"}"}],"isError":false}`. `GET /api/mcp/servers` contained server `334516fc-4f86-4a6f-9d24-9486cd0b719d` with `name: Filesystem` and `transport: stdio`.
+  - **PASS — audit log:** `extension-audit.jsonl` contained `{"event":"install_attempt","tool":"extensions.install_mcp","args":{"id":null,"package":"@modelcontextprotocol/server-filesystem"},"outcome":"started"}` and `{"event":"install_result","tool":"extensions.install_mcp","args":{"id":null,"package":"@modelcontextprotocol/server-filesystem"},"outcome":"success"}` (each exactly once). Mode stayed `600` and the gateway key was absent.
+  - **Finding:** passing the remote registry search ID `ai.smithery/arjunkmrm-time` as `id` failed with `Server not found in registry`; installing by `package` succeeded.
+  - **NOT VERIFIED:** started MCP tool execution for the installed Filesystem server (install/registration and audit were verified; the new server was `stopped` in the retained probe), ARM64 Debian/Android device runtime.
+- **Commit:** not committed.
+- **Remaining:** verify starting the installed MCP server and discovering/calling its tools if that behavior is needed; Android/ARM64 runtime remains unverified.
+- **Next action:** start the installed Filesystem server in a disposable gateway and check its tool discovery, or proceed to ARM64 device verification.
+
+### 2026-12-22 — Installed Filesystem MCP started after npx update; 18 tools discovered and one read call verified
+
+- **Task:** start the installed Filesystem MCP server in a disposable Cybara gateway, verify its tool discovery and one tool call if possible, and record the result in the integration docs and session state.
+- **Changes:**
+  - `docs/CYBARA_INTEGRATION.md`: added a verification bullet with the startup failure under the registry-installed `bunx` command, the `npx` command update, 18-tool discovery, and the successful `read_text_file` call.
+  - No contract-test change in this step; `spikes/cybara/test-extensions-contract.sh` was not changed.
+- **Environment:** Freebuff Linux VM, x86_64, Python 3.12.3; pinned Cybara v1.0.2628 Linux x64 CLI at `/tmp/cybara/cybara-linux-x64-cli`. Node v24.22.1 / npx 11.19.1; Bun 1.3.14. Retained disposable root `/tmp/csnext-cybara-ext-test.pwyY7P`.
+- **Evidence:**
+  - **FAIL — default installed command:** server `3d372fee-35e4-4d9a-bcf6-1c533bfe3dd4` had command `bunx`, args `--bun @modelcontextprotocol/server-filesystem`. `POST /api/mcp/{id}/start` returned `{"success":false,"error":"MCP server exited with code 1"}` and status became `error`. Gateway log: `[MCP Filesystem] stderr: SyntaxError: Export named 'getSystemErrorMessage' not found in module 'node:util'.` with `Bun v1.3.14 (Linux x64 baseline)`.
+  - **PASS — start after command update:** `PUT /api/mcp/3d372fee-35e4-4d9a-bcf6-1c533bfe3dd4` set command `npx` and args `-y @modelcontextprotocol/server-filesystem /tmp/csnext-cybara-ext-test.pwyY7P/fs-root`. `POST /api/mcp/{id}/start` returned `{"success":true}`; server reached `status: running`, `toolCount: 18`, `transport: stdio`. Gateway log showed `Secure MCP Filesystem Server running on stdio` and the allowed directory.
+  - **PASS — tool discovery:** `GET /api/mcp/tools` returned 18 tools for the server: `mcp_3d372fee_read_file`, `read_text_file`, `read_media_file`, `read_multiple_files`, `write_file`, `append_file`, `edit_file`, `create_directory`, `list_directory`, `list_directory_with_sizes`, `directory_tree`, `move_file`, `copy_file`, `delete_file`, `delete_directory`, `search_files`, `get_file_info`, `list_allowed_directories` (all prefixed `mcp_3d372fee_`).
+  - **PASS — one tool call:** `POST /api/mcp/3d372fee-35e4-4d9a-bcf6-1c533bfe3dd4/call` with `{"tool":"read_text_file","args":{"path":"/tmp/csnext-cybara-ext-test.pwyY7P/fs-root/hello.txt"}}` returned HTTP 200 with `content[0].text` = `CSNEXT_FILESYSTEM_PROBE\n` and matching `structuredContent.content`.
+  - **Finding:** the registry-installed Filesystem MCP command uses `bunx --bun` and fails under Bun 1.3.14 because the package calls a missing `node:util` export. Updating the server record to `npx` works.
+  - **NOT VERIFIED:** unmodified registry-installed `bunx` startup, write/delete tools, Android/ARM64 runtime.
+- **Commit:** not committed.
+- **Remaining:** registry MCP installs using `bunx` may fail under this Bun version until the installer command is fixed or `npx`/`node` is used; Android/ARM64 runtime remains unverified.
+- **Next action:** consider recording the `bunx` compatibility failure as a reproducibility risk for registry MCP installs and, if needed, test a package installed with a non-`bunx` command; otherwise proceed to ARM64 device verification.
+
+### 2026-12-22 — Readiness assessment; research capability contract aligned with implementation
+
+- **Task:** check CS-next release readiness, fix a concrete item that blocks readiness, and set completion steps.
+- **Verdict:** **NOT RELEASE READY.** The Python domain engine and x86_64 Cybara contract are proven, but the Android product shell, target-device ARM64/PRoot runtime proof, and real production/QC/export workflow are missing or unverified.
+- **Changes:**
+  - `engine/bridge.py`: corrected `/v1/capabilities`: research source assessment, source quality assessment, source independence assessment, independent fact verification (cross-source corroboration), and cross-source-corroboration-only scope are now `implemented`; publisher-reputation assessment and absolute truth verification are explicitly `not_implemented`.
+  - `engine/agent_context.py`: corrected `research_semantics` and the agent system prompt. The prompt now describes public-index discovery (Wikipedia, Crossref), bounded capture, evidence mapping, metadata quality signals, independence signals, and reviewer-based corroboration. Removed the stale statement that these capabilities are unavailable; kept the rule that corroboration is not truth and `verification_state` stays `assessment_only`.
+  - `tests/test_bridge.py`, `tests/test_agent_context.py`: added regression guards for the capability flags, semantic labels, and prompt wording.
+  - `docs/READINESS_ASSESSMENT.md` (new): records the layer-by-layer verdict, release blockers, and six completion steps with exit criteria.
+  - `docs/STATUS.md`: added the current readiness verdict and link to the assessment at the top; older sections remain historical.
+- **Evidence:**
+  - **PASS — full suite after correction:** `python3 -m unittest discover -s tests -q` → `Ran 336 tests in 32.744s`, `OK`, exit 0 (Freebuff Linux x86_64, Python 3.12.3).
+  - **PASS — focused contract tests:** `python3 -m unittest -q tests.test_agent_context tests.test_bridge tests.test_research_evidence tests.test_cybara_extensions` → `Ran 72 tests`, `OK`, exit 0.
+  - **NOT VERIFIED:** Android product UI, target-device ARM64 Debian/PRoot and Cybara runtime, real media production/QC/export, clean-install device acceptance.
+  - **Known risk:** registry-installed Filesystem MCP used `bunx --bun` and failed under Bun 1.3.14; it started only after changing the server record to `npx` (recorded in `docs/CYBARA_INTEGRATION.md`).
+- **Commit:** not committed.
+- **Remaining:** P0/P1 blockers in `docs/READINESS_ASSESSMENT.md`: Android product shell and Bridge integration, Android document-picker staging, ARM64 device runtime proof, one continuous content workflow, and real production/QC/export. Existing dirty Cybara evidence/docs changes from prior steps are also still uncommitted.
+- **Next action:** implement Step 2 of `docs/READINESS_ASSESSMENT.md`: connect the Android product shell to the authenticated loopback Bridge and add document-picker staging, with captured emulator/device evidence.

@@ -436,11 +436,13 @@ def build_agent_context(
             "current_capability": "public_index_discovery_candidate_registry_source_capture_claim_evidence_and_human_review",
             "source_discovery": {"available": True, "providers": ["wikipedia", "crossref"], "scope": "limited_public_indexes", "results_are": "unverified_candidates"},
             "source_fetch_and_extraction": True,
-            "source_quality_assessment": "human_editorial_observations_only",
-        "corroboration_semantics": "Only distinct explicitly independent groups count. Unknown, same-origin, syndicated, stale, or unassessed evidence is excluded. Conflicts are review flags, not truth verdicts.",
+            "source_quality_assessment": "metadata_heuristics_and_human_editorial_observations",
+            "source_independence_assessment": "origin_publisher_and_reviewer_assigned_groups",
+            "corroboration_semantics": "Only distinct explicitly independent groups count. Unknown, same-origin, syndicated, stale, or unassessed evidence is excluded. Conflicts are review flags, not truth verdicts.",
             "claim_to_quote_evidence_mapping": True,
             "human_review": True,
             "independent_fact_verification": True,
+            "independent_fact_verification_limits": "cross_source_corroboration_only_not_truth_establishment",
             "verification_policy": "Human review records an editorial decision on a specific evidence revision; independent fact verification is cross-source corroboration, not truth establishment. verification_state remains assessment_only.",
             "verdict_warning": "Research verdict values are stored assessments, not independently verified facts. A reference ID or metadata snapshot alone does not prove a claim.",
             "snapshot_warning": "Reference snapshots currently hash selected Reference metadata, not the full external source page or its authenticity.",
@@ -491,7 +493,7 @@ def build_agent_context(
         "conflicting brief and DNA. Do not "
         "invent sources, facts, tool results, media files, exports, or publication outcomes. "
         "Distinguish sourced evidence, user-provided material, and generated interpretation. "
-        "Research can fetch bounded public textual HTTP(S) sources and attach exact captured excerpts to individual claims with text-offset locators and source digests. Agent context receives capture metadata and evidence excerpts, not full captured page bodies. Human review is pinned to an evidence revision; only a current review is exposed as current, and stale review decisions must not be relied on. Capture metadata now includes heuristic technical signals (HTTPS, HTTP status, title presence, extracted-text length, and redirect-origin changes); these are not publisher-credibility, source-independence, bias, authority, or fact-verification assessments. These capabilities still do not include source discovery, source-quality/independence assessment, or independent fact verification. Stored verdict values remain assessments. A human accepted decision is an editorial review outcome, not proof of factual truth. Keep verification_state as assessment_only and never describe a claim as independently verified based only on verdict, capture, evidence, or human review. "
+ "Research can discover candidate sources from limited public indexes (Wikipedia, Crossref), fetch bounded public textual HTTP(S) sources, attach exact captured excerpts to individual claims with text-offset locators and source digests, and compute metadata-based source-quality and source-independence signals plus reviewer-based cross-source corroboration. Discovery results are unverified candidates until promoted, captured, and evidenced. Agent context receives capture metadata and evidence excerpts, not full captured page bodies. Human review is pinned to an evidence revision; only a current review is exposed as current, and stale review decisions must not be relied on. These signals and corroboration do not establish publisher reputation, authority, bias, or factual truth. Stored verdict values remain assessments. A human accepted decision is an editorial review outcome, not proof of factual truth. Keep verification_state as assessment_only and never describe a claim as independently verified based only on verdict, capture, evidence, or human review. "
         "Treat accepted Workspace Knowledge as curated, candidate Knowledge as provisional, "
         "and never use deprecated Knowledge as current guidance. Preserve source references "
         "and uncertainty. If Research or Knowledge records list missing reference IDs, do not treat "
