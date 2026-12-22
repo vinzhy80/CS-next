@@ -944,6 +944,15 @@ Append a dated entry containing:
 - **Task:** remove the erroneous blanket interpretation that the owner prohibited GitHub Actions and push the verified local `main`.
 - **Changes:** removed the current Actions prohibition from `BUILD_HANDOFF.md`; corrected the canonical operating rule and stale wording in this file. Historical entries remain labeled as contemporaneous records rather than current policy.
 - **Evidence:** owner explicitly clarified that Actions are not prohibited. The 5 previously verified local-main commits remain based on current `origin/main`.
-- **Commit:** pending.
+- **Commit:** policy correction `29c4b11`; handoff follow-up commit recorded below.
 - **Remaining:** the Android release and product-readiness blockers remain as recorded above; this policy clarification does not make CS-next release-ready.
-- **Next action:** push the updated `main`; then continue the remaining device and end-to-end acceptance work.
+- **Next action:** push updated `main`; then continue the remaining device and end-to-end acceptance work.
+
+### 2026-12-22 — Push updated main
+
+- **Task:** publish the already-reviewed local `main` fixes and corrected Actions guidance to `origin/main`.
+- **Changes:** no additional product-code changes. The push contains the relocated APT fix, regression test, side-by-side APK ID option, merged current-main work, and documentation correction.
+- **Evidence:** local regression test passed (1 test); runtime shell syntax and whitespace checks passed; side-by-side APK build and signature verification passed. Latest commit uses `[skip ci]`, so this push intentionally does not start workflows from this session.
+- **Commit:** `29c4b11` plus this handoff update; push result pending.
+- **Remaining:** physical-device runtime and production/edit/QC/export acceptance remain incomplete.
+- **Next action:** push `main` and verify the remote ref points to the exact pushed commit.
