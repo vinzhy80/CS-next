@@ -1050,3 +1050,12 @@ Append a dated entry containing:
 - **Commit:** handoff update only; no implementation or build run due the owner's request to hand implementation to another agent while preserving remaining Codespaces quota.
 - **Remaining:** the next agent must inspect dpkg's actual PATH and the presence, symlink targets, and executable modes of the listed helpers in the extracted prefix; make the initial install succeed before evaluating the PRoot bind; then run tests/CI and create a fresh `.aptfix3` package.
 - **Next action:** hand the new device log and this state entry to the next implementation agent; do not retry `.aptfix2`.
+
+### 2026-12-22 — `.aptfix3` diagnostic build prepared and pushed
+
+- **Task:** continue from the fresh-eyes review and ship the next diagnostic build for the dpkg helper failure.
+- **Changes:** `spikes/android-runtime/prepare-proot.sh` now prints `DIAG PATH`, `DIAG PREFIX`, the resolved path and executable state of `sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `dpkg-split`, and `start-stop-daemon`, `ls -l` of those files, and `dpkg --version` before the first `apt-get install proot`. `.github/workflows/android-diagnostic-apk.yml` now builds the side-by-side package `app.csnext.diagnostic.aptfix3` (label `CS-next Runtime Probe (APT fix 3)`, artifact `cs-next-runtime-diagnostic-aptfix3`). `BUILD_HANDOFF.md` records that `.aptfix2` failed and how to read the new `DIAG` lines. No Android runtime behavior changed.
+- **Evidence:** `bash -n spikes/android-runtime/prepare-proot.sh` PASS; `python3 -m unittest discover -s tests` PASS (341 tests, Python 3.12.3, exit 0); `git diff --check` PASS after removing trailing spaces in `docs/STATUS.md`. The diagnostics have not run on the Xiaomi device, and the `.aptfix3` APK build result is NOT VERIFIED from this chat.
+- **Commit:** `8cccf22149f4e96aa98ce381f92088d102029d23` plus this handoff commit.
+- **Remaining:** dpkg helper root cause is still unknown until the device log shows the `DIAG` lines.
+- **Next action:** download the `cs-next-runtime-diagnostic-aptfix3` Actions artifact from the run for commit `8cccf22149f4e96aa98ce381f92088d102029d23`, install it on Xiaomi M2012K11AG, run 1-Tap Setup, and return the log through the `DIAG` lines.
