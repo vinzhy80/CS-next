@@ -843,3 +843,11 @@ Append a dated entry containing:
 - **Limitations:** emulator software TCG was slow and showed dismissible System UI ANR dialogs; x86_64 Python shim is not the production ARM64 Debian/PRoot runtime; no real Android device run; APK remains a diagnostic build.
 - **Commit:** these fixes and evidence are in the follow-up commit after this entry.
 - **Next action:** repeat Step 2 on a real ARM64 device with the real Debian/PRoot guest and capture final device evidence, then proceed to Step 3.
+
+### 2026-12-22 — Promote Step 2 work to main
+
+- **Task:** push the Android Bridge shell and Step 2 emulator work to `main` after a safety check.
+- **Safety check before push:** diff `main..freebuff/1ec026f9929ee9e997a34178` contains only source, docs, tests, and emulator evidence (28 files, no build output or APK committed); no Bridge token or API key value found in the added lines (only masked note and SHA-256 hashes); `python3 -m unittest tests.test_bridge tests.test_agent_context -q` ran 36 tests OK.
+- **Result:** `main` fast-forwarded from `9ffd21b` to `38cfc4c` and pushed to `origin/main`.
+- **Commit:** this entry is a docs-only commit after `38cfc4c`.
+- **Next action:** no code work pending; repeat Step 2 on a real ARM64 device with the real Debian/PRoot runtime when a device is available.
