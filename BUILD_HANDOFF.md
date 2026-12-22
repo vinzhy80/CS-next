@@ -1,6 +1,6 @@
 # Build Agent Handoff — CS-next
 
-> **Current owner decision — authoritative:** APK build is deferred until the system-preparation and end-to-end readiness gates pass. Do not start the diagnostic APK build merely because older text below says “build now”. Do not use GitHub Actions. Follow [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) for the current staged work order, ownership, acceptance evidence, and APK gate. This file remains a technical reference for the diagnostic Android project and Cybara runtime smoke test; it is not permission to bypass the current gate.
+> **Current owner decision — authoritative:** release APK build remains deferred until the system-preparation and end-to-end readiness gates pass. The owner may explicitly request a one-off diagnostic APK for manual target-device investigation; that test artifact does not waive release gates. Do not start a build merely because older text below says “build now”. Do not use GitHub Actions. Follow [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) for the current staged work order, ownership, acceptance evidence, and APK gate. This file remains a technical reference for the diagnostic Android project and Cybara runtime smoke test.
 
 This document defines the current build assignment and the boundaries around it. Read it before changing Android build/runtime files.
 
@@ -33,6 +33,7 @@ Build and validate the existing diagnostic Android project without changing prod
 - Gradle project: `android/`
 - Historical workflow file: `.github/workflows/android-diagnostic-apk.yml` (do not trigger; GitHub Actions are deferred and excluded from the current workflow)
 - Expected debug artifact: `android/app/build/outputs/apk/debug/app-debug.apk`
+- For a manual retest that must preserve an existing app/data, use Gradle properties `-PdiagnosticApplicationId=app.csnext.diagnostic.aptfix` and `-PdiagnosticAppLabel="CS-next Runtime Probe (APT fix)"` to build a side-by-side package.
 - Bootstrap download/checksum script: `android/scripts/download-bootstrap.sh`
 - Runtime setup scripts: `spikes/android-runtime/`
 

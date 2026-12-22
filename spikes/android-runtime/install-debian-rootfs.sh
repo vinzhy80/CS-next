@@ -13,6 +13,7 @@ PREFIX="${PREFIX:-${TERMUX_PREFIX:-}}"
 }
 PREFIX="$(cd "$PREFIX" && pwd)"
 APT_GET="${APT_GET:-$PREFIX/bin/apt-get}"
+APT_CONFIG="${APT_CONFIG:-$PREFIX/etc/apt/apt.conf}"
 PD_BIN="$PREFIX/bin/proot-distro"
 PROOT_BIN="$PREFIX/bin/proot"
 HOME_DIR="${CS_RUNTIME_HOME:-$(dirname "$PREFIX")/home}"
@@ -24,10 +25,12 @@ ROOTFS="$PREFIX/var/lib/proot-distro/containers/$CONTAINER_NAME/rootfs"
 DEBIAN_IMAGE='debian:bookworm-20261218@sha256:d56727949fb4f9227aeabd3a517e10b93351c379e59a05211c9a5242ee02a482'
 
 [[ -x "$APT_GET" ]] || { echo "apt-get not found in prefix: $APT_GET" >&2; exit 3; }
+[[ -f "$APT_CONFIG" ]] || { echo "APT_CONFIG not found: $APT_CONFIG" >&2; exit 4; }
 mkdir -p "$HOME_DIR" "$PREFIX/tmp/csnext-proot"
 
 unset LD_PRELOAD
 export PREFIX TERMUX_PREFIX="$PREFIX"
+export APT_CONFIG
 export TERMUX__PREFIX="$PREFIX"
 export TERMUX__HOME="$HOME_DIR"
 export TERMUX_APP__PACKAGE_NAME="${TERMUX_APP__PACKAGE_NAME:-com.contentstudio.app}"

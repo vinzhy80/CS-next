@@ -8,7 +8,10 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "app.csnext.diagnostic"
+        applicationId = providers.gradleProperty("diagnosticApplicationId")
+            .getOrElse("app.csnext.diagnostic")
+        manifestPlaceholders["diagnosticLabel"] = providers.gradleProperty("diagnosticAppLabel")
+            .getOrElse("CS-next Runtime Probe")
         minSdk = 24
         // Private sideload diagnostic only: needed for app-private executable
         // files on Android 10+. This is not a Play Store distribution setting.

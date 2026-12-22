@@ -756,6 +756,7 @@ Append a dated entry containing:
 - **Evidence:**
   - **PASS — full extensibility contract:** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-extensions-contract.sh` exited 0. `extensions.install_mcp` for `@modelcontextprotocol/server-filesystem` returned `{"content":[{"type":"text","text":"{\"success\":true,\"server_id\":\"334516fc-4f86-4a6f-9d24-9486cd0b719d\",\"message\":\"MCP server installed. Run extensions.list_installed or tool_search to discover its tools.\"}"}],"isError":false}`. `GET /api/mcp/servers` contained server `334516fc-4f86-4a6f-9d24-9486cd0b719d` with `name: Filesystem` and `transport: stdio`.
   - **PASS — audit log:** `extension-audit.jsonl` contained `{"event":"install_attempt","tool":"extensions.install_mcp","args":{"id":null,"package":"@modelcontextprotocol/server-filesystem"},"outcome":"started"}` and `{"event":"install_result","tool":"extensions.install_mcp","args":{"id":null,"package":"@modelcontextprotocol/server-filesystem"},"outcome":"success"}` (each exactly once). Mode stayed `600` and the gateway key was absent.
+
   - **Finding:** passing the remote registry search ID `ai.smithery/arjunkmrm-time` as `id` failed with `Server not found in registry`; installing by `package` succeeded.
   - **NOT VERIFIED:** started MCP tool execution for the installed Filesystem server (install/registration and audit were verified; the new server was `stopped` in the retained probe), ARM64 Debian/Android device runtime.
 - **Commit:** not committed.
@@ -876,3 +877,55 @@ Append a dated entry containing:
 - **Commit:** `0e175c3` (zero-ADB 1-tap APK provisioning) and `c60d66c` (workflow fix).
 - **Remaining:** owner downloads & installs the APK on their ARM64 phone, taps `1-Tap Setup`, runs Step 2 + Step 3 self-check, and pastes the copied logs.
 - **Next action:** owner installs `app-debug.apk` from artifact `cs-next-runtime-diagnostic-arm64`, taps `1-Tap Setup`, runs `Open Content Studio shell (Step 2)` and `Run Step 3 self-check`, then pastes the copied logs.
+
+### 2026-12-22 — APK build request preflight
+
+- **Task:** determine whether to execute one of the suggested Android APK build commands.
+- **Changes:** no source or build changes made.
+- **Evidence:** repository gate in `docs/EXECUTION_CONTROL.md` and `BUILD_HANDOFF.md` still defers diagnostic APK builds until Stages 1–4 satisfy their exit conditions and the owner approves a build candidate. This Codespaces session has no Android device attached and the current `android/` tree has no Gradle wrapper; `kotlinc`, `aapt2`, `d8`, and `apksigner` are not available in the shell.
+- **Commit:** not committed; no change made.
+- **Remaining:** real ARM64 Android device/runtime evidence remains missing.
+- **Next action:** obtain explicit owner approval for the build gate to be changed or wait for the device/runtime evidence; then rerun the approved build route and report the artifact hash and execution evidence.
+
+### 2026-12-22 — Step 1 and Step 3 runtime request
+
+- **Task:** check whether the current environment can run readiness Step 1 and target-device Step 3, and provide an APK path for manual testing if not.
+- **Changes:** no Android source or APK build changes. Appended this handoff only; the pre-existing untracked `poetry.lock` was left untouched.
+- **Evidence:** Step 1 is already recorded as done in `docs/READINESS_ASSESSMENT.md`; that assessment records 336 Python tests passing on Linux x86_64. Step 3 requires a target Android device. In this Codespace, `adb devices -l` could not run because `adb` is unavailable, no APK exists at `android/app/build/outputs/apk/debug/app-debug.apk`, and no device is attached. Did not initiate a new build because APK readiness gates in `docs/EXECUTION_CONTROL.md` remain unmet. Verified existing Actions run `51013818101` is successful and its `cs-next-runtime-diagnostic-arm64` artifact remains unexpired (30,926,204 bytes); artifact head `c60d66c25cc2bc4e809a8e2a4925c853284559f7` has no Android-source diff against current HEAD.
+- **Commit:** not committed.
+- **Remaining:** Step 3 ARM64 phone runtime, setup, self-check, and device resource/lifecycle evidence are still NOT VERIFIED. Existing diagnostic APK is not the finished Content Studio product.
+- **Next action:** owner installs the retained APK artifact on the ARM64 phone, runs setup and Step 3 self-check, and returns the copied logs for review.
+
+### 2026-12-22 — Fix relocated APT configuration for manual Android retest
+
+- **Task:** diagnose the owner's Xiaomi Android 13 setup failure (`Unable to determine a suitable packaging system type`), fix the app-private Termux APT configuration path, and build a diagnostic APK for manual retest.
+- **Changes:** `prepare-proot.sh` and `install-debian-rootfs.sh` now require and export the app-private `APT_CONFIG`; added a focused regression test and documented why the relocated APT binary needs the explicit config. Added Gradle properties for a separately identified manual retest package so the existing install/data can be preserved. The owner-requested diagnostic build is a test artifact only and does not establish release readiness.
+- **Evidence:** the supplied log shows APT looking under the compiled-in `/data/data/com.termux/...` path while the app uses a relocated private prefix and writes its config there. `python3 -m unittest tests.test_android_runtime_scripts -v` passed (1 test); `bash -n spikes/android-runtime/prepare-proot.sh spikes/android-runtime/install-debian-rootfs.sh` and `git diff --check` passed. The pinned bootstrap download SHA-256 verified. Build command `gradle -p android :app:assembleDebug --no-daemon --console=plain` passed (35 tasks) using Gradle 9.8.2, JDK 17.0.21, Android SDK 34/build-tools 34.0.0. The side-by-side build with `-PdiagnosticApplicationId=app.csnext.diagnostic.aptfix` and label `CS-next Runtime Probe (APT fix)` also passed (35 tasks); APK: `android/app/build/outputs/apk/debug/app-debug-aptfix-side-by-side.apk`, 30,927,495 bytes, SHA-256 `15c7e8f79bdb51c8c21f850f0e9801b3d0605d28073e954c699cf46cede3241f`; package ID verified as `app.csnext.diagnostic.aptfix`, APK Signature Scheme v2 verified, and the archive contains the bootstrap, engine, and corrected scripts.
+- **Commit:** not committed.
+- **Remaining:** the Android device retest has NOT RUN; APT_CONFIG behavior is covered by a shell regression test, not a real Termux APT run. The separate package ID preserves the old app/data but creates a fresh private runtime for the retest.
+- **Next action:** owner installs the side-by-side APK, runs 1-Tap Setup and Step 3 self-check, and returns the copied logs.
+
+### 2026-12-22 — One-off diagnostic APK build
+
+- **Task:** build the Android runtime diagnostic APK at the owner's explicit request for target-device investigation. This is a test artifact, not a release build or a waiver of the Android readiness gates.
+- **Changes:** no source implementation change was made for this build. The pinned ARM64 Termux bootstrap was verified and cached in `android/app/src/main/assets/bootstrap-aarch64.zip`.
+- **Environment:** Linux Codespace, JDK 25.0.5.0.2, Gradle 9.8.2, Android SDK 34, Android Gradle Plugin 8.5.1, Kotlin plugin 2.0.21.
+- **Evidence:**
+  - **PASS — bootstrap:** `bash android/scripts/download-bootstrap.sh` reported the cached bootstrap as verified. SHA-256: `ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3`.
+  - **PASS — Gradle build:** `ANDROID_HOME="$HOME/.local/share/csnext-android-sdk" ANDROID_SDK_ROOT="$HOME/.local/share/csnext-android-sdk" gradle --no-daemon :app:assembleDebug -PdiagnosticApplicationId=app.csnext.diagnostic.aptfix '-PdiagnosticAppLabel=CS-next Runtime Probe (APT fix)'` exited 0 with `BUILD SUCCESSFUL in 24s`.
+  - **PASS — APK artifact:** `android/app/build/outputs/apk/debug/app-debug.apk`, 30 MB, package `app.csnext.diagnostic.aptfix`, label `CS-next Runtime Probe (APT fix)`. SHA-256: `830d851615d8394396287021f4be33474f73544a37cde5a97bebc371608f1456`.
+  - **PASS — APK signature:** `apksigner verify --verbose --print-certs` reported `Verifies`, v2 signature scheme, with one Android debug certificate.
+  - **PASS — focused regression:** `'/workspaces/CS-next/.venv/bin/python' -m unittest -v tests.test_android_runtime_scripts` ran 1 test, OK; `bash -n` on both changed runtime scripts and `git diff --check` passed.
+  - **NOT VERIFIED:** APK installation, target Android/device, ARM64 PRoot/Debian startup, Cybara gateway lifecycle, MCP discovery, provider-backed chat, RAM/storage/lifecycle behavior, and every other required physical-device check.
+- **Commit:** source changes remain local on `main`; no remote push was made. APK is gitignored and not included in the repository.
+- **Remaining:** no release/download URL was published. Pushing changes to `main` would trigger the configured Android and Python Actions workflows, which this ChatGPT session must not initiate. The APK is a diagnostic only, not the finished Content Studio app.
+- **Next action:** use an approved non-Actions publishing route or have the designated execution agent update `main` and publish this APK as a diagnostic download.
+
+### 2026-12-22 — Retrieved existing APK build for APT-fix commit
+
+- **Task:** locate a downloadable APK built from the latest APT-fix source after the owner could not find the locally generated APK.
+- **Changes:** downloaded the already-completed Actions artifact from run `51070183860`; no Actions run was started. Registered the APK artifact in this chat. The run is for commit `e69582ac8ccc01f463363694808d754ed23613ef` on `kilo/wintry-copper-d4i`, one commit ahead of `main` at `88d0f9dd3bc18ea70a19bda71cab52237386ba74`.
+- **Evidence:** run `51070183860` (`https://github.com/vinzhy80/CS-next/actions/runs/51070183860`) completed successfully and produced `cs-next-runtime-diagnostic-arm64/app-debug.apk` (30,927,871 bytes, SHA-256 `167232af47b6abac4e314a1c88173aabc3414235efbbf1dc43d8a27f68af4e2f`). `apksigner verify` passed; package ID is `app.csnext.diagnostic`, label `CS-next Runtime Probe`. A separate local side-by-side APT-fix build is also available at `android/app/build/outputs/apk/debug/app-debug.apk`, package `app.csnext.diagnostic.aptfix`, SHA-256 `830d851615d8394396287021f4be33474f73544a37cde5a97bebc371608f1456`.
+- **Commit:** no new commit and no push. The APT-fix source commit is on the remote Kilo branch, not `main`.
+- **Remaining:** `main` was not advanced; pushing it would trigger configured GitHub Actions workflows, which this ChatGPT session must not initiate. Existing release `android-diagnostic-32` has an older APK. No new release was published.
+- **Next action:** download the attached APK or artifact from run `51070183860`; have the designated execution agent promote `e69582a` to `main` and publish the APT-fix side-by-side APK if a release asset is still needed.

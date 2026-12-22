@@ -133,6 +133,8 @@ APK build is allowed only when:
 
 Then build, install, and report artifact SHA-256, device/Android version, lifecycle results, and resource measurements. A diagnostic APK is not the finished product.
 
+An owner may explicitly request a one-off diagnostic APK before these release gates pass to investigate a target-device blocker. Such a build is only a test artifact; it does not waive the gates or establish release readiness. Record the request, exact build evidence, and remaining device checks in `docs/SESSION_STATE.md`.
+
 ## 4. Handoff format — mandatory
 
 Every task sent to Cybara or Freebuff must contain:

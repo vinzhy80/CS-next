@@ -13,17 +13,20 @@ PREFIX="${PREFIX:-${TERMUX_PREFIX:-}}"
 }
 PREFIX="$(cd "$PREFIX" && pwd)"
 APT_GET="${APT_GET:-$PREFIX/bin/apt-get}"
+APT_CONFIG="${APT_CONFIG:-$PREFIX/etc/apt/apt.conf}"
 PROOT_BIN="$PREFIX/bin/proot"
 PROOT_LOADER="$PREFIX/libexec/proot/loader"
 HOST_TMP="${PROOT_TMP_DIR:-${TMPDIR:-$PREFIX/tmp}/csnext-proot}"
 
 [[ -x "$APT_GET" ]] || { echo "apt-get not found in prefix: $APT_GET" >&2; exit 3; }
+[[ -f "$APT_CONFIG" ]] || { echo "APT_CONFIG not found: $APT_CONFIG" >&2; exit 4; }
 mkdir -p "$HOST_TMP"
 
 # Termux's exec-preload rewrites execve paths for its own prefix. PRoot must
 # supervise Debian's glibc executables without that Termux-specific hook.
 unset LD_PRELOAD
 export PREFIX TERMUX_PREFIX="$PREFIX"
+export APT_CONFIG
 export PATH="$PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export TMPDIR="$HOST_TMP"
