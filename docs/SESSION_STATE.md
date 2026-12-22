@@ -951,10 +951,10 @@ Append a dated entry containing:
 
 - **Task:** remove the last historical Actions-ban wording from active status, make main-branch Android builds publish a direct APK Release asset, and verify current-main tests.
 - **Changes:** `.github/workflows/android-diagnostic-apk.yml` now publishes a prerelease APK only for `main`, creates/replaces APK and SHA assets idempotently per run, and retains the short-lived Actions artifact. Removed historical-ban wording from `docs/STATUS.md`; corrected the numbered operating rules here. Updated the readiness assessment with current full-suite evidence.
-- **Evidence:** `'/workspaces/CS-next/.venv/bin/python' -m unittest discover -s tests -q` → 337 tests, OK, exit 0 (Python 3.14.2). `git diff --check` and `bash -n` on the release shell block passed. No Actions workflow was triggered in this session.
-- **Commit:** pending on `main`.
-- **Remaining:** an actual workflow run has not exercised the new release step. The physical-device runtime and production/edit/QC/export acceptance blockers remain.
-- **Next action:** commit and push these updates; publish the already-built APT-fix diagnostic APK as a direct GitHub Release asset.
+- **Evidence:** `'/workspaces/CS-next/.venv/bin/python' -m unittest discover -s tests -q` → 337 tests, OK, exit 0 (Python 3.14.2). `git diff --check` and `bash -n` on the release shell block passed. Pushed to `origin/main` at `56bd73c418cd7a927a25fe196718b3c64114dffd`; push used `[skip ci]`, so Actions did not run. Published the existing signed side-by-side APK directly to GitHub Release `android-diagnostic-aptfix-2026-12-22`: size 30,993,113 bytes, package `app.csnext.diagnostic.aptfix`, SHA-256 `0dfcf2e38eff14bbb099435ba45a438bfc0c0affe55854e53c3cabc3f6aed479`. Remote `main` and the local ref match; the active-guidance grep found no Actions prohibition on `main`.
+- **Commit:** `56bd73c418cd7a927a25fe196718b3c64114dffd`.
+- **Remaining:** the release workflow itself has not yet been exercised in Actions. ARM64 phone startup, PRoot/Debian/Cybara lifecycle, and a real production/edit/QC/export workflow remain incomplete.
+- **Next action:** install this APK on the target phone and collect the 1-Tap Setup/Step 3 logs; continue the smallest real content-to-export implementation after device runtime evidence.
 
 ### 2026-12-22 — Push updated main
 
