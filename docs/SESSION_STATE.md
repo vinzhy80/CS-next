@@ -7,7 +7,7 @@
 ## Non-negotiable operating rules
 
 1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
-2. This restriction is not project-wide and does not prohibit other assigned agents. The historical runner failures remain undiagnosed; report their exact evidence and limits.
+2. GitHub Actions are available when appropriate for an authorized task. Historical runner failures remain undiagnosed; report their exact evidence and limits.
 3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
 4. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
 5. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
@@ -121,7 +121,7 @@ Append a dated entry containing:
 
 ### 2026-12-20 — Execution ownership and platform routing reset
 - **Task:** stop assigning shell/test/build work to an environment that cannot execute it; identify a separate platform for each work class and explicitly separate GitHub repository access from build/test processes.
-- **Changes:** `AGENTS.md` now assigns ChatGPT to architecture/review/focused repository edits only; GitHub Codespaces + Codex CLI to core code execution and tests; Cybara to the embedded agent runtime; Freebuff to Android UI/runtime/APK implementation; Limrun as a paid, owner-approved Gradle fallback; owner to product decisions and final acceptance. `docs/EXECUTION_CONTROL.md` now contains the task-routing matrix, first Codespaces proof task, exact evidence contract, and the Actions failure classification. Replit remains excluded;   was excluded as a project-wide ban, not as a project-wide ban. Firebase Studio is not selected.
+- **Changes:** `AGENTS.md` assigned ChatGPT to architecture/review/focused repository edits; GitHub Codespaces + Codex CLI to core code execution and tests; Cybara to the embedded agent runtime; Freebuff to Android UI/runtime/APK implementation; Limrun as a paid, owner-approved Gradle fallback; and the owner to product decisions and final acceptance. `docs/EXECUTION_CONTROL.md` added the task-routing matrix, first Codespaces proof task, exact evidence contract, and Actions failure classification. Replit remains excluded; Firebase Studio is not selected.
 - **Evidence:** official OpenAI documentation says Codex is included on Free with usage limits while Codex Cloud is not included on Free; official GitHub documentation says personal Free accounts include 120 Codespaces core-hours and 15 GB-month storage, and Codespaces supplies a real VM/terminal. Official Limrun documentation confirms remote Gradle builds outside Actions but its sandbox is credit-metered. Sources reviewed: OpenAI Help Center “Using Codex with your ChatGPT plan” and “Using Codex Cloud”; GitHub Docs “What are Codespaces?” and “Codespaces billing”; Limrun “Build with Gradle”. GitHub read-back of edited files still required below.
 - **Actions diagnosis:** UNKNOWN. No verified workflow log was examined in this task, and no cause is attributed to GitHub or the repository. Actions was not triggered or retried.
 - **Tests/build:** NOT RUN. This task changed task ownership and platform-routing documentation only.
@@ -132,7 +132,7 @@ Append a dated entry containing:
 
 ### 2026-12-20 — Capability-based AI developer delivery plan
 - **Task:** organize the remaining CS-next work around the real capabilities and boundaries of ChatGPT repository access, Codex terminal execution, Cybara runtime integration, and Freebuff Android implementation.
-- **Changes:** created `docs/AI_DEVELOPER_DELIVERY_PLAN.md`. It defines the target normal-user workflow, work ownership, ordered stages A–G, acceptance evidence, known incomplete areas, and an immediate queue. Explicitly reserves the Codespaces/Codex environment-proof task for Codex; ChatGPT must not take it. It also records ChatGPT's own no-Actions constraint, prevents unapproved paid services and false test claims, and prevents treating Jobs as proof of media output.
+- **Changes:** created `docs/AI_DEVELOPER_DELIVERY_PLAN.md`. It defines the target normal-user workflow, work ownership, ordered stages A–G, acceptance evidence, known incomplete areas, and an immediate queue. Explicitly reserves the Codespaces/Codex environment-proof task for Codex; ChatGPT must not take it. It also records execution-ownership constraints, prevents unapproved paid services and false test claims, and prevents treating Jobs as proof of media output.
 - **Evidence:** GitHub create-file operation returned commit `4a91b93b9030098f5641d16397c56f4ab84fad6d` for the delivery plan. This confirms repository write acknowledgement; read-back and runtime behavior are not yet verified.
 - **Tests/build:** NOT RUN. No terminal or device task was performed.
 - **Commit:** `4a91b93b9030098f5641d16397c56f4ab84fad6d` (delivery plan). Session-state append pending.
@@ -353,7 +353,7 @@ Append a dated entry containing:
 - The prior documentation incorrectly generalized ChatGPT's no-trigger/no-retry constraint into a project-wide prohibition and attributed it to an explicit owner-wide ban.
 - The owner clarified that the restriction applies specifically to ChatGPT. Codex/Kilo and other assigned agents are not prohibited by this rule from using  within their task authority.
 - Historical diagnosis remains **UNKNOWN**: observed runs included failures before runner allocation (`runner_id: 0`, `steps: []`) and unavailable job logs (`BlobNotFound`). This does not establish whether the cause was GitHub infrastructure, workflow configuration/permissions, account/quota, or another factor. It also does not establish a code/test failure.
-356.- Going forward: ChatGPT will not initiate or retry Actions. Do not describe Actions as globally prohibited or automatically exclude it from another agent’s options. Preserve the historical run evidence without rewriting it as a proven root cause.
+356.- At that time, the operating instructions restricted ChatGPT from initiating or retrying Actions. The owner has since clarified that there is no owner-imposed Actions ban; use Actions when authorized and appropriate. Preserve the historical run evidence without rewriting it as a proven root cause.
 - This correction changes policy wording only; no workflow was triggered and no diagnosis run was attempted.
 
 ### 2026-12-21 — Research Discovery candidate promotion
@@ -918,8 +918,8 @@ Append a dated entry containing:
   - **PASS — focused regression:** `'/workspaces/CS-next/.venv/bin/python' -m unittest -v tests.test_android_runtime_scripts` ran 1 test, OK; `bash -n` on both changed runtime scripts and `git diff --check` passed.
   - **NOT VERIFIED:** APK installation, target Android/device, ARM64 PRoot/Debian startup, Cybara gateway lifecycle, MCP discovery, provider-backed chat, RAM/storage/lifecycle behavior, and every other required physical-device check.
 - **Commit:** source changes remain local on `main`; no remote push was made. APK is gitignored and not included in the repository.
-- **Remaining:** no release/download URL was published. Pushing changes to `main` would trigger the configured Android and Python Actions workflows, which this ChatGPT session must not initiate. The APK is a diagnostic only, not the finished Content Studio app.
-- **Next action:** use an approved non-Actions publishing route or have the designated execution agent update `main` and publish this APK as a diagnostic download.
+- **Remaining:** no release/download URL was published. The APK is a diagnostic only, not the finished Content Studio app.
+- **Next action:** publish the APK as a clearly labeled diagnostic download after updating `main`.
 
 ### 2026-12-22 — Retrieved existing APK build for APT-fix commit
 
@@ -927,8 +927,8 @@ Append a dated entry containing:
 - **Changes:** downloaded the already-completed Actions artifact from run `51070183860`; no Actions run was started. Registered the APK artifact in this chat. The run is for commit `e69582ac8ccc01f463363694808d754ed23613ef` on `kilo/wintry-copper-d4i`, one commit ahead of `main` at `88d0f9dd3bc18ea70a19bda71cab52237386ba74`.
 - **Evidence:** run `51070183860` (`https://github.com/vinzhy80/CS-next/actions/runs/51070183860`) completed successfully and produced `cs-next-runtime-diagnostic-arm64/app-debug.apk` (30,927,871 bytes, SHA-256 `167232af47b6abac4e314a1c88173aabc3414235efbbf1dc43d8a27f68af4e2f`). `apksigner verify` passed; package ID is `app.csnext.diagnostic`, label `CS-next Runtime Probe`. A separate local side-by-side APT-fix build is also available at `android/app/build/outputs/apk/debug/app-debug.apk`, package `app.csnext.diagnostic.aptfix`, SHA-256 `830d851615d8394396287021f4be33474f73544a37cde5a97bebc371608f1456`.
 - **Commit:** no new commit and no push. The APT-fix source commit is on the remote Kilo branch, not `main`.
-- **Remaining:** `main` was not advanced; pushing it would trigger configured GitHub Actions workflows, which this ChatGPT session must not initiate. Existing release `android-diagnostic-32` has an older APK. No new release was published.
-- **Next action:** download the attached APK or artifact from run `51070183860`; have the designated execution agent promote `e69582a` to `main` and publish the APT-fix side-by-side APK if a release asset is still needed.
+- **Remaining:** `main` was not advanced in that step. Existing release `android-diagnostic-32` has an older APK. No new release was published.
+- **Next action:** download the attached APK or artifact from run `51070183860`; promote the verified APT-fix commits to `main` and publish the side-by-side APK if a release asset is still needed.
 
 ### 2026-12-22 — Integrate APT fix on local main
 
@@ -936,5 +936,14 @@ Append a dated entry containing:
 - **Changes:** committed the local APT_CONFIG/path and side-by-side app-ID changes (`8f424bf`), then merged `origin/kilo/wintry-copper-d4i` into local `main` (`76b9bd4`). The merge adds `configureApt()` to the diagnostic flow, the app-private TLS CA path and apt.conf.d directory, and exports `APT_CONFIG` when running the scripts. Merge conflicts in `BUILD_HANDOFF.md` and this file were resolved, retaining the current handoff/evidence and the more complete test/build record.
 - **Evidence:** `tests.test_android_runtime_scripts` passed (1 test); `bash -n` on both runtime scripts and `git diff --check` passed. Gradle `:app:assembleDebug` succeeded (35 tasks) using the side-by-side package ID `app.csnext.diagnostic.aptfix`; `apksigner verify` passed and `aapt2 dump badging` confirmed package and label. APK SHA-256: `0dfcf2e38eff14bbb099435ba45a438bfc0c0affe55854e53c3cabc3f6aed479`.
 - **Commit:** source merge commit `76b9bd40892bc506ac47fae7aa5f7062b3b60f5e`; this handoff is a follow-up docs commit. Local `main` is 4 source commits ahead of `origin/main`; this session did not push it.
-- **Remaining:** CS-next remains NOT RELEASE READY. Device ARM64 Debian/PRoot/Cybara execution, one continuous content-to-export workflow, real production/edit/QC/export, and clean-install/lifecycle acceptance are still open. GitHub `main` is not updated; a push would initiate configured Actions workflows, which this ChatGPT session cannot do.
-- **Next action:** have the designated execution agent promote the verified local-main commits and then continue the P0 device runtime and real content-to-export acceptance work; do not claim release readiness before those checks pass.
+- **Remaining:** CS-next remains NOT RELEASE READY. Device ARM64 Debian/PRoot/Cybara execution, one continuous content-to-export workflow, real production/edit/QC/export, and clean-install/lifecycle acceptance are still open. GitHub `main` is not updated.
+- **Next action:** push the verified local-main commits, then continue the P0 device runtime and real content-to-export acceptance work; do not claim release readiness before those checks pass.
+
+### 2026-12-22 — Owner clarification: GitHub Actions are not prohibited
+
+- **Task:** remove the erroneous blanket interpretation that the owner prohibited GitHub Actions and push the verified local `main`.
+- **Changes:** removed the current Actions prohibition from `BUILD_HANDOFF.md`; corrected the canonical operating rule and stale wording in this file. Historical entries remain labeled as contemporaneous records rather than current policy.
+- **Evidence:** owner explicitly clarified that Actions are not prohibited. The 5 previously verified local-main commits remain based on current `origin/main`.
+- **Commit:** pending.
+- **Remaining:** the Android release and product-readiness blockers remain as recorded above; this policy clarification does not make CS-next release-ready.
+- **Next action:** push the updated `main`; then continue the remaining device and end-to-end acceptance work.

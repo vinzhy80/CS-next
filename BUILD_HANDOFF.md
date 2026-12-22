@@ -1,6 +1,6 @@
 # Build Agent Handoff — CS-next
 
-> **Current owner decision — authoritative:** release APK build remains deferred until the system-preparation and end-to-end readiness gates pass. The owner may explicitly request a one-off diagnostic APK for manual target-device investigation; that test artifact does not waive release gates. Do not start a build merely because older text below says “build now”. Do not use GitHub Actions. Follow [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) for the current staged work order, ownership, acceptance evidence, and APK gate. This file remains a technical reference for the diagnostic Android project and Cybara runtime smoke test.
+> **Current owner decision — authoritative:** release APK build remains deferred until the system-preparation and end-to-end readiness gates pass. The owner may explicitly request a one-off diagnostic APK for manual target-device investigation; that test artifact does not waive release gates. Do not start a build merely because older text below says “build now”. Follow [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) for the current staged work order, ownership, acceptance evidence, and APK gate. This file remains a technical reference for the diagnostic Android project and Cybara runtime smoke test.
 
 This document defines the current build assignment and the boundaries around it. Read it before changing Android build/runtime files.
 
