@@ -757,7 +757,7 @@ The detailed source-level findings and proposed implementation contract are reco
 
 - Added [docs/SESSION_STATE.md](SESSION_STATE.md) as the canonical shared handoff for every ChatGPT/coding-agent session.
 - Updated `AGENTS.md` and `docs/EXECUTION_CONTROL.md` to require reading the shared state before work and updating it after each session.
-- Historical handoff wording once recorded a ChatGPT-specific no-run/no-retry constraint for GitHub Actions. The owner has since clarified that there is no owner-imposed Actions ban; use Actions when authorized and appropriate. CS-next remains independent from the old CS/HH repositories.
+- GitHub Actions may be used for authorized CI/build tasks. CS-next remains independent from the old CS/HH repositories.
 - This protocol change does not implement Research Engine features and does not claim tests or runtime checks passed.
 
 

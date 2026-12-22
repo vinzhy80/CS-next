@@ -7,11 +7,10 @@
 ## Non-negotiable operating rules
 
 1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
-2. GitHub Actions are available when appropriate for an authorized task. Historical runner failures remain undiagnosed; report their exact evidence and limits.
-3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
-4. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
-5. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
-6. Every session must update this file with what changed, evidence, current task, blockers, and the exact next action. No session should leave an ambiguous handoff.
+2. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
+3. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
+4. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
+5. Every session must update this file with what changed, evidence, current task, blockers, and the exact next action. No session should leave an ambiguous handoff.
 
 ## Product objective
 
@@ -947,6 +946,15 @@ Append a dated entry containing:
 - **Commit:** policy correction `29c4b11`; handoff follow-up commit recorded below.
 - **Remaining:** the Android release and product-readiness blockers remain as recorded above; this policy clarification does not make CS-next release-ready.
 - **Next action:** push updated `main`; then continue the remaining device and end-to-end acceptance work.
+
+### 2026-12-22 — APK direct-download path and regression verification
+
+- **Task:** remove the last historical Actions-ban wording from active status, make main-branch Android builds publish a direct APK Release asset, and verify current-main tests.
+- **Changes:** `.github/workflows/android-diagnostic-apk.yml` now publishes a prerelease APK only for `main`, creates/replaces APK and SHA assets idempotently per run, and retains the short-lived Actions artifact. Removed historical-ban wording from `docs/STATUS.md`; corrected the numbered operating rules here. Updated the readiness assessment with current full-suite evidence.
+- **Evidence:** `'/workspaces/CS-next/.venv/bin/python' -m unittest discover -s tests -q` → 337 tests, OK, exit 0 (Python 3.14.2). `git diff --check` and `bash -n` on the release shell block passed. No Actions workflow was triggered in this session.
+- **Commit:** pending on `main`.
+- **Remaining:** an actual workflow run has not exercised the new release step. The physical-device runtime and production/edit/QC/export acceptance blockers remain.
+- **Next action:** commit and push these updates; publish the already-built APT-fix diagnostic APK as a direct GitHub Release asset.
 
 ### 2026-12-22 — Push updated main
 
