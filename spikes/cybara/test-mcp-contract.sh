@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Disposable Linux gateway contract test for the CS-next read-only MCP server.
+# Proves that Cybara:
+#   - launches engine.cs_mcp_server with one explicit Workspace/Project allowlist;
+#   - discovers exactly the five read-only cs.* tools;
+#   - returns synthetic Project data through a real cs.list_research call;
+#   - returns Workspace DNA and the Project claim through cs.get_context;
+#   - rejects a different Project outside the allowlist.
+#
+# Usage:
+#   CYBARA_BIN=/abs/path/cybara CYBARA_RESOURCE_DIR=/path/to/resources \
+#     bash spikes/cybara/test-mcp-contract.sh
+#
+# The gateway runs from the repository root so the MCP child can import engine.
+
+BIN="${CYBARA_BIN:-}"
+RESOURCES="${CYBARA_RESOURCE_DIR:-}"
+PORT="${CYBARA_TEST_PORT:-4294}"
+if [[ -z "$BIN" || ! -x "$BIN" ]]; then
+  echo "CYBARA_BIN must point to an executable Cybara sidecar" >&2
+  exit 2
+fi
+if [[ -z "$RESOURCES" ]]; then
+  RESOURCES="$(cd "$(dirname "$BIN")" && pwd)"
+fi
+if [[ ! -d "$RESOURCES" ]]; then
+  echo "CYBARA_RESOURCE_DIR does not exist: $RESOURCES" >&2
+  exit 2
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+cd "$REPO_ROOT"
+
+for tool in curl jq python3; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "$tool is required" >&2; exit 2; }
+done
+
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/csnext-cybara-mcp-test.XXXXXX")"
+export HOME="$ROOT/home"
+export CYBARA_HOME="$ROOT/cybara-home"
+export CYBARA_RESOURCE_DIR="$RESOURCES"
+export CYBARA_HOST=127.0.0.1
+export PORT
+export NODE_ENV=production
+export CYBARA_REQUIRE_AUTH=1
+export CYBARA_API_KEY="${CYBARA_API_KEY:-$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')}"
+WORKSPACES="$ROOT/workspaces"
+export CSNEXT_WORKSPACES_DIR="$WORKSPACES"
+mkdir -p "$HOME" "$CYBARA_HOME" "$WORKSPACES"
+
+PID=""
+BASE="http://127.0.0.1:${PORT}"
+LOG="$ROOT/gateway.log"
+cleanup() {
+  if [[ -n "$PID" ]] && kill -0 "$PID" 2>/dev/null; then
+    kill -TERM "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+  fi
+  if [[ "${KEEP_CYBARA_MCP_TEST_FILES:-0}" == "1" ]]; then
+    echo "MCP contract test files retained at: $ROOT"
+  else
+    rm -rf "$ROOT"
+  fi
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  echo "--- gateway log ---" >&2
+  tail -n 80 "$LOG" >&2 2>/dev/null || true
+  exit 1
+}
+
+python3 - "$ROOT" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+from engine.projects import create_project
+from engine.references import create_reference
+from engine.research import create_research_item
+from engine.workspaces import create_workspace
+
+root = Path(sys.argv[1])
+workspace = create_workspace(
+    "MCP Probe Workspace",
+    dna={"brand_name": "CSNEXT_MCP_DNA_MARKER", "tone": "calm"},
+)
+project = create_project(workspace["id"], "MCP Probe Project")
+other_project = create_project(workspace["id"], "MCP Out-of-Scope Project")
+reference = create_reference(
+    workspace["id"], project["id"], "Probe source",
+    source_url="https://example.org/probe",
+)
+research = create_research_item(
+    workspace["id"], project["id"], "CSNEXT_MCP_CLAIM_MARKER claim",
+    reference_ids=[reference["id"]], verdict="supported",
+)
+(root / "ids.json").write_text(json.dumps({
+    "workspace_id": workspace["id"],
+    "project_id": project["id"],
+    "other_project_id": other_project["id"],
+    "research_id": research["id"],
+    "reference_id": reference["id"],
+}))
+PY
+
+start_gateway() {
+  "$BIN" >"$LOG" 2>&1 &
+  PID=$!
+  for _ in $(seq 1 60); do
+    if ! kill -0 "$PID" 2>/dev/null; then
+      fail "gateway exited before becoming healthy"
+    fi
+    if curl --silent --show-error --fail \
+      -H "Authorization: Bearer $CYBARA_API_KEY" \
+      "$BASE/api/health" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  fail "gateway did not become healthy within 30 seconds"
+}
+
+stop_gateway() {
+  kill -TERM "$PID" 2>/dev/null || fail "could not send SIGTERM to gateway"
+  for _ in $(seq 1 40); do
+    if ! kill -0 "$PID" 2>/dev/null; then
+      wait "$PID" || true
+      PID=""
+      return 0
+    fi
+    sleep 0.25
+  done
+  kill -KILL "$PID" 2>/dev/null || true
+  wait "$PID" 2>/dev/null || true
+  PID=""
+  fail "gateway did not stop after SIGTERM"
+}
+
+AUTH=(-H "Authorization: Bearer $CYBARA_API_KEY")
+JSON=(-H "Content-Type: application/json")
+WS="$(jq -r .workspace_id "$ROOT/ids.json")"
+PR="$(jq -r .project_id "$ROOT/ids.json")"
+OTHER_PR="$(jq -r .other_project_id "$ROOT/ids.json")"
+
+start_gateway
+
+# Register the CS MCP server. Cybara v1.0.2628 splits args as one string.
+jq -n \
+  --arg args "-m engine.cs_mcp_server --workspaces-dir $WORKSPACES --allow-scope $WS:$PR" \
+  '{name:"cs-next-project-readonly",command:"python3",args:$args}' >"$ROOT/mcp.json"
+SERVER_ID="$(curl --silent --show-error --fail -X POST "${AUTH[@]}" "${JSON[@]}" \
+  --data-binary @"$ROOT/mcp.json" "$BASE/api/mcp/servers" \
+  | tee "$ROOT/mcp-created.json" | jq -r '.id // .server.id // empty')"
+[[ -n "$SERVER_ID" && "$SERVER_ID" != "null" ]] || fail "Cybara did not return an MCP server ID"
+echo "PASS: MCP server registered id=$SERVER_ID"
+
+curl --silent --show-error --fail -X POST "${AUTH[@]}" "${JSON[@]}" -d '{}' \
+  "$BASE/api/mcp/$SERVER_ID/start" >"$ROOT/mcp-start.json" \
+  || fail "MCP server start request failed"
+jq -e '.success == true' "$ROOT/mcp-start.json" >/dev/null \
+  || fail "MCP server start did not report success"
+
+READY=0
+for _ in $(seq 1 40); do
+  curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/mcp-servers.json" \
+    || fail "GET /api/mcp/servers failed"
+  if jq -e --arg id "$SERVER_ID" \
+    '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id and .status == "running" and .toolCount == 5)' \
+    "$ROOT/mcp-servers.json" >/dev/null; then
+    READY=1
+    break
+  fi
+  sleep 0.25
+done
+[[ "$READY" == "1" ]] || fail "MCP server did not reach status=running with toolCount=5"
+echo "PASS: MCP server running with toolCount=5"
+jq -c --arg id "$SERVER_ID" \
+  '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id) | {id,name,status,toolCount,transport}' \
+  "$ROOT/mcp-servers.json"
+
+curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/tools" >"$ROOT/mcp-tools.json" \
+  || fail "GET /api/mcp/tools failed"
+TOOL_SURFIXES="$(jq -r '.[].name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
+EXPECTED="cs.get_context cs.list_artifacts cs.list_gallery cs.list_references cs.list_research "
+[[ "$TOOL_SURFIXES" == "$EXPECTED" ]] \
+  || fail "unexpected MCP tool set: $TOOL_SURFIXES"
+[[ "$(jq 'length' "$ROOT/mcp-tools.json")" == "5" ]] || fail "expected exactly five MCP tools"
+echo "PASS: MCP discovery exposes only the five read-only cs.* tools"
+jq -r '.[].name' "$ROOT/mcp-tools.json"
+
+call_mcp() {
+  local tool="$1" args_file="$2" output="$3"
+  jq -n --arg tool "$tool" --slurpfile args "$args_file" \
+    '{tool:$tool,args:$args[0]}' >"$ROOT/call-request.json"
+  curl --silent --show-error --fail -X POST "${AUTH[@]}" "${JSON[@]}" \
+    --data-binary @"$ROOT/call-request.json" "$BASE/api/mcp/$SERVER_ID/call" >"$output" \
+    || fail "MCP call $tool failed"
+}
+
+jq -n --arg ws "$WS" --arg pr "$PR" \
+  '{workspace_id:$ws,project_id:$pr}' >"$ROOT/list-research-args.json"
+call_mcp "cs.list_research" "$ROOT/list-research-args.json" "$ROOT/list-research.json"
+jq -e '.isError == false' "$ROOT/list-research.json" >/dev/null \
+  || fail "cs.list_research returned isError=true"
+jq -r '.content[0].text' "$ROOT/list-research.json" | jq -e \
+  '.items | length == 1 and (.[0].claim | contains("CSNEXT_MCP_CLAIM_MARKER"))' >/dev/null \
+  || fail "cs.list_research did not return the synthetic claim"
+echo "PASS: real cs.list_research call returned the synthetic Project claim"
+jq -r '.content[0].text' "$ROOT/list-research.json" \
+  | jq -c '{returned, items: [.items[] | {id, claim, verdict, verification_state}]}'
+
+jq -n --arg ws "$WS" --arg pr "$PR" \
+  '{workspace_id:$ws,project_id:$pr,current_instruction:"List the research claim marker"}' \
+  >"$ROOT/get-context-args.json"
+call_mcp "cs.get_context" "$ROOT/get-context-args.json" "$ROOT/get-context.json"
+jq -e '.isError == false' "$ROOT/get-context.json" >/dev/null \
+  || fail "cs.get_context returned isError=true"
+CONTEXT_TEXT="$(jq -r '.content[0].text' "$ROOT/get-context.json")"
+[[ "$CONTEXT_TEXT" == *"CSNEXT_MCP_DNA_MARKER"* ]] \
+  || fail "cs.get_context did not include Workspace DNA marker"
+[[ "$CONTEXT_TEXT" == *"CSNEXT_MCP_CLAIM_MARKER"* ]] \
+  || fail "cs.get_context did not include Project claim marker"
+echo "PASS: real cs.get_context call returned Workspace DNA and the Project claim"
+
+jq -n --arg ws "$WS" --arg pr "$OTHER_PR" \
+  '{workspace_id:$ws,project_id:$pr}' >"$ROOT/out-of-scope-args.json"
+call_mcp "cs.list_references" "$ROOT/out-of-scope-args.json" "$ROOT/out-of-scope.json"
+jq -e '.isError == true' "$ROOT/out-of-scope.json" >/dev/null \
+  || fail "out-of-scope call was not rejected"
+OUT_OF_SCOPE_TEXT="$(jq -r '.content[0].text' "$ROOT/out-of-scope.json")"
+[[ "$OUT_OF_SCOPE_TEXT" == *"outside this MCP server allowlist"* ]] \
+  || fail "out-of-scope call returned unexpected error: $OUT_OF_SCOPE_TEXT"
+echo "PASS: out-of-scope Project call rejected by allowlist"
+echo "out_of_scope_error=$OUT_OF_SCOPE_TEXT"
+
+stop_gateway
+echo "PASS: CS MCP read-only contract verified on disposable Linux gateway"
