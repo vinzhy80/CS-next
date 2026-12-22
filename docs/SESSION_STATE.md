@@ -37,13 +37,13 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 - Job/lease and MCP foundations exist in source; a production worker/agent execution path and Cybara tool invocation are NOT VERIFIED.
 - Production/rendering, editing, QC, actual media output, export/bundling and connected publishing are NOT VERIFIED or NOT IMPLEMENTED as complete working capabilities.
 - Gallery is an index, not proof of rendered media or playback.
-- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A Xiaomi Android 13 owner run exposed an APT key-path relocation failure during 1-Tap setup; source fix and side-by-side retest APK build are ready. Actual APT setup, Debian/PRoot/Cybara runtime remain NOT VERIFIED. APK is NOT ACCEPTED as a product.
+- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A checksum-verified scan found the Termux bootstrap has hard-coded paths throughout 591 archive entries, including 325 ELF files; code now maps the app-private prefix to that expected path inside PRoot for host package operations. Local script tests and a native PRoot bind smoke test pass; Android APK build and on-device Debian/PRoot/Cybara runtime remain NOT VERIFIED. APK is NOT ACCEPTED as a product.
 - Local test evidence must be tied to the exact source snapshot, command, environment and result. Earlier reported 9/9 Workspace tests applied only to an earlier fetched snapshot; do not generalize that result to the current repository or full suite.
 - The source-backed draft workflow is committed and pushed as `47096af`; subsequent handoff commits are on `main`. Before this APT retest work, `main` was at `7a25f9b`.
 
 ## Active work
 
-**Primary active task:** verify the Android 13 1-Tap setup fix reported by the owner. The source now sets APT's `Dir::Bin::apt-key` to the app-private bootstrap path, and the side-by-side diagnostic APK is ready. Await a repeat device log to prove `apt-get update`, Debian setup, and the Studio save/reload flow. The product-content workflow itself is implemented; device/runtime acceptance remains open.
+**Primary active task:** continue the Android 13 1-Tap setup retest. The full pinned-bootstrap path audit is complete; after direct initial PRoot installation, package operations now run under PRoot with an app-private-to-Termux-prefix bind, and PRoot-Distro uses the relocated Python home. Push to `main` to build `.aptfix2`, then await the next physical-device log. The product-content workflow itself is implemented; Debian/PRoot/Cybara acceptance remains open.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.
@@ -1015,3 +1015,21 @@ Append a dated entry containing:
 - **Commits:** `a1e984fc93d0868edb6cad217cdad7ceec084818` (APT path fix), `5371859b55fd9eb812ca8d98ac96185b93e97c1c` (dual-artifact workflow); both pushed to `main`.
 - **Remaining:** actual device retest of APT update, Debian provisioning, and Studio save/reload.
 - **Next action:** install the side-by-side retest APK on Xiaomi M2012K11AG, run 1-Tap setup again, and return the logs from `apt-get update` through Debian/PRoot probe.
+
+### 2026-12-22 — Android 13 dpkg admin-directory relocation fix
+
+- **Task:** continue debugging the owner's second Xiaomi Android 13 setup log after the APT key-path fix.
+- **Changes:** the new log proves APT signature checking and package downloads now pass, then dpkg fails trying to create `/data/data/com.termux/files/usr/var/lib/dpkg`. Added `--admindir=$PREFIX/var/lib/dpkg` to the APT `Dpkg::Options`, alongside the existing `--instdir`, and added a regression guard. The next APK uses a new package ID, `app.csnext.diagnostic.aptfix2`, because it must install side-by-side from a fresh Actions signing key without replacing the prior `.aptfix` build.
+- **Evidence:** user-provided device output shows the repository signature check and download of `proot` plus dependencies succeed; dpkg database initialization fails at the old Termux path. **PASS** — full Python suite (340 tests), workflow YAML parse, Android setup script syntax, `git diff --check`, and host dpkg acceptance of the explicit `--admindir`/`--instdir` combination. **NOT VERIFIED** — Android APK build (no Android SDK configured in this Codespace), relocated dpkg admin-dir behavior on device, Debian installation, and runtime; push-triggered Actions build is pending.
+- **Commit:** not committed yet.
+- **Remaining:** obtain CI APK artifacts and confirm the next Android 13 run creates the dpkg database under the app-private prefix.
+- **Next action:** push this verified source change to `main`, confirm the Android workflow produces the `.aptfix2` artifact, and give that APK to the owner for the next physical-device retry.
+
+### 2026-12-22 — Full Termux bootstrap prefix audit
+
+- **Task:** audit all hard-coded Termux filesystem paths after repeated Android setup failures at different paths.
+- **Changes:** downloaded the exact pinned ARM64 bootstrap from `android/scripts/download-bootstrap.sh` and verified SHA-256 `ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3`. Scanning every archive entry found 591 files with absolute Termux paths, including 325 ELF binaries; the archive also has 20 absolute symlink targets and 112 executable scripts with path occurrences. The existing extractor rewrites symlink targets and shebangs only, so binary prefix assumptions persist. Added a shared PRoot prefix-bind helper and used it for all subsequent host APT/dpkg operations, while retaining the private dpkg admin/install dirs needed to bootstrap PRoot itself. PRoot-Distro is invoked with `PYTHONHOME=$PREFIX`, `TERMUX__PREFIX`, and its explicit app-private PRoot path to avoid its Termux shebang/defaults.
+- **Evidence:** **PASS** — checksum verified, full archive content scan completed, PRoot host bind smoke test mapped a private directory onto the absent `/data/data/com.termux/files/usr`, the exact first-install `proot` package and its two dependencies have no maintainer scripts, focused Android-runtime tests passed (4 tests), full Python suite passed (341 tests), workflow YAML parsed, all changed shell scripts pass `bash -n`, and `git diff --check` passes. **NOT VERIFIED** — Android APK build, Android PRoot bind behavior, Xiaomi device setup, Debian rootfs, and Cybara. No Android SDK is configured in this Codespace.
+- **Commit:** not committed; work remains on `main` based at `a082d65`.
+- **Remaining:** push to `main`, confirm CI artifacts, then retest on the physical Xiaomi device. Preserve existing `.vscode/` and `poetry.lock` untracked files.
+- **Next action:** push only the scoped Android fix, test, and handoff updates to `main`, then inspect the triggered build.

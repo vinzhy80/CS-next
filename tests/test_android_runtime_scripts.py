@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PREPARE_PROOT = ROOT / "spikes" / "android-runtime" / "prepare-proot.sh"
+INSTALL_DEBIAN = ROOT / "spikes" / "android-runtime" / "install-debian-rootfs.sh"
 MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "MainActivity.kt"
 
 
@@ -15,6 +16,13 @@ class PrepareProotScriptTests(unittest.TestCase):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn(
             'Dir::Bin::apt-key "${prefix.absolutePath}/bin/apt-key";',
+            source,
+        )
+
+    def test_android_apt_config_uses_relocated_dpkg_admin_dir(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn(
+            'Dpkg::Options:: "--admindir=${prefix.absolutePath}/var/lib/dpkg";',
             source,
         )
 
@@ -36,8 +44,11 @@ class PrepareProotScriptTests(unittest.TestCase):
             proot = prefix / "bin" / "proot"
             proot.write_text(
                 '#!/bin/sh\n'
-                '[ "$1" = "--version" ] && echo "proot test"\n'
-                "exit 0\n",
+                'if [ "$1" = "--help" ]; then echo "proot test"; exit 0; fi\n'
+                'if [ "$1" = "--version" ]; then echo "proot test version"; exit 0; fi\n'
+                'printf "%s\\n" "$@" >> "$PROOT_ARG_LOG"\n'
+                'case "$1" in --bind=*) shift; exec "$@";; esac\n'
+                "exit 1\n",
                 encoding="utf-8",
             )
             proot.chmod(0o755)
@@ -50,11 +61,13 @@ class PrepareProotScriptTests(unittest.TestCase):
             dpkg_query.chmod(0o755)
 
             apt_env_log = Path(tmp) / "apt-env.log"
+            proot_arg_log = Path(tmp) / "proot-args.log"
             env = os.environ.copy()
             env.update(
                 PREFIX=str(prefix),
                 APT_GET=str(apt_get),
                 APT_ENV_LOG=str(apt_env_log),
+                PROOT_ARG_LOG=str(proot_arg_log),
             )
             result = subprocess.run(
                 ["bash", str(PREPARE_PROOT)],
@@ -68,8 +81,95 @@ class PrepareProotScriptTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(
                 apt_env_log.read_text(encoding="utf-8").splitlines(),
-                [str(apt_config), str(apt_config)],
+                [str(apt_config), str(apt_config), str(apt_config)],
             )
+            self.assertIn(
+                f"--bind={prefix}:/data/data/com.termux/files/usr",
+                proot_arg_log.read_text(encoding="utf-8"),
+            )
+
+    def test_debian_install_wraps_termux_apt_and_uses_relocated_python_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp) / "usr"
+            apt_config = prefix / "etc" / "apt" / "apt.conf"
+            apt_config.parent.mkdir(parents=True)
+            apt_config.write_text('Dir "/";\n', encoding="utf-8")
+
+            apt_log = Path(tmp) / "apt.log"
+            apt_get = prefix / "bin" / "fake-apt-get"
+            apt_get.parent.mkdir(parents=True)
+            apt_get.write_text(
+                '#!/bin/sh\nprintf "%s|%s\\n" "$APT_CONFIG" "$*" >> "$APT_LOG"\n',
+                encoding="utf-8",
+            )
+            apt_get.chmod(0o755)
+
+            proot_log = Path(tmp) / "proot.log"
+            proot = prefix / "bin" / "proot"
+            proot.write_text(
+                '#!/bin/sh\n'
+                'printf "%s\\n" "$@" >> "$PROOT_LOG"\n'
+                'case "$1" in --bind=*) shift; exec "$@";; esac\n'
+                "exit 1\n",
+                encoding="utf-8",
+            )
+            proot.chmod(0o755)
+            loader = prefix / "libexec" / "proot" / "loader"
+            loader.parent.mkdir(parents=True)
+            loader.write_text("#!/bin/sh\n", encoding="utf-8")
+            loader.chmod(0o755)
+
+            pd_bin = prefix / "bin" / "proot-distro"
+            pd_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            pd_bin.chmod(0o755)
+            python_log = Path(tmp) / "python.log"
+            pd_python = prefix / "bin" / "python3"
+            pd_python.write_text(
+                '#!/bin/sh\n'
+                'printf "PYTHONHOME=%s\\nARGS=%s\\n" "$PYTHONHOME" "$*" >> "$PYTHON_LOG"\n'
+                'if [ "$2" = "install" ]; then\n'
+                '  for tool in bash apt-get curl env grep jq seq od tr mktemp sleep python3; do\n'
+                '    mkdir -p "$CS_TEST_ROOTFS/usr/bin"\n'
+                '    printf "#!/bin/sh\\nexit 0\\n" > "$CS_TEST_ROOTFS/usr/bin/$tool"\n'
+                '    chmod +x "$CS_TEST_ROOTFS/usr/bin/$tool"\n'
+                '  done\n'
+                "fi\n",
+                encoding="utf-8",
+            )
+            pd_python.chmod(0o755)
+
+            rootfs = prefix / "var" / "lib" / "proot-distro" / "containers" / "cs-debian" / "rootfs"
+            home = Path(tmp) / "home"
+            env = os.environ.copy()
+            env.update(
+                PREFIX=str(prefix),
+                APT_GET=str(apt_get),
+                APT_CONFIG=str(apt_config),
+                CS_RUNTIME_HOME=str(home),
+                CS_TEST_ROOTFS=str(rootfs),
+                APT_LOG=str(apt_log),
+                PROOT_LOG=str(proot_log),
+                PYTHON_LOG=str(python_log),
+                TERMUX_APP__PACKAGE_NAME="app.csnext.test",
+            )
+            result = subprocess.run(
+                ["bash", str(INSTALL_DEBIAN)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(len(apt_log.read_text(encoding="utf-8").splitlines()), 2)
+            self.assertEqual(
+                proot_log.read_text(encoding="utf-8").count(
+                    f"--bind={prefix}:/data/data/com.termux/files/usr"
+                ),
+                2,
+            )
+            self.assertIn(f"PYTHONHOME={prefix}", python_log.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

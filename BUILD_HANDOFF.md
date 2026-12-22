@@ -33,7 +33,7 @@ Build and validate the existing diagnostic Android project without changing prod
 - Gradle project: `android/`
 - Artifact-only diagnostic build workflow: `.github/workflows/android-diagnostic-apk.yml` (manual dispatch or Android/runtime source changes; no public release)
 - Expected debug artifact: `android/app/build/outputs/apk/debug/app-debug.apk`
-- For a manual retest that must preserve an existing app/data, use Gradle properties `-PdiagnosticApplicationId=app.csnext.diagnostic.aptfix` and `-PdiagnosticAppLabel="CS-next Runtime Probe (APT fix)"` to build a side-by-side package.
+- For the next manual retest, use Gradle properties `-PdiagnosticApplicationId=app.csnext.diagnostic.aptfix2` and `-PdiagnosticAppLabel="CS-next Runtime Probe (APT fix 2)"` to build a side-by-side package.
 - Bootstrap download/checksum script: `android/scripts/download-bootstrap.sh`
 - Runtime setup scripts: `spikes/android-runtime/`
 
@@ -41,9 +41,9 @@ Use JDK 17, Gradle 8.7, Android Gradle Plugin 8.5.1, Kotlin Gradle Plugin 2.0.21
 
 The bootstrap archive is intentionally downloaded during the build and is not committed. Run the existing downloader and verify the pinned SHA-256 before building.
 
-### Android 13 relocated APT key path
+### Android 13 relocated APT and dpkg paths
 
-The Xiaomi Android 13 retest showed that exporting `APT_CONFIG` alone is not enough: Termux APT's `gpgv` method defaults `Dir::Bin::apt-key` to the prefix compiled into the bootstrap (`/data/data/com.termux/files/usr`). `MainActivity.configureApt()` now points that setting to the actual app-private `$PREFIX/bin/apt-key`; the bootstrap extractor rewrites the script's Termux shebang to the relocated prefix. Android-source pushes build both the standard APK and a side-by-side `app.csnext.diagnostic.aptfix` retest artifact, preserving the existing diagnostic installation/data.
+The pinned Termux bootstrap is not generally relocatable: a checksum-verified scan found 591 archive entries with `/data/data/com.termux` paths, including 325 ELF files and many scripts. Rewriting symlink targets and shebangs alone cannot relocate those compiled-in references. APT's config points `apt-key` at the private prefix; dpkg receives private `--admindir` and `--instdir` options for the first PRoot installation. After that bootstrap step, host APT/dpkg operations run under PRoot with the app-owned prefix bound at the bootstrap's compiled path. PRoot-Distro is launched with the relocated Python home and explicit prefix variables. This compatibility path is covered by host-side tests, but remains unverified on Android. Android-source pushes build the standard APK and a versioned side-by-side APT retest artifact, preserving existing diagnostic installations/data.
 
 ## Android compatibility constraint
 

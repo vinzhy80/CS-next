@@ -17,6 +17,7 @@ APT_CONFIG="${APT_CONFIG:-$PREFIX/etc/apt/apt.conf}"
 PROOT_BIN="$PREFIX/bin/proot"
 PROOT_LOADER="$PREFIX/libexec/proot/loader"
 HOST_TMP="${PROOT_TMP_DIR:-${TMPDIR:-$PREFIX/tmp}/csnext-proot}"
+source "$(dirname "$0")/run-with-termux-prefix.sh"
 
 # The Termux bootstrap ships no relocated apt.conf; apt's compiled-in
 # config/Etc paths point at the standard Termux prefix, which is absent on
@@ -43,6 +44,7 @@ export PATH="$PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export TMPDIR="$HOST_TMP"
 export PROOT_TMP_DIR="$HOST_TMP"
+export PROOT_LOADER
 
 "$APT_GET" update
 "$APT_GET" install -y --no-install-recommends proot
@@ -50,13 +52,12 @@ export PROOT_TMP_DIR="$HOST_TMP"
 [[ -x "$PROOT_BIN" ]] || { echo "PRoot package did not install $PROOT_BIN" >&2; exit 10; }
 [[ -x "$PROOT_LOADER" ]] || { echo "PRoot guest loader missing: $PROOT_LOADER" >&2; exit 11; }
 
-# PROOT_LOADER overrides the package's compile-time Termux-prefix default.
-export PROOT_LOADER
 "$PROOT_BIN" --help >/dev/null
+run_with_termux_prefix "$APT_GET" update
 
-PROOT_VERSION="$("$PROOT_BIN" --version 2>&1 | head -n 1 || true)"
-PACKAGE_VERSION="$("$PREFIX/bin/dpkg-query" -W -f='${Version}' proot 2>/dev/null || true)"
-[[ -n "$PACKAGE_VERSION" ]] || PACKAGE_VERSION="unknown"
+PROOT_VERSION="$("$PROOT_BIN" --version 2>&1 | head -n 1)"
+PACKAGE_VERSION="$(run_with_termux_prefix "$PREFIX/bin/dpkg-query" -W -f='${Version}' proot)"
+[[ -n "$PACKAGE_VERSION" ]] || { echo "Cannot read the installed PRoot package version" >&2; exit 13; }
 printf 'PASS: PRoot host executable and loader are usable\n'
 printf 'prefix=%s\nproot=%s\npackage_version=%s\nloader=%s\n' \
   "$PREFIX" "$PROOT_BIN" "$PACKAGE_VERSION" "$PROOT_LOADER"

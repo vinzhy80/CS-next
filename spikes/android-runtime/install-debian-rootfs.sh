@@ -16,9 +16,12 @@ APT_GET="${APT_GET:-$PREFIX/bin/apt-get}"
 APT_CONFIG="${APT_CONFIG:-$PREFIX/etc/apt/apt.conf}"
 PD_BIN="$PREFIX/bin/proot-distro"
 PROOT_BIN="$PREFIX/bin/proot"
+PROOT_LOADER="$PREFIX/libexec/proot/loader"
+PD_PYTHON="$PREFIX/bin/python3"
 HOME_DIR="${CS_RUNTIME_HOME:-$(dirname "$PREFIX")/home}"
 CONTAINER_NAME="cs-debian"
 ROOTFS="$PREFIX/var/lib/proot-distro/containers/$CONTAINER_NAME/rootfs"
+source "$(dirname "$0")/run-with-termux-prefix.sh"
 
 # The Termux bootstrap ships no relocated apt.conf; point apt at the
 # app-private config when present so apt-get works without a Termux app.
@@ -36,6 +39,8 @@ DEBIAN_IMAGE='debian:bookworm-20261218@sha256:d56727949fb4f9227aeabd3a517e10b933
 
 [[ -x "$APT_GET" ]] || { echo "apt-get not found in prefix: $APT_GET" >&2; exit 3; }
 [[ -f "$APT_CONFIG" ]] || { echo "APT_CONFIG not found: $APT_CONFIG" >&2; exit 4; }
+[[ -x "$PROOT_BIN" ]] || { echo "PRoot host binary missing: $PROOT_BIN" >&2; exit 10; }
+[[ -x "$PROOT_LOADER" ]] || { echo "PRoot guest loader missing: $PROOT_LOADER" >&2; exit 11; }
 mkdir -p "$HOME_DIR" "$PREFIX/tmp/csnext-proot"
 
 unset LD_PRELOAD
@@ -47,20 +52,21 @@ export TERMUX_APP__PACKAGE_NAME="${TERMUX_APP__PACKAGE_NAME:-com.contentstudio.a
 export HOME="$HOME_DIR"
 export PATH="$PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export PROOT_LOADER="$PREFIX/libexec/proot/loader"
+export PROOT_LOADER
 export PROOT_TMP_DIR="$PREFIX/tmp/csnext-proot"
 export TMPDIR="$PROOT_TMP_DIR"
 export PD_PROOT_BIN="$PROOT_BIN"
 
-"$APT_GET" update
-"$APT_GET" install -y --no-install-recommends proot-distro
+run_with_termux_prefix "$APT_GET" update
+run_with_termux_prefix "$APT_GET" install -y --no-install-recommends proot-distro
 
-[[ -x "$PROOT_BIN" ]] || { echo "PRoot host binary missing: $PROOT_BIN" >&2; exit 10; }
-[[ -x "$PROOT_LOADER" ]] || { echo "PRoot guest loader missing: $PROOT_LOADER" >&2; exit 11; }
 [[ -x "$PD_BIN" ]] || { echo "PRoot-Distro command missing: $PD_BIN" >&2; exit 12; }
+[[ -x "$PD_PYTHON" ]] || { echo "PRoot-Distro Python interpreter missing: $PD_PYTHON" >&2; exit 13; }
 
 if [[ ! -x "$ROOTFS/bin/bash" && ! -x "$ROOTFS/usr/bin/bash" ]]; then
-  "$PD_BIN" install --name "$CONTAINER_NAME" --architecture aarch64 "$DEBIAN_IMAGE"
+  # The packaged launcher has a Termux shebang; use the relocated interpreter and stdlib.
+  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" install \
+    --name "$CONTAINER_NAME" --architecture aarch64 "$DEBIAN_IMAGE"
 fi
 
 [[ -d "$ROOTFS" ]] || { echo "Debian rootfs was not created: $ROOTFS" >&2; exit 20; }
@@ -75,9 +81,9 @@ fi
 # needed by the subsequent Cybara smoke harness. Install them inside the
 # guest using PRoot-Distro's supported login path, not host package paths.
 if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" || ! -x "$ROOTFS/usr/bin/python3" ]]; then
-  "$PD_BIN" login "$CONTAINER_NAME" -- \
+  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
-  "$PD_BIN" login "$CONTAINER_NAME" -- \
+  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
       ca-certificates curl coreutils procps jq grep python3
 fi

@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private val runtimeScripts = listOf(
         "prepare-proot.sh",
         "install-debian-rootfs.sh",
+        "run-with-termux-prefix.sh",
         "run-debian-proot-probe.sh",
         "run-debian-register-provider.sh",
         "register-provider.sh",
@@ -837,6 +838,7 @@ Acquire::https::Verify-Host "true";
 Acquire::https::CaInfo "${prefix.absolutePath}/etc/tls/cert.pem";
 Dpkg::Options:: "--force-configure-any";
 Dpkg::Options:: "--force-bad-path";
+Dpkg::Options:: "--admindir=${prefix.absolutePath}/var/lib/dpkg";
 Dpkg::Options:: "--instdir=${prefix.absolutePath}";
 """
         )
