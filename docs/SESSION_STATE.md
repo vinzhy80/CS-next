@@ -988,3 +988,12 @@ Append a dated entry containing:
 - **Commit:** no source changes; handoff update follows this entry.
 - **Remaining:** actual ARM64 phone startup, Bridge, source capture, draft save/reload, and Debian/PRoot/Cybara runtime remain untested.
 - **Next action:** run the APK on an ARM64 Android phone and capture the device model, Android version, setup result, Studio save/reload result, and runtime logs. The artifact expires 2027-01-05.
+
+### 2026-12-22 — Software emulator attempt for Studio acceptance
+
+- **Task:** find a device-independent way to continue the Android acceptance test after no phone or ADB was available.
+- **Changes:** no application source changes. Installed verified Android command-line tools, API 28 x86_64 emulator components, and a temporary X11 dependency; removed the temporary SDK, AVD, APK download, ADB daemon, and X11 package afterward.
+- **Evidence:** **BLOCKED / NOT VERIFIED** — emulator KVM check exited 11 because the Codespace user lacks `/dev/kvm` permission. x86_64 API 28 software-emulation attempts did not complete boot: initial attempts exited 139; after resolving the missing X11-XCB library, ADB briefly saw the emulator but `sys.boot_completed` never became `1`, and the emulator exited 138. No app UI/runtime test was claimed. No physical ARM64 device is attached.
+- **Commit:** no application-source changes; this handoff update is committed separately.
+- **Remaining:** source-to-draft execution in the Android app and the Debian/PRoot/Cybara ARM64 runtime require a working Android device/emulator; neither was available here.
+- **Next action:** run the downloaded diagnostic APK on a physical ARM64 Android device and return device/version plus Studio and runtime logs; do not treat emulator or APK build evidence as device acceptance.
