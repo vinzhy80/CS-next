@@ -43,7 +43,7 @@ The bootstrap archive is intentionally downloaded during the build and is not co
 
 ### Android 13 relocated APT key path
 
-The Xiaomi Android 13 retest showed that exporting `APT_CONFIG` alone is not enough: Termux APT's `gpgv` method defaults `Dir::Bin::apt-key` to the prefix compiled into the bootstrap (`/data/data/com.termux/files/usr`). `MainActivity.configureApt()` must point that setting to the actual app-private `$PREFIX/bin/apt-key`; the bootstrap extractor rewrites the script's Termux shebang to the relocated prefix. For a retest while preserving an already-installed diagnostic app/data, dispatch the APK workflow with `side_by_side=true`; it builds package `app.csnext.diagnostic.aptfix` under a distinct app label.
+The Xiaomi Android 13 retest showed that exporting `APT_CONFIG` alone is not enough: Termux APT's `gpgv` method defaults `Dir::Bin::apt-key` to the prefix compiled into the bootstrap (`/data/data/com.termux/files/usr`). `MainActivity.configureApt()` now points that setting to the actual app-private `$PREFIX/bin/apt-key`; the bootstrap extractor rewrites the script's Termux shebang to the relocated prefix. Android-source pushes build both the standard APK and a side-by-side `app.csnext.diagnostic.aptfix` retest artifact, preserving the existing diagnostic installation/data.
 
 ## Android compatibility constraint
 
