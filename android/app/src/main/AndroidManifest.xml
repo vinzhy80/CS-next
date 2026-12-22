@@ -6,10 +6,18 @@
         android:allowBackup="false"
         android:label="CS-next Runtime Probe"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="false">
         <service
             android:name=".CybaraGatewayService"
             android:exported="false" />
+        <service
+            android:name=".CsBridgeService"
+            android:exported="false" />
+        <activity
+            android:name=".StudioActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

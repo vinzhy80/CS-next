@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     )
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
+    private lateinit var openStudioButton: Button
     private lateinit var runButton: Button
     private lateinit var providerSpinner: Spinner
     private lateinit var modelInput: EditText
@@ -65,7 +66,13 @@ class MainActivity : Activity() {
         output = TextView(this).apply {
             textSize = 12f
             setPadding(16, 16, 16, 16)
-            text = "CS-next · Android runtime diagnostic\nPoco/ARM64 target · no product UI"
+            text = "CS-next · Android runtime diagnostic\nPoco/ARM64 target · Content Studio shell available below"
+        }
+        openStudioButton = Button(this).apply {
+            text = "Open Content Studio shell"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, StudioActivity::class.java))
+            }
         }
         runButton = Button(this).apply {
             text = "Install & test Debian runtime"
@@ -204,6 +211,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 16, 16, 16)
+            addView(openStudioButton)
             addView(runButton)
             addView(providerSpinner)
             addView(modelInput)

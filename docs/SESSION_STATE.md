@@ -798,3 +798,23 @@ Append a dated entry containing:
 - **Commit:** not committed.
 - **Remaining:** P0/P1 blockers in `docs/READINESS_ASSESSMENT.md`: Android product shell and Bridge integration, Android document-picker staging, ARM64 device runtime proof, one continuous content workflow, and real production/QC/export. Existing dirty Cybara evidence/docs changes from prior steps are also still uncommitted.
 - **Next action:** implement Step 2 of `docs/READINESS_ASSESSMENT.md`: connect the Android product shell to the authenticated loopback Bridge and add document-picker staging, with captured emulator/device evidence.
+
+### 2026-12-22 — Android shell connected to authenticated Bridge and document-picker staging added
+
+- **Task:** commit and push the readiness/capability changes, then continue Step 2 of `docs/READINESS_ASSESSMENT.md`: connect the Android shell to the authenticated loopback Bridge and add document-picker staging.
+- **Prior commit pushed:** `6459616` (`docs: assess readiness and align research capability contract`) was committed and pushed to `freebuff/1ec026f9929ee9e997a34178`.
+- **Changes:**
+  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeClient.kt` (new): bounded loopback HTTP client with bearer auth, 5s connect / 60s read timeout, no redirects, 256 KiB request and 2 MiB response limits, JSON error handling, and no token logging.
+  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeService.kt` (new): foreground PRoot launcher for `run-debian-bridge.sh`; reads the app-owned token from private SharedPreferences and passes it only through the child process environment; binds `filesDir/csengine`, `filesDir/csdata`, and `filesDir/csimport`; logs to `files/logs/cs-bridge.log`; restarts on exit.
+  - `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt` (new): native framework-only shell with Bridge health display, start/stop Bridge controls, starter Workspace/DNA → Project → reference → research → planning workflow, project brief update and reload, and Android document picker (`ACTION_OPEN_DOCUMENT`) that copies a content URI into `filesDir/csimport`, enforces a 20 GiB staging cap, then calls `workspace_media.import` with `/mnt/csimport/<file>` and `project.media.link`.
+  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added "Open Content Studio shell" button that launches `StudioActivity`.
+  - `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/xml/network_security_config.xml` (new): declared `StudioActivity` and `CsBridgeService`; allowed cleartext only for loopback domains `127.0.0.1` and `localhost`.
+  - `README.md`, `docs/READINESS_ASSESSMENT.md`: updated Step 2 status to source implemented and runtime/device NOT VERIFIED.
+- **Evidence:**
+  - **PASS — Kotlin compile check (no APK):** installed temporary user-local JDK 17.0.21.1, Kotlin compiler 2.0.21, and Android API 34 `android.jar` under `/tmp/csnext-tools`; `kotlinc -jvm-target 17 -cp /tmp/csnext-tools/platform-34/android.jar -d /tmp/csnext-kotlin-out $(find android/app/src/main/java -name '*.kt' | sort)` exited 0 with no diagnostics.
+  - **PASS — XML parse:** `AndroidManifest.xml`, `res/xml/network_security_config.xml`, and `res/values/strings.xml` parsed successfully with Python XML parser.
+  - **PASS — shell syntax:** `bash -n spikes/android-runtime/run-debian-bridge.sh` exited 0.
+  - **NOT VERIFIED:** Android emulator/device UI run, Bridge service startup inside PRoot, authenticated health call on device, document-picker staging on device, and the create/edit/reopen/media-attach exit scenario. No APK was built.
+- **Commit:** Step 2 changes are in the follow-up commit after this entry.
+- **Remaining:** run Step 2 on an emulator/device with a provisioned Debian rootfs and `csengine` directory, capture UI/log evidence, then continue to Step 3 target-device runtime proof.
+- **Next action:** run the Android shell on an emulator/device, start the Bridge service, check authenticated health, create/reload a Workspace/Project, stage one picker-selected file, and capture logs and screenshots.

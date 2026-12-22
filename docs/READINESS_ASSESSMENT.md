@@ -13,7 +13,7 @@
 | Python domain engine | **PASS** | Full local suite passes: 336 tests on Linux x86_64 (rerun after the capability-contract correction below). Covers Workspace/DNA, Project, Research evidence, Planning/Artifacts, Media, Content, Jobs, Bridge, and agent context. |
 | Research evidence pipeline | **PARTIAL PASS** | Public-index discovery, source capture with SSRF guard, evidence locators, source assessment, corroboration, and human review exist and are tested. Quality/independence signals are heuristic/editorial, not publisher-reputation or truth verification. |
 | Cybara gateway and MCP contract | **PASS on Linux x86_64 only** | Pinned Cybara v1.0.2628 x64: policy, CS MCP tools, extension server, live skill install, live MCP install, audit log, Filesystem server start, 18-tool discovery, and one `read_text_file` call passed in disposable gateways. Registry MCP install used `bunx --bun`; that command failed under Bun 1.3.14 and only started after updating the server record to `npx`. |
-| Android product app | **NOT READY** | Android module is still a diagnostic runtime shell. There are no complete Content Studio screens, document-picker staging, runtime lifecycle proof, or device acceptance evidence. |
+| Android product app | **PARTIAL SOURCE / NOT VERIFIED** | Source now includes `StudioActivity` (authenticated Bridge health, Workspace/DNA → Project → reference → research → planning starter workflow, brief reload/edit, and document-picker staging), `CsBridgeClient`, and supervised `CsBridgeService`. Kotlin compilation passes against Android API 34; no emulator/device run or acceptance evidence exists yet. |
 | ARM64 Debian/PRoot runtime | **NOT VERIFIED** | No target-device execution evidence for Debian ARM64, Cybara ARM64 startup, SQLite persistence, or resource use on the phone. |
 | Production, QC, export | **NOT IMPLEMENTED** | No real editing/rendering/transcoding, QC pipeline, or export bundle. Publication remains a manual, human-approved handoff only. |
 
@@ -50,10 +50,12 @@
 
 ### Step 2 — complete the Android product shell
 
-- Build native screens and navigation against the authenticated loopback Bridge for the first complete workflow: Workspace/DNA → Project → brief → references/research → concept/script/scene plan.
-- Add app-owned Bridge startup, token handoff, and health display.
-- Add Android document-picker import into the managed staging directory.
-- Exit criterion: a host-side UI or emulator run completes create, edit, close, reopen, and media attach; captured logs and screenshots are recorded.
+**Status (2026-12-22): source implemented; runtime UI/emulator run NOT VERIFIED.**
+
+- Added `StudioActivity` with an authenticated loopback Bridge health display, starter Workspace/DNA → Project → reference → research → planning workflow, project brief edit/reload, and a document picker that copies a selected content URI into `filesDir/csimport` and calls `workspace_media.import` plus `project.media.link`.
+- Added `CsBridgeClient` (bounded loopback HTTP client with bearer auth and no redirects) and `CsBridgeService` (foreground PRoot launcher that reads the app-owned token from private SharedPreferences and passes it only through the process environment).
+- Added loopback-only cleartext network security config and wired the shell from `MainActivity`.
+- Remaining exit work: a host-side UI or emulator run must complete create, edit, close, reopen, and media attach; captured logs and screenshots must be recorded.
 
 ### Step 3 — prove the runtime on the target device
 
