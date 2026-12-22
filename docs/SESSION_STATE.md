@@ -42,7 +42,7 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 
 ## Active work
 
-**Primary active task:** fix the first PRoot package installation on Android 13. The `.aptfix2` run confirms APT update succeeds but dpkg cannot find its helper programs (`sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `start-stop-daemon`, and `dpkg-split`). This occurs before PRoot is installed and before the virtual prefix bind can help. The root cause is NOT VERIFIED; inspect dpkg's effective PATH and helper availability/executable permissions in the app-private prefix. Do not treat `.aptfix2` as successful or ask the owner to retry it. The next retest needs a new package ID (`.aptfix3`) to avoid signing conflicts with the installed `.aptfix2` build.
+**Primary active task:** fix the first PRoot package installation on Android 13. The `.aptfix2` run confirms APT update succeeds but dpkg cannot find its helper programs (`sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `start-stop-daemon`, and `dpkg-split`). This occurs before PRoot is installed and before the virtual prefix bind can help. The `.aptfix3` device log showed the helpers exist and are executable in the relocated prefix, and the script's `PATH` contains it. Root cause (from APT source `apt-pkg/deb/dpkgpm.cc` and Termux patch `0004-no-hardcoded-paths.patch`): APT overwrites `PATH` for the dpkg child process with `DPkg::Path`, which Termux compiles as `/data/data/com.termux/files/usr/bin`. The fix is `DPkg::Path "<prefix>/bin";` in the relocated `apt.conf`. Do not treat `.aptfix3` as successful. The next retest uses package ID `.aptfix4`.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.

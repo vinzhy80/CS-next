@@ -52,6 +52,7 @@ export PROOT_LOADER
 # outside PATH.
 echo "DIAG PATH=$PATH"
 echo "DIAG PREFIX=$PREFIX"
+echo "DIAG APT_CONFIG=$APT_CONFIG"
 for helper in sh rm tar diff dpkg-deb dpkg-split start-stop-daemon; do
   if resolved="$(command -v "$helper" 2>/dev/null)"; then
     if [[ -x "$resolved" ]]; then
@@ -67,6 +68,7 @@ ls -l "$PREFIX/bin/sh" "$PREFIX/bin/rm" "$PREFIX/bin/tar" "$PREFIX/bin/diff" \
   "$PREFIX/bin/dpkg-deb" "$PREFIX/bin/dpkg-split" \
   "$PREFIX/bin/start-stop-daemon" 2>&1 || true
 "$PREFIX/bin/dpkg" --version 2>&1 | head -n 2 || true
+"$PREFIX/bin/apt-config" dump DPkg::Path 2>&1 || true
 
 "$APT_GET" update
 "$APT_GET" install -y --no-install-recommends proot

@@ -19,6 +19,13 @@ class PrepareProotScriptTests(unittest.TestCase):
             source,
         )
 
+    def test_android_apt_config_uses_relocated_dpkg_path(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn(
+            'DPkg::Path "${prefix.absolutePath}/bin";',
+            source,
+        )
+
     def test_android_apt_config_uses_relocated_dpkg_admin_dir(self):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn(
