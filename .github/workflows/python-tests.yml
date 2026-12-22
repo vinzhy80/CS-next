@@ -33,6 +33,11 @@ jobs:
           bash -n spikes/cybara/run-smoke.sh
           bash -n spikes/cybara/run-provider-smoke.sh
           bash -n spikes/cybara/download-linux-arm64.sh
+          bash -n spikes/cybara/register-mcp-servers.sh
+          bash -n spikes/cybara/manage-extensions.sh
+          bash -n spikes/cybara/test-extensions-contract.sh
+          bash -n spikes/android-runtime/run-debian-register-mcp-servers.sh
+          bash -n spikes/android-runtime/run-debian-cybara-gateway.sh
           bash -n spikes/android-runtime/run-debian-cybara-smoke.sh
           bash -n spikes/android-runtime/run-debian-bridge.sh
           bash -n spikes/android-runtime/run-debian-proot-probe.sh

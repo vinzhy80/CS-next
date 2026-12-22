@@ -106,7 +106,7 @@ verify_policy() {
     and .web_tool_url_policy.enabled == true
     and (.web_tool_url_policy.fetch_allowlist | length == 0)
     and (.web_tool_url_policy.search_result_allowlist | length == 0)
-    and .self_improving_skills_enabled == false
+    and .self_improving_skills_enabled == true
     and .wallet_agent_access_enabled == false
   ' "$ROOT/config.json" >/dev/null || fail "gateway config does not match the expected policy"
 }

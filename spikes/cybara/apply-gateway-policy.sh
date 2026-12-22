@@ -8,7 +8,8 @@ set -Eeuo pipefail
 #   - tool_approval_mode: ask
 #   - dangerous_tool_policy: enabled, mode block
 #   - web_tool_url_policy: enabled, empty fetch/search allowlists (web tools deny by default)
-#   - self_improving_skills_enabled: false
+#   - self_improving_skills_enabled: true (agent may save local reusable SKILL.md
+#     procedures; executable/dangerous tools stay blocked)
 #   - wallet_agent_access_enabled: false (no wallet created, agent wallet access off)
 #
 # Required:
@@ -57,7 +58,7 @@ cat >"$TMP/policy.json" <<'JSON'
   "tool_approval_mode": "ask",
   "dangerous_tool_policy": {"enabled": true, "mode": "block"},
   "web_tool_url_policy": {"enabled": true, "fetch_allowlist": [], "search_result_allowlist": []},
-  "self_improving_skills_enabled": false,
+  "self_improving_skills_enabled": true,
   "wallet_agent_access_enabled": false
 }
 JSON
@@ -98,7 +99,7 @@ jq -e '
   and .web_tool_url_policy.enabled == true
   and (.web_tool_url_policy.fetch_allowlist | length == 0)
   and (.web_tool_url_policy.search_result_allowlist | length == 0)
-  and .self_improving_skills_enabled == false
+  and .self_improving_skills_enabled == true
   and .wallet_agent_access_enabled == false
 ' "$TMP/config.json" >/dev/null || {
   echo "FAIL: gateway config does not match the policy after update" >&2
@@ -110,5 +111,5 @@ echo "PASS: Cybara gateway security policy applied"
 echo "tool_approval_mode=ask"
 echo "dangerous_tool_policy=enabled:block"
 echo "web_tool_url_policy=enabled:empty-allowlists"
-echo "self_improving_skills_enabled=false"
+echo "self_improving_skills_enabled=true"
 echo "wallet=$WALLET_STATE"

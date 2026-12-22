@@ -39,6 +39,8 @@ class MainActivity : Activity() {
         "register-provider.sh",
         "run-debian-apply-gateway-policy.sh",
         "apply-gateway-policy.sh",
+        "run-debian-register-mcp-servers.sh",
+        "register-mcp-servers.sh",
         "run-debian-cybara-gateway.sh"
     )
     private val worker = Executors.newSingleThreadExecutor()
@@ -50,8 +52,11 @@ class MainActivity : Activity() {
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayKeyInput: EditText
     private lateinit var confirmFree: CheckBox
+    private lateinit var mcpScopeInput: EditText
+    private lateinit var allowExtensionsCheck: CheckBox
     private lateinit var registerButton: Button
     private lateinit var policyButton: Button
+    private lateinit var registerMcpButton: Button
     private lateinit var startGatewayButton: Button
     private lateinit var stopGatewayButton: Button
 
@@ -116,6 +121,13 @@ class MainActivity : Activity() {
         confirmFree = CheckBox(this).apply {
             text = "I confirmed this model is on the provider's free tier (Groq / Google AI)"
         }
+        mcpScopeInput = EditText(this).apply {
+            hint = "MCP scope: WORKSPACE_UUID:PROJECT_UUID"
+        }
+        allowExtensionsCheck = CheckBox(this).apply {
+            text = "Allow agent to save skills and install MCP/skills (audited)"
+            isChecked = true
+        }
         registerButton = Button(this).apply {
             text = "Save provider to Cybara"
             setOnClickListener {
@@ -148,6 +160,22 @@ class MainActivity : Activity() {
                 }
             }
         }
+        registerMcpButton = Button(this).apply {
+            text = "Register CS MCP servers"
+            setOnClickListener {
+                isEnabled = false
+                appendLog("\nRegistering CS MCP servers in Cybara…")
+                worker.execute {
+                    try {
+                        registerMcpServers()
+                    } catch (e: Exception) {
+                        appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { registerMcpButton.isEnabled = true }
+                    }
+                }
+            }
+        }
         startGatewayButton = Button(this).apply {
             text = "Start Cybara gateway"
             setOnClickListener {
@@ -170,6 +198,8 @@ class MainActivity : Activity() {
         val savedProvider = providers.indexOfFirst { it.id == prefs.getString("provider", "kilo") }
         if (savedProvider > 0) providerSpinner.setSelection(savedProvider)
         prefs.getString("model", null)?.let { modelInput.setText(it) }
+        prefs.getString("mcp_scope", null)?.let { mcpScopeInput.setText(it) }
+        allowExtensionsCheck.isChecked = prefs.getBoolean("mcp_allow_extensions", true)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -181,10 +211,13 @@ class MainActivity : Activity() {
             addView(gatewayUrlInput)
             addView(gatewayKeyInput)
             addView(confirmFree)
+            addView(mcpScopeInput)
+            addView(allowExtensionsCheck)
             addView(startGatewayButton)
             addView(stopGatewayButton)
             addView(registerButton)
             addView(policyButton)
+            addView(registerMcpButton)
             addView(ScrollView(this@MainActivity).apply {
                 addView(output)
             }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -335,6 +368,50 @@ class MainActivity : Activity() {
         } finally {
             keyFile.delete()
         }
+    }
+
+    private fun registerMcpServers() {
+        val gatewayUrl = gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        val scope = mcpScopeInput.text.toString().trim()
+        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
+            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
+        }
+        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
+        check(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(scope)) {
+            "MCP scope must be WORKSPACE_UUID:PROJECT_UUID"
+        }
+        val allowExtensions = allowExtensionsCheck.isChecked
+        getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
+            .putString("gateway_url", gatewayUrl)
+            .putString("mcp_scope", scope)
+            .putBoolean("mcp_allow_extensions", allowExtensions)
+            .apply()
+
+        extractRuntimeScripts()
+        val scripts = File(filesDir, "runtime-scripts")
+        val dataDir = File(filesDir, "csdata").apply { mkdirs() }
+        File(dataDir, "workspaces").mkdirs()
+        val prefix = File(filesDir, "usr")
+        val env = mutableMapOf(
+            "PREFIX" to prefix.absolutePath,
+            "TERMUX_PREFIX" to prefix.absolutePath,
+            "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
+            "PROOT_PREFIX" to prefix.absolutePath,
+            "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
+            "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
+            "CS_DATA_DIR" to dataDir.absolutePath,
+            "CYBARA_GATEWAY_URL" to gatewayUrl,
+            "CYBARA_API_KEY" to gatewayKey,
+            "CS_ALLOW_SCOPE" to scope,
+            "CYBARA_EXTENSION_INSTALL" to if (allowExtensions) "1" else "0"
+        )
+        val csEngine = File(filesDir, "csengine")
+        if (File(csEngine, "engine/cs_mcp_server.py").isFile) {
+            env["CS_ENGINE_DIR"] = csEngine.absolutePath
+        }
+        runScript(File(scripts, "run-debian-register-mcp-servers.sh"), env)
+        appendLog("PASS: CS MCP servers registered in Cybara (extensions ${if (allowExtensions) "enabled" else "read-only"}).")
     }
 
     private fun applyGatewayPolicy() {

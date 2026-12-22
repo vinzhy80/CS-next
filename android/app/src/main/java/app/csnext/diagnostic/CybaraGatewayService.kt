@@ -109,6 +109,14 @@ class CybaraGatewayService : Service() {
                             put("CYBARA_PACKAGE", packageDir.absolutePath)
                             put("CYBARA_GATEWAY_PORT", port.toString())
                             put("CYBARA_API_KEY", apiKey)
+                            val csData = File(filesDir, "csdata").apply { mkdirs() }
+                            put("CS_DATA_DIR", csData.absolutePath)
+                            val csEngine = File(filesDir, "csengine")
+                            if (File(csEngine, "engine/cs_mcp_server.py").isFile) {
+                                put("CS_ENGINE_DIR", csEngine.absolutePath)
+                            } else {
+                                remove("CS_ENGINE_DIR")
+                            }
                             remove("LD_PRELOAD")
                         }
                     }

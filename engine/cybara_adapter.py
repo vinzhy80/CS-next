@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_TEXT_CHARS = 16_000
+SKILL_REGISTRIES = frozenset({"clawhub", "skills.sh", "github"})
+MCP_REGISTRIES = frozenset({"official", "smithery", "mcp.so", "npm"})
+_SKILL_SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+_EXTENSION_ID = re.compile(r"^[A-Za-z0-9@][A-Za-z0-9._/@:+-]{0,199}$")
 
 
 class CybaraError(Exception):
@@ -101,6 +106,36 @@ def _identifier(value: Any, field: str, limit: int = 200, required: bool = True)
     return clean or None
 
 
+def _query_text(value: Any, field: str = "query", limit: int = 200) -> str:
+    if not isinstance(value, str):
+        raise CybaraError(f"{field} harus berupa teks")
+    clean = value.strip()
+    if not clean or len(clean) > limit or any(ord(c) < 32 for c in clean):
+        raise CybaraError(f"{field} tidak valid atau terlalu panjang")
+    return clean
+
+
+def _optional_registry(value: Any, allowed: frozenset[str], field: str = "registry") -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or value.strip() not in allowed:
+        raise CybaraError(f"{field} harus salah satu dari: {', '.join(sorted(allowed))}")
+    return value.strip()
+
+
+def _extension_token(value: Any, field: str, pattern: re.Pattern[str]) -> str:
+    if not isinstance(value, str) or not pattern.fullmatch(value.strip()):
+        raise CybaraError(f"{field} tidak valid")
+    return value.strip()
+
+
+def _bounded_text(value: Any, limit: int = 500) -> str:
+    if not isinstance(value, str):
+        return ""
+    clean = value.strip()
+    return clean[:limit]
+
+
 def _extract_text(body: Any, limit: int = MAX_TEXT_CHARS) -> tuple[str, bool]:
     for key in ("response", "reply", "content", "message", "text"):
         value = body.get(key) if isinstance(body, dict) else None
@@ -126,7 +161,7 @@ class CybaraClient:
         self.timeout = float(timeout)
         self._transport: Transport = transport or _urllib_transport
 
-    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _request_json(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Accept": "application/json",
@@ -155,6 +190,12 @@ class CybaraClient:
             decoded = json.loads(raw.decode("utf-8"))
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise CybaraError("Respons gateway Cybara bukan JSON yang valid") from exc
+        if not isinstance(decoded, (dict, list)):
+            raise CybaraError("Respons gateway Cybara tidak valid")
+        return decoded
+
+    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        decoded = self._request_json(method, path, payload)
         if not isinstance(decoded, dict):
             raise CybaraError("Respons gateway Cybara tidak valid")
         return decoded
@@ -174,3 +215,139 @@ class CybaraClient:
         clean_returned_session = raw_session if isinstance(raw_session, str) and len(raw_session) <= 200 else None
         text, truncated = _extract_text(body)
         return {"session_id": clean_returned_session, "response": text, "truncated": truncated}
+
+    def list_mcp_servers(self) -> list[dict[str, Any]]:
+        body = self._request_json("GET", "/api/mcp/servers")
+        if not isinstance(body, list):
+            raise CybaraError("Daftar MCP server Cybara tidak valid")
+        servers = []
+        for item in body[:200]:
+            if not isinstance(item, dict):
+                continue
+            servers.append({
+                key: item[key] for key in ("id", "name", "status", "toolCount", "transport", "enabled")
+                if key in item
+            })
+        return servers
+
+    def list_skills_status(self) -> list[dict[str, Any]]:
+        body = self._request("GET", "/api/skills/status")
+        items = body.get("skills")
+        if not isinstance(items, list):
+            raise CybaraError("Status skill Cybara tidak valid")
+        skills = []
+        for item in items[:200]:
+            if not isinstance(item, dict):
+                continue
+            skills.append({
+                "name": _bounded_text(item.get("name"), 120),
+                "description": _bounded_text(item.get("description"), 300),
+                "source": _bounded_text(item.get("source"), 40),
+                "eligible": item.get("eligible") is True,
+                "disabled": item.get("disabled") is True,
+            })
+        return skills
+
+    def search_skill_registry(
+        self, query: str, *, registry: str | None = None, limit: int = 10,
+    ) -> dict[str, Any]:
+        clean_query = _query_text(query)
+        clean_registry = _optional_registry(registry, SKILL_REGISTRIES)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
+            raise CybaraError("limit harus 1–20")
+        params = {"q": clean_query, "limit": str(limit)}
+        if clean_registry is not None:
+            params["registry"] = clean_registry
+        body = self._request_json("GET", "/api/skills/registry/search?" + urlencode(params))
+        if not isinstance(body, dict) or not isinstance(body.get("skills"), list):
+            raise CybaraError("Hasil pencarian skill Cybara tidak valid")
+        skills = []
+        for item in body["skills"][:40]:
+            if not isinstance(item, dict):
+                continue
+            skills.append({
+                "slug": _bounded_text(item.get("slug"), 120),
+                "name": _bounded_text(item.get("name"), 120),
+                "description": _bounded_text(item.get("description"), 500),
+                "registry": _bounded_text(item.get("registry"), 40),
+            })
+        registries = [_bounded_text(value, 40) for value in body.get("registries", [])[:20] if isinstance(value, str)]
+        return {"registries": registries, "skills": skills[:20]}
+
+    def install_skill(self, slug: str, *, registry: str | None = None) -> dict[str, Any]:
+        clean_slug = _extension_token(slug, "slug", _SKILL_SLUG)
+        clean_registry = _optional_registry(registry, SKILL_REGISTRIES)
+        payload: dict[str, Any] = {"slug": clean_slug}
+        if clean_registry is not None:
+            payload["registry"] = clean_registry
+        return self._request("POST", "/api/skills/install", payload)
+
+    def search_mcp_registry(self, query: str, *, registry: str | None = None) -> list[dict[str, Any]]:
+        clean_query = _query_text(query)
+        clean_registry = _optional_registry(registry, MCP_REGISTRIES)
+        params = {"q": clean_query}
+        if clean_registry is not None:
+            params["registry"] = clean_registry
+        body = self._request_json("GET", "/api/mcp/registry/search?" + urlencode(params))
+        if not isinstance(body, list):
+            raise CybaraError("Hasil pencarian MCP Cybara tidak valid")
+        results = []
+        for item in body[:200]:
+            if not isinstance(item, dict):
+                continue
+            results.append({
+                "id": _bounded_text(item.get("id"), 200),
+                "name": _bounded_text(item.get("name"), 160),
+                "description": _bounded_text(item.get("description"), 500),
+                "registry": _bounded_text(item.get("registry"), 40),
+                "package": _bounded_text(item.get("package"), 200),
+                "installType": _bounded_text(item.get("installType"), 20),
+            })
+        return results[:20]
+
+    def save_local_skill(
+        self,
+        name: str,
+        *,
+        description: str,
+        content: str,
+    ) -> dict[str, Any]:
+        """Save a local Cybara skill through POST /api/skills.
+
+        Callers should provide SKILL.md content that starts with YAML
+        frontmatter (name/description) so Cybara's skills loader accepts it.
+        """
+        name_text = _query_text(name, "Nama skill", 80)
+        description_text = _query_text(description, "Deskripsi skill", 500)
+        if not isinstance(content, str):
+            raise CybaraError("Konten skill harus berupa teks")
+        content_text = content.strip()
+        if not content_text or len(content_text) > 60000:
+            raise CybaraError("Konten skill tidak valid atau terlalu panjang")
+        body = self._request_json(
+            "POST", "/api/skills",
+            {"name": name_text, "description": description_text, "content": content_text},
+        )
+        if not isinstance(body, dict):
+            raise CybaraError("Cybara responded with an invalid skill payload")
+        error = body.get("error")
+        if isinstance(error, str) and error.strip():
+            raise CybaraError(f"Cybara skill save failed: {error.strip()[:300]}")
+        if body.get("success") is False or not (body.get("name") or body.get("location")):
+            raise CybaraError("Cybara skill save failed")
+        return body
+
+    def install_mcp_server(
+        self,
+        *,
+        server_id: str | None = None,
+        package: str | None = None,
+    ) -> dict[str, Any]:
+        if (server_id is None) == (package is None):
+            raise CybaraError("Sebutkan tepat satu dari server_id atau package")
+        payload: dict[str, Any] = {"trustedAction": True}
+        if server_id is not None:
+            payload["id"] = _extension_token(server_id, "id", _EXTENSION_ID)
+        else:
+            payload["package"] = _extension_token(package, "package", _EXTENSION_ID)
+        return self._request("POST", "/api/mcp/registry/install", payload)
