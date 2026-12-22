@@ -8,7 +8,7 @@
 - Branch: `main`
 - Product: one Android-first Content Studio with an app-private Debian-compatible runtime.
 - Keep all product work, implementation, and verification within this standalone repository. Do not inspect, copy from, depend on, or modify old repositories CS or HH.
-- ChatGPT must not initiate or retry GitHub Actions. This is a ChatGPT-specific constraint, not a project-wide ban; Codex/Kilo or another assigned agent is not prohibited by this rule from using Actions within its task authority. Record exact execution evidence in docs/SESSION_STATE.md.
+- Codex/Kilo or another assigned agent is not prohibited by this rule from using Actions within its task authority. Record exact execution evidence in docs/SESSION_STATE.md.
 - Do not build an APK until the readiness gate in section 5 is met.
 
 If this document conflicts with an older handoff, follow this document and the latest explicit owner decision.
@@ -164,7 +164,7 @@ No agent may report completion using phrases such as “done”, “working”, 
 - Do not reopen settled platform selection without a concrete failed acceptance test or material new evidence.
 - Do not add a second agent runtime in parallel.
 - Do not add paid services or paid inference fallback.
-- ChatGPT must not trigger or retry GitHub Actions. This is not a project-wide prohibition and does not automatically restrict Codex/Kilo or another assigned agent. Any use by another agent must remain within its assignment and the owner's authorization.
+- This is not a project-wide prohibition and does not automatically restrict Codex/Kilo or another assigned agent. Any use by another agent must remain within its assignment and the owner's authorization.
 - Do not expand scope while a release-critical blocker remains.
 - If an instruction conflicts with the owner’s latest explicit decision, stop and record the conflict before changing code.
 - Update `docs/STATUS.md` only with source-backed implementation status and execution evidence. Keep planned, implemented, tested, and device-verified states separate.
@@ -212,7 +212,7 @@ Stage 1 Research validation must use [docs/RESEARCH_PIPELINE_AUDIT.md](RESEARCH_
 
 ## 8. Execution ownership and platform routing — supersedes ambiguous handoffs
 
-The repository connector and a real execution environment are different capabilities. A successful GitHub file read/write proves repository persistence only; it does not prove that code imports, tests pass, an APK builds, or the app runs. ChatGPT must not use a GitHub Actions run as a substitute for the execution route below. Other assigned agents are not covered by this ChatGPT-specific restriction.
+The repository connector and a real execution environment are different capabilities. A successful GitHub file read/write proves repository persistence only; it does not prove that code imports, tests pass, an APK builds, or the app runs. Other assigned agents are not covered by this ChatGPT-specific restriction.
 
 | Work category | Responsible platform/agent | Required output |
 |---|---|---|
@@ -225,7 +225,7 @@ The repository connector and a real execution environment are different capabili
 
 ### Default execution environment
 
-- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` and the selected branch. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle. ChatGPT must not initiate prebuilds that invoke Actions; this does not prohibit other agents from doing so within their assignment.
+- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` and the selected branch. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle.
 - Use Codex CLI in that Codespace for agentic coding and shell-based verification. Codex is available on ChatGPT Free with usage limits; Codex Cloud is not included on Free. Do not describe Codex Cloud as the selected Free-plan route.
 - First execution task is a proof of environment, not a feature: clone/open CS-next, report branch and commit, Python version, install the declared project dependencies, run one existing focused unit test, capture exact output and exit code, and make no source changes. If this fails, diagnose the environment before assigning feature work.
 - After the proof passes, move the active test backlog into that same Codespace and execute the focused tests plus full suite in dependency order. Record failures as failures; do not skip them silently.
@@ -234,7 +234,7 @@ The repository connector and a real execution environment are different capabili
 
 ### GitHub Actions failure classification
 
-The prior repeated failures have not been diagnosed from a verified workflow log in this session. The cause is therefore **UNKNOWN**; do not attribute it to GitHub or the repository without evidence. Possible categories include workflow trigger/permissions, billing/quota, runner assignment/startup, network/dependency access, or a workflow command/configuration defect. The project can proceed without resolving this diagnosis. ChatGPT must not trigger or retry Actions. This statement does not forbid other assigned agents from using or diagnosing Actions.
+The prior repeated failures have not been diagnosed from a verified workflow log in this session. The cause is therefore **UNKNOWN**; do not attribute it to GitHub or the repository without evidence. Possible categories include workflow trigger/permissions, billing/quota, runner assignment/startup, network/dependency access, or a workflow command/configuration defect. The project can proceed without resolving this diagnosis.
 
 ### Platform selection constraints
 
