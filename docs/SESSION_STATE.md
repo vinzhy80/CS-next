@@ -43,7 +43,7 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 
 ## Active work
 
-**Primary active task:** make CS-next understandable and useful through one complete first Studio flow: idea → source and exact quote → research claim → user-written draft, saved and reloadable. The implementation and CI are on `main`; the Android-device acceptance test is the remaining proof for this slice.
+**Primary active task:** make CS-next understandable and useful through one complete first Studio flow: idea → source and exact quote → research claim → user-written draft, saved and reloadable. The implementation and CI are on `main`; only Android-device acceptance remains. The current Codespace has no ADB, Android SDK, or attached device, so that acceptance run cannot be performed from here.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.
@@ -979,3 +979,12 @@ Append a dated entry containing:
 - **Commit:** `47096af52bfe98cf25aa2ed9eddd7b6bdc46fc93` (`feat: save source-backed Studio drafts`), pushed to `origin/main`.
 - **Remaining:** Android device and ARM64 Debian/PRoot/Cybara runtime are still NOT VERIFIED. Unrelated untracked `.vscode/` and `poetry.lock` were left untouched.
 - **Next action:** install the 14-day diagnostic APK artifact on an ARM64 Android device and verify the source-to-draft flow plus reload; do not treat the APK as a product release.
+
+### 2026-12-22 — Attempted ARM64 device acceptance
+
+- **Task:** continue from the successful APK build and run the requested device acceptance test.
+- **Changes:** no application source changes. Downloaded the diagnostic APK artifact locally to `/tmp` and verified the downloaded file.
+- **Evidence:** **PASS** — artifact from Actions run `51098782614` is available and matches commit `47096af`; downloaded APK is 30,931,343 bytes with SHA-256 `e5d21493f6075dfc0443c058f25fab4d47d398cc013771060d9971d05caaf9d4`. **BLOCKED / NOT VERIFIED** — `adb` is not installed, `ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset, and no Android device is attached. No device installation or runtime check was claimed.
+- **Commit:** no source changes; handoff update follows this entry.
+- **Remaining:** actual ARM64 phone startup, Bridge, source capture, draft save/reload, and Debian/PRoot/Cybara runtime remain untested.
+- **Next action:** run the APK on an ARM64 Android phone and capture the device model, Android version, setup result, Studio save/reload result, and runtime logs. The artifact expires 2027-01-05.
