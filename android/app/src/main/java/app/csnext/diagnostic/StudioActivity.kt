@@ -43,16 +43,16 @@ class StudioActivity : Activity() {
     private lateinit var stopBridgeButton: Button
     private lateinit var checkHealthButton: Button
     private lateinit var workspaceNameInput: EditText
-    private lateinit var dnaInput: EditText
     private lateinit var projectTitleInput: EditText
     private lateinit var briefInput: EditText
     private lateinit var referenceTitleInput: EditText
     private lateinit var referenceUrlInput: EditText
     private lateinit var researchClaimInput: EditText
+    private lateinit var evidenceExcerptInput: EditText
     private lateinit var conceptAngleInput: EditText
+    private lateinit var draftScriptInput: EditText
+    private lateinit var workflowStatus: TextView
     private lateinit var createStarterButton: Button
-    private lateinit var workspaceIdInput: EditText
-    private lateinit var projectIdInput: EditText
     private lateinit var saveBriefButton: Button
     private lateinit var reloadButton: Button
     private lateinit var pickButton: Button
@@ -66,54 +66,60 @@ class StudioActivity : Activity() {
 
         bridgeStatus = TextView(this).apply {
             textSize = 15f
-            text = "Bridge: unknown"
+            text = "Koneksi data belum diperiksa"
             setPadding(0, 0, 0, 12)
         }
         bridgeUrlInput = textField(
             "Bridge loopback URL",
             bridgePrefs.getString("bridge_url", "http://127.0.0.1:8765") ?: "http://127.0.0.1:8765"
         )
-        val tokenNote = TextView(this).apply {
-            text = "Bridge token: stored privately by this app (not shown)."
-            textSize = 12f
-            setPadding(0, 0, 0, 8)
-        }
         startBridgeButton = Button(this).apply {
-            text = "Start CS Bridge"
+            text = "Mulai layanan data lokal"
             setOnClickListener { startBridge() }
         }
         stopBridgeButton = Button(this).apply {
-            text = "Stop CS Bridge"
+            text = "Hentikan layanan data lokal"
             setOnClickListener {
                 stopService(Intent(this@StudioActivity, CsBridgeService::class.java))
                 appendLog("Bridge stop requested.")
             }
         }
         checkHealthButton = Button(this).apply {
-            text = "Check Bridge health"
+            text = "Periksa koneksi"
             setOnClickListener { checkHealth() }
         }
 
-        workspaceNameInput = textField("Workspace name", "Studio Utama")
-        dnaInput = textField("Workspace DNA JSON", "{\"tone\":\"direct\"}")
-        projectTitleInput = textField("Project title", "Project Pertama")
-        briefInput = textField("Project brief", "Brief awal proyek.")
-        referenceTitleInput = textField("Reference title", "Sumber utama")
-        referenceUrlInput = textField("Reference URL (optional)", "")
-        researchClaimInput = textField("Research claim", "Klaim awal untuk diverifikasi")
-        conceptAngleInput = textField("Concept angle", "Sudut pandang utama")
-        createStarterButton = Button(this).apply {
-            text = "Create workspace + project + research + plan"
-            setOnClickListener { createStarterWorkflow() }
+        workspaceNameInput = textField("Nama studio", "Studio Saya")
+        projectTitleInput = textField("Nama proyek", "")
+        briefInput = textField("Ide: apa yang ingin dibuat?", "")
+        referenceTitleInput = textField("Judul sumber", "")
+        referenceUrlInput = textField("Tautan sumber publik", "")
+        researchClaimInput = textField("Klaim yang ingin diperiksa", "")
+        evidenceExcerptInput = textField("Kutipan persis dari sumber", "")
+        conceptAngleInput = textField("Sudut pandang naskah", "")
+        draftScriptInput = textField("Tulis draf naskah", "")
+        workflowStatus = TextView(this).apply {
+            text = "Masukkan sumber, kutipan persis, dan draf. Kutipan akan disimpan sebagai konteks; klaim tidak otomatis dianggap benar."
+            textSize = 14f
+            setPadding(0, 4, 0, 12)
         }
-        workspaceIdInput = textField("Workspace UUID", studioPrefs.getString("workspace_id", "") ?: "")
-        projectIdInput = textField("Project UUID", studioPrefs.getString("project_id", "") ?: "")
+        createStarterButton = Button(this).apply {
+            text = if (studioPrefs.getBoolean("workflow_in_progress", false)) {
+                "Lanjutkan penyimpanan"
+            } else {
+                "Simpan riset dan draf baru"
+            }
+            setOnClickListener {
+                isEnabled = false
+                createStarterWorkflow()
+            }
+        }
         saveBriefButton = Button(this).apply {
-            text = "Save project brief changes"
+            text = "Simpan perubahan ide"
             setOnClickListener { saveBrief() }
         }
         reloadButton = Button(this).apply {
-            text = "Reload workspace and project"
+            text = "Muat ulang draf tersimpan"
             setOnClickListener { reloadStudio() }
         }
         pickButton = Button(this).apply {
@@ -140,28 +146,27 @@ class StudioActivity : Activity() {
                 textSize = 22f
                 setPadding(0, 0, 0, 12)
             })
-            addView(bridgeStatus)
-            addView(bridgeUrlInput)
-            addView(tokenNote)
-            addView(startBridgeButton)
-            addView(stopBridgeButton)
-            addView(checkHealthButton)
-            addView(sectionLabel("Workspace, Project, and first workflow"))
+            addView(sectionLabel("Buat draf dari ide dan sumber"))
+            addView(workflowStatus)
             addView(workspaceNameInput)
-            addView(dnaInput)
             addView(projectTitleInput)
             addView(briefInput)
             addView(referenceTitleInput)
             addView(referenceUrlInput)
             addView(researchClaimInput)
+            addView(evidenceExcerptInput)
             addView(conceptAngleInput)
+            addView(draftScriptInput)
             addView(createStarterButton)
-            addView(sectionLabel("Active Workspace and Project"))
-            addView(workspaceIdInput)
-            addView(projectIdInput)
+            addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
-            addView(sectionLabel("Media document-picker staging"))
+            addView(sectionLabel("Koneksi lokal"))
+            addView(bridgeStatus)
+            addView(startBridgeButton)
+            addView(checkHealthButton)
+            addView(stopBridgeButton)
+            addView(sectionLabel("Uji impor media"))
             addView(pickButton)
             addView(stagedStatus)
             addView(sectionLabel("Output"))
@@ -247,7 +252,7 @@ class StudioActivity : Activity() {
                 val productReady = health.optBoolean("product_ready")
                 val service = health.optString("service")
                 runOnUiThread {
-                    bridgeStatus.text = "Bridge: ${if (ready) "ready" else "not ready"} · product: ${if (productReady) "ready" else "not ready"}"
+                    bridgeStatus.text = if (ready) "Penyimpanan lokal terhubung" else "Layanan data lokal belum siap"
                 }
                 appendLog("Health: service=$service bridge_ready=$ready product_ready=$productReady")
             } catch (e: Exception) {
@@ -260,82 +265,154 @@ class StudioActivity : Activity() {
     private fun createStarterWorkflow() {
         val url = bridgeUrlInput.text.toString().trim()
         val workspaceName = workspaceNameInput.text.toString().trim()
-        val dnaText = dnaInput.text.toString().trim()
         val projectTitle = projectTitleInput.text.toString().trim()
         val brief = briefInput.text.toString().trim()
         val referenceTitle = referenceTitleInput.text.toString().trim()
         val referenceUrl = referenceUrlInput.text.toString().trim()
         val claim = researchClaimInput.text.toString().trim()
+        val evidenceExcerpt = evidenceExcerptInput.text.toString().trim()
         val angle = conceptAngleInput.text.toString().trim()
-        if (workspaceName.isEmpty() || projectTitle.isEmpty() || claim.isEmpty()) {
-            appendLog("Workspace name, Project title, and Research claim are required.")
-            return
-        }
-        val dna = try {
-            if (dnaText.isEmpty()) JSONObject() else JSONObject(dnaText)
-        } catch (_: Exception) {
-            appendLog("Workspace DNA must be a valid JSON object.")
+        val draftScript = draftScriptInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val resumeProject = studioPrefs.getBoolean("workflow_in_progress", false)
+        if (workspaceName.isEmpty() || projectTitle.isEmpty() || brief.isEmpty()
+            || referenceTitle.isEmpty() || referenceUrl.isEmpty() || claim.isEmpty()
+            || evidenceExcerpt.isEmpty() || angle.isEmpty() || draftScript.isEmpty()
+        ) {
+            workflowStatus.text = "Lengkapi ide, sumber, klaim, kutipan, sudut pandang, dan draf naskah."
+            appendLog("FAIL: all project, source, claim, excerpt, angle, and script fields are required.")
+            createStarterButton.isEnabled = true
             return
         }
         worker.execute {
             try {
                 val client = bridgeClient(url)
-                val workspace = client.execute("workspace.create", JSONObject()
-                    .put("name", workspaceName)
-                    .put("description", "")
-                    .put("dna", dna))
-                val workspaceId = workspace.optString("id")
-                check(workspaceId.isNotBlank()) { "Bridge did not return a workspace ID" }
-                val project = client.execute("project.create", JSONObject()
-                    .put("workspace_id", workspaceId)
-                    .put("title", projectTitle)
-                    .put("brief", brief))
-                val projectId = project.optString("id")
-                check(projectId.isNotBlank()) { "Bridge did not return a project ID" }
+                val workspaceId: String
+                val projectId: String
+                if (resumeProject) {
+                    workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+                    check(workspaceId.isNotBlank()) { "Saved Workspace is missing; start a new draft" }
+                    client.execute("workspace.get", JSONObject().put("workspace_id", workspaceId))
+                    val existingProjectId = studioPrefs.getString("project_id", "").orEmpty()
+                    projectId = existingProjectId.ifBlank {
+                        val project = client.execute("project.create", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("title", projectTitle)
+                            .put("brief", brief))
+                        project.optString("id").also {
+                            check(it.isNotBlank()) { "Bridge did not return a project ID" }
+                            saveWorkflowValue("project_id", it)
+                        }
+                    }
+                    if (existingProjectId.isNotBlank()) {
+                        client.execute("project.update", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("title", projectTitle)
+                            .put("brief", brief))
+                    }
+                } else {
+                    val workspace = client.execute("workspace.create", JSONObject()
+                        .put("name", workspaceName)
+                        .put("description", "")
+                        .put("dna", JSONObject()))
+                    workspaceId = workspace.optString("id")
+                    check(workspaceId.isNotBlank()) { "Bridge did not return a workspace ID" }
+                    beginWorkflow(workspaceId)
+                    val project = client.execute("project.create", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("title", projectTitle)
+                        .put("brief", brief))
+                    projectId = project.optString("id")
+                    check(projectId.isNotBlank()) { "Bridge did not return a project ID" }
+                    saveWorkflowValue("project_id", projectId)
+                }
                 val referenceInput = JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
-                    .put("title", referenceTitle.ifEmpty { "Sumber utama" })
-                if (referenceUrl.isNotEmpty()) referenceInput.put("source_url", referenceUrl)
-                val reference = client.execute("reference.create", referenceInput)
+                    .put("title", referenceTitle)
+                    .put("source_url", referenceUrl)
+                val existingReferenceId = studioPrefs.getString("reference_id", "").orEmpty()
+                val reference = if (existingReferenceId.isNotBlank()) {
+                    referenceInput.put("id", existingReferenceId)
+                    client.execute("reference.update", referenceInput)
+                } else {
+                    client.execute("reference.create", referenceInput)
+                }
                 val referenceId = reference.optString("id")
                 check(referenceId.isNotBlank()) { "Bridge did not return a reference ID" }
-                client.execute("research.create", JSONObject()
+                saveWorkflowValue("reference_id", referenceId)
+                val researchInput = JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
                     .put("claim", claim)
                     .put("reference_ids", JSONArray().put(referenceId))
-                    .put("verdict", "unverified"))
-                client.execute("planning.create", JSONObject()
+                    .put("verdict", "unverified")
+                val existingResearchId = studioPrefs.getString("research_id", "").orEmpty()
+                val research = if (existingResearchId.isNotBlank()) {
+                    researchInput.put("id", existingResearchId)
+                    client.execute("research.update", researchInput)
+                } else {
+                    client.execute("research.create", researchInput)
+                }
+                val researchId = research.optString("id", existingResearchId)
+                check(researchId.isNotBlank()) { "Bridge did not return a research ID" }
+                saveWorkflowValue("research_id", researchId)
+                val capture = client.execute("research.capture_source", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", researchId)
+                    .put("reference_id", referenceId))
+                check(capture.optString("capture_state") == "captured") {
+                    "Source capture did not complete"
+                }
+                client.execute("research.evidence.add", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", researchId)
+                    .put("reference_id", referenceId)
+                    .put("quote", evidenceExcerpt)
+                    .put("relation", "context"))
+                client.execute("planning.save", JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
                     .put("concept", JSONObject().put("angle", angle))
                     .put("script", JSONArray().put(JSONObject()
                         .put("label", "Draft")
-                        .put("text", claim)))
+                        .put("text", draftScript)))
                     .put("scenes", JSONArray()))
-                getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE).edit()
-                    .putString("workspace_id", workspaceId)
-                    .putString("project_id", projectId)
-                    .apply()
+                check(getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE).edit()
+                    .putBoolean("plan_saved", true)
+                    .putBoolean("workflow_in_progress", false)
+                    .commit()) { "Cannot save draft status in private storage" }
                 runOnUiThread {
-                    workspaceIdInput.setText(workspaceId)
-                    projectIdInput.setText(projectId)
+                    workflowStatus.text = "Draf tersimpan. Kutipan tertaut sebagai konteks; klaim masih belum diverifikasi."
+                    createStarterButton.text = "Simpan riset dan draf baru"
                 }
-                appendLog("PASS starter workflow: workspace=$workspaceId project=$projectId reference=$referenceId")
+                appendLog("PASS saved source-backed draft: workspace=$workspaceId project=$projectId reference=$referenceId")
             } catch (e: Exception) {
+                runOnUiThread {
+                    workflowStatus.text = "Belum selesai: ${e.message ?: e.javaClass.simpleName}"
+                    if (studioPrefs.getBoolean("workflow_in_progress", false)) {
+                        createStarterButton.text = "Lanjutkan penyimpanan"
+                    }
+                }
                 appendLog("FAIL starter workflow: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { createStarterButton.isEnabled = true }
             }
         }
     }
 
     private fun saveBrief() {
         val url = bridgeUrlInput.text.toString().trim()
-        val workspaceId = workspaceIdInput.text.toString().trim()
-        val projectId = projectIdInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
         val brief = briefInput.text.toString().trim()
         if (workspaceId.isEmpty() || projectId.isEmpty()) {
-            appendLog("Workspace UUID and Project UUID are required.")
+            workflowStatus.text = "Buat project terlebih dahulu sebelum menyimpan perubahan."
+            appendLog("No saved project is available to update.")
             return
         }
         worker.execute {
@@ -353,10 +430,12 @@ class StudioActivity : Activity() {
 
     private fun reloadStudio() {
         val url = bridgeUrlInput.text.toString().trim()
-        val workspaceId = workspaceIdInput.text.toString().trim()
-        val projectId = projectIdInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
         if (workspaceId.isEmpty() || projectId.isEmpty()) {
-            appendLog("Workspace UUID and Project UUID are required.")
+            workflowStatus.text = "Belum ada draf tersimpan untuk dimuat ulang."
+            appendLog("No saved Workspace or Project is available to reload.")
             return
         }
         worker.execute {
@@ -366,10 +445,51 @@ class StudioActivity : Activity() {
                 val project = client.execute("project.get", JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId))
-                val projectBrief = project.optString("brief")
-                runOnUiThread { if (projectBrief.isNotEmpty()) briefInput.setText(projectBrief) }
-                appendLog("Reloaded workspace=${workspace.optString("name")} project=${project.optString("title")} status=${project.optString("status")}")
+                val referenceId = studioPrefs.getString("reference_id", "").orEmpty()
+                val researchId = studioPrefs.getString("research_id", "").orEmpty()
+                val reference = if (referenceId.isNotBlank()) {
+                    client.execute("reference.get", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId)
+                        .put("id", referenceId))
+                } else JSONObject()
+                val research = if (researchId.isNotBlank()) {
+                    client.execute("research.get", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId)
+                        .put("id", researchId))
+                } else JSONObject()
+                val plan = if (studioPrefs.getBoolean("plan_saved", false)) {
+                    client.execute("planning.get", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId))
+                } else JSONObject()
+                val evidence = research.optJSONArray("evidence")?.optJSONObject(0)
+                val script = plan.optJSONArray("script")?.optJSONObject(0)
+                runOnUiThread {
+                    workspaceNameInput.setText(workspace.optString("name"))
+                    projectTitleInput.setText(project.optString("title"))
+                    briefInput.setText(project.optString("brief"))
+                    referenceTitleInput.setText(reference.optString("title"))
+                    referenceUrlInput.setText(reference.optString("source_url"))
+                    researchClaimInput.setText(research.optString("claim"))
+                    evidenceExcerptInput.setText(evidence?.optString("quote").orEmpty())
+                    conceptAngleInput.setText(plan.optJSONObject("concept")?.optString("angle").orEmpty())
+                    draftScriptInput.setText(script?.optString("text").orEmpty())
+                    workflowStatus.text = if (plan.has("script")) {
+                        "Draf dan sumber dimuat ulang dari penyimpanan."
+                    } else {
+                        "Project dimuat ulang; naskah belum tersimpan."
+                    }
+                    createStarterButton.text = if (studioPrefs.getBoolean("workflow_in_progress", false)) {
+                        "Lanjutkan penyimpanan"
+                    } else {
+                        "Simpan riset dan draf baru"
+                    }
+                }
+                appendLog("Reloaded workspace=${workspace.optString("name")} project=${project.optString("title")}")
             } catch (e: Exception) {
+                runOnUiThread { workflowStatus.text = "Gagal memuat draf: ${e.message ?: e.javaClass.simpleName}" }
                 appendLog("FAIL reload: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
@@ -390,8 +510,9 @@ class StudioActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_PICK_MEDIA || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
-        val workspaceId = workspaceIdInput.text.toString().trim()
-        val projectId = projectIdInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
         val url = bridgeUrlInput.text.toString().trim()
         pickButton.isEnabled = false
         worker.execute {
@@ -403,6 +524,23 @@ class StudioActivity : Activity() {
                 runOnUiThread { pickButton.isEnabled = true }
             }
         }
+    }
+
+    private fun saveWorkflowValue(key: String, value: String) {
+        check(getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE).edit()
+            .putString(key, value)
+            .commit()) { "Cannot save active project data in private storage" }
+    }
+
+    private fun beginWorkflow(workspaceId: String) {
+        check(getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE).edit()
+            .putString("workspace_id", workspaceId)
+            .remove("project_id")
+            .remove("reference_id")
+            .remove("research_id")
+            .putBoolean("plan_saved", false)
+            .putBoolean("workflow_in_progress", true)
+            .commit()) { "Cannot save new project state in private storage" }
     }
 
     private fun stageAndMaybeImport(uri: Uri, workspaceId: String, projectId: String, url: String) {

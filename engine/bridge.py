@@ -49,7 +49,7 @@ from engine.content import (
 from engine.publication_package import prepare_manual_publication
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
-    restore_plan_revision, update_plan,
+    restore_plan_revision, save_plan, update_plan,
 )
 from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
@@ -82,7 +82,7 @@ CAPABILITIES = {
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
         "research.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
-        "planning.get", "planning.create", "planning.update",
+        "planning.get", "planning.create", "planning.update", "planning.save",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
@@ -444,6 +444,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return get_plan(w, p)
     if action == "planning.create":
         return create_plan(
+            w, p, concept=data.get("concept", {}),
+            script=data.get("script", []), scenes=data.get("scenes", []),
+        )
+    if action == "planning.save":
+        return save_plan(
             w, p, concept=data.get("concept", {}),
             script=data.get("script", []), scenes=data.get("scenes", []),
         )

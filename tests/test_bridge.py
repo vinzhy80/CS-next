@@ -1,12 +1,14 @@
 """Integration tests for the authenticated local HTTP Bridge."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -208,6 +210,83 @@ class BridgeTests(unittest.TestCase):
         }, token=self.token)
         self.assertEqual(status, 200)
         self.assertEqual([item["id"] for item in listing["data"]["projects"]], [project_id])
+
+    @patch("engine.source_capture.capture_source")
+    def test_source_evidence_and_saved_script_flow_through_http(self, capture_source):
+        source_text = "The captured source contains this exact passage."
+        capture_source.return_value = {
+            "text": source_text,
+            "text_sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
+            "capture_state": "captured",
+        }
+
+        def post(action, payload):
+            status, response = self.request(
+                {"action": action, "input": payload}, token=self.token,
+            )
+            self.assertEqual(status, 200, response)
+            self.assertTrue(response["ok"], response)
+            return response["data"]
+
+        workspace = post("workspace.create", {"name": "Studio Uji"})
+        project = post("project.create", {
+            "workspace_id": workspace["id"],
+            "title": "Naskah Uji",
+            "brief": "Buat draf dari sumber publik.",
+        })
+        reference = post("reference.create", {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "title": "Sumber utama",
+            "source_url": "https://example.org/source",
+        })
+        research = post("research.create", {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "claim": "Klaim yang perlu diperiksa.",
+            "reference_ids": [reference["id"]],
+            "verdict": "unverified",
+        })
+        capture = post("research.capture_source", {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "id": research["id"],
+            "reference_id": reference["id"],
+        })
+        evidence = post("research.evidence.add", {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "id": research["id"],
+            "reference_id": reference["id"],
+            "quote": "exact passage",
+            "relation": "context",
+        })
+        plan_input = {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "concept": {"angle": "Jelaskan konteks klaim"},
+            "script": [{"label": "Draf", "text": "Naskah yang ditulis pengguna."}],
+        }
+        post("planning.save", plan_input)
+        plan_input["script"] = [{"label": "Draf", "text": "Naskah yang diperbarui."}]
+        post("planning.save", plan_input)
+
+        saved_research = post("research.get", {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "id": research["id"],
+        })
+        saved_plan = post("planning.get", {
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+        })
+        self.assertEqual(capture["capture_state"], "captured")
+        self.assertEqual(evidence["relation"], "context")
+        self.assertEqual(evidence["locator"]["start"], source_text.index("exact passage"))
+        self.assertEqual(saved_research["verification_state"], "assessment_only")
+        self.assertEqual(saved_research["evidence"][0]["quote"], "exact passage")
+        self.assertEqual(saved_plan["script"][0]["text"], "Naskah yang diperbarui.")
+        self.assertEqual(saved_plan["revision"], 2)
 
     def test_partial_metadata_patch_operations_through_http(self):
         status, created = self.request({

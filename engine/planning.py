@@ -265,6 +265,22 @@ def update_plan(
     return record
 
 
+def save_plan(
+    workspace_id: str, project_id: str, *, concept: dict[str, Any],
+    script: list[dict[str, Any]] | None = None,
+    scenes: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Create or update a plan so clients can safely retry a draft save."""
+    path = _path(workspace_id, project_id, create=True)
+    if path.exists():
+        return update_plan(
+            workspace_id, project_id, concept=concept, script=script, scenes=scenes,
+        )
+    return create_plan(
+        workspace_id, project_id, concept=concept, script=script, scenes=scenes,
+    )
+
+
 def list_plan_revisions(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
     """List retained revision metadata, newest first, including the current revision."""
     record = get_plan(workspace_id, project_id)
