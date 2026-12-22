@@ -929,3 +929,12 @@ Append a dated entry containing:
 - **Commit:** no new commit and no push. The APT-fix source commit is on the remote Kilo branch, not `main`.
 - **Remaining:** `main` was not advanced; pushing it would trigger configured GitHub Actions workflows, which this ChatGPT session must not initiate. Existing release `android-diagnostic-32` has an older APK. No new release was published.
 - **Next action:** download the attached APK or artifact from run `51070183860`; have the designated execution agent promote `e69582a` to `main` and publish the APT-fix side-by-side APK if a release asset is still needed.
+
+### 2026-12-22 — Integrate APT fix on local main
+
+- **Task:** honor the owner's request to keep the current fixes on `main`, and reduce the APK/relocated-APT blocker without relying on a feature branch.
+- **Changes:** committed the local APT_CONFIG/path and side-by-side app-ID changes (`8f424bf`), then merged `origin/kilo/wintry-copper-d4i` into local `main` (`76b9bd4`). The merge adds `configureApt()` to the diagnostic flow, the app-private TLS CA path and apt.conf.d directory, and exports `APT_CONFIG` when running the scripts. Merge conflicts in `BUILD_HANDOFF.md` and this file were resolved, retaining the current handoff/evidence and the more complete test/build record.
+- **Evidence:** `tests.test_android_runtime_scripts` passed (1 test); `bash -n` on both runtime scripts and `git diff --check` passed. Gradle `:app:assembleDebug` succeeded (35 tasks) using the side-by-side package ID `app.csnext.diagnostic.aptfix`; `apksigner verify` passed and `aapt2 dump badging` confirmed package and label. APK SHA-256: `0dfcf2e38eff14bbb099435ba45a438bfc0c0affe55854e53c3cabc3f6aed479`.
+- **Commit:** source merge commit `76b9bd40892bc506ac47fae7aa5f7062b3b60f5e`; this handoff is a follow-up docs commit. Local `main` is 4 source commits ahead of `origin/main`; this session did not push it.
+- **Remaining:** CS-next remains NOT RELEASE READY. Device ARM64 Debian/PRoot/Cybara execution, one continuous content-to-export workflow, real production/edit/QC/export, and clean-install/lifecycle acceptance are still open. GitHub `main` is not updated; a push would initiate configured Actions workflows, which this ChatGPT session cannot do.
+- **Next action:** have the designated execution agent promote the verified local-main commits and then continue the P0 device runtime and real content-to-export acceptance work; do not claim release readiness before those checks pass.
