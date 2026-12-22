@@ -23,11 +23,30 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    sourceSets["main"].assets.srcDirs("../../spikes/android-runtime", "../../spikes/cybara")
+    sourceSets["main"].assets.srcDirs(
+        "../../spikes/android-runtime",
+        "../../spikes/cybara",
+        layout.buildDirectory.dir("generated/csengine-assets")
+    )
     packaging {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
+}
+
+val packageCsEngine by tasks.registering(Zip::class) {
+    archiveFileName.set("csengine.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/csengine-assets"))
+    from("../../engine") {
+        into("engine")
+        include("*.py")
+    }
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
+tasks.named("preBuild") {
+    dependsOn(packageCsEngine)
 }
 
 // The diagnostic uses Android framework APIs only; no runtime libraries are required.

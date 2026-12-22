@@ -1,6 +1,8 @@
 package app.csnext.diagnostic
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -163,6 +165,14 @@ class StudioActivity : Activity() {
             addView(pickButton)
             addView(stagedStatus)
             addView(sectionLabel("Output"))
+            addView(Button(this@StudioActivity).apply {
+                text = "Copy output"
+                setOnClickListener {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("CS-next Studio log", output.text))
+                    appendLog("Output copied to clipboard.")
+                }
+            })
             addView(output)
         }
         setContentView(ScrollView(this).apply { addView(form) })

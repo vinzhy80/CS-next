@@ -77,6 +77,17 @@ class CybaraGatewayService : Service() {
         val prefix = File(filesDir, "usr")
         val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
         val packageDir = File(filesDir, "cybara")
+        if (!File(packageDir, "cybara").canExecute()) {
+            log("FAIL: Cybara binary missing at ${packageDir.absolutePath}/cybara; run 1-Tap Setup first")
+            stopGateway()
+            return
+        }
+        val csEngine = try {
+            RuntimeProvisioner.ensureCsEngine(this) { log(it) }
+        } catch (e: Exception) {
+            log("WARN: cannot extract CS engine for MCP children: ${e.javaClass.simpleName}: ${e.message}")
+            File(filesDir, "csengine")
+        }
         val script = try {
             extractGatewayScript()
         } catch (e: Exception) {
@@ -111,7 +122,6 @@ class CybaraGatewayService : Service() {
                             put("CYBARA_API_KEY", apiKey)
                             val csData = File(filesDir, "csdata").apply { mkdirs() }
                             put("CS_DATA_DIR", csData.absolutePath)
-                            val csEngine = File(filesDir, "csengine")
                             if (File(csEngine, "engine/cs_mcp_server.py").isFile) {
                                 put("CS_ENGINE_DIR", csEngine.absolutePath)
                             } else {

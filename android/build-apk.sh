@@ -21,8 +21,20 @@ need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is not installed"; }
 for tool in kotlinc javac jar aapt2 d8 apksigner keytool; do need "$tool"; done
 [ -f AndroidManifest.xml ] || fail "AndroidManifest.xml not found in $(pwd)"
 
-ANDROID_JAR=${ANDROID_JAR:-$HOME/android-sdk/platforms/android-33/android.jar}
-[ -f "$ANDROID_JAR" ] || fail "android.jar not found at $ANDROID_JAR"
+if [ -z "${ANDROID_JAR:-}" ]; then
+    for candidate in \
+        "$HOME/android-sdk/platforms/android-33/android.jar" \
+        "$HOME/android-sdk/platforms/android-34/android.jar" \
+        "${ANDROID_HOME:-}/platforms/android-34/android.jar" \
+        "${ANDROID_SDK_ROOT:-}/platforms/android-34/android.jar" \
+        "/opt/android-sdk/platforms/android-34/android.jar"; do
+        if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+            ANDROID_JAR=$candidate
+            break
+        fi
+    done
+fi
+[ -n "${ANDROID_JAR:-}" ] && [ -f "$ANDROID_JAR" ] || fail "android.jar not found; set ANDROID_JAR"
 
 KOTLIN_STDLIB=${KOTLIN_STDLIB:-}
 if [ -z "$KOTLIN_STDLIB" ]; then
@@ -60,13 +72,30 @@ if [ -d res ] && [ -n "$(ls -A res 2>/dev/null)" ]; then
     LINK_INPUTS="../../build/res.zip"
 fi
 
-ASSET_ARGS=""
+mkdir -p ../../build/assets
+if [ -d assets ] && [ -n "$(ls -A assets 2>/dev/null)" ]; then
+    cp -a assets/. ../../build/assets/
+fi
 if [ -d ../../../../spikes/android-runtime ] && [ -n "$(ls -A ../../../../spikes/android-runtime 2>/dev/null)" ]; then
-    mkdir -p ../../build/assets
     cp ../../../../spikes/android-runtime/* ../../build/assets/
     if [ -d ../../../../spikes/cybara ]; then
         cp ../../../../spikes/cybara/*.sh ../../build/assets/
     fi
+fi
+if [ -d ../../../../engine ]; then
+    python3 -c '
+import pathlib, zipfile
+root = pathlib.Path("../../../../engine")
+out = pathlib.Path("../../build/assets/csengine.zip")
+with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for path in sorted(root.glob("*.py")):
+        info = zipfile.ZipInfo(f"engine/{path.name}", (2020, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        zf.writestr(info, path.read_bytes())
+'
+fi
+ASSET_ARGS=""
+if [ -n "$(ls -A ../../build/assets 2>/dev/null)" ]; then
     ASSET_ARGS="-A ../../build/assets"
 fi
 

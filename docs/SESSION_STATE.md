@@ -851,3 +851,26 @@ Append a dated entry containing:
 - **Result:** `main` fast-forwarded from `9ffd21b` to `38cfc4c` and pushed to `origin/main`.
 - **Commit:** this entry is a docs-only commit after `38cfc4c`.
 - **Next action:** no code work pending; repeat Step 2 on a real ARM64 device with the real Debian/PRoot runtime when a device is available.
+
+### 2026-12-22 — Zero-ADB 1-tap Android APK provisioning for Step 2 & Step 3
+
+- **Task:** remove the manual ADB / `run-as` / file-copy requirements for Step 2 and Step 3 on a real ARM64 Android phone (owner asked to run without hassle), fix APK asset packaging, and build a single signed diagnostic APK.
+- **Changes:**
+  - `android/app/build.gradle.kts`: added `packageCsEngine` Zip task generating `csengine.zip` (only `engine/*.py`, reproducible order, no timestamps) into `build/generated/csengine-assets` before `preBuild`.
+  - `android/build-apk.sh`: fixed missing copy of `app/src/main/assets/*` (e.g. `bootstrap-aarch64.zip`) into `build/assets`, added `csengine.zip` generation from `engine/*.py`, and added `/opt/android-sdk/platforms/android-34/android.jar` fallback.
+  - `android/app/src/main/java/app/csnext/diagnostic/RuntimeProvisioner.kt` (new): extracts bundled `csengine.zip` with zip-slip checks and SHA-256 stamp into `filesDir/csengine`; downloads pinned Cybara `v1.0.2628` Linux ARM64 (`d3db648a9abb19c6a1d19e81b70163daefc46974fec5d0bbfd138e5939a1eede`) over HTTPS-only manual redirects with free-space check (420 MB), size cap (350 MB), progress logging, SHA-256 check, `chmod 700`, and atomic rename into `filesDir/cybara/cybara`.
+  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeService.kt`: auto-extracts `csengine` via `RuntimeProvisioner.ensureCsEngine` before starting Bridge.
+  - `android/app/src/main/java/app/csnext/diagnostic/CybaraGatewayService.kt`: checks `filesDir/cybara/cybara` exists with a clear error pointing to 1-Tap Setup, and auto-extracts `csengine` for MCP children.
+  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added `1-Tap Setup (Debian + Engine + Cybara)` (bootstrap → PRoot → Debian → `csengine` → Cybara download + device/RAM/storage summary), `Run Step 3 self-check (Bridge + Cybara + flock)` (starts both services, checks `auth=200` / `unauth=401` on loopback with `Proxy.NO_PROXY`, applies baseline security policy, checks POSIX `flock` inside Debian ARM64 PRoot), and `Copy log`. Also auto-extracts `csengine` before `registerMcpServers()` and commits prefs synchronously (`commit()`).
+  - `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt`: added `Copy output` button above the log output.
+- **Evidence:**
+  - **PASS — bootstrap download:** `bash android/scripts/download-bootstrap.sh` verified SHA-256 `ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3` (29.1 MB).
+  - **PASS — shell syntax:** `bash -n android/build-apk.sh android/scripts/download-bootstrap.sh spikes/android-runtime/*.sh spikes/cybara/*.sh`.
+  - **PASS — Gradle APK build:** `ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk gradle :app:assembleDebug --no-daemon --console=plain` exited 0 (`BUILD SUCCESSFUL in 2m 14s`, 35 tasks).
+  - **PASS — APK verification:** `android/app/build/outputs/apk/debug/app-debug.apk` (30 MB, SHA-256 `7f2d97c83902bd5a2047216fdf96a2f739ab129c61681d22f8f7126b04c9a09b`), APK Signature Scheme v2 verified (`apksigner verify --verbose`). Confirmed assets contain `bootstrap-aarch64.zip` (30,542,758 B), `csengine.zip` (110,654 B, 31 `engine/*.py` files including `bridge.py` & `cs_mcp_server.py`), and all runtime/Cybara shell scripts.
+  - **PASS — focused Python tests:** `python3 -m unittest tests.test_bridge tests.test_cybara_extensions -q` → `Ran 30 tests in 9.686s`, `OK`.
+  - **NOT VERIFIED:** on-device ARM64 execution of the APK (1-Tap Setup, Cybara download, Step 2 Studio flow, Step 3 self-check, `flock`, RAM/storage, persistence/force-stop). No physical device is attached to this VM.
+- **Delivery note:** `attach_project_resource` rejected the 30 MB APK (8 MB limit); APK is kept locally and not committed to git (gitignored).
+- **Commit:** follow-up commit on `main` after `7bf6c8d`.
+- **Remaining:** install APK on the owner's ARM64 Android phone, tap `1-Tap Setup`, run Step 2 + Step 3 self-check, and copy/share logs back to record device evidence.
+- **Next action:** owner installs the built APK on their ARM64 phone, taps `1-Tap Setup`, runs `Open Content Studio shell (Step 2)` and `Run Step 3 self-check`, then pastes the copied logs.

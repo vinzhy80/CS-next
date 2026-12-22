@@ -78,7 +78,13 @@ class CsBridgeService : Service() {
         }
         val prefix = File(filesDir, "usr")
         val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
-        val engine = File(filesDir, "csengine")
+        val engine = try {
+            RuntimeProvisioner.ensureCsEngine(this) { log(it) }
+        } catch (e: Exception) {
+            log("FAIL: cannot extract bundled CS engine: ${e.javaClass.simpleName}: ${e.message}")
+            stopBridge()
+            return
+        }
         if (!File(engine, "engine/bridge.py").isFile) {
             log("FAIL: CS engine is missing under ${engine.absolutePath}; provide filesDir/csengine/engine/bridge.py")
             stopBridge()

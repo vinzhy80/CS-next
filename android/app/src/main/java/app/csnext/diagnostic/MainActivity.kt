@@ -1,6 +1,9 @@
 package app.csnext.diagnostic
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +20,9 @@ import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URL
 import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
@@ -60,25 +66,28 @@ class MainActivity : Activity() {
     private lateinit var registerMcpButton: Button
     private lateinit var startGatewayButton: Button
     private lateinit var stopGatewayButton: Button
+    private lateinit var selfCheckButton: Button
+    private lateinit var copyLogButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         output = TextView(this).apply {
             textSize = 12f
             setPadding(16, 16, 16, 16)
-            text = "CS-next · Android runtime diagnostic\nPoco/ARM64 target · Content Studio shell available below"
+            setTextIsSelectable(true)
+            text = "CS-next · Android runtime diagnostic\nARM64 target · 1-Tap setup (no ADB needed)"
         }
         openStudioButton = Button(this).apply {
-            text = "Open Content Studio shell"
+            text = "Open Content Studio shell (Step 2)"
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, StudioActivity::class.java))
             }
         }
         runButton = Button(this).apply {
-            text = "Install & test Debian runtime"
+            text = "1-Tap Setup (Debian + Engine + Cybara)"
             setOnClickListener {
                 isEnabled = false
-                appendLog("\nStarting setup…")
+                appendLog("\nStarting 1-tap setup…")
                 worker.execute {
                     try {
                         runDiagnostic()
@@ -88,6 +97,30 @@ class MainActivity : Activity() {
                         runOnUiThread { runButton.isEnabled = true }
                     }
                 }
+            }
+        }
+        selfCheckButton = Button(this).apply {
+            text = "Run Step 3 self-check (Bridge + Cybara + flock)"
+            setOnClickListener {
+                isEnabled = false
+                appendLog("\nStarting Step 3 self-check…")
+                worker.execute {
+                    try {
+                        runStep3SelfCheck()
+                    } catch (e: Exception) {
+                        appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { selfCheckButton.isEnabled = true }
+                    }
+                }
+            }
+        }
+        copyLogButton = Button(this).apply {
+            text = "Copy log"
+            setOnClickListener {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("CS-next log", output.text))
+                appendLog("\nLog copied to clipboard.")
             }
         }
         providerSpinner = Spinner(this).apply {
@@ -211,8 +244,10 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 16, 16, 16)
-            addView(openStudioButton)
             addView(runButton)
+            addView(openStudioButton)
+            addView(selfCheckButton)
+            addView(copyLogButton)
             addView(providerSpinner)
             addView(modelInput)
             addView(keyInput)
@@ -243,7 +278,7 @@ class MainActivity : Activity() {
         val bytes = ByteArray(32)
         SecureRandom().nextBytes(bytes)
         val key = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        prefs.edit().putString("gateway_api_key", key).apply()
+        prefs.edit().putString("gateway_api_key", key).commit()
         return key
     }
 
@@ -260,7 +295,7 @@ class MainActivity : Activity() {
             .putString("gateway_url", gatewayUrl)
             .putString("gateway_api_key", gatewayKey)
             .putInt("gateway_port", port)
-            .apply()
+            .commit()
         extractRuntimeScripts()
         val intent = Intent(this, CybaraGatewayService::class.java)
             .setAction(CybaraGatewayService.ACTION_START)
@@ -277,7 +312,24 @@ class MainActivity : Activity() {
         runOnUiThread { output.append("\n$line") }
     }
 
+    private fun logDeviceSummary() {
+        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        appendLog(
+            "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · " +
+                "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}) · " +
+                "ABIs=${android.os.Build.SUPPORTED_ABIS.joinToString()} · " +
+                "targetSdk=${applicationInfo.targetSdkVersion}"
+        )
+        appendLog(
+            "Storage free: ${RuntimeProvisioner.availableStorageMb(this)} MB · " +
+                "RAM avail/total: ${mi.availMem / (1024 * 1024)}/${mi.totalMem / (1024 * 1024)} MB"
+        )
+    }
+
     private fun runDiagnostic() {
+        logDeviceSummary()
         check(android.os.Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }) {
             "This diagnostic APK supports ARM64 only; device ABIs=${android.os.Build.SUPPORTED_ABIS.joinToString()}"
         }
@@ -308,7 +360,157 @@ class MainActivity : Activity() {
         runScript(File(scripts, "prepare-proot.sh"), env)
         runScript(File(scripts, "install-debian-rootfs.sh"), env)
         runScript(File(scripts, "run-debian-proot-probe.sh"), env)
-        appendLog("\nPASS: Debian ARM64 runtime probe completed.")
+        RuntimeProvisioner.ensureCsEngine(this, ::appendLog)
+        RuntimeProvisioner.ensureCybaraBinary(this, ::appendLog)
+        logDeviceSummary()
+        appendLog("\nPASS: 1-tap setup completed (Debian ARM64 + CS engine + Cybara v${RuntimeProvisioner.CYBARA_VERSION}).")
+        appendLog("Next: tap 'Open Content Studio shell (Step 2)' or 'Run Step 3 self-check'.")
+    }
+
+    private fun ensureBridgeToken(): String {
+        val prefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
+        val existing = prefs.getString("bridge_token", null)?.trim().orEmpty()
+        if (existing.length >= 32) return existing
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val token = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        prefs.edit()
+            .putString("bridge_url", "http://127.0.0.1:8765")
+            .putInt("bridge_port", 8765)
+            .putString("bridge_token", token)
+            .commit()
+        return token
+    }
+
+    private fun httpStatusNoProxy(url: String, bearerToken: String? = null): Int {
+        val conn = (URL(url).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 5000
+            readTimeout = 5000
+            requestMethod = "GET"
+            if (!bearerToken.isNullOrBlank()) {
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+            }
+        }
+        return try {
+            conn.responseCode
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun waitForHttp(url: String, expectedCode: Int, timeoutMs: Long, bearerToken: String? = null): Int {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var lastCode = -1
+        while (System.currentTimeMillis() < deadline) {
+            lastCode = try {
+                httpStatusNoProxy(url, bearerToken)
+            } catch (_: Exception) {
+                -1
+            }
+            if (lastCode == expectedCode) return lastCode
+            Thread.sleep(1000)
+        }
+        return lastCode
+    }
+
+    private fun runStep3SelfCheck() {
+        logDeviceSummary()
+        val prefix = File(filesDir, "usr")
+        val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
+        val prootBin = File(prefix, "bin/proot")
+        check(prootBin.canExecute() && rootfs.isDirectory) {
+            "Debian ARM64 runtime not provisioned yet; tap '1-Tap Setup' first"
+        }
+        RuntimeProvisioner.ensureCsEngine(this, ::appendLog)
+        if (!File(filesDir, "cybara/cybara").canExecute()) {
+            RuntimeProvisioner.ensureCybaraBinary(this, ::appendLog)
+        }
+        extractRuntimeScripts()
+
+        val bridgeToken = ensureBridgeToken()
+        val bridgePrefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
+        val bridgePort = bridgePrefs.getInt("bridge_port", 8765)
+        val bridgeBase = "http://127.0.0.1:$bridgePort"
+
+        val gatewayKey = gatewayApiKey()
+        val gatewayPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val gatewayPort = gatewayPrefs.getInt("gateway_port", 4269)
+        val gatewayBase = "http://127.0.0.1:$gatewayPort"
+
+        val bridgeIntent = Intent(this, CsBridgeService::class.java).setAction(CsBridgeService.ACTION_START)
+        val gatewayIntent = Intent(this, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(bridgeIntent)
+            startForegroundService(gatewayIntent)
+        } else {
+            startService(bridgeIntent)
+            startService(gatewayIntent)
+        }
+        appendLog("Started CsBridgeService and CybaraGatewayService.")
+
+        val bridgeStart = System.currentTimeMillis()
+        val bridgeAuth = waitForHttp("$bridgeBase/v1/health", 200, 30_000, bridgeToken)
+        check(bridgeAuth == 200) { "Bridge authenticated /v1/health returned HTTP $bridgeAuth" }
+        val bridgeUnauth = httpStatusNoProxy("$bridgeBase/v1/health", null)
+        check(bridgeUnauth == 401) { "Bridge unauthenticated /v1/health returned HTTP $bridgeUnauth (expected 401)" }
+        appendLog("PASS: Bridge ready in ${System.currentTimeMillis() - bridgeStart}ms (auth=200, unauth=401).")
+
+        val cybaraStart = System.currentTimeMillis()
+        val cybaraHealth = waitForHttp("$gatewayBase/api/health", 200, 45_000, null)
+        check(cybaraHealth == 200) { "Cybara /api/health returned HTTP $cybaraHealth" }
+        val cybaraUnauth = httpStatusNoProxy("$gatewayBase/api/sessions", null)
+        check(cybaraUnauth == 401) { "Cybara unauthenticated /api/sessions returned HTTP $cybaraUnauth (expected 401)" }
+        val cybaraAuth = httpStatusNoProxy("$gatewayBase/api/sessions", gatewayKey)
+        check(cybaraAuth == 200) { "Cybara authenticated /api/sessions returned HTTP $cybaraAuth" }
+        appendLog("PASS: Cybara ready in ${System.currentTimeMillis() - cybaraStart}ms (health=200, unauth=401, auth=200).")
+
+        val scripts = File(filesDir, "runtime-scripts")
+        val dataDir = File(filesDir, "csdata").apply { mkdirs() }
+        val env = mapOf(
+            "PREFIX" to prefix.absolutePath,
+            "TERMUX_PREFIX" to prefix.absolutePath,
+            "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
+            "PROOT_PREFIX" to prefix.absolutePath,
+            "PROOT_BIN" to prootBin.absolutePath,
+            "DEBIAN_ROOTFS" to rootfs.absolutePath,
+            "CS_DATA_DIR" to dataDir.absolutePath,
+            "CYBARA_GATEWAY_URL" to gatewayBase,
+            "CYBARA_API_KEY" to gatewayKey
+        )
+        runScript(File(scripts, "run-debian-apply-gateway-policy.sh"), env)
+        appendLog("PASS: Cybara baseline security policy applied.")
+
+        // Verify POSIX flock inside the Debian ARM64 PRoot guest.
+        val flockProc = ProcessBuilder(
+            prootBin.absolutePath,
+            "--kill-on-exit", "--link2symlink", "--change-id=0:0",
+            "--rootfs=${rootfs.absolutePath}",
+            "--cwd=/root",
+            "--bind=/dev/null:/dev/null",
+            "--bind=/dev/zero:/dev/zero",
+            "--bind=/dev/urandom:/dev/urandom",
+            "--bind=/proc",
+            "/usr/bin/env", "-i", "HOME=/root",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "/usr/bin/python3", "-c",
+            "import fcntl, tempfile; f=tempfile.TemporaryFile(); fcntl.flock(f.fileno(), fcntl.LOCK_EX|fcntl.LOCK_NB); print('FLOCK_OK')"
+        ).directory(filesDir).redirectErrorStream(true).apply {
+            environment().apply {
+                remove("LD_PRELOAD")
+                put("LD_LIBRARY_PATH", "${prefix.absolutePath}/lib")
+                put("PROOT_LOADER", "${prefix.absolutePath}/libexec/proot/loader")
+                put("PROOT_TMP_DIR", "${prefix.absolutePath}/tmp/csnext-proot")
+            }
+        }.start()
+        val flockOut = flockProc.inputStream.bufferedReader().readText().trim()
+        val flockCode = flockProc.waitFor()
+        check(flockCode == 0 && flockOut.contains("FLOCK_OK")) {
+            "Debian PRoot flock check failed (exit=$flockCode): $flockOut"
+        }
+        appendLog("PASS: POSIX flock works inside Debian ARM64 PRoot.")
+        logDeviceSummary()
+        appendLog("\nPASS: Step 3 self-check completed. Tap 'Copy log' to share results.")
     }
 
     private fun extractRuntimeScripts() {
@@ -414,7 +616,7 @@ class MainActivity : Activity() {
             "CS_ALLOW_SCOPE" to scope,
             "CYBARA_EXTENSION_INSTALL" to if (allowExtensions) "1" else "0"
         )
-        val csEngine = File(filesDir, "csengine")
+        val csEngine = RuntimeProvisioner.ensureCsEngine(this, ::appendLog)
         if (File(csEngine, "engine/cs_mcp_server.py").isFile) {
             env["CS_ENGINE_DIR"] = csEngine.absolutePath
         }
