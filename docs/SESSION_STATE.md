@@ -952,7 +952,7 @@ Append a dated entry containing:
 
 - **Task:** publish the already-reviewed local `main` fixes and corrected Actions guidance to `origin/main`.
 - **Changes:** no additional product-code changes. The push contains the relocated APT fix, regression test, side-by-side APK ID option, merged current-main work, and documentation correction.
-- **Evidence:** local regression test passed (1 test); runtime shell syntax and whitespace checks passed; side-by-side APK build and signature verification passed. Latest commit uses `[skip ci]`, so this push intentionally does not start workflows from this session.
-- **Commit:** `29c4b11` plus this handoff update; push result pending.
+- **Evidence:** local regression test passed (1 test); runtime shell syntax and whitespace checks passed; side-by-side APK build and signature verification passed. `git push origin main` succeeded; `git ls-remote origin refs/heads/main` returned `301310424670a5ce88788a433e5ccaf448b0a046`. Latest commit used `[skip ci]`; no new workflow run appeared after the push.
+- **Commit:** pushed through `301310424670a5ce88788a433e5ccaf448b0a046`; this evidence update follows it.
 - **Remaining:** physical-device runtime and production/edit/QC/export acceptance remain incomplete.
-- **Next action:** push `main` and verify the remote ref points to the exact pushed commit.
+- **Next action:** continue the remaining device and end-to-end acceptance work on updated `main`.
