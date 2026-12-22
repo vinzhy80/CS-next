@@ -7,10 +7,12 @@
 ## Non-negotiable operating rules
 
 1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
-2. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
-3. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
-4. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
-5. Every session must update this file with what changed, evidence, current task, blockers, and the exact next action. No session should leave an ambiguous handoff.
+2. `main` is the canonical implementation and integration branch; keep changes and pushes there unless the owner explicitly requests another branch workflow.
+3. GitHub Actions are allowed when appropriate and authorized. There is no blanket workflow/action prohibition; the separate APK readiness gate still applies.
+4. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
+5. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
+6. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
+7. Every session must update this file with what changed, evidence, current task, blockers, and the exact next action. No session should leave an ambiguous handoff.
 
 ## Product objective
 
@@ -81,8 +83,8 @@ Append a dated entry containing:
 
 ### 2026-12-20 — Repository continuity rules wired into contributor entry points
 - **Task:** make every session share one authoritative progress/memory record.
-- **Changes:** created `docs/SESSION_STATE.md`; updated `AGENTS.md`, `docs/EXECUTION_CONTROL.md`, and `docs/STATUS.md` to require reading it before work and writing a session handoff. Removed the stale instruction to inspect/preserve old CS source and made CS-next standalone. Recorded the explicit no-Actions instruction.
-- **Evidence:** fetched all four files again from `main`; confirmed the shared-state references and no-Actions rule are present. This verifies repository persistence/read-back, not code behavior.
+- **Changes:** created `docs/SESSION_STATE.md`; updated `AGENTS.md`, `docs/EXECUTION_CONTROL.md`, and `docs/STATUS.md` to require reading it before work and writing a session handoff. Removed the stale instruction to inspect/preserve old CS source and made CS-next standalone. At that time, this log recorded a blanket Actions restriction; a later owner decision superseded it.
+- **Evidence:** fetched all four files again from `main`; confirmed the shared-state references and the then-current Actions restriction. This verifies repository persistence/read-back, not code behavior.
 - **Commits:** `bd523f15fa4fc9f6b4a87f53bce87132ec10d79f` (state file); `d74dc13f1a6b8e6a4d505b35f4696928a4c15ab9` (AGENTS); `01be350f7f8963346dd46063b01cce04c107ee22` (execution control); `43ba2f0645c65906d65f110a1ad4ddb28527d464` (status).
 - **Checks:** GitHub file read-back confirmed all four current files and their blob SHAs. No local code tests were relevant or run.
 - **Remaining:** the continuity protocol is now documented and wired into contributor instructions; it cannot technically force an agent that ignores repository instructions to comply. The next session must read this file and continue the active Research Engine implementation task.
@@ -947,10 +949,10 @@ Append a dated entry containing:
 - **Remaining:** the Android release and product-readiness blockers remain as recorded above; this policy clarification does not make CS-next release-ready.
 - **Next action:** push updated `main`; then continue the remaining device and end-to-end acceptance work.
 
-### 2026-12-22 — APK direct-download path and regression verification
+### 2026-12-22 — APK direct-download path and regression verification (superseded)
 
-- **Task:** remove the last historical Actions-ban wording from active status, make main-branch Android builds publish a direct APK Release asset, and verify current-main tests.
-- **Changes:** `.github/workflows/android-diagnostic-apk.yml` now publishes a prerelease APK only for `main`, creates/replaces APK and SHA assets idempotently per run, and retains the short-lived Actions artifact. Removed historical-ban wording from `docs/STATUS.md`; corrected the numbered operating rules here. Updated the readiness assessment with current full-suite evidence.
+- **Task:** at that time, remove the last historical Actions-ban wording from active status, make main-branch Android builds publish a direct APK Release asset, and verify current-main tests.
+- **Changes:** at that time, `.github/workflows/android-diagnostic-apk.yml` was configured to publish a prerelease APK only for `main`, create/replace APK and SHA assets idempotently per run, and retain the short-lived Actions artifact. The owner later directed that no public APK release be published automatically; see the correction below.
 - **Evidence:** `'/workspaces/CS-next/.venv/bin/python' -m unittest discover -s tests -q` → 337 tests, OK, exit 0 (Python 3.14.2). `git diff --check` and `bash -n` on the release shell block passed. Pushed to `origin/main` at `56bd73c418cd7a927a25fe196718b3c64114dffd`; push used `[skip ci]`, so Actions did not run. Published the existing signed side-by-side APK directly to GitHub Release `android-diagnostic-aptfix-2026-12-22`: size 30,993,113 bytes, package `app.csnext.diagnostic.aptfix`, SHA-256 `0dfcf2e38eff14bbb099435ba45a438bfc0c0affe55854e53c3cabc3f6aed479`. Remote `main` and the local ref match; the active-guidance grep found no Actions prohibition on `main`.
 - **Commit:** `56bd73c418cd7a927a25fe196718b3c64114dffd`.
 - **Remaining:** the release workflow itself has not yet been exercised in Actions. ARM64 phone startup, PRoot/Debian/Cybara lifecycle, and a real production/edit/QC/export workflow remain incomplete.
@@ -964,3 +966,12 @@ Append a dated entry containing:
 - **Commit:** pushed through `301310424670a5ce88788a433e5ccaf448b0a046`; this evidence update follows it.
 - **Remaining:** physical-device runtime and production/edit/QC/export acceptance remain incomplete.
 - **Next action:** continue the remaining device and end-to-end acceptance work on updated `main`.
+
+### 2026-12-22 — Owner correction: Actions allowed, APK release disabled
+
+- **Task:** remove the blanket workflow/Actions prohibition, keep `main` canonical, and prevent an unstable diagnostic APK from being published as a public release.
+- **Changes:** `.github/workflows/android-diagnostic-apk.yml` now has read-only repository permissions, runs only by manual dispatch or Android/runtime source changes, uploads a 14-day Actions artifact, and creates no public Release. Updated `BUILD_HANDOFF.md`, `docs/EXECUTION_CONTROL.md`, `docs/STATUS.md`, and this file to permit authorized Actions, clarify `main` as the canonical branch, and retain the separate APK readiness gate. Historical audit statements now explicitly identify the earlier restriction as superseded.
+- **Evidence:** changes are on local `main`; `origin/main` was fetched at `a4b0bdf` before editing. No workflow run or APK build/publication was started for this correction. The previously recorded public diagnostic prerelease is an earlier action; this change prevents the workflow from publishing future APK releases.
+- **Commit:** pending on `main`.
+- **Remaining:** the existing diagnostic prerelease was not deleted; no new APK was published. Actions execution is not re-verified in this session. Device ARM64 runtime and production/edit/QC/export acceptance remain incomplete.
+- **Next action:** validate the focused diff, commit, and push to `origin/main` without starting the Android diagnostic workflow.

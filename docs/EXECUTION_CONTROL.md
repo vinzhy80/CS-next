@@ -6,10 +6,11 @@
 
 - Repository: `vinzhy80/CS-next`
 - Branch: `main`
+- `main` is the canonical implementation and integration branch. Keep changes and pushes on `main`; do not let other branches block in-scope work unless the owner explicitly requests a branch workflow.
 - Product: one Android-first Content Studio with an app-private Debian-compatible runtime.
 - Keep all product work, implementation, and verification within this standalone repository. Do not inspect, copy from, depend on, or modify old repositories CS or HH.
-- Codex/Kilo or another assigned agent is not prohibited by this rule from using Actions within its task authority. Record exact execution evidence in docs/SESSION_STATE.md.
-- Do not build an APK until the readiness gate in section 5 is met.
+- GitHub Actions are allowed when appropriate and authorized. Use them for relevant checks/builds; record exact run evidence in docs/SESSION_STATE.md. There is no blanket Actions prohibition.
+- Do not build an APK before the readiness gate in section 5 is met unless the owner explicitly requests a one-off diagnostic test build.
 
 If this document conflicts with an older handoff, follow this document and the latest explicit owner decision.
 
@@ -227,16 +228,16 @@ The repository connector and a real execution environment are different capabili
 
 ### Default execution environment
 
-- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` and the selected branch. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle.
+- Use a GitHub Codespace attached directly to `vinzhy80/CS-next` on `main` for shell-based work. Codespaces provides a real Linux VM/container terminal; it is not GitHub Actions. On a personal GitHub Free account, the published allowance is 120 core-hours and 15 GB-month storage. Stop the Codespace when idle.
 - Use Codex CLI in that Codespace for agentic coding and shell-based verification. Codex is available on ChatGPT Free with usage limits; Codex Cloud is not included on Free. Do not describe Codex Cloud as the selected Free-plan route.
 - First execution task is a proof of environment, not a feature: clone/open CS-next, report branch and commit, Python version, install the declared project dependencies, run one existing focused unit test, capture exact output and exit code, and make no source changes. If this fails, diagnose the environment before assigning feature work.
 - After the proof passes, move the active test backlog into that same Codespace and execute the focused tests plus full suite in dependency order. Record failures as failures; do not skip them silently.
-- APK work remains gated by Stages 1–4. Do not build the current diagnostic APK and do not treat it as the finished Content Studio. When APK work becomes eligible, Freebuff is the primary assignee; Limrun is a paid fallback, not an assumed free service.
+- APK work remains gated by Stages 1–4, except for an explicitly requested one-off diagnostic test build. Do not treat the diagnostic APK as the finished Content Studio. When APK work becomes eligible, Freebuff is the primary assignee; Limrun is a paid fallback, not an assumed free service.
 - If the assigned platform cannot perform its task, record the exact blocker and choose another platform based on evidence. Do not silently return the work to ChatGPT or the owner.
 
 ### GitHub Actions failure classification
 
-The prior repeated failures have not been diagnosed from a verified workflow log in this session. The cause is therefore **UNKNOWN**; do not attribute it to GitHub or the repository without evidence. Possible categories include workflow trigger/permissions, billing/quota, runner assignment/startup, network/dependency access, or a workflow command/configuration defect. The project can proceed without resolving this diagnosis.
+GitHub Actions are permitted; earlier runner failures do not create a policy ban. The prior repeated failures have not been diagnosed from a verified workflow log in this session. The cause is therefore **UNKNOWN**; do not attribute it to GitHub or the repository without evidence. Possible categories include workflow trigger/permissions, billing/quota, runner assignment/startup, network/dependency access, or a workflow command/configuration defect. Diagnose from available run evidence when an Actions check is needed.
 
 ### Platform selection constraints
 

@@ -96,8 +96,7 @@ Do not mark this complete using mocked tool calls or synthetic Job status alone.
 ## Documentation conflicts found and corrected
 
 - Removed the stale “Benchmark in parallel” Hermes row; Cybara remains the sole selected runtime.
-- README now marks the diagnostic APK GitHub Actions workflow as deferred and not to be triggered.
-- BUILD_HANDOFF now states the APK readiness gate and excludes GitHub Actions from the current work.
+- At the time of this audit, README deferred the diagnostic APK workflow and BUILD_HANDOFF excluded Actions from the current work. The owner later clarified that Actions are allowed when appropriate; the APK readiness gate still applies, and the current diagnostic workflow produces only a short-lived test artifact.
 - STATUS now points to EXECUTION_CONTROL as the authoritative work order; older next-step notes are historical.
 
 ## Additional source finding and correction

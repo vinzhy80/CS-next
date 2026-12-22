@@ -54,7 +54,7 @@ Use deterministic local fake resolver/connection tests; do not depend on public 
 4. Run focused tests: `python -m unittest tests.test_source_capture -v` (adjust only if repository test package layout requires it; report exact command).
 5. Run the full suite: `python -m unittest discover -s tests -v`.
 6. Report each command, environment, exit code, pass/fail count and full relevant failure output.
-7. Commit only the scoped changes. No GitHub Actions.
+7. Commit only the scoped changes. GitHub Actions may be used for relevant tests; the diagnostic APK workflow remains subject to the APK readiness gate and must not run for unrelated source changes.
 
 ## Forbidden
 
