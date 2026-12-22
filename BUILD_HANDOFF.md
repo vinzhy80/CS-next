@@ -45,6 +45,8 @@ The bootstrap archive is intentionally downloaded during the build and is not co
 
 The pinned Termux bootstrap is not generally relocatable: a checksum-verified scan found 591 archive entries with `/data/data/com.termux` paths, including 325 ELF files and many scripts. Rewriting symlink targets and shebangs alone cannot relocate those compiled-in references. APT's config points `apt-key` at the private prefix; dpkg receives private `--admindir` and `--instdir` options for the first PRoot installation. After that bootstrap step, host APT/dpkg operations run under PRoot with the app-owned prefix bound at the bootstrap's compiled path. PRoot-Distro is launched with the relocated Python home and explicit prefix variables. This compatibility path is covered by host-side tests, but remains unverified on Android. Android-source pushes build the standard APK and a versioned side-by-side APT retest artifact, preserving existing diagnostic installations/data.
 
+Latest retest artifact from commit `89d6b65`: Actions run `51141223565`, artifact `cs-next-runtime-diagnostic-aptfix2`, package `app.csnext.diagnostic.aptfix2`, 30,932,121 bytes, SHA-256 `6108acc583c92e842549d8e28d218cad85b726fcde90d988b7802d8906bbb01a` (retention through 2027-01-05). This remains a diagnostic APK; no Android device/runtime acceptance is claimed.
+
 ## Android compatibility constraint
 
 The diagnostic currently sets `targetSdk 28` intentionally for private sideload testing. The runtime executes binaries extracted into writable app-private storage; Android 10+ applies executable-file restrictions to apps targeting API 29+. Do not raise targetSdk to 29+ as a cosmetic modernization while retaining this execution design.
