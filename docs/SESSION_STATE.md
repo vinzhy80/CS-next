@@ -876,3 +876,14 @@ Append a dated entry containing:
 - **Commit:** `0e175c3` (zero-ADB 1-tap APK provisioning) and `c60d66c` (workflow fix).
 - **Remaining:** owner downloads & installs the APK on their ARM64 phone, taps `1-Tap Setup`, runs Step 2 + Step 3 self-check, and pastes the copied logs.
 - **Next action:** owner installs `app-debug.apk` from artifact `cs-next-runtime-diagnostic-arm64`, taps `1-Tap Setup`, runs `Open Content Studio shell (Step 2)` and `Run Step 3 self-check`, then pastes the copied logs.
+
+### 2026-12-22 — Android Runtime Diagnostic: Apt Configuration Fix
+- **Task:** Fix `prepare-proot.sh` and `install-debian-rootfs.sh` failures due to missing apt configuration in relocated Termux bootstrap.
+- **Changes:** 
+  - Added `configureApt(prefix)` call in `runDiagnostic()` to ensure apt configuration is always refreshed, even when "Bootstrap already present."
+  - Enhanced `configureApt()` to create `apt.conf.d/` directory and add `Acquire::https::CaInfo` for HTTPS support.
+  - Added `APT_CONFIG` environment variable export in `runScript()` so apt commands use the app-private config.
+  - Added self-contained `APT_CONFIG` export logic in `prepare-proot.sh` and `install-debian-rootfs.sh` for robustness.
+- **Evidence:** Scripts validated with `bash -n`; no runtime execution yet (GitHub Actions: NOT RUN).
+- **Remaining:** Runtime validation pending Codex terminal proof; research source acquisition remains primary unfinished task.
+- **Next action:** Continue source-level review of core workflow contracts; record source-level changes and pending runtime evidence.

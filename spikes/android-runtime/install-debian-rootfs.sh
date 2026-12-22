@@ -19,6 +19,16 @@ HOME_DIR="${CS_RUNTIME_HOME:-$(dirname "$PREFIX")/home}"
 CONTAINER_NAME="cs-debian"
 ROOTFS="$PREFIX/var/lib/proot-distro/containers/$CONTAINER_NAME/rootfs"
 
+# The Termux bootstrap ships no relocated apt.conf; point apt at the
+# app-private config when present so apt-get works without a Termux app.
+if [[ -z "${APT_CONFIG:-}" && -r "$PREFIX/etc/apt/apt.conf" ]]; then
+  export APT_CONFIG="$PREFIX/etc/apt/apt.conf"
+fi
+if [[ -z "${APT_CONFIG:-}" || ! -r "$APT_CONFIG" ]]; then
+  echo "APT config not found or not readable: ${APT_CONFIG:-$PREFIX/etc/apt/apt.conf}" >&2
+  exit 4
+fi
+
 # Digest-pinned Debian 12 Bookworm ARM64 image. PRoot-Distro v5 accepts
 # Docker/OCI image references, including architecture-specific digest refs.
 DEBIAN_IMAGE='debian:bookworm-20261218@sha256:d56727949fb4f9227aeabd3a517e10b93351c379e59a05211c9a5242ee02a482'
