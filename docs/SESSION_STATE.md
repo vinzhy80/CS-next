@@ -1,6 +1,5 @@
 # CS-next — Shared Session State
-2. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old CS or HH repositories.
-3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
+
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
 **Last updated:** 2026-12-22
 
@@ -1033,6 +1032,15 @@ Append a dated entry containing:
 - **Commit:** `89d6b65c416bcfee1bbc664c15c99cfa3ec992a6` pushed to `main`.
 - **Remaining:** physical-device retest of the new side-by-side APK. Preserve existing `.vscode/` and `poetry.lock` untracked files.
 - **Next action:** install `cs-next-runtime-diagnostic-aptfix2.apk` beside the previous diagnostic app on Xiaomi M2012K11AG, run 1-Tap Setup, and return the full log through Debian/PRoot probe.
+
+### 2026-12-22 — Fresh-eyes review: docs corrected, dpkg PATH diagnostics added
+
+- **Task:** review current `main` with no prior assumptions, then fix the documentation defects found and add the missing diagnostic for the active `.aptfix2` blocker.
+- **Changes:** `README.md` literal `\n\n` replaced with real paragraph breaks. `docs/SESSION_STATE.md` two orphan rule lines before the title removed. `docs/STATUS.md` snapshot date updated and one line added that states the current local suite result, so older 9/9 and "NOT VERIFIED" notes are marked historical. `spikes/android-runtime/prepare-proot.sh` now prints the effective `PATH`, resolves `sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `dpkg-split`, and `start-stop-daemon` with `command -v`, and lists those helper files before the first `apt-get install proot`. No Android or engine behavior changed.
+- **Evidence:** **PASS** — full local Python suite, `python3 -m unittest discover -s tests`, 341 tests, Python 3.12.3, exit 0, on commit `51df765`. **PASS** — `bash -n` on the edited script. **NOT VERIFIED** — the new diagnostics have not run on the Xiaomi device; they only add log output.
+- **Commit:** not committed in this session; included in the following `.aptfix3` handoff commit.
+- **Remaining:** the dpkg helper root cause is still unknown. The source already sets `PATH="$PREFIX/bin:$PATH"` before the install, so the new log output must show whether the helpers are absent, not executable, or outside `PATH` on the device.
+- **Next action:** build a new `.aptfix3` package ID with this diagnostic build, run 1-Tap Setup on Xiaomi M2012K11AG, and read the `DIAG` lines from the returned log.
 
 ### 2026-12-22 — aptfix2 device retry stops at dpkg helper lookup
 

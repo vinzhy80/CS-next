@@ -46,6 +46,28 @@ export TMPDIR="$HOST_TMP"
 export PROOT_TMP_DIR="$HOST_TMP"
 export PROOT_LOADER
 
+# Diagnostic: dpkg resolves its helper programs through PATH. Print the
+# effective value and the helper files before the first package install so a
+# device log shows whether the helpers are missing, not executable, or
+# outside PATH.
+echo "DIAG PATH=$PATH"
+echo "DIAG PREFIX=$PREFIX"
+for helper in sh rm tar diff dpkg-deb dpkg-split start-stop-daemon; do
+  if resolved="$(command -v "$helper" 2>/dev/null)"; then
+    if [[ -x "$resolved" ]]; then
+      echo "DIAG helper $helper -> $resolved (executable)"
+    else
+      echo "DIAG helper $helper -> $resolved (NOT executable)"
+    fi
+  else
+    echo "DIAG helper $helper -> NOT FOUND in PATH"
+  fi
+done
+ls -l "$PREFIX/bin/sh" "$PREFIX/bin/rm" "$PREFIX/bin/tar" "$PREFIX/bin/diff" \
+  "$PREFIX/bin/dpkg-deb" "$PREFIX/bin/dpkg-split" \
+  "$PREFIX/bin/start-stop-daemon" 2>&1 || true
+"$PREFIX/bin/dpkg" --version 2>&1 | head -n 2 || true
+
 "$APT_GET" update
 "$APT_GET" install -y --no-install-recommends proot
 
