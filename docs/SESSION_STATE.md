@@ -37,13 +37,13 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 - Job/lease and MCP foundations exist in source; a production worker/agent execution path and Cybara tool invocation are NOT VERIFIED.
 - Production/rendering, editing, QC, actual media output, export/bundling and connected publishing are NOT VERIFIED or NOT IMPLEMENTED as complete working capabilities.
 - Gallery is an index, not proof of rendered media or playback.
-- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A checksum-verified scan found the Termux bootstrap has hard-coded paths throughout 591 archive entries, including 325 ELF files; code now maps the app-private prefix to that expected path inside PRoot for host package operations. Local tests, native PRoot bind smoke, and the diagnostic APK build pass. On-device Debian/PRoot/Cybara runtime remains NOT VERIFIED; APK is NOT ACCEPTED as a product.
+- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A checksum-verified scan found the Termux bootstrap has hard-coded paths throughout 591 archive entries, including 325 ELF files; code maps the app-private prefix to that expected path inside PRoot for host package operations. The latest Xiaomi Android 13 run passes APT index verification but fails during initial dpkg installation because helper executables such as `sh`, `tar`, and `dpkg-split` cannot be found. PRoot itself is not installed yet, so the new PRoot prefix bind is not reached. Debian/PRoot/Cybara remain NOT VERIFIED; APK is NOT ACCEPTED as a product.
 - Local test evidence must be tied to the exact source snapshot, command, environment and result. Earlier reported 9/9 Workspace tests applied only to an earlier fetched snapshot; do not generalize that result to the current repository or full suite.
 - The source-backed draft workflow is committed and pushed as `47096af`; subsequent handoff commits are on `main`. Before this APT retest work, `main` was at `7a25f9b`.
 
 ## Active work
 
-**Primary active task:** continue the Android 13 1-Tap setup retest. The full pinned-bootstrap path audit and PRoot-prefix compatibility change are pushed to `main`; the `.aptfix2` diagnostic APK is built. Await the next physical-device log to verify package installation, Debian rootfs, and the runtime. The product-content workflow itself is implemented; Debian/PRoot/Cybara acceptance remains open.
+**Primary active task:** fix the first PRoot package installation on Android 13. The `.aptfix2` run confirms APT update succeeds but dpkg cannot find its helper programs (`sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `start-stop-daemon`, and `dpkg-split`). This occurs before PRoot is installed and before the virtual prefix bind can help. The root cause is NOT VERIFIED; inspect dpkg's effective PATH and helper availability/executable permissions in the app-private prefix. Do not treat `.aptfix2` as successful or ask the owner to retry it. The next retest needs a new package ID (`.aptfix3`) to avoid signing conflicts with the installed `.aptfix2` build.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.
@@ -1033,3 +1033,12 @@ Append a dated entry containing:
 - **Commit:** `89d6b65c416bcfee1bbc664c15c99cfa3ec992a6` pushed to `main`.
 - **Remaining:** physical-device retest of the new side-by-side APK. Preserve existing `.vscode/` and `poetry.lock` untracked files.
 - **Next action:** install `cs-next-runtime-diagnostic-aptfix2.apk` beside the previous diagnostic app on Xiaomi M2012K11AG, run 1-Tap Setup, and return the full log through Debian/PRoot probe.
+
+### 2026-12-22 — aptfix2 device retry stops at dpkg helper lookup
+
+- **Task:** record the owner's latest Xiaomi Android 13 log and hand off the next fix without consuming additional Codespaces build quota.
+- **Changes:** no code changes. The device confirms APT update and package downloads succeed, but the first `apt-get install proot` fails while dpkg tries to unpack packages. It warns that `sh`, `rm`, `tar`, `diff`, `dpkg-deb`, and `start-stop-daemon` are not found in PATH, then cannot execute `dpkg-split`. The initial PRoot package never installs, so `run-with-termux-prefix.sh` is not reached. This is a new bootstrap-stage blocker; the prior PRoot bind solution does not address it.
+- **Evidence:** user-provided Xiaomi M2012K11AG Android 13/API 33 log. **FAIL** — initial PRoot package installation at dpkg helper execution. **PASS** — APT index refresh and package download. **NOT VERIFIED** — exact reason dpkg cannot resolve/execute the bootstrap helpers, Debian provisioning, and runtime.
+- **Commit:** handoff update only; no implementation or build run due the owner's request to hand implementation to another agent while preserving remaining Codespaces quota.
+- **Remaining:** the next agent must inspect dpkg's actual PATH and the presence, symlink targets, and executable modes of the listed helpers in the extracted prefix; make the initial install succeed before evaluating the PRoot bind; then run tests/CI and create a fresh `.aptfix3` package.
+- **Next action:** hand the new device log and this state entry to the next implementation agent; do not retry `.aptfix2`.
