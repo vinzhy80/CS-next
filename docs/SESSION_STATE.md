@@ -997,3 +997,12 @@ Append a dated entry containing:
 - **Commit:** no application-source changes; this handoff update is committed separately.
 - **Remaining:** source-to-draft execution in the Android app and the Debian/PRoot/Cybara ARM64 runtime require a working Android device/emulator; neither was available here.
 - **Next action:** run the downloaded diagnostic APK on a physical ARM64 Android device and return device/version plus Studio and runtime logs; do not treat emulator or APK build evidence as device acceptance.
+
+### 2026-12-22 — Checked managed VM availability for Android testing
+
+- **Task:** continue the device acceptance attempt using any managed VM runner available to this session.
+- **Changes:** no application source changes.
+- **Evidence:** **BLOCKED / NOT VERIFIED** — managed VM inventory returned `count: 0`; this Codespace also lacks KVM permission and software x86_64 emulation did not boot. No Android app test was run.
+- **Commit:** handoff-only update.
+- **Remaining:** there is no accessible VM or attached Android phone. Creating a cloud VM could incur charges and was not authorized.
+- **Next action:** run the diagnostic APK on an ARM64 Android device and provide its startup, Studio save/reload, and runtime logs; do not report this slice as device-accepted until those results exist.
