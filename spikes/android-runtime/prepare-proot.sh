@@ -18,6 +18,18 @@ PROOT_BIN="$PREFIX/bin/proot"
 PROOT_LOADER="$PREFIX/libexec/proot/loader"
 HOST_TMP="${PROOT_TMP_DIR:-${TMPDIR:-$PREFIX/tmp}/csnext-proot}"
 
+# The Termux bootstrap ships no relocated apt.conf; apt's compiled-in
+# config/Etc paths point at the standard Termux prefix, which is absent on
+# this device. Point apt at the relocated app-private config so apt-get
+# works inside CS's private prefix without a Termux app installed.
+if [[ -z "${APT_CONFIG:-}" && -r "$PREFIX/etc/apt/apt.conf" ]]; then
+  export APT_CONFIG="$PREFIX/etc/apt/apt.conf"
+fi
+if [[ -z "${APT_CONFIG:-}" || ! -r "$APT_CONFIG" ]]; then
+  echo "APT config not found or not readable: ${APT_CONFIG:-$PREFIX/etc/apt/apt.conf}" >&2
+  exit 4
+fi
+
 [[ -x "$APT_GET" ]] || { echo "apt-get not found in prefix: $APT_GET" >&2; exit 3; }
 [[ -f "$APT_CONFIG" ]] || { echo "APT_CONFIG not found: $APT_CONFIG" >&2; exit 4; }
 mkdir -p "$HOST_TMP"

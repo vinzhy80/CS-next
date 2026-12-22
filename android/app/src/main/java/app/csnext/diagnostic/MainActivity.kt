@@ -345,6 +345,7 @@ class MainActivity : Activity() {
             appendLog("Bootstrap already present.")
         }
         verifyBootstrap(prefix)
+        configureApt(prefix)
 
         extractRuntimeScripts()
 
@@ -672,6 +673,7 @@ class MainActivity : Activity() {
                     put("PATH", "${prefix.absolutePath}/bin")
                     put("LD_LIBRARY_PATH", "${prefix.absolutePath}/lib")
                     put("TMPDIR", runtimeTmp.absolutePath)
+                    put("APT_CONFIG", "${prefix.absolutePath}/etc/apt/apt.conf")
                     remove("LD_PRELOAD")
                 }
             }
@@ -831,12 +833,14 @@ Dir::Bin::dpkg "${prefix.absolutePath}/bin/dpkg";
 Dir::Bin::Methods "${prefix.absolutePath}/lib/apt/methods/";
 Acquire::https::Verify-Peer "true";
 Acquire::https::Verify-Host "true";
+Acquire::https::CaInfo "${prefix.absolutePath}/etc/tls/cert.pem";
 Dpkg::Options:: "--force-configure-any";
 Dpkg::Options:: "--force-bad-path";
 Dpkg::Options:: "--instdir=${prefix.absolutePath}";
 """
         )
         File(prefix, "var/log/apt").mkdirs()
+        File(prefix, "etc/apt/apt.conf.d").mkdirs()
         val sources = File(prefix, "etc/apt/sources.list")
         if (sources.exists()) {
             val updated = sources.readText()

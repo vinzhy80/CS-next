@@ -26,12 +26,12 @@ It does not yet contain the Content Studio UI, a local Bridge, Workspace screens
 
 ## Build assignment
 
-**APK work is gated, not the current execution step.** Keep the diagnostic Android project as a technical validation target, but do not build it until the readiness conditions in [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) are met. This APK is a runtime diagnostic, not the finished Content Studio product. Do not trigger its GitHub Actions workflow.
+**APK work is gated, not the current execution step.** Keep the diagnostic Android project as a technical validation target, but do not build it until the readiness conditions in [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) are met. This APK is a runtime diagnostic, not the finished Content Studio product.
 
 Build and validate the existing diagnostic Android project without changing product architecture:
 
 - Gradle project: `android/`
-- Historical workflow file: `.github/workflows/android-diagnostic-apk.yml` (do not trigger; GitHub Actions are deferred and excluded from the current workflow)
+- Historical workflow file: `.github/workflows/android-diagnostic-apk.yml`
 - Expected debug artifact: `android/app/build/outputs/apk/debug/app-debug.apk`
 - For a manual retest that must preserve an existing app/data, use Gradle properties `-PdiagnosticApplicationId=app.csnext.diagnostic.aptfix` and `-PdiagnosticAppLabel="CS-next Runtime Probe (APT fix)"` to build a side-by-side package.
 - Bootstrap download/checksum script: `android/scripts/download-bootstrap.sh`

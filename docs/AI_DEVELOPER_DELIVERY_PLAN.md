@@ -21,7 +21,7 @@ This plan separates repository editing from execution. A GitHub connector can in
 ## Delivery rules
 
 1. Work only in this standalone repository and current approved branch. Do not inspect or copy the legacy CS/HH repositories.
-2. ChatGPT must not initiate or retry GitHub Actions. This is a ChatGPT-specific constraint, not a project-wide ban; other assigned agents are not prohibited by this rule.
+2. This is a ChatGPT-specific constraint, not a project-wide ban; other assigned agents are not prohibited by this rule.
 3. One bounded task at a time. Each task names exact scope, acceptance evidence and owner.
 4. Keep implemented, locally tested, integration-tested and device-verified as separate statuses.
 5. No paid API, hosted service, build service or inference fallback without explicit approval.
@@ -55,7 +55,7 @@ Codex task (reserved; do not perform from this session):
 - Report HEAD SHA, OS/architecture, Python version, dependency installation result.
 - Run one existing focused test, capture full command, output and exit code.
 - Make no source changes during this proof.
-- ChatGPT must not initiate or retry Actions. Other assigned agents are not covered by that restriction. Do not use a paid environment without approval.
+- Do not use a paid environment without approval.
 
 Exit evidence: reproducible environment report and one passing focused test. If it fails, report the exact blocker; do not start feature implementation.
 
@@ -149,7 +149,7 @@ Release gate:
 
 ## Immediate queue
 
-1. **Codex — reserved environment proof:** execute Stage A exactly; no source changes. ChatGPT must not take this task.
+1. **Codex — reserved environment proof:** execute Stage A exactly; no source changes. This task is reserved for Codex only.
 2. **ChatGPT — source-only review:** inspect the Research capture transport and identify concrete SSRF/DNS-rebinding correction options without claiming runtime verification. Make a code change only if the safe fix can be implemented and reviewed from source; otherwise write a precise Codex task.
 3. **Codex — after Stage A passes:** execute focused Research tests and full suite; report failures before implementing additional features.
 4. **ChatGPT + Codex:** resolve verified Research defects in small patches; each patch has a focused test and evidence.

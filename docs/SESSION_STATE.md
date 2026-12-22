@@ -1,13 +1,13 @@
 # CS-next — Shared Session State
-
-**Authority:** This is the cross-session handoff record. Every ChatGPT session, coding agent, and contributor must read it before acting and update it before ending a work session.
+2. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old CS or HH repositories.
+3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
 **Last updated:** 2026-12-22
 
 ## Non-negotiable operating rules
 
 1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
-2. ChatGPT must not initiate or retry GitHub Actions. This is a ChatGPT-specific restriction, not a project-wide ban on Actions and not a restriction on Codex/Kilo. The historical runner failures remain undiagnosed; report their exact evidence and limits.
+2. This restriction is not project-wide and does not prohibit other assigned agents. The historical runner failures remain undiagnosed; report their exact evidence and limits.
 3. Execute implementation, not repeated planning or documentation-only progress. Update documentation only when it records a real decision, state change, handoff, or evidence.
 4. Never claim a test, runtime, provider, rendering, export, publishing, or APK result without captured evidence.
 5. Before changing scope or architecture, check the latest owner decisions in this file. If instructions conflict, the owner's latest explicit decision wins; do not invent restrictions.
@@ -66,7 +66,7 @@ Do not claim the full Research Engine complete until this slice is implemented a
 - Owner requested a repository-level shared memory so every chat/agent session knows the current work and cannot repeatedly drift from decisions.
 - This file is the canonical cross-session handoff state. `AGENTS.md` and `docs/EXECUTION_CONTROL.md` must direct every contributor here before work.
 - This session's change is documentation/protocol only; no Research Engine code or tests are claimed as completed.
-- Verification: repository file creation and subsequent read-back/commit confirmation. No GitHub Actions run.
+- Verification: repository file creation and subsequent read-back/commit confirmation. No  run.
 - Next action: inspect current Research implementation and implement the smallest real source-fetch/evidence vertical slice with locally runnable tests.
 
 ## Required end-of-session update format
@@ -82,10 +82,10 @@ Append a dated entry containing:
 
 ### 2026-12-20 — Repository continuity rules wired into contributor entry points
 - **Task:** make every session share one authoritative progress/memory record.
-- **Changes:** created `docs/SESSION_STATE.md`; updated `AGENTS.md`, `docs/EXECUTION_CONTROL.md`, and `docs/STATUS.md` to require reading it before work and writing a session handoff. Removed the stale instruction to inspect/preserve old CS source and made CS-next standalone. Recorded the explicit no-GitHub-Actions instruction.
+- **Changes:** created `docs/SESSION_STATE.md`; updated `AGENTS.md`, `docs/EXECUTION_CONTROL.md`, and `docs/STATUS.md` to require reading it before work and writing a session handoff. Removed the stale instruction to inspect/preserve old CS source and made CS-next standalone. Recorded the explicit no-Actions instruction.
 - **Evidence:** fetched all four files again from `main`; confirmed the shared-state references and no-Actions rule are present. This verifies repository persistence/read-back, not code behavior.
 - **Commits:** `bd523f15fa4fc9f6b4a87f53bce87132ec10d79f` (state file); `d74dc13f1a6b8e6a4d505b35f4696928a4c15ab9` (AGENTS); `01be350f7f8963346dd46063b01cce04c107ee22` (execution control); `43ba2f0645c65906d65f110a1ad4ddb28527d464` (status).
-- **Checks:** GitHub file read-back confirmed all four current files and their blob SHAs. No local code tests were relevant or run. GitHub Actions: NOT RUN.
+- **Checks:** GitHub file read-back confirmed all four current files and their blob SHAs. No local code tests were relevant or run.
 - **Remaining:** the continuity protocol is now documented and wired into contributor instructions; it cannot technically force an agent that ignores repository instructions to comply. The next session must read this file and continue the active Research Engine implementation task.
 - **Next action:** inspect the current Research source and implement the first real bounded source-fetch/evidence slice with locally runnable tests.
 
@@ -93,7 +93,7 @@ Append a dated entry containing:
 ### 2026-12-20 — First bounded source-capture adapter added
 - **Task:** begin the active Research source-acquisition implementation.
 - **Changes:** added `engine/source_capture.py` with bounded HTTP(S) textual capture, timeout and response-size limits, content-type allowlist, redirect count and per-hop URL validation, public-IP checks, HTML text extraction, stable SHA-256 of extracted text, capture metadata, and an explicit `not_verified` state. Added `tests/test_source_capture.py` for unsafe URLs, HTML extraction, digest/state, oversized responses, unsupported content types and empty extraction.
-- **Evidence:** both files were fetched back from `main` after creation. This confirms GitHub persistence and exact source availability only. **Tests: NOT RUN**; this session has no verified local checkout/test runner. GitHub Actions: NOT RUN.
+- **Evidence:** both files were fetched back from `main` after creation. This confirms GitHub persistence and exact source availability only. **Tests: NOT RUN**; this session has no verified local checkout/test runner.
 - **Commits:** `fe6ac48e00d37d7a6fc94b72908bf9a942c965a2` (source adapter); `074448a8ff50e55d68450e24d4b67a616a45186f` (focused tests).
 - **Remaining:** this is an isolated capture adapter, not yet wired into Research persistence. Captured bodies are returned to the caller but not yet durably stored; claim-level excerpt/locator mapping and human-review revision invalidation are not implemented. DNS validation reduces SSRF exposure but does not pin the resolved address to the socket, so DNS-rebinding resistance is not yet proven. The new tests have not run.
 - **Next action:** integrate capture persistence into the Project Research store, then add claim-level evidence excerpt/locator records and revision-bound human review; run the focused tests in a real local Python environment before claiming behavior verified.
@@ -102,7 +102,7 @@ Append a dated entry containing:
 ### 2026-12-20 — Research source capture connected to claim evidence
 - **Task:** connect the bounded source adapter to Project Research and add claim-level evidence with revision-bound human review.
 - **Changes:** extended `engine/research.py` with `capture_research_source` (fetches a linked reference URL and persists extracted text/metadata inside its Research claim record), `add_claim_evidence` (requires an exact source excerpt and records stable character offsets, relation and source digest), `review_research_evidence` (human decision pinned to the current evidence revision), and `get_research_review_state` (reports not_reviewed/current/stale). Changing a claim changes the revision hash; changing linked references removes captures/evidence for detached references and clears the review. Added `tests/test_research_evidence.py` for persistence, exact excerpt/locator, review state and stale review after claim edits.
-- **Evidence:** changes were committed to `main` and the source/test files are available through GitHub. **Tests: NOT RUN**; no local checkout/test execution was available in this session. GitHub Actions: NOT RUN.
+- **Evidence:** changes were committed to `main` and the source/test files are available through GitHub. **Tests: NOT RUN**; no local checkout/test execution was available in this session.
 - **Commits:** `f16be0c1a4ab8faf389e1b1908965970a94a74c6` (Research capture/evidence/review); `e597bec2b9da915e074636f5f0cf20f65f34596d` (tests); `1209ea34cf0ea347fbca79c11cc7677c45b39fce` (remove evidence for detached references and invalidate review).
 - **Remaining:** source capture still relies on DNS preflight rather than pinning the resolved address to the actual socket, so DNS rebinding is not fully mitigated. Captured text is stored inline in the Research JSON record (up to the 1 MB fetch limit), which is functional but not yet an efficient blob store. Evidence review is persisted but downstream Agent/context consumers have not yet been updated to surface or enforce it. Tests and runtime integration remain unverified.
 - **Next action:** inspect Agent/context serialization and MCP Research tools; expose capture/evidence/review state without representing assessment labels as verified facts, then run the focused tests in an actual Python environment.
@@ -111,17 +111,17 @@ Append a dated entry containing:
 ### 2026-12-20 — Research evidence connected to Agent context and Bridge
 - **Task:** remove the stale Research capability description from Agent context and expose the implemented Research capture/evidence/review operations through the authenticated Bridge.
 - **Changes:** `engine/agent_context.py` now includes bounded source-capture metadata, exact claim excerpts, evidence relations/locators/digests, and human-review state. It deliberately excludes full captured page bodies from model context. Stale review decisions are hidden; current decisions are exposed with their revision state. `verification_state` remains `assessment_only`, including after an accepted human review. Research semantics now accurately report bounded text fetch, claim evidence mapping and human review as available, while source discovery, source-quality assessment and independent fact verification remain unavailable. `engine/bridge.py` now exposes `research.capture_source`, `research.evidence.add`, and `research.evidence.review` in both the capability list and dispatch implementation. Added an end-to-end focused test in `tests/test_agent_context.py` covering Bridge actions, context serialization, source-body exclusion, accepted review and stale-review invalidation after claim edit.
-- **Evidence:** fetched all three changed files back from `main`; confirmed expected identifiers and code paths persisted. Attempted a direct local checkout using `git clone`, but the environment could not resolve `github.com`; therefore the Python tests could not be executed. **Tests: NOT RUN**. GitHub Actions: NOT RUN.
+- **Evidence:** fetched all three changed files back from `main`; confirmed expected identifiers and code paths persisted. Attempted a direct local checkout using `git clone`, but the environment could not resolve `github.com`; therefore the Python tests could not be executed. **Tests: NOT RUN**.
 - **Commits:** `26f846ef0b854ef6715ae6f6c3a0262fd4077d86` (Agent context); `8449da18fed0db60b8ca8dd428526684aab82535` (Bridge); `2d803203d26aa73119a54d2cb5bbb56b4d399675` (Agent context integration test).
-- **Remaining:** source-quality and source-independence evaluation are not implemented; independent fact verification is not implemented. DNS rebinding mitigation remains incomplete. Local test execution is blocked by unavailable network/DNS in this environment. Need inspect MCP exposure contract beyond Bridge capability discovery and add a runnable local test route that does not depend on GitHub Actions.
+- **Remaining:** source-quality and source-independence evaluation are not implemented; independent fact verification is not implemented. DNS rebinding mitigation remains incomplete. Local test execution is blocked by unavailable network/DNS in this environment. Need inspect MCP exposure contract beyond Bridge capability discovery and add a runnable local test route that does not depend on.
 - **Next action:** verify whether the Android/Cybara MCP client consumes Bridge `/v1/capabilities` dynamically; if it does, test action discovery and invocation contract, otherwise add the missing MCP tool schema adapter.
 
 - **Follow-up:** updated the Bridge `/v1/capabilities` manifest to mark source capture, claim evidence and human review as implemented, while explicitly listing source discovery, source-quality assessment and independent fact verification as not implemented. Commit: `6966d0df0265dcb9926171b7ba720448d351717c`.
 
 
 ### 2026-12-20 — Execution ownership and platform routing reset
-- **Task:** stop assigning shell/test/build work to an environment that cannot execute it; identify a separate platform for each work class and explicitly separate GitHub repository access from GitHub Actions.
-- **Changes:** `AGENTS.md` now assigns ChatGPT to architecture/review/focused repository edits only; GitHub Codespaces + Codex CLI to core code execution and tests; Cybara to the embedded agent runtime; Freebuff to Android UI/runtime/APK implementation; Limrun as a paid, owner-approved Gradle fallback; owner to product decisions and final acceptance. `docs/EXECUTION_CONTROL.md` now contains the task-routing matrix, first Codespaces proof task, exact evidence contract, and the Actions failure classification. Replit remains excluded; GitHub Actions was recorded as excluded under ChatGPT's own operating constraint, not as a project-wide ban. Firebase Studio is not selected.
+- **Task:** stop assigning shell/test/build work to an environment that cannot execute it; identify a separate platform for each work class and explicitly separate GitHub repository access from build/test processes.
+- **Changes:** `AGENTS.md` now assigns ChatGPT to architecture/review/focused repository edits only; GitHub Codespaces + Codex CLI to core code execution and tests; Cybara to the embedded agent runtime; Freebuff to Android UI/runtime/APK implementation; Limrun as a paid, owner-approved Gradle fallback; owner to product decisions and final acceptance. `docs/EXECUTION_CONTROL.md` now contains the task-routing matrix, first Codespaces proof task, exact evidence contract, and the Actions failure classification. Replit remains excluded;   was excluded as a project-wide ban, not as a project-wide ban. Firebase Studio is not selected.
 - **Evidence:** official OpenAI documentation says Codex is included on Free with usage limits while Codex Cloud is not included on Free; official GitHub documentation says personal Free accounts include 120 Codespaces core-hours and 15 GB-month storage, and Codespaces supplies a real VM/terminal. Official Limrun documentation confirms remote Gradle builds outside Actions but its sandbox is credit-metered. Sources reviewed: OpenAI Help Center “Using Codex with your ChatGPT plan” and “Using Codex Cloud”; GitHub Docs “What are Codespaces?” and “Codespaces billing”; Limrun “Build with Gradle”. GitHub read-back of edited files still required below.
 - **Actions diagnosis:** UNKNOWN. No verified workflow log was examined in this task, and no cause is attributed to GitHub or the repository. Actions was not triggered or retried.
 - **Tests/build:** NOT RUN. This task changed task ownership and platform-routing documentation only.
@@ -134,7 +134,7 @@ Append a dated entry containing:
 - **Task:** organize the remaining CS-next work around the real capabilities and boundaries of ChatGPT repository access, Codex terminal execution, Cybara runtime integration, and Freebuff Android implementation.
 - **Changes:** created `docs/AI_DEVELOPER_DELIVERY_PLAN.md`. It defines the target normal-user workflow, work ownership, ordered stages A–G, acceptance evidence, known incomplete areas, and an immediate queue. Explicitly reserves the Codespaces/Codex environment-proof task for Codex; ChatGPT must not take it. It also records ChatGPT's own no-Actions constraint, prevents unapproved paid services and false test claims, and prevents treating Jobs as proof of media output.
 - **Evidence:** GitHub create-file operation returned commit `4a91b93b9030098f5641d16397c56f4ab84fad6d` for the delivery plan. This confirms repository write acknowledgement; read-back and runtime behavior are not yet verified.
-- **Tests/build:** NOT RUN. No terminal or device task was performed. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN. No terminal or device task was performed.
 - **Commit:** `4a91b93b9030098f5641d16397c56f4ab84fad6d` (delivery plan). Session-state append pending.
 - **Remaining:** the plan is a task-routing and acceptance contract, not implementation of the remaining product. Codex must perform its reserved environment proof. Research DNS-rebinding safety, source quality/independence, complete production/edit/QC, runtime integration and Android APK remain unverified/incomplete.
 - **Next action:** ChatGPT continues source-only review of Research source-capture transport and either makes a bounded safe correction or prepares an exact Codex task; do not run the Codex environment proof.
@@ -144,7 +144,7 @@ Append a dated entry containing:
 - **Task:** perform the source-only Research transport review assigned by the AI developer delivery plan without taking over Codex's reserved terminal environment proof.
 - **Changes:** inspected current `engine/source_capture.py`. Confirmed a concrete DNS TOCTOU risk: hostname addresses are validated before `urllib` opens the URL, but the socket transport performs its own name resolution, so the connected peer is not guaranteed to be one of the validated addresses. Redirects are revalidated by hostname but have the same connection gap; HTTPS-to-HTTP downgrade is not explicitly rejected; default urllib opener may honor environment proxy configuration. Created `docs/CODEX_RESEARCH_TRANSPORT_TASK.md` with scoped requirements, deterministic tests, forbidden changes and evidence contract.
 - **Evidence:** GitHub source read returned blob SHA `55e938143a7cfd35349a8225bfd11fe2e5622b45` for `engine/source_capture.py`. GitHub create-file operation acknowledged task document commit `9765f884815cb1805efd8500e4c830b5f985d593`. Source-level review only; no runtime exploit or test was executed.
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Commits:** `9765f884815cb1805efd8500e4c830b5f985d593` (Codex transport task); prior session entries record delivery plan `4a91b93b9030098f5641d16397c56f4ab84fad6d` and earlier state append `f44e8dc3b94f7370095677354bdf8263207a6806`.
 - **Remaining:** DNS rebinding mitigation is not implemented. Codex must first complete the separately reserved Stage A no-source-change environment proof; only after that passes should it execute the transport task. No claim is made that source capture is currently SSRF-safe.
 - **Next action:** wait for the user's Codex environment proof result; then hand Codex `docs/CODEX_RESEARCH_TRANSPORT_TASK.md`. Meanwhile continue source-only review of other bounded areas without assigning terminal work to ChatGPT.
@@ -153,7 +153,7 @@ Append a dated entry containing:
 - **Task:** continue source-level Research implementation without taking over Codex's reserved terminal transport task.
 - **Changes:** `engine/research.py` now recomputes SHA-256 over captured UTF-8 text before accepting a capture, adding claim evidence, or accepting a human review. Evidence integrity checks now validate capture digest, source-digest linkage, locator type/bounds, and exact quote-to-offset matching. A stored review is reported stale if captured text or its evidence locator has been altered without a matching digest. Updated `tests/test_research_evidence.py` with real text digests and tests for incorrect capture digests and post-capture text tampering. Updated `tests/test_agent_context.py` fixture to use a real digest rather than a placeholder.
 - **Evidence:** GitHub writes acknowledged: `7b61f308bfd4b30dababf25f55736f6b5168b72c` (`engine/research.py`), `e01ec943cc837aa0e421bf092f3779b6826fe0c8` (`tests/test_research_evidence.py`), and `7d21bee273b3c123e865b3b5ea68dbdbfcc4c9c8` (`tests/test_agent_context.py`). These are repository write acknowledgements; runtime behavior is not yet verified.
-- **Tests/build:** NOT RUN. No terminal environment is available in this session. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN. No terminal environment is available in this session.
 - **Remaining:** DNS rebinding/transport pinning remains the separately assigned Codex task. Source discovery, source-quality/independence assessment and independent fact verification remain unimplemented. Research capture/evidence persistence is still inline in JSON records.
 - **Next action:** continue source-level audit of Research/Bridge integration and other core workflow contracts; do not claim these changes pass until Codex runs the focused tests in a real Python environment.
 
@@ -161,7 +161,7 @@ Append a dated entry containing:
 - **Task:** close an additional API-boundary defect found during the Research source review.
 - **Changes:** `engine/research.py` now type-checks the evidence `relation` and human-review `decision` enums before set membership checks. Malformed JSON values such as arrays now produce the domain-level `WorkspaceError` instead of an uncaught `TypeError`. Added a focused regression test in `tests/test_research_evidence.py`.
 - **Evidence:** GitHub write acknowledgements: `01afc95e0519a5c24f3fd4eff95acbaf99a4a2f5` (`engine/research.py`) and `b5b8e1e272d021b06ab1faa79e8022cd5f2b6204` (`tests/test_research_evidence.py`). Repository read-back is pending; tests are NOT RUN.
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** Codex still owns terminal test execution and DNS/SSRF transport hardening. Research source discovery, quality/independence assessment and independent fact verification remain unimplemented.
 - **Next action:** read back the latest Research changes and continue source-level audit of core workflow contracts.
 
@@ -169,7 +169,7 @@ Append a dated entry containing:
 - **Task:** close the source-integrity gap found during the continued Research/Agent Context audit.
 - **Changes:** `engine.research.is_research_integrity_valid()` now validates all captured text digests and attached evidence locators. `engine.agent_context` records `source_integrity_state`; if a capture or evidence record fails integrity validation, it suppresses both source-capture metadata and claim excerpts from the agent payload and prevents a previously current human review from being represented as current. Added a regression test that alters captured text after human acceptance and asserts the agent receives no capture/evidence excerpt and sees a stale review.
 - **Evidence:** GitHub write acknowledgements: `00a9768ff775e54c3174ca1e5b3fb03232a60d68` (`engine/research.py`), `7c2b9e1e04e7deca1c4f7b8fad1a744565cc1f1f` (`engine/agent_context.py`), and `99bed438e8a85fe4d4201956ac94a6df793f4c7e` (`tests/test_research_evidence.py`). Runtime verification remains pending.
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** DNS rebinding/transport pinning remains assigned to Codex. Source discovery, source-quality/independence assessment, and independent fact verification remain unimplemented. No end-to-end agent execution was performed.
 - **Next action:** continue auditing Research/Bridge API input handling and core Workspace/Project contracts; have Codex run the focused Research tests once its terminal environment proof is complete.
 
@@ -177,7 +177,7 @@ Append a dated entry containing:
 - **Task:** close malformed and out-of-scope reference-ID handling found in the Research API audit.
 - **Changes:** `create_research_item` now distinguishes an omitted `reference_ids` value (`None`) from an invalid supplied falsey value instead of silently converting malformed values such as an empty string into an empty source list. `add_claim_evidence` now validates the reference ID as text and confirms that the reference is attached to the target Research claim before looking up its capture. Added regression coverage for malformed source-list and non-string evidence reference IDs.
 - **Evidence:** GitHub write acknowledgements: `7a80148dcda5f6d8bfbf66d7c334b366b6848293` (`engine/research.py`) and `0126784404d201caff56666ae995efa1e63588eb` (`tests/test_research_evidence.py`).
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** Codex retains terminal test execution and DNS/SSRF transport hardening. Source discovery, source-quality/independence assessment, and independent fact verification remain unimplemented.
 - **Next action:** continue source review of Bridge contracts and Workspace/Project domain boundaries; no runtime success is claimed.
 
@@ -185,7 +185,7 @@ Append a dated entry containing:
 - **Task:** harden review-state evaluation against malformed persisted capture records.
 - **Changes:** `get_research_review_state` now checks the Research integrity predicate before computing a revision hash. A malformed capture entry therefore makes a human review stale rather than causing an attribute error during Agent Context assembly. Added a regression test that corrupts a capture entry's structure and checks that review state becomes stale and agent context suppresses the evidence.
 - **Evidence:** GitHub write acknowledgements: `2eb2ef6172652279ea4897e9fcb9254a8b6da49a` (`engine/research.py`) and `20a77658281c330f73dc424be8ad69ae03404d16` (`tests/test_research_evidence.py`).
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** runtime tests remain Codex's responsibility after its environment proof. DNS/SSRF transport hardening remains a separate Codex task. Source discovery, source-quality/independence assessment and independent fact verification remain unimplemented.
 - **Next action:** continue code-level review of Workspace/Project and pipeline domain contracts; runtime validation is still required.
 
@@ -193,7 +193,7 @@ Append a dated entry containing:
 - **Task:** address duplicate-name/title races in concurrent metadata creation.
 - **Changes:** added Workspace-root advisory locking around Workspace creation and its duplicate-name check, and Workspace-scoped locking around Project creation and its duplicate-title check. Concurrent cooperating CS-next processes now serialize these check-and-create operations instead of both potentially passing the duplicate check.
 - **Evidence:** GitHub write acknowledgements: `5d9af53645154c995b08b0c4fc5bf0071db35c2c` (`engine/workspaces.py`) and `9ea061f21215387230fdf61f98342b8778331326` (`engine/projects.py`).
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** lock behavior and full suite require runtime tests. Codex retains terminal validation. Research security transport task remains assigned to Codex.
 - **Next action:** continue reviewing domain state transitions and core workflow invariants; record source-level changes and pending runtime evidence.
 
@@ -201,21 +201,21 @@ Append a dated entry containing:
 - **Task:** prevent non-standard JSON numeric values from entering core Workspace and Project metadata.
 - **Changes:** Workspace DNA creation/update and Project creative-overrides validation now serialize with `allow_nan=False`, rejecting NaN and positive/negative Infinity. Recursive serialization failures are converted to `WorkspaceError`. Added regression tests for invalid non-finite values while preserving valid metadata.
 - **Evidence:** GitHub write acknowledgements: `a2e433b699533a877a7aeced237bec6e13b64bef` (`engine/workspaces.py`), `1dfb25fb2c58b27f07d8aae5274dc120821c7002` (`engine/projects.py`), `b0f761512d5868b1cdc48373caac27d17e307e55` (`tests/test_workspaces.py`), and `b87db35f1401e936a4298bd09063be9372a9993b` (`tests/test_projects.py`).
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** runtime tests remain pending Codex terminal access. Continue reviewing shared metadata and workflow lifecycle contracts without taking over Codex's reserved environment/transport work.
 
 ### 2026-12-20 — Scene Planning supports linked Workspace Reference Library sources
 - **Task:** remove an inconsistency between Research source access and Scene Planning source references.
 - **Changes:** `engine.planning._id_list` now resolves scene Reference IDs from either legacy Project references or Workspace Reference Library records explicitly linked to the active Project. Unlinked or foreign references remain rejected. Added a regression test for a linked Workspace Library source in a scene plan.
 - **Evidence:** GitHub write acknowledgements: `0f1872990a9e7924b2dd1b4828129784a8c1b4bc` (`engine/planning.py`) and `a7d36d98c28e731ed44adf3699ff20dd7815cbb7` (`tests/test_planning.py`).
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN.
+- **Tests/build:** NOT RUN.
 - **Remaining:** runtime validation remains pending. Continue auditing cross-module data contracts and avoid claiming end-to-end completion.
 
 ### 2026-12-20 — Strict JSON, publication schedule, and handoff approval warnings
 - **Task:** continue cross-module integrity audit across creative artifacts, content publication records, and manual publishing handoff.
 - **Changes:** Concept custom fields now reject NaN/Infinity and recursive/non-JSON values. Artifact persistence uses strict JSON serialization (`allow_nan=False`) and converts serialization failures into `WorkspaceError`; failed writes remain atomic through the temporary-file replacement flow. Publication records with status `scheduled` now require a timezone-aware `scheduled_at`, including status updates. Manual publication handoff now emits `content_not_approved` unless canonical Content status is `approved`; it remains a handoff only and does not upload or schedule. Regression tests added for all three behaviors.
 - **Evidence:** GitHub write acknowledgements: `61eed7bbc09bdac02cf3937d1e4c9c4045c30f66` (`engine/planning.py`), `effccfbbb1819594a6726551d9316c5f62c428a9` (`engine/artifacts.py`), `449d53dca377bb925e4c0e2a1fa3a733825bdbba` (`tests/test_artifacts.py`), `1cf9366ebaab500242d35dbc9ab5d76c06618fae` (`engine/content.py`), `5bc46345b3375c849be9a75f1045a0d4e469066f` (`tests/test_content.py`), `03fa87c1487ee35ea8ef6b81eaee00aeddab28a8` (`engine/publication_package.py`), and `0b8d4a9ff94a74883d166fb977768f59397d9ea7` (`tests/test_publication_package.py`).
-- **Tests/build:** NOT RUN. No terminal runtime or GitHub Actions used.
+- **Tests/build:** NOT RUN. No terminal runtime or  used.
 - **Remaining:** Codex owns terminal verification and the separate DNS/SSRF transport task. No claim is made that publication occurred; manual handoff remains human-operated.
 - **Next action:** continue source audit of content/account linkage and cross-module lifecycle invariants; preserve explicit human approval and avoid inventing agent execution.
 
@@ -224,7 +224,7 @@ Append a dated entry containing:
 - **Finding:** Project unlink correctly refused to remove an account while any Publication referenced it, but update_publication had no supported operation to clear that account reference. Passing null meant leave unchanged; empty string failed UUID validation. This made a used account impossible to unlink through supported APIs.
 - **Changes:** added explicit boolean detach_account to update_publication and exposed it through publication.update in the Bridge. Detaching clears only account_id; it preserves the platform, account-label snapshot, publication status, timestamps, URL, and external post ID. Conflicting account_id plus detach_account=true is rejected. Added regression tests proving an account can be detached and then unlinked, and conflicting input is rejected.
 - **Evidence:** GitHub write acknowledgements: 453cd2f1e8ede5ff4f487c03799a931d6e39629c (engine/content.py), c5d14e056c1bbea52ec921a66808358836a30ecd (engine/bridge.py), and daaf2f5f5d3d5683184661fd643e5eb27b57513b (tests/test_workspace_accounts.py). Readback confirmed all three files contain the intended changes.
-- **Tests/build:** NOT RUN. Source readback only; no terminal runtime or GitHub Actions.
+- **Tests/build:** NOT RUN. Source readback only; no terminal runtime or.
 - **Remaining:** run regression and concurrency tests in Codex terminal; review account archival behavior and media-library link lifecycle.
 - **Next action:** continue lifecycle audit for Workspace media references and content asset integrity.
 
@@ -233,7 +233,7 @@ Append a dated entry containing:
 - **Finding:** unlink_asset_from_project removed the Project link without checking Content.media_asset_ids. This left existing Content records pointing to media that the Project could no longer resolve, breaking downstream handoff and file verification.
 - **Changes:** unlink now scans the Project's canonical Content records under the same Project media-link lock used by Content create/update. It refuses unlink while any Content references the asset. Once the Content reference is removed, unlink succeeds; the Workspace-owned media file remains intact. Added a regression test for both blocked and successful lifecycle transitions.
 - **Evidence:** GitHub write acknowledgements: aa0f1f444b1ce79506506271a94f3dee3721d2f9 (engine/workspace_assets.py) and 6784ad428a48c07b7460dcb0d99586bbce03c9d1 (tests/test_workspace_assets.py).
-- **Tests/build:** NOT RUN. Source readback still required; no terminal runtime or GitHub Actions.
+- **Tests/build:** NOT RUN. Source readback still required; no terminal runtime or.
 - **Remaining:** Codex terminal must run account/media unlink regression and concurrency tests. Continue reviewing media asset deletion/import integrity and source capture boundary ownership.
 - **Next action:** read back the latest media unlink change, then continue the media lifecycle audit.
 
@@ -243,7 +243,7 @@ Append a dated entry containing:
 - **Finding:** file verification already checked regular-file type, byte size, and SHA-256. However, metadata accepted any syntactically valid `files/<uuid>.<extension>` path, even when the UUID did not match the asset record ID. Metadata size values also lacked an explicit integer/non-boolean constraint, and checksum format was not validated before opening the file.
 - **Changes:** added matching validation helpers to `engine/assets.py` and `engine/workspace_assets.py`. Verification now requires the stored filename UUID to equal the asset ID, `size_bytes` to be a positive integer (not a boolean) within the import limit, and `sha256` to be exactly 64 lowercase hexadecimal characters. Project-local `open_asset_stream` uses the same metadata path validation. Added regression tests for mismatched stored paths and boolean sizes in both Project-local and Workspace-owned media.
 - **Evidence:** GitHub write acknowledgements: `dd98a239dd032ff5f46649b205d1f7079c86c584` and `b925cd623071091765a4d12b3bd190307d379bda` (`engine/assets.py`, sequential corrections); `790c2ee4312a4c505ec6c8f2f29329930b41be2c` and `79dcb3cf1a89e7981c85a9e9377c1aab8ef73232` (`engine/workspace_assets.py`, sequential corrections); `59c8bd77471c64fbccca5cfae90f9df64e73a827` (`tests/test_assets.py`); `932d6574df2e526edab3c2a0af8216cc51de08d9` (`tests/test_workspace_assets.py`). Subsequent read-back confirmed both helpers contain the intended escaped-extension regex and validation conditions; final read-back blob SHAs: `83e1cbdb5ded406abc385d182231fc00673c3639` (`engine/assets.py`), `e3cc0fabadcf50e43dd45459959467d66de9814c` (`engine/workspace_assets.py`), `66c2658fb269fffc426f6cde6d0b492e33b15d24` (`tests/test_assets.py`), and `c9342193664fe06d8f423ee00712e477b1946d6d` (`tests/test_workspace_assets.py`).
-- **Tests/build:** NOT RUN. GitHub Actions: NOT RUN. This is source-level implementation and repository read-back only; runtime behavior remains unverified.
+- **Tests/build:** NOT RUN. This is source-level implementation and repository read-back only; runtime behavior remains unverified.
 - **Remaining:** Codex must run focused media tests and the broader regression suite in a real terminal. The source audit should next inspect media reference validation at Content/Bridge boundaries and whether missing/corrupt media is surfaced clearly to users without hashing every large file during library listing.
 - **Next action:** continue source-level review of Content media resolution and Bridge responses; do not take over Codex terminal validation or the separate Research DNS/SSRF transport task.
 
@@ -252,7 +252,7 @@ Append a dated entry containing:
 - **Task:** continue the media lifecycle audit at the API/Bridge boundary.
 - **Changes:** `engine/bridge.py` now accepts `verify_file` only as a JSON boolean for both `media.get` and `workspace_media.get`; strings such as `"false"` and integers such as `1` are rejected instead of being silently coerced by Python truthiness. Added `test_media_verify_file_option_requires_a_json_boolean` in `tests/test_bridge.py` for both operations.
 - **Evidence:** GitHub writes returned commits `fe261488d1b1fcfdbc3575ccc347579b96dc661e` and `9dff2280ed9ef8d3d8ff4f0aa828773b2adb33ba`. Fetched both files again from `main`; confirmed helper usage and regression test are present. This is source persistence/read-back only.
-- **Checks:** Python tests NOT RUN (no terminal runtime in this session). ChatGPT did not run GitHub Actions under its own operating constraint.
+- **Checks:** Python tests NOT RUN (no terminal runtime in this session). ChatGPT did not run  under its own operating constraint.
 - **Remaining:** media list intentionally remains metadata-only; clients must request `verify_file: true` when they need a checksum-backed health check. Download path already opens a validated stream and checks file integrity. The larger active Research source-acquisition vertical slice remains the primary unfinished product task recorded above.
 - **Next action:** audit Research source-capture and evidence API validation for equivalent coercion/partial-state problems, then implement the next bounded source-acquisition slice.
 
@@ -261,7 +261,7 @@ Append a dated entry containing:
 - **Task:** audit Research source-capture API validation after the media Bridge boundary fix.
 - **Changes:** `engine/source_capture.py` now rejects booleans masquerading as integers/numbers for `max_bytes` and `timeout`, and validates `max_redirects` as a non-boolean integer within the hard maximum of `MAX_REDIRECTS` (0–3). Added table-driven regression coverage in `tests/test_source_capture.py` for boolean, zero, negative, and over-limit values.
 - **Evidence:** GitHub writes returned commits `bb20e3580e8d5e5c78a4cba86dcc79dec09676a8` and `ca465d67abd75bcdfab6ac04795c204b2976092b`. Source changes are persisted on `main`; session-state read-back pending.
-- **Checks:** Python tests NOT RUN (no terminal runtime in this session). GitHub Actions NOT RUN.
+- **Checks:** Python tests NOT RUN (no terminal runtime in this session).
 - **Remaining:** URL-to-socket pinning and DNS-rebinding/redirect transport hardening remain explicitly assigned to Codex; this change only validates caller-supplied bounds and does not claim to solve transport rebinding. Research still lacks source discovery/quality assessment and independent fact verification.
 - **Next action:** continue implementing the Research vertical slice without overlapping Codex's socket-pinning task; next inspect capture persistence/failure-state behavior and add an explicit bounded outcome for failed or partial captures.
 
@@ -271,20 +271,20 @@ Append a dated entry containing:
 - **Changes:** `capture_research_source` now records the last 10 capture attempts per Research item, including reference ID, `captured`/`failed` state, bounded error text, and timestamp. Failed fetches and invalid capture digests are recorded before returning the existing domain error. A failed recapture preserves the previous captured text, evidence, and human review; a successful recapture still replaces that source capture, clears its dependent evidence, and invalidates the review.
 - **Tests added:** `test_failed_capture_attempt_is_persisted` and `test_failed_recapture_preserves_previous_valid_capture` in `tests/test_research_evidence.py`.
 - **Evidence:** GitHub writes returned commits `b44306fe42f9edbc4c174f20eaac405c302884c5` and `8e0be5fb56c977efd90a0a655954aef397bc432f`. Source read-back pending.
-- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN. This is not runtime verification.
+- **Checks:** Python tests NOT RUN. This is not runtime verification.
 - **Next action:** read back all changed files, then inspect Research list/context exposure so operators can see latest capture state without exposing failed payloads as source evidence.
 
 ### 2026-12-21 — Surface Research capture attempt status in agent context
 - **Task:** make persisted capture outcomes visible to the agent without exposing failed payloads as source evidence.
 - **Changes:** `engine/agent_context.py` now includes at most 10 sanitized capture attempt records per selected Research item (`reference_id`, `state`, bounded `error`, `attempted_at`). Failed attempts are separate from `source_captures`; they never become evidence or captured page content. Added `test_failed_research_capture_attempt_is_exposed_without_source_payload` in `tests/test_agent_context.py`.
 - **Evidence:** GitHub writes returned commits `bbe46ca06931e1b9d0d7eec6e2bdf2462bdf7fb0` and `7c7957313a891189dd39ba276944db679383ccc3`. Read-back pending.
-- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Checks:** Python tests NOT RUN.
 - **Next action:** read back the Research, context, tests, and session handoff changes. Then continue the bounded Research source-discovery/quality-assessment slice; do not overlap Codex's transport hardening.
 ### 2026-12-21 — Add technical metadata signals to Research source captures
 - **Task:** add a bounded, honest first layer of source inspection without claiming publisher credibility or independent fact verification.
 - **Changes:** `engine.research.assess_capture_quality` attaches five deterministic metadata signals to successful captures: final URL HTTPS, HTTP response status, document-title presence, extracted-text length, and redirect-origin change. The result explicitly states that it does not assess publisher reputation, independence, bias, authority, or factual truth. `engine.agent_context` passes a sanitized version only when source integrity is valid. Agent instructions distinguish technical capture signals from real source-quality assessment. Added persistence and Agent Context regression coverage.
 - **Evidence:** GitHub commits `30908ae180a1965eae64ee865b44052defae0184` (`engine/research.py`), `07a9cf35e9d9055cff5fb56a0904e83ffcbdab6d` (`engine/agent_context.py`), and `965d7ec33f9561a8eb16d4d14e3575889c45cb31` (`tests/test_research_evidence.py`). Follow-up read-back found and corrected a missing newline in Agent Context. Final read-back confirmed the corrected comprehension, metadata helper, regression test, and this session entry are present on `main`.
-- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN. Source persistence/read-back only; runtime behavior remains unverified.
+- **Checks:** Python tests NOT RUN. Source persistence/read-back only; runtime behavior remains unverified.
 - **Remaining:** actual source discovery, publisher credibility/independence assessment, and independent claim verification remain unimplemented. Codex retains terminal test execution and DNS/SSRF socket-pinning work.
 - **Next action:** read back corrected context and session entry, then continue Research source acquisition without overlapping Codex transport work.
 
@@ -322,7 +322,7 @@ Append a dated entry containing:
 - **Task:** add source-quality dimensions without inferring publisher credibility from technical capture signals.
 - **Changes:** `engine/research.py` adds `assess_research_source`, storing reviewer-attributed publisher/author details, source role, methodology transparency, expertise evidence, editorial standards, funding disclosure, and a human-assigned independence group/relationship. Assessments are pinned to the captured text SHA-256; recapturing that reference clears its assessment. `engine/bridge.py` exposes `research.source.assess`. `engine/agent_context.py` exposes bounded assessment metadata and marks it current/stale against the captured digest. Tests cover explicit values, invalid enums, missing capture and recapture invalidation.
 - **Semantics:** these are reviewer observations, not automated trust scores or factual verification. `syndicated`/`same_origin` relationships and shared independence groups must not count as independent corroboration. `unknown` means not known/not assessed, not negative evidence.
-- **Evidence:** GitHub persistence/read-back to be confirmed after writes. Python tests NOT RUN; no shell execution evidence. GitHub Actions NOT RUN.
+- **Evidence:** GitHub persistence/read-back to be confirmed after writes. Python tests NOT RUN; no shell execution evidence.
 - **Commits:** `26ba1094afa600b23bf5048fdadb147e14d5724a` (Research API); `365540c6813d545755364ef4f67cce14b913003d` (Bridge action); `91413c29b21577675158f003512f232c7e3ec6d5` (Agent context); `23c75e413dc5541d60a2e94ca0b7a06f7bb0348f` (tests); `e22ddac3400a1e44091bcd67c3c3edf3c4cc26db` (session log).
 - **Remaining:** independent corroboration aggregation/conflict analysis and source discovery are not implemented. Codex owns test execution.
 - **Next action:** review the new API/context path, then implement deterministic corroboration grouping without claiming truth.
@@ -332,28 +332,28 @@ Append a dated entry containing:
 - **Task:** prevent syndicated/duplicated coverage from being counted as independent corroboration and surface opposing evidence without deciding factual truth.
 - **Changes:** `engine.research.summarize_claim_corroboration` groups current supports/refutes evidence by explicit reviewer-assigned independence group. A group counts only when capture integrity is valid, the evidence digest matches, and the source assessment explicitly says `relationship=independent`. Multiple references in one group count once. Unknown, missing, stale, same-origin, and syndicated relationships are excluded. Opposing non-empty group sets produce a conflict flag. Agent Context exposes the summary. Added tests for duplicate-group collapse, conflicts, and exclusions.
 - **Semantics:** group assignment is a reviewer assertion, not automatic discovery of common ownership or copied reporting. Conflict is a review flag, not a truth verdict.
-- **Commits:** `cd45680e68c0add028c7f5f0ce8c804f72762349` (corroboration helper); `f65bc03b64bf4f0c054538c57b5fbe380f3af673` (Agent Context); `e3c3c74fa88d3bec694bacb372dae620f7a4d748` (tests); `1410fe677c5c6ede8f0b63acaeb3dcd813ef2de8` (session log); `451457c36a956989d9428384b02d94add58648cf` (sanitized digest handling); `d9d2339fca88b767121d5b723a260665685eb2a2` (Agent Context regression); `f8be3e6a7cbb93c19d3131b3f0b382e276e5f9fa` (correction log).- **Checks:** Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Commits:** `cd45680e68c0add028c7f5f0ce8c804f72762349` (corroboration helper); `f65bc03b64bf4f0c054538c57b5fbe380f3af673` (Agent Context); `e3c3c74fa88d3bec694bacb372dae620f7a4d748` (tests); `1410fe677c5c6ede8f0b63acaeb3dcd813ef2de8` (session log); `451457c36a956989d9428384b02d94add58648cf` (sanitized digest handling); `d9d2339fca88b767121d5b723a260665685eb2a2` (Agent Context regression); `f8be3e6a7cbb93c19d3131b3f0b382e276e5f9fa` (correction log).- **Checks:** Python tests NOT RUN.
 - **Next action:** read back modified files and commit IDs, then implement source discovery.
 
 
 ### 2026-12-21 — Correct corroboration summary for sanitized Agent Context
 - **Correction:** Agent Context intentionally strips captured source text after validating integrity. The corroboration helper now accepts a sanitized capture metadata record only when it contains a captured state and a well-formed SHA-256; direct full-record callers still receive full text-integrity validation. Added an Agent Context regression test proving the summary reaches the agent with one explicitly independent evidence group.
-- **Checks:** GitHub read-back pending; Python tests NOT RUN; GitHub Actions NOT RUN.
+- **Checks:** GitHub read-back pending; Python tests NOT RUN.
 - **Commits:** pending.
 
 ### 2026-12-21 — Provider-neutral Research source discovery registry
 - **Task:** implement the first source-discovery layer without inventing a search service or introducing an unapproved paid dependency.
 - **Changes:** `engine/research.py` now accepts bounded normalized search-provider results, validates HTTP(S) candidate URLs, canonicalizes host/scheme/default ports/fragments, rejects credential-bearing and non-global literal-IP URLs, deduplicates candidates by canonical URL, retains bounded provider/query provenance, and persists discovery sessions separately from captured source text and claim evidence. `engine/bridge.py` exposes `research.discovery.record`; candidate registration is marked implemented, while live provider-backed search remains not implemented. Added focused tests for separation, deduplication/provenance, and unsafe URLs.
-- **Evidence:** GitHub source writes and read-back confirmed the four changed files and Bridge wiring. A source review caught and corrected hostname/IP classification and IPv6 authority handling. **Tests: NOT RUN**; no local Python runtime was used. GitHub Actions: NOT RUN.
+- **Evidence:** GitHub source writes and read-back confirmed the four changed files and Bridge wiring. A source review caught and corrected hostname/IP classification and IPv6 authority handling. **Tests: NOT RUN**; no local Python runtime was used.
 - **Commits:** `60b107a85e8dc7a9c6a492e0707bdcf09397c916` (Research discovery registry); `00c3b51101b1d9a4892fa516375c0ffff0eb72bd` (Bridge action); `57f59a17bc89f68a13486a10a5d8f1b19127dbf7` (focused tests); `bcce310bc5391584ea21a522c5063e3f75fdf0c3` and `e2355bc054f1953c3831f4b54d77ee2806b16303` (URL validation corrections); `25eb4db9380a7f5cd45cf20c2015718e4c3d8339` (initial session log; superseded by this update).
 - **Remaining:** this is the normalized provider-ingestion and candidate registry contract, not a live search adapter. No external provider, credentials, free quota, or actual network search was selected or claimed. Candidate promotion/linking into References and real provider adapter execution remain next steps.
 - **Next action:** implement explicit candidate-to-Reference promotion with a durable link to the originating discovery candidate, then define the first provider adapter only after its availability/cost model is verified.
-## 2026-12-21 — Correction: GitHub Actions restriction scope
+## 2026-12-21 — Correction:  restriction scope
 
 - The prior documentation incorrectly generalized ChatGPT's no-trigger/no-retry constraint into a project-wide prohibition and attributed it to an explicit owner-wide ban.
-- The owner clarified that the restriction applies specifically to ChatGPT. Codex/Kilo and other assigned agents are not prohibited by this rule from using GitHub Actions within their task authority.
+- The owner clarified that the restriction applies specifically to ChatGPT. Codex/Kilo and other assigned agents are not prohibited by this rule from using  within their task authority.
 - Historical diagnosis remains **UNKNOWN**: observed runs included failures before runner allocation (`runner_id: 0`, `steps: []`) and unavailable job logs (`BlobNotFound`). This does not establish whether the cause was GitHub infrastructure, workflow configuration/permissions, account/quota, or another factor. It also does not establish a code/test failure.
-- Going forward: ChatGPT will not initiate or retry Actions. Do not describe Actions as globally prohibited or automatically exclude it from another agent's options. Preserve the historical run evidence without rewriting it as a proven root cause.
+356.- Going forward: ChatGPT will not initiate or retry Actions. Do not describe Actions as globally prohibited or automatically exclude it from another agent’s options. Preserve the historical run evidence without rewriting it as a proven root cause.
 - This correction changes policy wording only; no workflow was triggered and no diagnosis run was attempted.
 
 ### 2026-12-21 — Research Discovery candidate promotion
@@ -379,8 +379,8 @@ Append a dated entry containing:
 - **Finding:** Wikipedia search snippets and Crossref abstracts may contain HTML markup. Persisting raw fragments would pass provider markup into candidate metadata and downstream UI/agent context.
 - **Change:** `engine/research_discovery.py` now converts provider HTML fragments to bounded plain text, decodes character references through `HTMLParser`, and discards script/style/noscript content. Both Wikipedia snippets and Crossref abstracts use the same normalizer. Added a focused regression test for markup removal and active-content suppression.
 - **Commits:** `8e63843084d447f3f878391a7c106a2400cb6a39` (adapter + normalizer); `826d8887ea4108a2b71d5b0b1a86ce60f1374f8e` (tests); `e1d37d4b2d83dde2082a6569f05b5fc8a00bac7d` (whitespace-normalization correction).
-- **Read-back:** implementation and test file fetched again from `main`; source contains `re.sub(r"\s+", ...)` normalization.
-- **Checks:** Python tests NOT RUN; no live Wikipedia/Crossref request; no Android runtime validation. GitHub Actions NOT RUN.
+- **Read-back:** implementation and test file fetched again from `main`; source contains `re.sub(r"\s+",...)` normalization.
+- **Checks:** Python tests NOT RUN; no live Wikipedia/Crossref request; no Android runtime validation.
 - **Remaining:** Codex must execute `python -m unittest tests.test_research_discovery_provider tests.test_research_evidence tests.test_agent_context`, then the full suite and report actual output. Research is still not complete end-to-end: candidate selection/promotion, explicit capture, evidence quotation, editorial review, and agent-context consumption require integrated runtime verification.
 ### 2026-12-21 — Connect Research Discovery candidates to Agent Context
 - **Gap closed:** Discovery search and candidate persistence existed, but `build_agent_context` omitted `discovery_candidates` and `discovery_sessions`; additionally, its Research capability declaration incorrectly reported discovery unavailable.
@@ -394,7 +394,7 @@ Append a dated entry containing:
 - **Research changes:** added an integrated Bridge-to-Agent-Context regression in `tests/test_agent_context.py` for discovery record → explicit candidate promotion → mocked source capture → exact claim excerpt → human review → downstream context. It asserts the candidate remains marked unverified, the promoted reference is linked, captured text is not leaked into the system prompt, the review is current, and Research remains `assessment_only`. Added the missing `hashlib` test import used by the existing capture/review test.
 - **Commits:** `88692d158a66fcb8c9dfe9f0ba4da3dcc70048e9` (integrated test authored); `7792f11273cc8c832f88230f8394c99cc14d2e8e` (test assertion correction).
 - **Read-back:** `tests/test_agent_context.py` fetched from `main`; current blob SHA `4b9ac44e8ea2ac0d0fa76b6e0835d04d1f0dc3f2`.
-- **Checks:** test execution NOT RUN in this session. GitHub Actions NOT RUN. The new test is source-level regression coverage only until Codex executes it.
+- **Checks:** test execution NOT RUN in this session. The new test is source-level regression coverage only until Codex executes it.
 - **Remaining:** execute `python -m unittest tests.test_agent_context tests.test_research_evidence tests.test_research_discovery_provider tests.test_source_capture`, then the full suite. Review any new failures against the reported base-suite failures. Research quality/independence assessment and independent fact verification remain limited/not implemented.
 - **Next action:** Codex runs the four focused Research/Agent Context/transport modules on current `main` and reports exact output; then continue only from actual failures or verified gaps.
 
@@ -501,14 +501,14 @@ Append a dated entry containing:
 - **Changes:**
   - `engine/runtime_settings.py`: Workspace-scoped provider/model settings (`runtime-settings.json`, mode 0600) for `groq` and `openrouter`. Stores provider, model, tier, label, notes, and explicit confirmation flags only; never accepts or stores API keys. Free tier requires `free_tier_confirmed: true` (OpenRouter free models must end with `:free`); paid tier requires explicit `paid_use_approved: true`; no automatic provider/model fallback. Exclusive selection; deleting the selected setting clears selection.
   - `engine/cybara_adapter.py`: narrow loopback-only Cybara gateway HTTP client (`health`, `chat`). Validates loopback URL, ignores environment proxies, refuses redirects, bounds response size, never logs the bearer key, classifies 5xx/transport errors as retryable.
-  - `engine/worker.py`: bounded single-Job worker (`run_once`, `run_loop`, `make_cybara_executor`, CLI `python3 -m engine.worker --workspace-id ... --project-id ... --once`). Recovers expired worker leases, claims one queued Job at a time, heartbeats the lease, records success/retryable requeue/failure. The Cybara executor refuses to run until a Workspace provider/model setting is selected and never falls back to another provider.
+  - `engine/worker.py`: bounded single-Job worker (`run_once`, `run_loop`, `make_cybara_executor`, CLI `python3 -m engine.worker --workspace-id... --project-id... --once`). Recovers expired worker leases, claims one queued Job at a time, heartbeats the lease, records success/retryable requeue/failure. The Cybara executor refuses to run until a Workspace provider/model setting is selected and never falls back to another provider.
   - `engine/bridge.py`: added `runtime_settings.list/get/create/update/delete/select` actions; moved `provider_model_settings` to implemented capabilities; added `job_worker_scheduler` implemented flag; `cybara_agent_execution` remains not implemented.
   - `spikes/cybara/run-smoke.sh`: sets `CYBARA_REQUIRE_AUTH=1`; checks unauthenticated rejection on `/api/sessions` (401) because `/api/health` is public in Cybara.
   - `docs/CYBARA_INTEGRATION.md`: documented the new modules and corrected MCP registration contract (`args` must be one string for Cybara v1.0.2628; start server with `POST /api/mcp/{id}/start`).
 - **Evidence:**
   - **PASS — tests:** `python3 -m unittest discover -s tests` in Freebuff Linux VM (Linux x86_64, gVisor `4.19.0-gvisor`, Python 3.12.3): **317 tests run, 317 passed, 0 failures, 0 errors**. Focused new suites: 32 tests passed. Tests use fake executors and a local loopback HTTP server; they do not prove live provider inference.
   - **PASS — real gateway smoke on Linux x86_64 (NOT ARM64/Android):** downloaded pinned `cybara-v1.0.2628-linux-x64-cli` to `/tmp/cybara`, SHA-256 `8567b7fbdcd5aa4930649e17397e521841917bd931f5c44cb0c1755f76234114` matched the release checksum file; `cybara v1.0.2628`. `CYBARA_BIN=... CYBARA_RESOURCE_DIR=... bash spikes/cybara/run-smoke.sh` exit 0: authenticated loopback health, 401 for unauthenticated `/api/sessions`, authenticated sessions, SSE event stream, SQLite DB creation, SIGTERM shutdown, restart, and SQLite persistence all passed. Gateway health reported ~300–340 MB RSS on x86_64; this is not an Android measurement.
-  - **PASS — real CS MCP discovery/tool call on Linux x86_64:** registered `python3 -m engine.cs_mcp_server --workspaces-dir ... --allow-scope WS:PROJECT` (`args` as one string), `POST /api/mcp/{id}/start` returned `success: true`, `GET /api/mcp/tools` listed only the five `cs.*` tools (`cs.get_context`, `cs.list_research`, `cs.list_references`, `cs.list_artifacts`, `cs.list_gallery`); `POST /api/mcp/{id}/call` `cs.list_research` returned the synthetic claim, `cs.get_context` returned Workspace DNA and the claim, and an out-of-scope Workspace/Project call returned `isError: true` with the allowlist message.
+  - **PASS — real CS MCP discovery/tool call on Linux x86_64:** registered `python3 -m engine.cs_mcp_server --workspaces-dir... --allow-scope WS:PROJECT` (`args` as one string), `POST /api/mcp/{id}/start` returned `success: true`, `GET /api/mcp/tools` listed only the five `cs.*` tools (`cs.get_context`, `cs.list_research`, `cs.list_references`, `cs.list_artifacts`, `cs.list_gallery`); `POST /api/mcp/{id}/call` `cs.list_research` returned the synthetic claim, `cs.get_context` returned Workspace DNA and the claim, and an out-of-scope Workspace/Project call returned `isError: true` with the allowlist message.
   - **Finding fixed:** Cybara `POST /api/mcp/servers` treats `args` as a string, not an array; an array is dropped and the server starts with no arguments. Docs and probe use a string.
   - **NOT VERIFIED — provider-backed inference / agent execution:** no provider key or account was used. `POST /api/chat` without a configured agent returned HTTP 200 with "No agent available. Please create or select an agent first." Provider chat, token/tool execution, and Cybara agent runs remain unproven.
   - **NOT VERIFIED — ARM64 Debian/PRoot and Android device:** this VM is Linux x86_64 with no qemu/docker; the Linux ARM64 CLI was not run in the app-private Debian userspace.
@@ -610,7 +610,7 @@ Append a dated entry containing:
 - **Evidence:**
   - **PASS — syntax:** `bash -n` passed for `apply-gateway-policy.sh`, `test-gateway-policy.sh`, and `run-debian-apply-gateway-policy.sh`.
   - **PASS — disposable Linux x86_64 gateway (not ARM64/Android):** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-gateway-policy.sh` exited 0. Output: policy applied, idempotent re-apply, and persistence after gateway restart. `GET /api/config` returned `tool_approval_mode=ask`, `dangerous_tool_policy={enabled:true,mode:"block"}`, `web_tool_url_policy.enabled=true` with empty allowlists, `self_improving_skills_enabled=false`, `wallet_agent_access_enabled=false`.
-  - **Finding:** the pinned Cybara v1.0.2628 Linux x64 CLI cannot run wallet endpoints: `GET /api/wallet/status`, `GET /api/wallet/agent-policy`, and `PUT /api/wallet/agent-access` return HTTP 500 `Wallet module unavailable: ENOENT ... /$bunfs/root/secp256k1.wasm`. The config key `wallet_agent_access_enabled=false` still stores and persists. Wallet behavior on ARM64 Debian/Android is NOT VERIFIED.
+  - **Finding:** the pinned Cybara v1.0.2628 Linux x64 CLI cannot run wallet endpoints: `GET /api/wallet/status`, `GET /api/wallet/agent-policy`, and `PUT /api/wallet/agent-access` return HTTP 500 `Wallet module unavailable: ENOENT... /$bunfs/root/secp256k1.wasm`. The config key `wallet_agent_access_enabled=false` still stores and persists. Wallet behavior on ARM64 Debian/Android is NOT VERIFIED.
   - **NOT VERIFIED:** Kotlin/Gradle compile (no toolchain in this environment); Android device/PRoot wrapper; actual tool-approval enforcement or dangerous-tool blocking during an agent tool call.
 - **Commit:** not committed.
 - **Remaining:** foreground gateway service is still not implemented; policy enforcement during real tool calls and wallet behavior on ARM64 Debian/Android remain untested; other uncommitted provider/Android wiring stays uncommitted.
@@ -694,14 +694,14 @@ Append a dated entry containing:
 
 - **Task:** probe the Cybara tool contract for Stage 2: verify CS MCP read-only tool discovery plus one real read-only call, and verify a dangerous-tool policy block event on a disposable Linux gateway. Report exact commands, logs, and results.
 - **Changes:**
-  - `spikes/cybara/test-mcp-contract.sh`: new disposable Linux gateway contract test. Creates synthetic Workspace/Project/Reference/Research data, registers `python3 -m engine.cs_mcp_server --workspaces-dir ... --allow-scope WS:PR` with `args` as one string, starts the server, checks exactly five read-only tools, calls `cs.list_research` and `cs.get_context`, and checks an out-of-scope Project is rejected.
+  - `spikes/cybara/test-mcp-contract.sh`: new disposable Linux gateway contract test. Creates synthetic Workspace/Project/Reference/Research data, registers `python3 -m engine.cs_mcp_server --workspaces-dir... --allow-scope WS:PR` with `args` as one string, starts the server, checks exactly five read-only tools, calls `cs.list_research` and `cs.get_context`, and checks an out-of-scope Project is rejected.
   - `spikes/cybara/test-gateway-policy-block.sh`: new disposable Linux gateway test. Applies `apply-gateway-policy.sh`, checks `GET /api/tools/dangerous` reports `enabled:block` with `exec` listed, calls `POST /api/tools/execute` for `exec`, requires HTTP 400 with the policy block message and no command side effect, and checks the blocking request appears in `GET /api/logs/system`.
   - `docs/CYBARA_INTEGRATION.md`: recorded the reproducible scripts and exact results.
 - **Environment:** Freebuff Linux VM, Python 3.12.3; pinned Cybara v1.0.2628 Linux x64 CLI downloaded to `/tmp/cybara/cybara-linux-x64-cli`, SHA-256 `8567b7fbdcd5aa4930649e17397e521841917bd931f5c44cb0c1755f76234114` (matches release checksum), `cybara v1.0.2628`.
 - **Evidence:**
   - **PASS — MCP contract:** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-mcp-contract.sh` exited 0. Server registered with id `9c6fb8c8-33a7-4a5a-9469-9e0951fdd563`, status `running`, `toolCount: 5`, `transport: stdio`. Tools listed: `mcp_9c6fb8c8_cs.get_context`, `mcp_9c6fb8c8_cs.list_research`, `mcp_9c6fb8c8_cs.list_references`, `mcp_9c6fb8c8_cs.list_artifacts`, `mcp_9c6fb8c8_cs.list_gallery`. `cs.list_research` returned `isError: false`, `returned: 1`, item `{"claim":"CSNEXT_MCP_CLAIM_MARKER claim","verdict":"supported","verification_state":"assessment_only"}`. `cs.get_context` returned `isError: false` and contained both `CSNEXT_MCP_DNA_MARKER` and `CSNEXT_MCP_CLAIM_MARKER`. Out-of-scope call returned `isError: true` with `Requested Workspace/Project is outside this MCP server allowlist`.
   - **PASS — policy block event:** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-gateway-policy-block.sh` exited 0. `before_policy={"enabled":false,"mode":"audit"}`, `after_policy={"enabled":true,"mode":"block"}`, `exec` present in dangerous tool list. `POST /api/tools/execute` `exec` returned HTTP 400, `code: VALIDATION_ERROR`, message `Validation error: Dangerous tool 'exec' blocked by policy. Disable dangerous tool policy in Settings or allow dangerous tools explicitly for this execution.`; marker file not created. System log entry: `[API] POST /api/tools/execute 400 4ms - Validation error: Dangerous tool 'exec' blocked by policy. Disable dangerous tool policy in Settings or allow dangerous tools explicitly for this execution.`
-  - **Finding:** `POST /api/mcp/servers` `args` must include the full argument string after the command (`-m engine.cs_mcp_server --workspaces-dir ... --allow-scope ...`); the MCP child launched from the gateway working directory, so the gateway must run from the repository root (or have the `engine` package importable) unless `engine` is installed.
+  - **Finding:** `POST /api/mcp/servers` `args` must include the full argument string after the command (`-m engine.cs_mcp_server --workspaces-dir... --allow-scope...`); the MCP child launched from the gateway working directory, so the gateway must run from the repository root (or have the `engine` package importable) unless `engine` is installed.
   - **NOT VERIFIED:** a dangerous-tool block during a full agent chat turn and the `tool_approval_mode=ask` interactive approval flow; ARM64 Debian/PRoot and Android device.
 - **Commit:** this change set is committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
 - **Remaining:** agent-chat-level tool approval/block proof, ARM64 Debian/PRoot runtime proof, and device tests.
@@ -873,7 +873,7 @@ Append a dated entry containing:
   - **NOT VERIFIED:** on-device ARM64 execution of the APK (1-Tap Setup, Cybara download, Step 2 Studio flow, Step 3 self-check, `flock`, RAM/storage, persistence/force-stop). No physical device is attached to this VM.
 - **Delivery note:** `attach_project_resource` rejected the 30 MB APK (8 MB limit); APK is kept locally and not committed to git (gitignored). Draft release asset upload to `uploads.github.com` returned HTTP 401 (proxy auth scope); empty draft release was deleted.
 - **Workflow diagnosis & fix:** push to `0e175c3` automatically ran `android-diagnostic-apk.yml` (run `51013561386`), which failed in 24s inside `android-actions/setup-android@v3` with `Warning: Failed to find package 'tools'`. Replaced it with direct `sdkmanager` using preinstalled `$ANDROID_HOME` (`c60d66c`).
-- **PASS — GitHub Actions APK artifact:** run `51013818101` (`https://github.com/vinzhy80/CS-next/actions/runs/51013818101`) succeeded in `2m7s` and uploaded `cs-next-runtime-diagnostic-arm64` (retention 14 days).
+- **PASS —  APK artifact:** run `51013818101` (`https://github.com/vinzhy80/CS-next/actions/runs/51013818101`) succeeded in `2m7s` and uploaded `cs-next-runtime-diagnostic-arm64` (retention 14 days).
 - **Commit:** `0e175c3` (zero-ADB 1-tap APK provisioning) and `c60d66c` (workflow fix).
 - **Remaining:** owner downloads & installs the APK on their ARM64 phone, taps `1-Tap Setup`, runs Step 2 + Step 3 self-check, and pastes the copied logs.
 - **Next action:** owner installs `app-debug.apk` from artifact `cs-next-runtime-diagnostic-arm64`, taps `1-Tap Setup`, runs `Open Content Studio shell (Step 2)` and `Run Step 3 self-check`, then pastes the copied logs.

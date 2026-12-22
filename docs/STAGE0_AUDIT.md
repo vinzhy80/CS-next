@@ -91,7 +91,7 @@ Do not mark this complete using mocked tool calls or synthetic Job status alone.
 **Priority: Critical.** Production, editing, QC, and export need real engines/adapters and observable evidence. A stored media asset is not proof of rendering; a QC status is not proof unless its checks and results are recorded.
 
 ### R7 — Build and test evidence missing
-**Priority: Critical.** Run the full Python suite in a real coding environment and capture exact command, revision, environment, exit code, and test summary. Do not use GitHub Actions. Then test Cybara and Android in the intended environment.
+**Priority: Critical.** Run the full Python suite in a real coding environment and capture exact command, revision, environment, exit code, and test summary. Then test Cybara and Android in the intended environment.
 
 ## Documentation conflicts found and corrected
 
