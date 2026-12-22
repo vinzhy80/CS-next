@@ -1,0 +1,59 @@
+CS-next Step 2 emulator verification
+Date: 2026-12-22
+AVD: csnext28 (Android 9 / API 28, x86_64, 320x640, software TCG, no /dev/kvm)
+APK: android/app/build/app.csnext.diagnostic.apk (package app.csnext.diagnostic)
+Runtime: x86_64 Termux Python 3.14.11 on Android with a test-only proot shim.
+Production ARM64 Debian/PRoot rootfs was NOT used in this emulator run.
+
+1. Token before Start
+- Before tapping START CS BRIDGE: /data/data/app.csnext.diagnostic/shared_prefs/bridge-settings.xml did not exist.
+- After tapping START CS BRIDGE: bridge-settings.xml exists with bridge_url=http://127.0.0.1:8765, bridge_port=8765, and bridge_token present (value masked; 64 hex characters).
+- Bridge log records: [2026-12-22 04:51:58] started CS-next Bridge process on 127.0.0.1:8765
+- App-owned token is stored only in private SharedPreferences and was not printed in the UI.
+
+2. Loopback bypasses system proxy
+- Set global system proxy to an unreachable loopback port: settings put global http_proxy 127.0.0.1:9
+- Tapped CHECK BRIDGE HEALTH.
+- Result in UI: Bridge: ready · product: not ready
+- Health result: service=csnext-bridge bridge_ready=true product_ready=false
+- Restored global proxy to :0.
+- CsBridgeClient uses URL.openConnection(Proxy.NO_PROXY) and restricts base URL to loopback http.
+
+3. Starter workflow
+- Tapped CREATE WORKSPACE + PROJECT + RESEARCH + PLAN.
+- UI output: PASS starter workflow: workspace=04e83f62-9e46-43ba-b5a5-5daecc4d3f5e project=83deb435-0950-4a47-81b5-79bf20318f60 reference=d732c826-8e59-4d61-9643-8f405a86c451
+- Persisted files under files/csdata/workspaces/04e83f62-9e46-43ba-b5a5-5daecc4d3f5e/: workspace.json, reference_library/<reference>.json, projects/<project>/project.json, projects/<project>/research/<research>.json, projects/<project>/planning/plan.json.
+- The UI output also contains one FAIL starter workflow: IllegalStateException: Nama Workspace sudah digunakan from a duplicate create request; the domain rejected it without changing the valid workspace/project IDs above.
+
+4. Brief save and reload
+- Edited brief in the UI from "Brief awal proyek." to "Brief awal proyek.uji" and tapped SAVE PROJECT BRIEF CHANGES.
+- project.json persisted: "brief": "Brief awal proyek.uji".
+- Edited field again to "Brief awal proyek.ujix" without saving, then tapped RELOAD WORKSPACE AND PROJECT.
+- Field reverted to saved value "Brief awal proyek.uji".
+- UI output: PASS project brief updated for project=83deb435-0950-4a47-81b5-79bf20318f60; Reloaded workspace=Studio Utama project=Project Pertama status=draft
+
+5. Document picker staging and media import
+- Pushed /sdcard/Download/csnext-smoke.txt (35 bytes) and opened the picker from PICK MEDIA FILE AND STAGE.
+- Selected csnext-smoke.txt in DocumentsUI Downloads.
+- Staged file created: files/csdata/import-staging/81c66a67-c3d8-4b18-a7fa-8312ba018403-csnext-smoke.txt (35 bytes).
+- UI output: Staged media: csnext-smoke.txt (35 bytes) at /mnt/csimport/81c66a67-c3d8-4b18-a7fa-8312ba018403-csnext-smoke.txt
+- UI output: PASS document staging and import: asset=342a9336-488d-48b3-8202-580ce55cc2fa type=document
+- Workspace asset JSON: title=csnext-smoke.txt, asset_type=document, mime_type=text/plain, size_bytes=35, stored_path=files/342a9336-488d-48b3-8202-580ce55cc2fa.txt, sha256=b207e57c737d9d6e7928ddd8342db1c4f1620182a3a5de10213ca11f6f6ed8f8
+- Project media link JSON exists at projects/83deb435-0950-4a47-81b5-79bf20318f60/media_links/342a9336-488d-48b3-8202-580ce55cc2fa.json with asset_id=342a9336-488d-48b3-8202-580ce55cc2fa.
+
+6. Close and reopen
+- Force-stopped app.csnext.diagnostic and confirmed no app/Python process remained.
+- Relaunched StudioActivity.
+- Studio fields reloaded persisted Workspace UUID 04e83f62-9e46-43ba-b5a5-5daecc4d3f5e and Project UUID 83deb435-0950-4a47-81b5-79bf20318f60 from private storage.
+
+7. Build/compile checks
+- Kotlin compile against API 34 passed.
+- android/build-apk.sh build passed and produced app.csnext.diagnostic.apk.
+- Build fixes found during runtime: include kotlin-stdlib.jar in DEX; copy runtime scripts from the correct ../../../../spikes path into APK assets; keep import staging at filesDir/csdata/import-staging so the Bridge launcher accepts it.
+- python3 -m unittest tests.test_bridge -q: 17 tests OK.
+
+Limitations
+- No /dev/kvm available; emulator used software TCG and was slow. System UI ANR dialogs appeared and were dismissed with Wait.
+- The emulator is x86_64; the production ARM64 Debian/PRoot runtime and Termux bootstrap were not provisioned. The Bridge ran on Android with Termux Python 3.14.11 and a test-only proot shim at filesDir/usr/bin/proot; this validates the Android shell, loopback auth, proxy bypass, and staging paths, not ARM64 Debian/PRoot.
+- No real Android phone/device run.
+- APK still targets diagnostic minSdk 24 / targetSdk 28 and is not a release build.

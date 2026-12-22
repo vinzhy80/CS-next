@@ -188,7 +188,9 @@ class StudioActivity : Activity() {
         val bytes = ByteArray(32)
         SecureRandom().nextBytes(bytes)
         val token = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        prefs.edit().putString("bridge_token", token).apply()
+        check(prefs.edit().putString("bridge_token", token).commit()) {
+            "Cannot save Bridge token in private storage"
+        }
         return token
     }
 
@@ -198,10 +200,10 @@ class StudioActivity : Activity() {
         }
         val port = Uri.parse(url).port
         check(port in 1024..65535) { "Bridge port must be between 1024 and 65535" }
-        getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE).edit()
+        check(getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE).edit()
             .putString("bridge_url", url)
             .putInt("bridge_port", port)
-            .apply()
+            .commit()) { "Cannot save Bridge settings" }
         return port
     }
 
@@ -211,6 +213,7 @@ class StudioActivity : Activity() {
         try {
             val url = bridgeUrlInput.text.toString().trim()
             val port = saveBridgeUrl(url)
+            ensureBridgeToken()
             val intent = Intent(this, CsBridgeService::class.java)
                 .setAction(CsBridgeService.ACTION_START)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -393,7 +396,7 @@ class StudioActivity : Activity() {
     }
 
     private fun stageAndMaybeImport(uri: Uri, workspaceId: String, projectId: String, url: String) {
-        val importDir = File(filesDir, "csimport").apply { mkdirs() }
+        val importDir = File(filesDir, "csdata/import-staging").apply { mkdirs() }
         val displayName = queryDisplayName(uri)?.takeIf { it.isNotBlank() } ?: "media"
         val safeName = displayName
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")

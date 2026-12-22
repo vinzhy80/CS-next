@@ -85,7 +85,7 @@ class CsBridgeService : Service() {
             return
         }
         val dataDir = File(filesDir, "csdata").apply { mkdirs() }
-        val importDir = File(filesDir, "csimport").apply { mkdirs() }
+        val importDir = File(dataDir, "import-staging").apply { mkdirs() }
         val script = try {
             extractBridgeScript()
         } catch (e: Exception) {

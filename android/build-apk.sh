@@ -24,6 +24,18 @@ for tool in kotlinc javac jar aapt2 d8 apksigner keytool; do need "$tool"; done
 ANDROID_JAR=${ANDROID_JAR:-$HOME/android-sdk/platforms/android-33/android.jar}
 [ -f "$ANDROID_JAR" ] || fail "android.jar not found at $ANDROID_JAR"
 
+KOTLIN_STDLIB=${KOTLIN_STDLIB:-}
+if [ -z "$KOTLIN_STDLIB" ]; then
+    KOTLIN_BIN=$(command -v kotlinc)
+    for candidate in "$(dirname "$KOTLIN_BIN")/../lib/kotlin-stdlib.jar" "$HOME/.sdkman/candidates/kotlin/current/lib/kotlin-stdlib.jar"; do
+        if [ -f "$candidate" ]; then
+            KOTLIN_STDLIB=$candidate
+            break
+        fi
+    done
+fi
+[ -n "$KOTLIN_STDLIB" ] && [ -f "$KOTLIN_STDLIB" ] || fail "kotlin-stdlib.jar not found; set KOTLIN_STDLIB"
+
 PACKAGE=$(sed -n 's/.*package="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)
 if [ -z "$PACKAGE" ]; then
     PACKAGE="app.csnext.diagnostic"
@@ -49,11 +61,11 @@ if [ -d res ] && [ -n "$(ls -A res 2>/dev/null)" ]; then
 fi
 
 ASSET_ARGS=""
-if [ -d ../../../spikes/android-runtime ] && [ -n "$(ls -A ../../../spikes/android-runtime 2>/dev/null)" ]; then
+if [ -d ../../../../spikes/android-runtime ] && [ -n "$(ls -A ../../../../spikes/android-runtime 2>/dev/null)" ]; then
     mkdir -p ../../build/assets
-    cp ../../../spikes/android-runtime/* ../../build/assets/
-    if [ -d ../../../spikes/cybara ]; then
-        cp ../../../spikes/cybara/*.sh ../../build/assets/
+    cp ../../../../spikes/android-runtime/* ../../build/assets/
+    if [ -d ../../../../spikes/cybara ]; then
+        cp ../../../../spikes/cybara/*.sh ../../build/assets/
     fi
     ASSET_ARGS="-A ../../build/assets"
 fi
@@ -68,7 +80,7 @@ aapt2 link -I "$ANDROID_JAR" --manifest AndroidManifest.xml $ASSET_ARGS \
 # 4. Convert Java/Kotlin classes to DEX with d8
 echo "build-apk: compiling DEX..."
 jar cf ../../build/classes.jar -C ../../build/classes .
-d8 --min-api "$MIN_SDK" --lib "$ANDROID_JAR" --output ../../build/dex ../../build/classes.jar
+d8 --min-api "$MIN_SDK" --lib "$ANDROID_JAR" --output ../../build/dex ../../build/classes.jar "$KOTLIN_STDLIB"
 
 # 5. Add DEX entries to APK (keeps resources.arsc stored and aligned)
 cp ../../build/base.apk ../../build/unsigned.apk

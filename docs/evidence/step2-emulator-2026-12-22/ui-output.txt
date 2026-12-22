@@ -1,0 +1,11 @@
+CS-next Content Studio shell
+
+Bridge start requested on 127.0.0.1:8765
+Bridge log: /data/user/0/app.csnext.diagnostic/files/logs/cs-bridge.log
+Health: service=csnext-bridge bridge_ready=true product_ready=false
+PASS starter workflow: workspace=04e83f62-9e46-43ba-b5a5-5daecc4d3f5e project=83deb435-0950-4a47-81b5-79bf20318f60 reference=d732c826-8e59-4d61-9643-8f405a86c451
+FAIL starter workflow: IllegalStateException: Nama Workspace sudah digunakan
+PASS project brief updated for project=83deb435-0950-4a47-81b5-79bf20318f60
+Reloaded workspace=Studio Utama project=Project Pertama status=draft
+Staged media: csnext-smoke.txt (35 bytes) at /mnt/csimport/81c66a67-c3d8-4b18-a7fa-8312ba018403-csnext-smoke.txt
+PASS document staging and import: asset=342a9336-488d-48b3-8202-580ce55cc2fa type=document

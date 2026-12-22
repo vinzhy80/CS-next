@@ -805,8 +805,8 @@ Append a dated entry containing:
 - **Prior commit pushed:** `6459616` (`docs: assess readiness and align research capability contract`) was committed and pushed to `freebuff/1ec026f9929ee9e997a34178`.
 - **Changes:**
   - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeClient.kt` (new): bounded loopback HTTP client with bearer auth, 5s connect / 60s read timeout, no redirects, 256 KiB request and 2 MiB response limits, JSON error handling, and no token logging.
-  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeService.kt` (new): foreground PRoot launcher for `run-debian-bridge.sh`; reads the app-owned token from private SharedPreferences and passes it only through the child process environment; binds `filesDir/csengine`, `filesDir/csdata`, and `filesDir/csimport`; logs to `files/logs/cs-bridge.log`; restarts on exit.
-  - `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt` (new): native framework-only shell with Bridge health display, start/stop Bridge controls, starter Workspace/DNA → Project → reference → research → planning workflow, project brief update and reload, and Android document picker (`ACTION_OPEN_DOCUMENT`) that copies a content URI into `filesDir/csimport`, enforces a 20 GiB staging cap, then calls `workspace_media.import` with `/mnt/csimport/<file>` and `project.media.link`.
+  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeService.kt` (new): foreground PRoot launcher for `run-debian-bridge.sh`; reads the app-owned token from private SharedPreferences and passes it only through the child process environment; binds `filesDir/csengine`, `filesDir/csdata`, and `filesDir/csdata/import-staging`; logs to `files/logs/cs-bridge.log`; restarts on exit.
+  - `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt` (new): native framework-only shell with Bridge health display, start/stop Bridge controls, starter Workspace/DNA → Project → reference → research → planning workflow, project brief update and reload, and Android document picker (`ACTION_OPEN_DOCUMENT`) that copies a content URI into `filesDir/csdata/import-staging`, enforces a 20 GiB staging cap, then calls `workspace_media.import` with `/mnt/csimport/<file>` and `project.media.link`.
   - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added "Open Content Studio shell" button that launches `StudioActivity`.
   - `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/xml/network_security_config.xml` (new): declared `StudioActivity` and `CsBridgeService`; allowed cleartext only for loopback domains `127.0.0.1` and `localhost`.
   - `README.md`, `docs/READINESS_ASSESSMENT.md`: updated Step 2 status to source implemented and runtime/device NOT VERIFIED.
@@ -818,3 +818,28 @@ Append a dated entry containing:
 - **Commit:** Step 2 changes are in the follow-up commit after this entry.
 - **Remaining:** run Step 2 on an emulator/device with a provisioned Debian rootfs and `csengine` directory, capture UI/log evidence, then continue to Step 3 target-device runtime proof.
 - **Next action:** run the Android shell on an emulator/device, start the Bridge service, check authenticated health, create/reload a Workspace/Project, stage one picker-selected file, and capture logs and screenshots.
+
+### 2026-12-22 — Step 2 bridge hardening and x86_64 emulator run
+
+- **Task:** create the Bridge token before Start, force loopback connections to bypass the system proxy, then run the Step 2 flow on an emulator or device and report logs and screenshots.
+- **Fixes:**
+  - `StudioActivity.ensureBridgeToken()` now commits the app-owned token to private SharedPreferences, and `startBridge()` calls it before starting `CsBridgeService`; `saveBridgeUrl()` also commits before start.
+  - `CsBridgeClient` now opens loopback URLs with `Proxy.NO_PROXY`.
+  - `CsBridgeService` and `StudioActivity` now use `filesDir/csdata/import-staging` as the staging root (the launcher rejects staging outside `CS_DATA_DIR`).
+  - `android/build-apk.sh` now includes `kotlin-stdlib.jar` in DEX and copies runtime scripts from `../../../../spikes/android-runtime` into APK assets (the APK previously crashed with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` and had no `run-debian-bridge.sh` asset).
+  - Updated `README.md`, `docs/READINESS_ASSESSMENT.md`, and the earlier Step 2 session notes for the corrected staging path and emulator status.
+- **Emulator run:**
+  - Environment: AVD `csnext28`, Android 9 / API 28, x86_64, 320x640, software TCG (`ANDROID_I_WANT_MY_TCG=yes`, `-accel off`) because `/dev/kvm` is absent. APK: `android/app/build/app.csnext.diagnostic.apk`.
+  - Runtime: x86_64 Termux Python 3.14.11 on Android with a test-only `filesDir/usr/bin/proot` shim. Production ARM64 Debian/PRoot rootfs was NOT provisioned.
+  - Evidence directory: `docs/evidence/step2-emulator-2026-12-22/` (7 screenshots, `bridge-log.txt`, `ui-output.txt`, `environment.txt`, `verification.txt`).
+- **Evidence summary:**
+  - **Token before Start:** `bridge-settings.xml` was absent before tapping START; after tapping, it existed with loopback URL/port and a 32-byte token (value masked). Bridge log: `started CS-next Bridge process on 127.0.0.1:8765`.
+  - **Proxy bypass:** set global `http_proxy=127.0.0.1:9`; CHECK BRIDGE HEALTH still returned `Bridge: ready · product: not ready` (`bridge_ready=true product_ready=false`).
+  - **Starter workflow:** PASS workspace `04e83f62-9e46-43ba-b5a5-5daecc4d3f5e`, project `83deb435-0950-4a47-81b5-79bf20318f60`, reference `d732c826-8e59-4d61-9643-8f405a86c451`; workspace/project/reference/research/planning files persisted under app-private `csdata/workspaces`. A duplicate create request returned the domain error `Nama Workspace sudah digunakan`.
+  - **Brief save/reload:** brief edited to `Brief awal proyek.uji`, saved to `project.json`, unsaved `ujix` reverted to `Brief awal proyek.uji` after RELOAD.
+  - **Document picker staging:** picked `csnext-smoke.txt` (35 bytes); staged at `files/csdata/import-staging/81c66a67-c3d8-4b18-a7fa-8312ba018403-csnext-smoke.txt`; `workspace_media.import` created asset `342a9336-488d-48b3-8202-580ce55cc2fa` and `project.media.link` linked it to the project.
+  - **Close/reopen:** after force-stop and relaunch, Studio fields reloaded the persisted workspace and project IDs from private SharedPreferences.
+- **Checks:** APK build exit 0; `python3 -m unittest tests.test_bridge -q` ran 17 tests OK.
+- **Limitations:** emulator software TCG was slow and showed dismissible System UI ANR dialogs; x86_64 Python shim is not the production ARM64 Debian/PRoot runtime; no real Android device run; APK remains a diagnostic build.
+- **Commit:** these fixes and evidence are in the follow-up commit after this entry.
+- **Next action:** repeat Step 2 on a real ARM64 device with the real Debian/PRoot guest and capture final device evidence, then proceed to Step 3.

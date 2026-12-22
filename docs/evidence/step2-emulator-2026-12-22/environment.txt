@@ -1,0 +1,8 @@
+AVD: csnext28
+Image: system-images;android-28;default;x86_64
+Host: Linux x86_64, no /dev/kvm, software TCG (ANDROID_I_WANT_MY_TCG=yes, -accel off)
+Android release: 9
+ABI: x86_64
+Display: 320x640
+APK package: app.csnext.diagnostic
+Bridge runtime on emulator: x86_64 Termux Python 3.14.11 with test-only proot shim (production ARM64 Debian/PRoot rootfs not provisioned)
