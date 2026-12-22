@@ -7,9 +7,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PREPARE_PROOT = ROOT / "spikes" / "android-runtime" / "prepare-proot.sh"
+MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "MainActivity.kt"
 
 
 class PrepareProotScriptTests(unittest.TestCase):
+    def test_android_apt_config_uses_relocated_apt_key(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn(
+            'Dir::Bin::apt-key "${prefix.absolutePath}/bin/apt-key";',
+            source,
+        )
+
     def test_apt_uses_relocated_prefix_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             prefix = Path(tmp) / "usr"

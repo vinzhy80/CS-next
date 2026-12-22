@@ -830,6 +830,7 @@ Dir::Etc "${prefix.absolutePath}/etc/apt/";
 Dir::Etc::SourceList "${prefix.absolutePath}/etc/apt/sources.list";
 Dir::Etc::SourceParts "";
 Dir::Bin::dpkg "${prefix.absolutePath}/bin/dpkg";
+Dir::Bin::apt-key "${prefix.absolutePath}/bin/apt-key";
 Dir::Bin::Methods "${prefix.absolutePath}/lib/apt/methods/";
 Acquire::https::Verify-Peer "true";
 Acquire::https::Verify-Host "true";

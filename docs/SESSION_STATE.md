@@ -37,13 +37,13 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 - Job/lease and MCP foundations exist in source; a production worker/agent execution path and Cybara tool invocation are NOT VERIFIED.
 - Production/rendering, editing, QC, actual media output, export/bundling and connected publishing are NOT VERIFIED or NOT IMPLEMENTED as complete working capabilities.
 - Gallery is an index, not proof of rendered media or playback.
-- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. The hosted diagnostic APK build passed; target-device Debian/PRoot/Cybara runtime is NOT VERIFIED. APK is NOT ACCEPTED as a product.
+- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A Xiaomi Android 13 owner run exposed an APT key-path relocation failure during 1-Tap setup; the fix and side-by-side retest APK are in progress. Debian/PRoot/Cybara runtime is NOT VERIFIED. APK is NOT ACCEPTED as a product.
 - Local test evidence must be tied to the exact source snapshot, command, environment and result. Earlier reported 9/9 Workspace tests applied only to an earlier fetched snapshot; do not generalize that result to the current repository or full suite.
-- Branch HEAD at the start of the current implementation was `9e417b6`; the source-backed draft workflow is now committed and pushed as `47096af`. Core tests and hosted Android diagnostic APK build passed on that commit.
+- The source-backed draft workflow is committed and pushed as `47096af`; subsequent handoff commits are on `main`. Before this APT retest work, `main` was at `7a25f9b`.
 
 ## Active work
 
-**Primary active task:** make CS-next understandable and useful through one complete first Studio flow: idea → source and exact quote → research claim → user-written draft, saved and reloadable. The implementation and CI are on `main`; only Android-device acceptance remains. The current Codespace has no ADB, Android SDK, or attached device, so that acceptance run cannot be performed from here.
+**Primary active task:** fix and retest the Android 13 1-Tap setup failure reported by the owner. The observed root cause is that setting `APT_CONFIG` relocates APT configuration but leaves APT's `Dir::Bin::apt-key` at the bootstrap's compiled Termux prefix. Current fix sets the executable path to the app-private bootstrap. After the side-by-side diagnostic APK build, have the owner retry setup. The product-content workflow itself is implemented; device/runtime acceptance remains open.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.
@@ -1006,3 +1006,12 @@ Append a dated entry containing:
 - **Commit:** handoff-only update.
 - **Remaining:** there is no accessible VM or attached Android phone. Creating a cloud VM could incur charges and was not authorized.
 - **Next action:** run the diagnostic APK on an ARM64 Android device and provide its startup, Studio save/reload, and runtime logs; do not report this slice as device-accepted until those results exist.
+
+### 2026-12-22 — Android 13 APT key-path failure diagnosed and fixed in source
+
+- **Task:** diagnose the owner's Xiaomi Android 13 1-Tap setup log and fix the APT signature-check failure before Debian provisioning.
+- **Changes:** the supplied log shows `apt-get update` trying the nonexistent compiled path `/data/data/com.termux/files/usr/bin/apt-key`. `MainActivity.configureApt()` now sets `Dir::Bin::apt-key` to the actual relocated app-private prefix. Added a regression guard. The Android workflow now accepts `workflow_dispatch` input `side_by_side=true`, which builds the test app as `app.csnext.diagnostic.aptfix` to leave the existing installed diagnostic app/data untouched.
+- **Evidence:** user-provided device output identifies Xiaomi M2012K11AG, Android 13/API 33, ARM64; bootstrap extraction and preflight pass, then APT fails at the default key path. **PASS** — focused runtime tests (2 tests), `bash -n` on both Android setup scripts, `git diff --check`, workflow YAML parse, and a local `apt-config` demonstration that `Dir::Bin::apt-key` overrides the executable path. **NOT VERIFIED** — actual Termux APT update, Gradle build, Debian install, or app UI on device; awaiting CI and the owner's repeat run.
+- **Commit:** not committed yet.
+- **Remaining:** verify the workflow build, provide the side-by-side APK artifact, and get fresh device setup logs.
+- **Next action:** run the full Python suite, commit/push to `main`, and trigger the side-by-side artifact build.

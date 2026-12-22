@@ -41,6 +41,10 @@ Use JDK 17, Gradle 8.7, Android Gradle Plugin 8.5.1, Kotlin Gradle Plugin 2.0.21
 
 The bootstrap archive is intentionally downloaded during the build and is not committed. Run the existing downloader and verify the pinned SHA-256 before building.
 
+### Android 13 relocated APT key path
+
+The Xiaomi Android 13 retest showed that exporting `APT_CONFIG` alone is not enough: Termux APT's `gpgv` method defaults `Dir::Bin::apt-key` to the prefix compiled into the bootstrap (`/data/data/com.termux/files/usr`). `MainActivity.configureApt()` must point that setting to the actual app-private `$PREFIX/bin/apt-key`; the bootstrap extractor rewrites the script's Termux shebang to the relocated prefix. For a retest while preserving an already-installed diagnostic app/data, dispatch the APK workflow with `side_by_side=true`; it builds package `app.csnext.diagnostic.aptfix` under a distinct app label.
+
 ## Android compatibility constraint
 
 The diagnostic currently sets `targetSdk 28` intentionally for private sideload testing. The runtime executes binaries extracted into writable app-private storage; Android 10+ applies executable-file restrictions to apps targeting API 29+. Do not raise targetSdk to 29+ as a cosmetic modernization while retaining this execution design.
