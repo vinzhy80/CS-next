@@ -17,6 +17,26 @@ from engine.workspaces import WorkspaceError, create_workspace
 
 
 
+def _update_content_process(workspace_id, project_id, content_id, title, barrier, queue):
+    try:
+        barrier.wait(10)
+        update_content(workspace_id, project_id, content_id, title=title)
+        queue.put(("ok", "content"))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
+
+
+def _update_publication_process(workspace_id, project_id, content_id, publication_id, notes, barrier, queue):
+    try:
+        barrier.wait(10)
+        update_publication(
+            workspace_id, project_id, content_id, publication_id, notes=notes,
+        )
+        queue.put(("ok", "publication"))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
+
+
 def _add_publication_process(workspace_id, project_id, content_id, worker_id, result_queue):
     try:
         publication = add_publication(
@@ -251,6 +271,40 @@ class ContentManagementTests(unittest.TestCase):
             {publication["account_label"] for publication in loaded["publications"]},
             {"account-0", "account-1"},
         )
+
+    def test_concurrent_content_update_and_publication_mutation_preserve_both_writes(self):
+        item = create_content(
+            self.workspace["id"], self.project["id"], "Original title",
+            content_type="social_post",
+        )
+        publication = add_publication(
+            self.workspace["id"], self.project["id"], item["id"],
+            platform="Instagram", account_label="Brand", status="draft",
+        )
+        context = multiprocessing.get_context("spawn")
+        barrier = context.Barrier(2)
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_update_content_process, args=(
+                self.workspace["id"], self.project["id"], item["id"], "Updated title",
+                barrier, queue,
+            )),
+            context.Process(target=_update_publication_process, args=(
+                self.workspace["id"], self.project["id"], item["id"], publication["id"],
+                "Updated notes", barrier, queue,
+            )),
+        ]
+        for worker in processes:
+            worker.start()
+        for worker in processes:
+            worker.join(20)
+        outcomes = [queue.get(timeout=3) for _ in processes]
+        self.assertTrue(all(worker.exitcode == 0 for worker in processes))
+        self.assertTrue(all(outcome[0] == "ok" for outcome in outcomes), outcomes)
+        loaded = get_content(self.workspace["id"], self.project["id"], item["id"])
+        self.assertEqual(loaded["title"], "Updated title")
+        self.assertEqual(loaded["publications"][0]["notes"], "Updated notes")
+        self.assertEqual(loaded["publications"][0]["status"], "draft")
 
     def test_publication_tracking_without_claiming_to_publish(self):
         item = create_content(self.workspace["id"], self.project["id"], "Post", content_type="social_post")

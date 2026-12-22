@@ -673,3 +673,19 @@ Append a dated entry containing:
 - **Commit:** this session entry is committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
 - **Remaining:** the two missing concurrency tests above, target-Debian `flock` verification, and the rest of Stage 1 acceptance items needing a device/runtime.
 - **Next action:** add the two missing controlled multiprocessing tests (Workspace Media link/unlink versus Content reference; Content update versus Publication mutation) and run them in this workspace.
+
+### 2026-12-22 — Stage 1 missing concurrency tests added
+
+- **Task:** add the two Stage 1 tests listed in `docs/EXECUTION_CONTROL.md` that were missing from `tests/`, then run them and the full suite in this workspace, fixing any real failures.
+- **Changes:**
+  - `tests/test_workspace_assets.py`: added `test_concurrent_asset_link_and_content_reference_are_serialized` and `test_concurrent_asset_unlink_and_content_reference_are_serialized`, using spawned processes, a `Barrier`, and a `Queue`. They race Workspace Media link / unlink against Content creation that references the asset, and assert serializable final state (no Content record can reference an unlinked asset; unlink and Content reference never both succeed).
+  - `tests/test_content.py`: added `test_concurrent_content_update_and_publication_mutation_preserve_both_writes`, racing a Content title update against a Publication notes mutation and asserting both writes survive in the final record.
+  - No engine/source changes were needed; all tests passed as written.
+- **Environment:** Freebuff Linux VM, Python 3.12.3.
+- **Evidence:**
+  - **PASS — focused new tests:** `python3 -m unittest -v tests.test_workspace_assets.WorkspaceMediaLibraryTests.test_concurrent_asset_link_and_content_reference_are_serialized tests.test_workspace_assets.WorkspaceMediaLibraryTests.test_concurrent_asset_unlink_and_content_reference_are_serialized tests.test_content.ContentManagementTests.test_concurrent_content_update_and_publication_mutation_preserve_both_writes` exited 0. Output: `Ran 3 tests in 0.880s`, `OK`.
+  - **PASS — full suite:** `python3 -m unittest discover -s tests -v` exited 0. Output: `Ran 323 tests in 24.516s`, `OK`. 323 passed, 0 failed, 0 errors, 0 skipped.
+  - **NOT VERIFIED:** POSIX `flock` behavior on the target Debian ARM64 runtime inside Android PRoot; no device is available.
+- **Commit:** this change set is committed on branch `freebuff/8b6890c44b72bc2555020ed4`.
+- **Remaining:** target-Debian `flock` verification, device/runtime proof, and the rest of Stage 1 acceptance items needing a device/runtime.
+- **Next action:** run the Stage 1 focused concurrency/lock/lease set again including the two new tests, then continue to Cybara tool-contract probing or device proof when a device is available.

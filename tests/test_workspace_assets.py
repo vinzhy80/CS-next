@@ -1,4 +1,5 @@
 import json
+import multiprocessing
 import os
 import tempfile
 import unittest
@@ -6,13 +7,43 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.assets import get_asset, list_assets
-from engine.content import create_content, update_content
+from engine.content import create_content, get_content, update_content
 from engine.projects import create_project
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, link_asset_to_project,
     list_workspace_assets, unlink_asset_from_project,
 )
 from engine.workspaces import WorkspaceError, create_workspace
+
+
+def _link_asset_process(workspace_id, project_id, asset_id, barrier, queue):
+    try:
+        barrier.wait(10)
+        link_asset_to_project(workspace_id, project_id, asset_id)
+        queue.put(("ok", "link"))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
+
+
+def _unlink_asset_process(workspace_id, project_id, asset_id, barrier, queue):
+    try:
+        barrier.wait(10)
+        unlink_asset_from_project(workspace_id, project_id, asset_id)
+        queue.put(("ok", "unlink"))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
+
+
+def _create_content_reference_process(workspace_id, project_id, asset_id, barrier, queue):
+    try:
+        barrier.wait(10)
+        content = create_content(
+            workspace_id, project_id, "Racing draft",
+            content_type="video", media_asset_ids=[asset_id],
+        )
+        queue.put(("ok", content["id"]))
+    except Exception as exc:
+        queue.put(("error", str(exc)))
 
 
 class WorkspaceMediaLibraryTests(unittest.TestCase):
@@ -138,6 +169,69 @@ class WorkspaceMediaLibraryTests(unittest.TestCase):
         unlink_asset_from_project(self.workspace["id"], self.project_a["id"], asset["id"])
         self.assertEqual(list_assets(self.workspace["id"], self.project_a["id"]), [])
         self.assertEqual(get_workspace_asset(self.workspace["id"], asset["id"])["id"], asset["id"])
+
+    def test_concurrent_asset_link_and_content_reference_are_serialized(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
+        )
+        context = multiprocessing.get_context("spawn")
+        barrier = context.Barrier(2)
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_link_asset_process, args=(
+                self.workspace["id"], self.project_a["id"], asset["id"], barrier, queue,
+            )),
+            context.Process(target=_create_content_reference_process, args=(
+                self.workspace["id"], self.project_a["id"], asset["id"], barrier, queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(20)
+            self.assertEqual(process.exitcode, 0)
+        outcomes = [queue.get(timeout=3) for _ in processes]
+        self.assertTrue(any(outcome == ("ok", "link") for outcome in outcomes), outcomes)
+        linked_ids = [item["id"] for item in list_assets(self.workspace["id"], self.project_a["id"])]
+        self.assertEqual(linked_ids, [asset["id"]])
+        contents = [
+            outcome[1] for outcome in outcomes
+            if outcome[0] == "ok" and outcome[1] != "link"
+        ]
+        if contents:
+            loaded = get_content(self.workspace["id"], self.project_a["id"], contents[0])
+            self.assertEqual(loaded["media_asset_ids"], [asset["id"]])
+        else:
+            self.assertTrue(any(outcome[0] == "error" for outcome in outcomes), outcomes)
+
+    def test_concurrent_asset_unlink_and_content_reference_are_serialized(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Shared footage", asset_type="video"
+        )
+        link_asset_to_project(self.workspace["id"], self.project_a["id"], asset["id"])
+        context = multiprocessing.get_context("spawn")
+        barrier = context.Barrier(2)
+        queue = context.Queue()
+        processes = [
+            context.Process(target=_unlink_asset_process, args=(
+                self.workspace["id"], self.project_a["id"], asset["id"], barrier, queue,
+            )),
+            context.Process(target=_create_content_reference_process, args=(
+                self.workspace["id"], self.project_a["id"], asset["id"], barrier, queue,
+            )),
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(20)
+            self.assertEqual(process.exitcode, 0)
+        outcomes = [queue.get(timeout=3) for _ in processes]
+        self.assertEqual(sum(outcome[0] == "ok" for outcome in outcomes), 1, outcomes)
+        linked_ids = [item["id"] for item in list_assets(self.workspace["id"], self.project_a["id"])]
+        if any(outcome[0] == "ok" and outcome[1] == "unlink" for outcome in outcomes):
+            self.assertEqual(linked_ids, [])
+        else:
+            self.assertEqual(linked_ids, [asset["id"]])
 
     def test_unlink_is_idempotently_rejected_when_link_missing(self):
         asset = import_workspace_asset(
