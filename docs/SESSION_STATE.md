@@ -1169,3 +1169,12 @@ Append a dated entry containing:
 - **Commit:** no new commit yet (documentation update pending).
 - **Remaining:** carry the verified runtime path into the product app (Compose UI, Workspace/Project screens, agent integration). Diagnostic app remains a separate package (app.csnext.diagnostic.agent4). APK is NOT ACCEPTED as a product until product UI is implemented and device-accepted.
 - **Next action:** begin integrating the verified runtime (Cybara gateway, authenticated Bridge, CS MCP) into the product app, starting with the Compose UI and Workspace/Project screens.
+
+### 2026-12-23 — Start product Compose shell on verified Bridge path
+
+- **Task:** begin carrying the verified runtime path (Cybara gateway, authenticated Bridge, CS MCP) into the product app, starting with a Compose UI and a Workspace screen.
+- **Changes:** added Jetpack Compose (BOM 2024.10.01, Material3, activity-compose) and the Kotlin Compose compiler plugin to the Android Gradle project. Added `ProductShellActivity` (Compose): reads the saved Bridge URL/token, checks Bridge health, lists Workspaces via `workspace.list`, and can open the existing Studio shell. Registered the activity in the manifest and added an "Open product shell (Compose)" button in `MainActivity`. Diagnostic app and package ID remain unchanged (`app.csnext.diagnostic.*`).
+- **Evidence:** NOT VERIFIED — Kotlin/Gradle compile only runs in GitHub Actions; no local Java/Gradle available. Python tests not affected (no Python changes). Device runtime acceptance of the product shell is NOT VERIFIED.
+- **Commit:** pending.
+- **Remaining:** full product UI (Project screens, research, planning, agent chat) not implemented; only a first Compose vertical slice. Compose screen error handling and empty states need device testing. Diagnostic app remains separate until product acceptance.
+- **Next action:** push to main and let CI build the diagnostic APK (which now includes the Compose product shell); then install on the device and verify the Compose screen reaches the Bridge and lists Workspaces.

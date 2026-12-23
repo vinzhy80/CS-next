@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
     private lateinit var openStudioButton: Button
+    private lateinit var openProductButton: Button
     private lateinit var runButton: Button
     private lateinit var providerSpinner: Spinner
     private lateinit var modelInput: EditText
@@ -90,6 +91,12 @@ class MainActivity : Activity() {
             text = "Open Content Studio shell (Step 2)"
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, StudioActivity::class.java))
+            }
+        }
+        openProductButton = Button(this).apply {
+            text = "Open product shell (Compose)"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, ProductShellActivity::class.java))
             }
         }
         runButton = Button(this).apply {
@@ -276,6 +283,7 @@ class MainActivity : Activity() {
             setPadding(16, 16, 16, 16)
             addView(runButton)
             addView(openStudioButton)
+            addView(openProductButton)
             addView(selfCheckButton)
             addView(agentCheckButton)
             addView(copyLogButton)
