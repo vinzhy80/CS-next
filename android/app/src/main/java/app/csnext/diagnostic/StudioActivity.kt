@@ -52,6 +52,10 @@ class StudioActivity : Activity() {
     private lateinit var discoveryStatus: TextView
     private lateinit var discoverButton: Button
     private lateinit var promoteCandidateButton: Button
+    private lateinit var cybaraUrlInput: EditText
+    private lateinit var cybaraStatus: TextView
+    private lateinit var startCybaraButton: Button
+    private lateinit var stopCybaraButton: Button
     private lateinit var evidenceExcerptInput: EditText
     private lateinit var conceptAngleInput: EditText
     private lateinit var draftScriptInput: EditText
@@ -109,6 +113,26 @@ class StudioActivity : Activity() {
             text = "Jadikan kandidat pertama sebagai referensi"
             isEnabled = false
             setOnClickListener { promoteFirstResearchCandidate() }
+        }
+        val cybaraPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        cybaraUrlInput = textField(
+            "Cybara gateway loopback URL",
+            cybaraPrefs.getString("gateway_url", "http://127.0.0.1:4269") ?: "http://127.0.0.1:4269"
+        )
+        cybaraStatus = TextView(this).apply {
+            textSize = 13f
+            text = if (CybaraGatewayService.isRunning) "Cybara gateway: service aktif" else "Cybara gateway: belum dimulai"
+        }
+        startCybaraButton = Button(this).apply {
+            text = "Mulai AI agent (Cybara)"
+            setOnClickListener { startCybaraFromStudio() }
+        }
+        stopCybaraButton = Button(this).apply {
+            text = "Hentikan AI agent"
+            setOnClickListener {
+                stopService(Intent(this@StudioActivity, CybaraGatewayService::class.java))
+                cybaraStatus.text = "Permintaan penghentian Cybara dikirim."
+            }
         }
         evidenceExcerptInput = textField("Kutipan persis dari sumber", "")
         conceptAngleInput = textField("Sudut pandang naskah", "")
@@ -174,6 +198,11 @@ class StudioActivity : Activity() {
             addView(discoverButton)
             addView(discoveryStatus)
             addView(promoteCandidateButton)
+            addView(sectionLabel("AI Agent"))
+            addView(cybaraUrlInput)
+            addView(startCybaraButton)
+            addView(stopCybaraButton)
+            addView(cybaraStatus)
             addView(evidenceExcerptInput)
             addView(conceptAngleInput)
             addView(draftScriptInput)
@@ -437,6 +466,34 @@ class StudioActivity : Activity() {
             } finally {
                 runOnUiThread { createStarterButton.isEnabled = true }
             }
+        }
+    }
+
+    private fun startCybaraFromStudio() {
+        try {
+            val url = cybaraUrlInput.text.toString().trim()
+            check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(url)) {
+                "Cybara URL harus menggunakan loopback lokal."
+            }
+            val port = Uri.parse(url).port
+            check(port in 1024..65535) { "Port Cybara tidak valid." }
+            val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+            var key = prefs.getString("gateway_api_key", "").orEmpty().trim()
+            if (key.isBlank()) {
+                val bytes = ByteArray(32)
+                SecureRandom().nextBytes(bytes)
+                key = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            }
+            check(prefs.edit().putString("gateway_url", url).putInt("gateway_port", port)
+                .putString("gateway_api_key", key).commit()) { "Tidak dapat menyimpan pengaturan gateway." }
+            val intent = Intent(this, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+            cybaraStatus.text = "Permintaan start Cybara dikirim. Periksa log runtime untuk hasil startup."
+            appendLog("Cybara gateway start requested from Studio at 127.0.0.1:$port")
+        } catch (e: Exception) {
+            cybaraStatus.text = "Gagal memulai Cybara: ${e.message ?: e.javaClass.simpleName}"
+            appendLog("FAIL starting Cybara from Studio: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
