@@ -48,6 +48,10 @@ class StudioActivity : Activity() {
     private lateinit var referenceTitleInput: EditText
     private lateinit var referenceUrlInput: EditText
     private lateinit var researchClaimInput: EditText
+    private lateinit var discoveryQueryInput: EditText
+    private lateinit var discoveryStatus: TextView
+    private lateinit var discoverButton: Button
+    private lateinit var promoteCandidateButton: Button
     private lateinit var evidenceExcerptInput: EditText
     private lateinit var conceptAngleInput: EditText
     private lateinit var draftScriptInput: EditText
@@ -95,6 +99,17 @@ class StudioActivity : Activity() {
         referenceTitleInput = textField("Judul sumber", "")
         referenceUrlInput = textField("Tautan sumber publik", "")
         researchClaimInput = textField("Klaim yang ingin diperiksa", "")
+        discoveryQueryInput = textField("Cari sumber publik (Wikipedia / Crossref)", "")
+        discoveryStatus = TextView(this).apply { text = "Pencarian publik belum dijalankan"; textSize = 13f }
+        discoverButton = Button(this).apply {
+            text = "Cari sumber publik"
+            setOnClickListener { runResearchDiscovery() }
+        }
+        promoteCandidateButton = Button(this).apply {
+            text = "Jadikan kandidat pertama sebagai referensi"
+            isEnabled = false
+            setOnClickListener { promoteFirstResearchCandidate() }
+        }
         evidenceExcerptInput = textField("Kutipan persis dari sumber", "")
         conceptAngleInput = textField("Sudut pandang naskah", "")
         draftScriptInput = textField("Tulis draf naskah", "")
@@ -154,6 +169,11 @@ class StudioActivity : Activity() {
             addView(referenceTitleInput)
             addView(referenceUrlInput)
             addView(researchClaimInput)
+            addView(sectionLabel("Temukan sumber publik"))
+            addView(discoveryQueryInput)
+            addView(discoverButton)
+            addView(discoveryStatus)
+            addView(promoteCandidateButton)
             addView(evidenceExcerptInput)
             addView(conceptAngleInput)
             addView(draftScriptInput)
@@ -416,6 +436,76 @@ class StudioActivity : Activity() {
                 appendLog("FAIL starter workflow: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 runOnUiThread { createStarterButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun runResearchDiscovery() {
+        val query = discoveryQueryInput.text.toString().trim()
+        val prefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = prefs.getString("workspace_id", "").orEmpty()
+        val projectId = prefs.getString("project_id", "").orEmpty()
+        val researchId = prefs.getString("research_id", "").orEmpty()
+        if (query.isBlank() || workspaceId.isBlank() || projectId.isBlank() || researchId.isBlank()) {
+            discoveryStatus.text = "Simpan Research terlebih dahulu, lalu isi kata kunci pencarian."
+            return
+        }
+        discoverButton.isEnabled = false
+        worker.execute {
+            try {
+                val result = bridgeClient(bridgeUrlInput.text.toString().trim()).execute(
+                    "research.discovery.search",
+                    JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
+                        .put("id", researchId).put("query", query).put("provider", "wikipedia").put("limit", 10)
+                )
+                val candidates = result.optJSONArray("candidates") ?: JSONArray()
+                val firstId = candidates.optJSONObject(0)?.optString("id").orEmpty()
+                if (firstId.isNotBlank()) check(prefs.edit().putString("discovery_candidate_id", firstId).commit())
+                val summary = buildString {
+                    append("Ditemukan ").append(result.optInt("accepted_count"))
+                        .append(" kandidat. Kandidat bukan bukti terverifikasi.\n")
+                    for (index in 0 until minOf(candidates.length(), 8)) {
+                        val item = candidates.optJSONObject(index) ?: continue
+                        append(index + 1).append(". ").append(item.optString("title")).append("\n")
+                        append(item.optString("canonical_url")).append("\n")
+                    }
+                }
+                runOnUiThread { discoveryStatus.text = summary; promoteCandidateButton.isEnabled = firstId.isNotBlank() }
+                appendLog("Research discovery: ${result.optInt("accepted_count")} candidates for query=$query")
+            } catch (e: Exception) {
+                runOnUiThread { discoveryStatus.text = "Pencarian gagal: ${e.message ?: e.javaClass.simpleName}" }
+                appendLog("FAIL research discovery: ${e.javaClass.simpleName}: ${e.message}")
+            } finally { runOnUiThread { discoverButton.isEnabled = true } }
+        }
+    }
+
+    private fun promoteFirstResearchCandidate() {
+        val prefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val candidateId = prefs.getString("discovery_candidate_id", "").orEmpty()
+        val workspaceId = prefs.getString("workspace_id", "").orEmpty()
+        val projectId = prefs.getString("project_id", "").orEmpty()
+        val researchId = prefs.getString("research_id", "").orEmpty()
+        if (candidateId.isBlank() || workspaceId.isBlank() || projectId.isBlank() || researchId.isBlank()) {
+            discoveryStatus.text = "Tidak ada kandidat yang dapat dipromosikan."
+            return
+        }
+        promoteCandidateButton.isEnabled = false
+        worker.execute {
+            try {
+                val result = bridgeClient(bridgeUrlInput.text.toString().trim()).execute(
+                    "research.discovery.promote",
+                    JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
+                        .put("id", researchId).put("candidate_id", candidateId)
+                )
+                val reference = result.optJSONObject("reference") ?: JSONObject()
+                runOnUiThread {
+                    discoveryStatus.text = "Referensi tersimpan dan tertaut: ${reference.optString("title")}"
+                    promoteCandidateButton.isEnabled = false
+                }
+                appendLog("Promoted candidate=$candidateId to reference=${reference.optString("id")}")
+            } catch (e: Exception) {
+                runOnUiThread { discoveryStatus.text = "Gagal menyimpan referensi: ${e.message ?: e.javaClass.simpleName}"; promoteCandidateButton.isEnabled = true }
+                appendLog("FAIL promoting candidate: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
     }
