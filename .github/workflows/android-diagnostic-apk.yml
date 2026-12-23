@@ -58,15 +58,15 @@ jobs:
         if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
         run: |
           gradle --no-daemon :app:assembleDebug \
-            -PdiagnosticApplicationId=app.csnext.diagnostic.aptfix4 \
-            -PdiagnosticAppLabel="CS-next Runtime Probe (APT fix 4)"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-aptfix4.apk"
+            -PdiagnosticApplicationId=app.csnext.diagnostic.aptfix5 \
+            -PdiagnosticAppLabel="CS-next Runtime Probe (APT fix 5)"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-aptfix5.apk"
         working-directory: android
       - name: Upload side-by-side APT retest APK
         if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: cs-next-runtime-diagnostic-aptfix4
-          path: ${{ runner.temp }}/cs-next-runtime-diagnostic-aptfix4.apk
+          name: cs-next-runtime-diagnostic-aptfix5
+          path: ${{ runner.temp }}/cs-next-runtime-diagnostic-aptfix5.apk
           if-no-files-found: error
           retention-days: 14

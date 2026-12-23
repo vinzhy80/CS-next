@@ -73,7 +73,12 @@ ls -l "$PREFIX/bin/sh" "$PREFIX/bin/rm" "$PREFIX/bin/tar" "$PREFIX/bin/diff" \
 "$APT_GET" update
 "$APT_GET" install -y --no-install-recommends proot
 
-[[ -x "$PROOT_BIN" ]] || { echo "PRoot package did not install $PROOT_BIN" >&2; exit 10; }
+if [[ ! -x "$PROOT_BIN" ]]; then
+  echo "PRoot package did not install $PROOT_BIN" >&2
+  ls -ld "$(dirname "$PREFIX")/apt-root/data/data/com.termux/files/usr" 2>&1 || true
+  ls -l "$PROOT_BIN" "$PREFIX/data/data/com.termux/files/usr/bin/proot" 2>&1 || true
+  exit 10
+fi
 [[ -x "$PROOT_LOADER" ]] || { echo "PRoot guest loader missing: $PROOT_LOADER" >&2; exit 11; }
 
 "$PROOT_BIN" --help >/dev/null

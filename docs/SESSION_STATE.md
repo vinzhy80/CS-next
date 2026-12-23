@@ -1,7 +1,7 @@
 # CS-next — Shared Session State
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 ## Non-negotiable operating rules
 
@@ -36,13 +36,13 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 - Job/lease and MCP foundations exist in source; a production worker/agent execution path and Cybara tool invocation are NOT VERIFIED.
 - Production/rendering, editing, QC, actual media output, export/bundling and connected publishing are NOT VERIFIED or NOT IMPLEMENTED as complete working capabilities.
 - Gallery is an index, not proof of rendered media or playback.
-- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A checksum-verified scan found the Termux bootstrap has hard-coded paths throughout 591 archive entries, including 325 ELF files; code maps the app-private prefix to that expected path inside PRoot for host package operations. The latest Xiaomi Android 13 run passes APT index verification but fails during initial dpkg installation because helper executables such as `sh`, `tar`, and `dpkg-split` cannot be found. PRoot itself is not installed yet, so the new PRoot prefix bind is not reached. Debian/PRoot/Cybara remain NOT VERIFIED; APK is NOT ACCEPTED as a product.
+- Android app is not yet the finished Content Studio UI. The Studio shell has a source-backed draft workflow with reload and resumable saves. A checksum-verified scan found the Termux bootstrap has hard-coded paths throughout 591 archive entries, including 325 ELF files; code maps the app-private prefix to that expected path inside PRoot for host package operations. The latest Xiaomi Android 13 run (`.aptfix4`) passes APT index verification, dpkg helper lookup, and the `proot` package unpack/configure step. It then fails because Termux package payload paths are rooted at `data/data/com.termux/files/usr/`, so the old `--instdir=<prefix>` placed files under `<prefix>/data/data/com.termux/files/usr/bin/proot`. The source now uses a private `apt-root` symlink for `--instdir` and `--force-script-chrootless`. PRoot itself has not run yet, so the PRoot prefix bind is not reached. Debian/PRoot/Cybara remain NOT VERIFIED; APK is NOT ACCEPTED as a product.
 - Local test evidence must be tied to the exact source snapshot, command, environment and result. Earlier reported 9/9 Workspace tests applied only to an earlier fetched snapshot; do not generalize that result to the current repository or full suite.
 - The source-backed draft workflow is committed and pushed as `47096af`; subsequent handoff commits are on `main`. Before this APT retest work, `main` was at `7a25f9b`.
 
 ## Active work
 
-**Primary active task:** fix the first PRoot package installation on Android 13. The `.aptfix2` run confirms APT update succeeds but dpkg cannot find its helper programs (`sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `start-stop-daemon`, and `dpkg-split`). This occurs before PRoot is installed and before the virtual prefix bind can help. The `.aptfix3` device log showed the helpers exist and are executable in the relocated prefix, and the script's `PATH` contains it. Root cause (from APT source `apt-pkg/deb/dpkgpm.cc` and Termux patch `0004-no-hardcoded-paths.patch`): APT overwrites `PATH` for the dpkg child process with `DPkg::Path`, which Termux compiles as `/data/data/com.termux/files/usr/bin`. The fix is `DPkg::Path "<prefix>/bin";` in the relocated `apt.conf`. Do not treat `.aptfix3` as successful. The next retest uses package ID `.aptfix4`.
+**Primary active task:** finish the first PRoot package installation on Android 13. The `.aptfix4` device log proves the `DPkg::Path` fix works: dpkg resolves its helpers and installs `libandroid-shmem`, `libtalloc`, and `proot`. The run then exits 10 (`PRoot package did not install <prefix>/bin/proot`) because Termux `.deb` payload paths start with `data/data/com.termux/files/usr/`; `--instdir=<prefix>` therefore extracted files to `<prefix>/data/data/com.termux/files/usr/...`. The source fix creates `<filesDir>/apt-root/data/data/com.termux/files/usr` as a symlink to the prefix, sets `--instdir=<filesDir>/apt-root`, and adds `--force-script-chrootless`. Do not treat `.aptfix4` as successful. The next retest uses package ID `.aptfix5`.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.
@@ -1071,3 +1071,14 @@ Append a dated entry containing:
 - **Commit:** `860c0c19c8a9f13301d471781f08b87f27027c1f` plus this handoff commit, pushed to `origin/main`.
 - **Remaining:** confirm on the device that dpkg installs proot, then the PRoot prefix bind and Debian/PRoot/Debian rootfs steps run. Debian provisioning and Cybara remain unverified.
 - **Next action:** download artifact `cs-next-runtime-diagnostic-aptfix4` from run `51200590537`, install `app.csnext.diagnostic.aptfix4` on Xiaomi M2012K11AG, run 1-Tap Setup, and return the new log.
+
+### 2026-12-23 — `.aptfix4` device log: dpkg helpers work, Termux payload paths relocated
+
+- **Task:** use the `.aptfix4` Xiaomi M2012K11AG log to fix the first PRoot package installation.
+- **Evidence from device (`.aptfix4`, Android 13/API 33):** `DPkg::Path` resolves to the app-private bin directory and `apt-config dump DPkg::Path` matches. dpkg resolves `sh`, `rm`, `tar`, `diff`, `dpkg-deb`, `dpkg-split`, and `start-stop-daemon`. APT unpacks and configures `libandroid-shmem`, `libtalloc`, and `proot` (5.1.107.105). Then `prepare-proot.sh` exits 10: `PRoot package did not install /data/user/0/app.csnext.diagnostic.aptfix4/files/usr/bin/proot`.
+- **Root cause:** Termux `.deb` payload paths are rooted at `data/data/com.termux/files/usr/` (checked with `dpkg-deb -c` on the repository `proot`, `proot-distro`, and dependency packages). With `Dpkg::Options:: "--instdir=<prefix>"`, dpkg joined the payload path under the prefix and extracted files to `<prefix>/data/data/com.termux/files/usr/bin/proot`. A second issue found by host dpkg 1.22.6 testing: with a non-`/` instdir, dpkg checks that the admin directory is inside instdir and tries `chroot(instdir)` before maintainer scripts; `--force-script-chrootless` is required for non-root Android.
+- **Changes:** `MainActivity.configureApt()` now creates `<filesDir>/apt-root/data/data/com.termux/files/usr` as a symlink to the app-private prefix, sets `Dpkg::Options:: "--instdir=${aptRoot.absolutePath}"`, and adds `Dpkg::Options:: "--force-script-chrootless"`. The dpkg admin directory stays at `<prefix>/var/lib/dpkg`. `prepare-proot.sh` prints the apt-root symlink and both candidate proot paths when the proot binary is missing. Added two regression guards in `tests/test_android_runtime_scripts.py`. `.github/workflows/android-diagnostic-apk.yml` now builds `app.csnext.diagnostic.aptfix5` (label `CS-next Runtime Probe (APT fix 5)`, artifact `cs-next-runtime-diagnostic-aptfix5`). `BUILD_HANDOFF.md` and the active-task text here are updated.
+- **Evidence:** **PASS** — host dpkg 1.22.6 with the real Termux `proot` `.deb`, `--instdir` set to a symlink root pointing `data/data/com.termux/files/usr` at a private prefix: files extracted to `<prefix>/bin/proot` and `<prefix>/libexec/proot/loader`; a test postinst ran with `--force-script-chrootless` while the old instdir failed with `admindir must be inside instdir`. **NOT VERIFIED** — Android build and device run with `.aptfix5`; Debian provisioning and Cybara remain unverified.
+- **Commit:** pending on `main`.
+- **Remaining:** confirm on the device that proot installs at the relocated bin path and that the PRoot prefix bind and Debian rootfs steps run.
+- **Next action:** push the fix, wait for the Android Actions build, download `cs-next-runtime-diagnostic-aptfix5`, install `app.csnext.diagnostic.aptfix5` on Xiaomi M2012K11AG, run 1-Tap Setup, and return the new log.

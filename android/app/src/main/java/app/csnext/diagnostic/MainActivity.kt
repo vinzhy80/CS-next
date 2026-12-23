@@ -819,6 +819,24 @@ class MainActivity : Activity() {
     }
 
     private fun configureApt(prefix: File) {
+        // Termux packages ship payload paths rooted at /data/data/com.termux/files/usr.
+        // Give dpkg a private install root whose Termux path is a symlink to the
+        // app-private prefix, so package files land in <prefix>/bin and friends
+        // without writing to the unavailable /data/data/com.termux location.
+        val aptRoot = File(prefix.parentFile, "apt-root")
+        val termuxUsr = File(aptRoot, "data/data/com.termux/files/usr")
+        termuxUsr.parentFile?.mkdirs()
+        val existingTarget = try {
+            Os.readlink(termuxUsr.absolutePath)
+        } catch (_: Exception) {
+            null
+        }
+        if (existingTarget != prefix.absolutePath) {
+            if (existingTarget != null || termuxUsr.exists()) {
+                check(termuxUsr.delete()) { "Cannot remove stale apt-root link: ${termuxUsr.absolutePath}" }
+            }
+            Os.symlink(prefix.absolutePath, termuxUsr.absolutePath)
+        }
         val conf = File(prefix, "etc/apt/apt.conf")
         conf.parentFile?.mkdirs()
         conf.writeText(
@@ -839,8 +857,9 @@ Acquire::https::Verify-Host "true";
 Acquire::https::CaInfo "${prefix.absolutePath}/etc/tls/cert.pem";
 Dpkg::Options:: "--force-configure-any";
 Dpkg::Options:: "--force-bad-path";
+Dpkg::Options:: "--force-script-chrootless";
 Dpkg::Options:: "--admindir=${prefix.absolutePath}/var/lib/dpkg";
-Dpkg::Options:: "--instdir=${prefix.absolutePath}";
+Dpkg::Options:: "--instdir=${aptRoot.absolutePath}";
 """
         )
         File(prefix, "var/log/apt").mkdirs()

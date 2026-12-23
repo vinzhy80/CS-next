@@ -33,6 +33,19 @@ class PrepareProotScriptTests(unittest.TestCase):
             source,
         )
 
+    def test_android_apt_config_relocates_termux_package_paths(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('File(aptRoot, "data/data/com.termux/files/usr")', source)
+        self.assertIn('Os.symlink(prefix.absolutePath, termuxUsr.absolutePath)', source)
+        self.assertIn(
+            'Dpkg::Options:: "--instdir=${aptRoot.absolutePath}";',
+            source,
+        )
+
+    def test_android_apt_config_runs_maintainer_scripts_without_chroot(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('Dpkg::Options:: "--force-script-chrootless";', source)
+
     def test_apt_uses_relocated_prefix_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             prefix = Path(tmp) / "usr"
