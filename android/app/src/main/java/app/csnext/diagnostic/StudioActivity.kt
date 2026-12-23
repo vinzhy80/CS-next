@@ -181,6 +181,22 @@ class StudioActivity : Activity() {
             addView(output)
         }
         setContentView(ScrollView(this).apply { addView(form) })
+
+        // Continue the selected Workspace/Project in the full Studio workflow.
+        val selectedWorkspaceId = intent.getStringExtra("workspace_id").orEmpty()
+        val selectedProjectId = intent.getStringExtra("project_id").orEmpty()
+        if (selectedWorkspaceId.isNotBlank() && selectedProjectId.isNotBlank()) {
+            check(studioPrefs.edit()
+                .putString("workspace_id", selectedWorkspaceId)
+                .putString("project_id", selectedProjectId)
+                .remove("reference_id")
+                .remove("research_id")
+                .putBoolean("plan_saved", false)
+                .putBoolean("workflow_in_progress", true)
+                .commit()) { "Cannot save selected Workspace/Project" }
+            createStarterButton.text = "Lanjutkan penyusunan konten"
+            reloadStudio()
+        }
     }
 
     private fun textField(hintText: String, initial: String = ""): EditText =
