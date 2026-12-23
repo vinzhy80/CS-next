@@ -48,7 +48,9 @@ class MainActivity : Activity() {
         "apply-gateway-policy.sh",
         "run-debian-register-mcp-servers.sh",
         "register-mcp-servers.sh",
-        "run-debian-cybara-gateway.sh"
+        "run-debian-cybara-gateway.sh",
+        "run-debian-agent-check.sh",
+        "run-agent-check.sh"
     )
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
@@ -68,6 +70,7 @@ class MainActivity : Activity() {
     private lateinit var startGatewayButton: Button
     private lateinit var stopGatewayButton: Button
     private lateinit var selfCheckButton: Button
+    private lateinit var agentCheckButton: Button
     private lateinit var copyLogButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,6 +115,22 @@ class MainActivity : Activity() {
                         appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
                     } finally {
                         runOnUiThread { selfCheckButton.isEnabled = true }
+                    }
+                }
+            }
+        }
+        agentCheckButton = Button(this).apply {
+            text = "Run Step 4 agent check (provider chat + CS tool)"
+            setOnClickListener {
+                isEnabled = false
+                appendLog("\nStarting Step 4 agent check…")
+                worker.execute {
+                    try {
+                        runStep4AgentCheck()
+                    } catch (e: Exception) {
+                        appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { agentCheckButton.isEnabled = true }
                     }
                 }
             }
@@ -248,6 +267,7 @@ class MainActivity : Activity() {
             addView(runButton)
             addView(openStudioButton)
             addView(selfCheckButton)
+            addView(agentCheckButton)
             addView(copyLogButton)
             addView(providerSpinner)
             addView(modelInput)
@@ -366,7 +386,7 @@ class MainActivity : Activity() {
         RuntimeProvisioner.ensureCybaraBinary(this, ::appendLog)
         logDeviceSummary()
         appendLog("\nPASS: 1-tap setup completed (Debian ARM64 + CS engine + Cybara v${RuntimeProvisioner.CYBARA_VERSION}).")
-        appendLog("Next: tap 'Open Content Studio shell (Step 2)' or 'Run Step 3 self-check'.")
+        appendLog("Next: tap 'Open Content Studio shell (Step 2)', 'Run Step 3 self-check', or 'Run Step 4 agent check'.")
     }
 
     private fun ensureBridgeToken(): String {
@@ -440,32 +460,9 @@ class MainActivity : Activity() {
         val gatewayPort = gatewayPrefs.getInt("gateway_port", 4269)
         val gatewayBase = "http://127.0.0.1:$gatewayPort"
 
-        val bridgeIntent = Intent(this, CsBridgeService::class.java).setAction(CsBridgeService.ACTION_START)
-        val gatewayIntent = Intent(this, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            startForegroundService(bridgeIntent)
-            startForegroundService(gatewayIntent)
-        } else {
-            startService(bridgeIntent)
-            startService(gatewayIntent)
-        }
-        appendLog("Started CsBridgeService and CybaraGatewayService.")
-
-        val bridgeStart = System.currentTimeMillis()
-        val bridgeAuth = waitForHttp("$bridgeBase/v1/health", 200, 30_000, bridgeToken)
-        check(bridgeAuth == 200) { "Bridge authenticated /v1/health returned HTTP $bridgeAuth" }
-        val bridgeUnauth = httpStatusNoProxy("$bridgeBase/v1/health", null)
-        check(bridgeUnauth == 401) { "Bridge unauthenticated /v1/health returned HTTP $bridgeUnauth (expected 401)" }
-        appendLog("PASS: Bridge ready in ${System.currentTimeMillis() - bridgeStart}ms (auth=200, unauth=401).")
-
-        val cybaraStart = System.currentTimeMillis()
-        val cybaraHealth = waitForHttp("$gatewayBase/api/health", 200, 45_000, null)
-        check(cybaraHealth == 200) { "Cybara /api/health returned HTTP $cybaraHealth" }
-        val cybaraUnauth = httpStatusNoProxy("$gatewayBase/api/sessions", null)
-        check(cybaraUnauth == 401) { "Cybara unauthenticated /api/sessions returned HTTP $cybaraUnauth (expected 401)" }
-        val cybaraAuth = httpStatusNoProxy("$gatewayBase/api/sessions", gatewayKey)
-        check(cybaraAuth == 200) { "Cybara authenticated /api/sessions returned HTTP $cybaraAuth" }
-        appendLog("PASS: Cybara ready in ${System.currentTimeMillis() - cybaraStart}ms (health=200, unauth=401, auth=200).")
+        startRuntimeServices()
+        ensureBridgeReady(bridgeBase, bridgeToken)
+        ensureGatewayReady(gatewayBase, gatewayKey)
 
         val scripts = File(filesDir, "runtime-scripts")
         val dataDir = File(filesDir, "csdata").apply { mkdirs() }
@@ -513,6 +510,97 @@ class MainActivity : Activity() {
         appendLog("PASS: POSIX flock works inside Debian ARM64 PRoot.")
         logDeviceSummary()
         appendLog("\nPASS: Step 3 self-check completed. Tap 'Copy log' to share results.")
+    }
+
+    private fun startRuntimeServices() {
+        val bridgeIntent = Intent(this, CsBridgeService::class.java).setAction(CsBridgeService.ACTION_START)
+        val gatewayIntent = Intent(this, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(bridgeIntent)
+            startForegroundService(gatewayIntent)
+        } else {
+            startService(bridgeIntent)
+            startService(gatewayIntent)
+        }
+        appendLog("Started CsBridgeService and CybaraGatewayService.")
+    }
+
+    private fun ensureBridgeReady(bridgeBase: String, bridgeToken: String) {
+        val bridgeStart = System.currentTimeMillis()
+        val bridgeAuth = waitForHttp("$bridgeBase/v1/health", 200, 30_000, bridgeToken)
+        check(bridgeAuth == 200) { "Bridge authenticated /v1/health returned HTTP $bridgeAuth" }
+        val bridgeUnauth = httpStatusNoProxy("$bridgeBase/v1/health", null)
+        check(bridgeUnauth == 401) { "Bridge unauthenticated /v1/health returned HTTP $bridgeUnauth (expected 401)" }
+        appendLog("PASS: Bridge ready in ${System.currentTimeMillis() - bridgeStart}ms (auth=200, unauth=401).")
+    }
+
+    private fun ensureGatewayReady(gatewayBase: String, gatewayKey: String) {
+        val cybaraStart = System.currentTimeMillis()
+        val cybaraHealth = waitForHttp("$gatewayBase/api/health", 200, 45_000, null)
+        check(cybaraHealth == 200) { "Cybara /api/health returned HTTP $cybaraHealth" }
+        val cybaraUnauth = httpStatusNoProxy("$gatewayBase/api/sessions", null)
+        check(cybaraUnauth == 401) { "Cybara unauthenticated /api/sessions returned HTTP $cybaraUnauth (expected 401)" }
+        val cybaraAuth = httpStatusNoProxy("$gatewayBase/api/sessions", gatewayKey)
+        check(cybaraAuth == 200) { "Cybara authenticated /api/sessions returned HTTP $cybaraAuth" }
+        appendLog("PASS: Cybara ready in ${System.currentTimeMillis() - cybaraStart}ms (health=200, unauth=401, auth=200).")
+    }
+
+    private fun runStep4AgentCheck() {
+        logDeviceSummary()
+        val prefix = File(filesDir, "usr")
+        val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
+        val prootBin = File(prefix, "bin/proot")
+        check(prootBin.canExecute() && rootfs.isDirectory) {
+            "Debian ARM64 runtime not provisioned yet; tap '1-Tap Setup' first"
+        }
+        check(modelInput.text.toString().trim().isNotEmpty()) { "Choose a provider and model first" }
+        check(mcpScopeInput.text.toString().trim().isNotEmpty()) {
+            "Enter the MCP scope WORKSPACE_UUID:PROJECT_UUID first"
+        }
+        if (!File(filesDir, "cybara/cybara").canExecute()) {
+            RuntimeProvisioner.ensureCybaraBinary(this, ::appendLog)
+        }
+        extractRuntimeScripts()
+
+        val bridgeToken = ensureBridgeToken()
+        val bridgePrefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
+        val bridgePort = bridgePrefs.getInt("bridge_port", 8765)
+        val bridgeBase = "http://127.0.0.1:$bridgePort"
+        if (gatewayKeyInput.text.toString().trim().isEmpty()) {
+            gatewayKeyInput.setText(gatewayApiKey())
+        }
+        startGateway()
+        startRuntimeServices()
+        ensureBridgeReady(bridgeBase, bridgeToken)
+        val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val gatewayPort = providerPrefs.getInt("gateway_port", 4269)
+        val gatewayBase = "http://127.0.0.1:$gatewayPort"
+        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        ensureGatewayReady(gatewayBase, gatewayKey)
+
+        registerProvider()
+        applyGatewayPolicy()
+        registerMcpServers()
+
+        val scripts = File(filesDir, "runtime-scripts")
+        val dataDir = File(filesDir, "csdata").apply { mkdirs() }
+        val providerId = providerPrefs.getString("provider", "kilo") ?: "kilo"
+        val env = mapOf(
+            "PREFIX" to prefix.absolutePath,
+            "TERMUX_PREFIX" to prefix.absolutePath,
+            "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
+            "PROOT_PREFIX" to prefix.absolutePath,
+            "PROOT_BIN" to prootBin.absolutePath,
+            "DEBIAN_ROOTFS" to rootfs.absolutePath,
+            "CS_DATA_DIR" to dataDir.absolutePath,
+            "CYBARA_GATEWAY_URL" to gatewayBase,
+            "CYBARA_API_KEY" to gatewayKey,
+            "CYBARA_AGENT_NAME" to "CS-next $providerId agent",
+            "CS_ALLOW_SCOPE" to mcpScopeInput.text.toString().trim()
+        )
+        runScript(File(scripts, "run-debian-agent-check.sh"), env)
+        logDeviceSummary()
+        appendLog("\nPASS: Step 4 agent check completed (provider-backed chat + read-only CS tool call). Tap 'Copy log' to share results.")
     }
 
     private fun extractRuntimeScripts() {

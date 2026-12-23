@@ -234,5 +234,117 @@ class PrepareProotScriptTests(unittest.TestCase):
             self.assertIn(f'exec "{prefix}/bin/proot" "$@"', wrapper_text)
 
 
+AGENT_CHECK = ROOT / "spikes" / "cybara" / "run-agent-check.sh"
+ANDROID_AGENT_CHECK = ROOT / "spikes" / "android-runtime" / "run-debian-agent-check.sh"
+
+
+class AgentCheckScriptTests(unittest.TestCase):
+    def test_android_step4_agent_check_is_wired(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('"run-debian-agent-check.sh",', source)
+        self.assertIn('"run-agent-check.sh"', source)
+        self.assertIn('Run Step 4 agent check (provider chat + CS tool)', source)
+        self.assertIn('runStep4AgentCheck()', source)
+        self.assertIn('"CYBARA_AGENT_NAME" to "CS-next $providerId agent"', source)
+        self.assertIn('"CS_ALLOW_SCOPE" to mcpScopeInput.text.toString().trim()', source)
+        self.assertIn('runScript(File(scripts, "run-debian-agent-check.sh"), env)', source)
+
+    def test_agent_check_verifies_provider_chat_and_readonly_cs_tools(self):
+        source = AGENT_CHECK.read_text(encoding="utf-8")
+        self.assertIn(': "${CYBARA_AGENT_NAME:?', source)
+        self.assertIn(': "${CS_ALLOW_SCOPE:?', source)
+        self.assertIn('request POST /api/chat', source)
+        self.assertIn('cs-next-project-readonly', source)
+        self.assertIn('call_mcp "cs.list_research"', source)
+        self.assertIn('call_mcp "cs.get_context"', source)
+        self.assertIn("isError == false", source)
+
+    def test_android_wrapper_runs_agent_check_in_guest(self):
+        source = ANDROID_AGENT_CHECK.read_text(encoding="utf-8")
+        self.assertIn('for name in PROOT_BIN DEBIAN_ROOTFS CS_DATA_DIR CYBARA_API_KEY CYBARA_AGENT_NAME CS_ALLOW_SCOPE; do', source)
+        self.assertIn('cp "$CHECK_SOURCE" "$CS_DATA_DIR/run-agent-check.sh"', source)
+        self.assertIn('--bind="$CS_DATA_DIR:/mnt/csdata"', source)
+        self.assertIn('CYBARA_AGENT_NAME="$CYBARA_AGENT_NAME"', source)
+        self.assertIn('CS_ALLOW_SCOPE="$CS_ALLOW_SCOPE"', source)
+        self.assertIn('"$GUEST_BASH" /mnt/csdata/run-agent-check.sh', source)
+
+    def test_agent_check_passes_with_fake_gateway_responses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            fake_curl = fake_bin / "curl"
+            fake_curl.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "args = sys.argv[1:]\n"
+                "method, out, data_file, url = 'GET', None, None, None\n"
+                "i = 0\n"
+                "while i < len(args):\n"
+                "    a = args[i]\n"
+                "    if a == '-X':\n"
+                "        method = args[i+1]; i += 2\n"
+                "    elif a == '-o':\n"
+                "        out = args[i+1]; i += 2\n"
+                "    elif a == '--data-binary':\n"
+                "        data_file = args[i+1].lstrip('@'); i += 2\n"
+                "    elif a == '-H':\n"
+                "        i += 2\n"
+                "    elif a.startswith('-'):\n"
+                "        i += 1\n"
+                "    else:\n"
+                "        url = a; i += 1\n"
+                "body = {}\n"
+                "if data_file:\n"
+                "    body = json.loads(open(data_file, encoding='utf-8').read())\n"
+                "if url.endswith('/api/agents'):\n"
+                "    data = {'agents': [{'id': 'agent-1', 'name': os.environ['CYBARA_AGENT_NAME']}]}\n"
+                "elif url.endswith('/api/chat'):\n"
+                "    assert 'CSNEXT_ANDROID_AGENT_OK' in body.get('message', '')\n"
+                "    data = {'sessionId': 'sess-1', 'response': 'CSNEXT_ANDROID_AGENT_OK'}\n"
+                "elif url.endswith('/api/mcp/servers'):\n"
+                "    data = {'servers': [{'id': 'srv-1', 'name': 'cs-next-project-readonly', 'status': 'running', 'toolCount': 5}]}\n"
+                "elif url.endswith('/api/mcp/srv-1/call'):\n"
+                "    if body.get('tool') == 'cs.list_research':\n"
+                "        text = json.dumps({'items': [], 'returned': 0, 'truncated': False})\n"
+                "    elif body.get('tool') == 'cs.get_context':\n"
+                "        text = json.dumps({'workspace': {'id': 'w'}, 'project': {'id': 'p'}})\n"
+                "    else:\n"
+                "        raise SystemExit('unexpected tool ' + str(body.get('tool')))\n"
+                "    data = {'isError': False, 'content': [{'type': 'text', 'text': text}]}\n"
+                "else:\n"
+                "    raise SystemExit('unexpected request ' + method + ' ' + str(url))\n"
+                "payload = json.dumps(data)\n"
+                "if out:\n"
+                "    open(out, 'w', encoding='utf-8').write(payload)\n"
+                "else:\n"
+                "    print(payload)\n"
+                "print('200')\n",
+                encoding="utf-8",
+            )
+            fake_curl.chmod(0o755)
+            env = os.environ.copy()
+            env.update(
+                PATH=f"{fake_bin}:{env.get('PATH', '/usr/bin:/bin')}",
+                CYBARA_API_KEY="test-gateway-key",
+                CYBARA_AGENT_NAME="CS-next kilo agent",
+                CYBARA_GATEWAY_URL="http://127.0.0.1:4269",
+                CS_ALLOW_SCOPE="11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222",
+                TMPDIR=str(root),
+            )
+            result = subprocess.run(
+                ["bash", str(AGENT_CHECK)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS: provider-backed Cybara chat returned the expected marker", result.stdout)
+            self.assertIn("PASS: real cs.list_research call returned scoped Project data", result.stdout)
+            self.assertIn("PASS: real cs.get_context call returned a bounded Project context", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

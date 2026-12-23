@@ -54,19 +54,19 @@ jobs:
           path: ${{ runner.temp }}/cs-next-runtime-diagnostic-arm64.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Build side-by-side APT retest APK
+      - name: Build side-by-side agent-check retest APK
         if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
         run: |
           gradle --no-daemon :app:assembleDebug \
-            -PdiagnosticApplicationId=app.csnext.diagnostic.aptfix7 \
-            -PdiagnosticAppLabel="CS-next Runtime Probe (APT fix 7)"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-aptfix7.apk"
+            -PdiagnosticApplicationId=app.csnext.diagnostic.agent1 \
+            -PdiagnosticAppLabel="CS-next Runtime Probe (Agent check 1)"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-agent1.apk"
         working-directory: android
-      - name: Upload side-by-side APT retest APK
+      - name: Upload side-by-side agent-check retest APK
         if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: cs-next-runtime-diagnostic-aptfix7
-          path: ${{ runner.temp }}/cs-next-runtime-diagnostic-aptfix7.apk
+          name: cs-next-runtime-diagnostic-agent1
+          path: ${{ runner.temp }}/cs-next-runtime-diagnostic-agent1.apk
           if-no-files-found: error
           retention-days: 14
