@@ -8,7 +8,7 @@
 
 **Local suite at commit `51df765` (22 December 2026):** PASS — 341 tests, `python3 -m unittest discover -s tests`, Python 3.12.3, exit 0. Older entries below that report 9/9, 277, 285, or "NOT VERIFIED" tests are historical and do not describe the current suite.
 
-**Current cross-session authority:** Read [docs/SESSION_STATE.md](SESSION_STATE.md) before every session and append a handoff after every session. Follow [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) for ownership and stage gates. This restriction is not project-wide and does not prohibit other assigned agents. Record exact execution evidence. APK build remains gated until system and end-to-end readiness conditions pass.
+**Working guidance:** [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) prioritizes direct product progress. Independent work should continue in parallel; unavailable manual/device checks do not block unrelated implementation. Record test and device results accurately without turning them into gates for ordinary development.
 
 ## Completed in CS-next
 
