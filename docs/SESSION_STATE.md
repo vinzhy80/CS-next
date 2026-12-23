@@ -1178,3 +1178,11 @@ Append a dated entry containing:
 - **Commit:** `89bc75b` then `c54bccb` (pushed to `main`; CI build triggered).
 - **Remaining:** full product UI (Project screens, research, planning, agent chat) not implemented; only a first Compose vertical slice. Compose screen error handling and empty states need device testing. Diagnostic app remains separate until product acceptance.
 - **Next action:** push to main and let CI build the diagnostic APK (which now includes the Compose product shell); then install on the device and verify the Compose screen reaches the Bridge and lists Workspaces.
+
+### 2026-12-23 — Connect Project screen to the existing full Studio workflow
+
+- **Task:** continue the current Android product integration without duplicating the existing Workspace/Project and Studio foundations.
+- **Changes:** Project detail in `ProductShellActivity` now opens the existing `StudioActivity` as the primary "Lanjutkan alur produksi" action and passes the selected Workspace and Project IDs. `StudioActivity` accepts those IDs, persists them as the active workflow, loads the selected Workspace/Project into its existing fields, and resumes the existing save flow. The direct Research & References screen remains available as a secondary action.
+- **Evidence:** GitHub readback confirms both source files contain the changes. Commits: `c3203e5` (`ProductShellActivity.kt`), `1ff6d4d` (`StudioActivity.kt`). Android runtime diagnostic APK workflow run `51383175289` was queued at the time of recording.
+- **Limitations:** Kotlin/Gradle compilation, APK installation, and device interaction are NOT VERIFIED yet. Existing Studio workflow still requires a user-provided excerpt that exactly matches captured source text; no claim is made that the end-to-end research workflow is now complete.
+- **Next action:** inspect the Android workflow result. If compilation passes, continue integrating the existing Studio flow with the product screens; do not create another parallel workflow.
