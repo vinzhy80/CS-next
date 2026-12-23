@@ -1199,3 +1199,14 @@ Append a dated entry containing:
 - Workflow definition commit: `b1c3e9525ca22c071a63888ebcd386a707d30947`.
 - Verification status at handoff: source and Bridge contracts inspected; no Android compile or device run has yet been observed for these changes. The new workflow must complete before claiming APK build success.
 - Next action: inspect the new workflow run, fix any compiler/build errors found, then continue connecting the remaining existing Research/Planning/production interfaces without creating new branches.
+
+
+## Work log — 2026-12-24 (Studio → Cybara + Android CI correction)
+
+- Connected the existing Android Studio screen to the existing `CybaraGatewayService`: the Studio now has a loopback gateway URL field and explicit start/stop controls. Start persists the gateway URL, port, and a generated 256-bit gateway API key in the existing private `provider-settings` preferences, then starts the foreground service. No provider secret is generated or embedded.
+- Reused the already implemented service and Debian/PRoot gateway wrapper; did not create another runtime or duplicate Cybara service.
+- Source commit: `cd564fae1fefa8cd27438504d58e1418c2cf597b`.
+- Android CI run `51383890304` failed during SDK setup before Gradle ran. Its log showed `sdkmanager` was asked for the obsolete package `tools` and returned “Failed to find package 'tools'”. Updated the workflow to request only `platform-tools`, `platforms;android-34`, and `build-tools;34.0.0` (matching app `compileSdk = 34`), and configured Gradle 8.7 through the supported `gradle-version` input.
+- Workflow corrections: `c8ce57c0d2a86aa958969229811b7b74fa4f0469`, `63db567e719d30bc6d81d70f7638d461b23f36e4`, `6dc15e888f8aa875eeaf336d490fe9496878b044`.
+- Current build status: the original run failed before compilation. No subsequent workflow run was returned for the later commits, so Kotlin compilation and APK output remain unverified. Do not mark the APK as built.
+- Next action: obtain a CI run for the corrected workflow, resolve any actual Kotlin/Gradle errors, then integrate provider registration and CS MCP setup into the Studio flow using the existing scripts and service contracts.
