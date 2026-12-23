@@ -13,7 +13,7 @@ CS-next is the next-generation Content Studio: an Android-first, general-purpose
 - Primary delivery target: installable Android APK with a private embedded Debian-compatible ARM64 userspace/runtime.
 - UI: compact, calm, native-feeling Android; neutral visual language, no orange by default.
 
-Follow [CS-next Execution Control](docs/EXECUTION_CONTROL.md) for the current work order, platform responsibilities, verification requirements, and APK readiness gate. See [Stage 0 Readiness Audit](docs/STAGE0_AUDIT.md). See [Cybara Integration Contract](docs/CYBARA_INTEGRATION.md) for the scoped, read-only MCP boundary. See [Flexible Content Model](docs/FLEXIBLE_CONTENT_MODEL.md) for the rules governing Workspace DNA, niche/style/story flexibility, extensible content types, deliverables, and workflow behavior. Built-in types and workflow examples are starting points, not limits.
+Follow [CS-next Execution Guidance](docs/EXECUTION_CONTROL.md) for practical contributor guidance. Work on independent product areas may proceed in parallel; development APKs and relevant checks are not held behind release-only criteria. See [Cybara Integration Contract](docs/CYBARA_INTEGRATION.md) for the scoped, read-only MCP boundary. See [Flexible Content Model](docs/FLEXIBLE_CONTENT_MODEL.md) for the rules governing Workspace DNA, niche/style/story flexibility, extensible content types, deliverables, and workflow behavior. Built-in types and workflow examples are starting points, not limits.
 
 ## Runtime shape
 
