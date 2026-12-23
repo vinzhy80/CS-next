@@ -295,6 +295,13 @@ class ProductShellActivity : ComponentActivity() {
                     Button(onClick = {
                         val ws = selectedWorkspace!!
                         val pr = selectedProject!!
+                        startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)
+                            .putExtra("workspace_id", ws.id)
+                            .putExtra("project_id", pr.id))
+                    }, enabled = !loading) { Text("Lanjutkan alur produksi") }
+                    TextButton(onClick = {
+                        val ws = selectedWorkspace!!
+                        val pr = selectedProject!!
                         startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java)
                             .putExtra("workspace_id", ws.id)
                             .putExtra("project_id", pr.id))
