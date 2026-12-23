@@ -123,12 +123,30 @@ class PrepareProotScriptTests(unittest.TestCase):
                 proot_arg_log.read_text(encoding="utf-8"),
             )
 
+    def test_android_install_points_python_at_relocated_ca_bundle(self):
+        source = INSTALL_DEBIAN.read_text(encoding="utf-8")
+        self.assertIn(
+            'export SSL_CERT_FILE="${SSL_CERT_FILE:-$PREFIX/etc/tls/cert.pem}"',
+            source,
+        )
+        self.assertIn('export TERMUX_VERSION="${TERMUX_VERSION:-0.118.0}"', source)
+
+    def test_android_install_wraps_proot_with_relocated_loader_env(self):
+        source = INSTALL_DEBIAN.read_text(encoding="utf-8")
+        self.assertIn('PROOT_WRAPPER="$PROOT_TMP_DIR/proot-wrapper"', source)
+        self.assertIn('export PROOT_LOADER="$PROOT_LOADER"', source)
+        self.assertIn('export PD_PROOT_BIN="$PROOT_WRAPPER"', source)
+        self.assertIn('login --isolated "$CONTAINER_NAME" --', source)
+
     def test_debian_install_wraps_termux_apt_and_uses_relocated_python_home(self):
         with tempfile.TemporaryDirectory() as tmp:
             prefix = Path(tmp) / "usr"
             apt_config = prefix / "etc" / "apt" / "apt.conf"
             apt_config.parent.mkdir(parents=True)
             apt_config.write_text('Dir "/";\n', encoding="utf-8")
+            cert_bundle = prefix / "etc" / "tls" / "cert.pem"
+            cert_bundle.parent.mkdir(parents=True)
+            cert_bundle.write_text("test-ca\n", encoding="utf-8")
 
             apt_log = Path(tmp) / "apt.log"
             apt_get = prefix / "bin" / "fake-apt-get"
@@ -161,7 +179,7 @@ class PrepareProotScriptTests(unittest.TestCase):
             pd_python = prefix / "bin" / "python3"
             pd_python.write_text(
                 '#!/bin/sh\n'
-                'printf "PYTHONHOME=%s\\nARGS=%s\\n" "$PYTHONHOME" "$*" >> "$PYTHON_LOG"\n'
+                'printf "PYTHONHOME=%s\\nARGS=%s\\nSSL_CERT_FILE=%s\\nPD_PROOT_BIN=%s\\n" "$PYTHONHOME" "$*" "$SSL_CERT_FILE" "$PD_PROOT_BIN" >> "$PYTHON_LOG"\n'
                 'if [ "$2" = "install" ]; then\n'
                 '  for tool in bash apt-get curl env grep jq seq od tr mktemp sleep python3; do\n'
                 '    mkdir -p "$CS_TEST_ROOTFS/usr/bin"\n'
@@ -204,7 +222,16 @@ class PrepareProotScriptTests(unittest.TestCase):
                 ),
                 2,
             )
-            self.assertIn(f"PYTHONHOME={prefix}", python_log.read_text(encoding="utf-8"))
+            python_log_text = python_log.read_text(encoding="utf-8")
+            self.assertIn(f"PYTHONHOME={prefix}", python_log_text)
+            self.assertIn(f"SSL_CERT_FILE={cert_bundle}", python_log_text)
+            wrapper = prefix / "tmp" / "csnext-proot" / "proot-wrapper"
+            self.assertIn(f"PD_PROOT_BIN={wrapper}", python_log_text)
+            wrapper_text = wrapper.read_text(encoding="utf-8")
+            self.assertIn("#!/system/bin/sh", wrapper_text)
+            self.assertIn(f'export LD_LIBRARY_PATH="{prefix}/lib"', wrapper_text)
+            self.assertIn(f'export PROOT_LOADER="{prefix}/libexec/proot/loader"', wrapper_text)
+            self.assertIn(f'exec "{prefix}/bin/proot" "$@"', wrapper_text)
 
 
 if __name__ == "__main__":

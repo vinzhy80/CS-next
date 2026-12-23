@@ -47,6 +47,12 @@ unset LD_PRELOAD
 export PREFIX TERMUX_PREFIX="$PREFIX"
 export APT_CONFIG
 export DEBIAN_FRONTEND=noninteractive
+# Termux Python looks for its CA bundle under the compiled Termux prefix,
+# which does not exist on Android. Point OpenSSL at the relocated bundle.
+export SSL_CERT_FILE="${SSL_CERT_FILE:-$PREFIX/etc/tls/cert.pem}"
+[[ -r "$SSL_CERT_FILE" ]] || { echo "CA bundle not readable: $SSL_CERT_FILE" >&2; exit 14; }
+# Proot-Distro selects the Termux layout only when it detects Termux/Android.
+export TERMUX_VERSION="${TERMUX_VERSION:-0.118.0}"
 export TERMUX__PREFIX="$PREFIX"
 export TERMUX__HOME="$HOME_DIR"
 export TERMUX_APP__PACKAGE_NAME="${TERMUX_APP__PACKAGE_NAME:-com.contentstudio.app}"
@@ -56,7 +62,21 @@ export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PROOT_LOADER
 export PROOT_TMP_DIR="$PREFIX/tmp/csnext-proot"
 export TMPDIR="$PROOT_TMP_DIR"
-export PD_PROOT_BIN="$PROOT_BIN"
+
+# Proot-Distro launches proot with a guest-only environment, so the host
+# proot process loses LD_LIBRARY_PATH and PROOT_LOADER. The Termux-built
+# proot has compiled paths under /data/data/com.termux/files/usr, which do
+# not exist on Android. A /system/bin/sh wrapper adds the relocated paths.
+PROOT_WRAPPER="$PROOT_TMP_DIR/proot-wrapper"
+cat > "$PROOT_WRAPPER" <<EOF
+#!/system/bin/sh
+export LD_LIBRARY_PATH="$PREFIX/lib"
+export PROOT_LOADER="$PROOT_LOADER"
+export PROOT_TMP_DIR="$PROOT_TMP_DIR"
+exec "$PROOT_BIN" "\$@"
+EOF
+chmod 700 "$PROOT_WRAPPER"
+export PD_PROOT_BIN="$PROOT_WRAPPER"
 
 run_with_termux_prefix "$APT_GET" update
 run_with_termux_prefix "$APT_GET" install -y --no-install-recommends proot-distro
@@ -81,10 +101,13 @@ fi
 # The minimal official Debian image does not guarantee curl or all tools
 # needed by the subsequent Cybara smoke harness. Install them inside the
 # guest using PRoot-Distro's supported login path, not host package paths.
+# The PRoot wrapper exports the Termux LD_LIBRARY_PATH for the host proot
+# process. Use isolated login so that prefix is not bound into the guest and
+# the guest's glibc dynamic linker cannot pick up the Bionic libraries.
 if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" || ! -x "$ROOTFS/usr/bin/python3" ]]; then
-  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login "$CONTAINER_NAME" -- \
+  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login --isolated "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
-  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login "$CONTAINER_NAME" -- \
+  PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login --isolated "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
       ca-certificates curl coreutils procps jq grep python3
 fi
