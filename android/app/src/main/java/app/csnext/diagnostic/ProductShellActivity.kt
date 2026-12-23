@@ -11,14 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -35,11 +36,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
- * Minimal Compose product shell that reuses the verified authenticated Bridge
- * path. It reads the saved Bridge URL/token, checks health, lists Workspaces,
- * then lists Projects for a selected Workspace and shows a selected Project's
- * brief via project.get. This is the first product-facing screen on top of the
- * verified runtime; it does not replace the diagnostic app.
+ * First usable Workspace/Project slice on the authenticated local Bridge.
+ * Workspace DNA and Project brief are editable and persisted through domain
+ * operations; this screen does not duplicate or replace domain storage.
  */
 class ProductShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,107 +61,257 @@ class ProductShellActivity : ComponentActivity() {
     private fun ProductShell(initialUrl: String, initialToken: String) {
         var url by remember { mutableStateOf(initialUrl) }
         var token by remember { mutableStateOf(initialToken) }
-        var status by remember { mutableStateOf("Bridge not checked yet.") }
+        var status by remember { mutableStateOf("Hubungkan ke runtime CS-next.") }
         val workspaces = remember { mutableStateListOf<NamedId>() }
         val projects = remember { mutableStateListOf<NamedId>() }
         var selectedWorkspace by remember { mutableStateOf<NamedId?>(null) }
+        var selectedProject by remember { mutableStateOf<NamedId?>(null) }
+        var workspaceName by remember { mutableStateOf("") }
+        var workspaceDescription by remember { mutableStateOf("") }
+        var dnaIdentity by remember { mutableStateOf("") }
+        var dnaDirection by remember { mutableStateOf("") }
+        var dnaCharacter by remember { mutableStateOf("") }
+        var dnaRules by remember { mutableStateOf("") }
+        var dnaStandards by remember { mutableStateOf("") }
         var projectTitle by remember { mutableStateOf("") }
         var projectBrief by remember { mutableStateOf("") }
-        var selectedProjectId by remember { mutableStateOf("") }
+        var newProjectTitle by remember { mutableStateOf("") }
+        var newProjectBrief by remember { mutableStateOf("") }
+        var showWorkspaceForm by remember { mutableStateOf(false) }
+        var showProjectForm by remember { mutableStateOf(false) }
+        var loading by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
         fun client(): CsBridgeClient = CsBridgeClient(url.trim(), token.trim())
+        fun setDna(dna: JSONObject?) {
+            val value = dna ?: JSONObject()
+            dnaIdentity = value.optString("identity")
+            dnaDirection = value.optString("direction")
+            dnaCharacter = value.optString("character")
+            dnaRules = value.optString("rules")
+            dnaStandards = value.optString("content_standards")
+        }
+        fun dnaObject() = JSONObject()
+            .put("identity", dnaIdentity.trim())
+            .put("direction", dnaDirection.trim())
+            .put("character", dnaCharacter.trim())
+            .put("rules", dnaRules.trim())
+            .put("content_standards", dnaStandards.trim())
 
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("CS-next Studio", style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Bridge URL") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
-                value = token, onValueChange = { token = it }, label = { Text("Bridge token") },
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    scope.launch {
-                        status = "Checking Bridge…"
-                        workspaces.clear(); projects.clear()
-                        selectedWorkspace = null; selectedProjectId = ""; projectTitle = ""; projectBrief = ""
-                        try {
-                            val c = client()
-                            val health = withContext(Dispatchers.IO) { c.health() }
-                            status = if (health.optBoolean("bridge_ready")) "Bridge ready" else "Bridge not ready"
-                            val data = withContext(Dispatchers.IO) { c.execute("workspace.list", JSONObject()) }
-                            val arr = data.optJSONArray("workspaces")
-                            if (arr != null) for (i in 0 until arr.length()) {
-                                val o = arr.optJSONObject(i) ?: continue
-                                workspaces.add(NamedId(o.optString("id"), o.optString("name").ifBlank { "workspace" }))
-                            }
-                            if (workspaces.isEmpty()) status = "$status · (no workspaces)"
-                        } catch (e: Exception) {
-                            status = "Bridge error: ${e.message}"
+        fun loadWorkspaces() {
+            scope.launch {
+                loading = true
+                status = "Memuat Workspace…"
+                try {
+                    val data = withContext(Dispatchers.IO) { client().execute("workspace.list", JSONObject()) }
+                    workspaces.clear()
+                    val arr = data.optJSONArray("workspaces")
+                    if (arr != null) for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        workspaces.add(NamedId(o.optString("id"), o.optString("name").ifBlank { "Workspace" }))
+                    }
+                    status = if (workspaces.isEmpty()) "Belum ada Workspace." else "${workspaces.size} Workspace tersedia."
+                } catch (e: Exception) {
+                    status = "Gagal memuat Workspace: ${e.message}"
+                } finally { loading = false }
+            }
+        }
+
+        fun openWorkspace(workspace: NamedId) {
+            scope.launch {
+                loading = true
+                status = "Membuka Workspace…"
+                try {
+                    val c = client()
+                    val detail = withContext(Dispatchers.IO) {
+                        c.execute("workspace.get", JSONObject().put("workspace_id", workspace.id))
+                    }
+                    selectedWorkspace = workspace
+                    setDna(detail.optJSONObject("dna"))
+                    projects.clear()
+                    selectedProject = null
+                    val data = withContext(Dispatchers.IO) {
+                        c.execute("project.list", JSONObject().put("workspace_id", workspace.id))
+                    }
+                    val arr = data.optJSONArray("projects")
+                    if (arr != null) for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        projects.add(NamedId(o.optString("id"), o.optString("title").ifBlank { "Project" }))
+                    }
+                    status = "Workspace: ${workspace.name}"
+                } catch (e: Exception) {
+                    status = "Gagal membuka Workspace: ${e.message}"
+                } finally { loading = false }
+            }
+        }
+
+        fun openProject(project: NamedId) {
+            scope.launch {
+                loading = true
+                status = "Memuat Project…"
+                try {
+                    val ws = selectedWorkspace ?: return@launch
+                    val data = withContext(Dispatchers.IO) {
+                        client().execute("project.get", JSONObject().put("workspace_id", ws.id).put("project_id", project.id))
+                    }
+                    selectedProject = project
+                    projectTitle = data.optString("title")
+                    projectBrief = data.optString("brief")
+                    status = "Project siap diedit."
+                } catch (e: Exception) {
+                    status = "Gagal membuka Project: ${e.message}"
+                } finally { loading = false }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("CONTENT STUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("CS-next", style = MaterialTheme.typography.headlineMedium)
+                }
+                TextButton(onClick = { startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)) }) {
+                    Text("Runtime")
+                }
+            }
+            if (selectedWorkspace == null) {
+                Text("Workspace", style = MaterialTheme.typography.titleLarge)
+                Text("Identitas, DNA, referensi, media, dan hasil kerja tersimpan di Workspace.")
+                OutlinedTextField(url, { url = it }, label = { Text("Bridge URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(token, { token = it }, label = { Text("Token runtime") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { loadWorkspaces() }, enabled = !loading) { Text("Muat Workspace") }
+                    Button(onClick = { showWorkspaceForm = !showWorkspaceForm }, enabled = !loading) { Text("Workspace baru") }
+                }
+                if (showWorkspaceForm) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Buat Workspace", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                scope.launch {
+                                    loading = true
+                                    try {
+                                        val payload = JSONObject().put("name", workspaceName.trim())
+                                            .put("description", workspaceDescription.trim()).put("dna", JSONObject())
+                                        val created = withContext(Dispatchers.IO) { client().execute("workspace.create", payload) }
+                                        showWorkspaceForm = false
+                                        workspaceName = ""; workspaceDescription = ""
+                                        loadWorkspaces()
+                                        status = "Workspace dibuat: ${created.optString("name")}"
+                                    } catch (e: Exception) { status = "Gagal membuat Workspace: ${e.message}" }
+                                    finally { loading = false }
+                                }
+                            }, enabled = workspaceName.trim().length >= 2 && !loading) { Text("Buat Workspace") }
                         }
                     }
-                }) { Text("Check & list workspaces") }
-                Button(onClick = { startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)) }) { Text("Open Studio shell") }
-            }
-            Text(status)
-
-            if (selectedWorkspace == null) {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(workspaces) { ws ->
-                        Card(modifier = Modifier.fillMaxWidth().clickable {
-                            selectedWorkspace = ws
-                            scope.launch {
-                                status = "Loading projects…"
-                                projects.clear(); selectedProjectId = ""; projectTitle = ""; projectBrief = ""
-                                try {
-                                    val c = client()
-                                    val data = withContext(Dispatchers.IO) { c.execute("project.list", JSONObject().put("workspace_id", ws.id)) }
-                                    val arr = data.optJSONArray("projects")
-                                    if (arr != null) for (i in 0 until arr.length()) {
-                                        val o = arr.optJSONObject(i) ?: continue
-                                        projects.add(NamedId(o.optString("id"), o.optString("title").ifBlank { "project" }))
-                                    }
-                                    status = "Workspace: ${ws.name} · ${projects.size} project(s)"
-                                } catch (e: Exception) { status = "Project list error: ${e.message}" }
-                            }
-                        }) {
-                            Text(ws.name, modifier = Modifier.padding(12.dp))
+                }
+                workspaces.forEach { ws ->
+                    Card(modifier = Modifier.fillMaxWidth().clickable { openWorkspace(ws) }) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(ws.name, style = MaterialTheme.typography.titleMedium)
+                            Text("Buka Workspace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { selectedWorkspace = null; projects.clear(); selectedProjectId = ""; projectTitle = ""; projectBrief = "" }) { Text("Back to workspaces") }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleLarge)
+                        Text("Workspace")
+                    }
+                    TextButton(onClick = { selectedWorkspace = null; selectedProject = null; loadWorkspaces() }) { Text("Semua") }
                 }
-                if (selectedProjectId.isBlank()) {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(projects) { pr ->
-                            Card(modifier = Modifier.fillMaxWidth().clickable {
-                                selectedProjectId = pr.id
+                if (selectedProject == null) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("DNA Workspace", style = MaterialTheme.typography.titleMedium)
+                            Text("Menjadi arah dan standar kerja agent. Bisa diperbarui kapan saja.")
+                            OutlinedTextField(dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(dnaCharacter, { dnaCharacter = it }, label = { Text("Karakter") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(dnaRules, { dnaRules = it }, label = { Text("Aturan kerja") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            OutlinedTextField(dnaStandards, { dnaStandards = it }, label = { Text("Standar konten") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            Button(onClick = {
                                 scope.launch {
-                                    status = "Loading project…"
+                                    loading = true
                                     try {
-                                        val c = client()
-                                        val data = withContext(Dispatchers.IO) { c.execute("project.get", JSONObject().put("workspace_id", selectedWorkspace!!.id).put("project_id", pr.id)) }
-                                        projectTitle = data.optString("title")
-                                        projectBrief = data.optString("brief")
-                                        status = "Project loaded"
-                                    } catch (e: Exception) { status = "Project get error: ${e.message}" }
+                                        val ws = selectedWorkspace!!
+                                        withContext(Dispatchers.IO) {
+                                            client().execute("workspace.update_dna", JSONObject().put("workspace_id", ws.id).put("dna", dnaObject()))
+                                        }
+                                        status = "DNA Workspace tersimpan."
+                                    } catch (e: Exception) { status = "Gagal menyimpan DNA: ${e.message}" }
+                                    finally { loading = false }
                                 }
-                            }) { Text(pr.name, modifier = Modifier.padding(12.dp)) }
+                            }, enabled = !loading) { Text("Simpan DNA") }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Project", style = MaterialTheme.typography.titleLarge)
+                        Button(onClick = { showProjectForm = !showProjectForm }) { Text("Project baru") }
+                    }
+                    if (showProjectForm) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Nama Project") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Brief / ide konten") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                Button(onClick = {
+                                    scope.launch {
+                                        loading = true
+                                        try {
+                                            val ws = selectedWorkspace!!
+                                            val data = withContext(Dispatchers.IO) {
+                                                client().execute("project.create", JSONObject().put("workspace_id", ws.id)
+                                                    .put("title", newProjectTitle.trim()).put("brief", newProjectBrief.trim()))
+                                            }
+                                            val item = NamedId(data.optString("id"), data.optString("title"))
+                                            projects.add(0, item)
+                                            newProjectTitle = ""; newProjectBrief = ""; showProjectForm = false
+                                            status = "Project dibuat."
+                                        } catch (e: Exception) { status = "Gagal membuat Project: ${e.message}" }
+                                        finally { loading = false }
+                                    }
+                                }, enabled = newProjectTitle.isNotBlank() && !loading) { Text("Simpan Project") }
+                            }
+                        }
+                    }
+                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project dari ide atau brief konten.")
+                    projects.forEach { project ->
+                        Card(modifier = Modifier.fillMaxWidth().clickable { openProject(project) }) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(project.name, style = MaterialTheme.typography.titleMedium)
+                                Text("Draft · Buka detail", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
                         }
                     }
                 } else {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(projectTitle.ifBlank { "(untitled)" }, style = MaterialTheme.typography.titleMedium)
-                            Text("Brief:", style = MaterialTheme.typography.labelMedium)
-                            Text(projectBrief.ifBlank { "(no brief)" })
+                    TextButton(onClick = { selectedProject = null }) { Text("← Kembali ke Project") }
+                    Text("Detail Project", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief konten") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val ws = selectedWorkspace!!
+                                val pr = selectedProject!!
+                                withContext(Dispatchers.IO) {
+                                    client().execute("project.update", JSONObject().put("workspace_id", ws.id)
+                                        .put("project_id", pr.id).put("title", projectTitle.trim()).put("brief", projectBrief))
+                                }
+                                status = "Project tersimpan."
+                            } catch (e: Exception) { status = "Gagal menyimpan Project: ${e.message}" }
+                            finally { loading = false }
                         }
-                    }
-                    Button(onClick = { selectedProjectId = ""; projectTitle = ""; projectBrief = "" }) { Text("Back to projects") }
+                    }, enabled = projectTitle.isNotBlank() && !loading) { Text("Simpan perubahan") }
                 }
             }
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
     }
 }
