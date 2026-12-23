@@ -78,7 +78,7 @@ This context builder is not yet connected to Cybara chat/tool execution. The Bri
 
 The authenticated `GET /v1/media/download?workspace_id=...&project_id=...&asset_id=...` endpoint streams a Project-visible media asset only after checking its managed path, file size, and SHA-256. It supports Project-owned media and Workspace Library media explicitly linked to the Project. Downloads currently do not support HTTP Range/resume. `job.complete_with_outputs` can then associate a running Project Job with one or more already-imported, checksum-verified Project-visible assets; the Gallery media record shows the producing Job provenance. This is a metadata handoff only: it does not execute production or create media files.
 
-This is a source implementation, not yet a verified Android-to-runtime connection. See [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) for the human, machine, device, and end-to-end release gates.
+This is a source implementation, not yet a verified Android-to-runtime connection. [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) describes the eventual user and release outcomes; it is not a prerequisite for continuing development.
 
 
 ### Run the Python Bridge in Debian/PRoot
@@ -204,6 +204,6 @@ Use **PASS**, **FAIL**, **NOT VERIFIED**, and **SKIPPED** only for checks that a
 
 A minimal native diagnostic app lives in `android/`. It is deliberately separate from the future product UI. The app tests the app-private bootstrap → Bionic PRoot → Debian ARM64 path before agent-runtime integration.
 
-A diagnostic APK workflow remains in the repository as historical build infrastructure. Any future approved build must use the assigned external build environment and the readiness gates in [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md). The bootstrap download and first on-device Debian provisioning require network access and can consume substantial storage and data.
+An Android diagnostic APK workflow is available for development and device investigation. Build test APKs whenever they help inspect progress; release acceptance is separate and must not block ongoing implementation. The bootstrap download and first on-device Debian provisioning require network access and can consume substantial storage and data.
 
 This diagnostic APK uses targetSdk 28 only for private sideload testing of app-private executable files. It is not the final distribution configuration. A successful APK build alone does not prove runtime compatibility; the final gate is a successful probe on the target Android device.
