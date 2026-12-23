@@ -58,15 +58,15 @@ jobs:
         if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
         run: |
           gradle --no-daemon :app:assembleDebug \
-            -PdiagnosticApplicationId=app.csnext.diagnostic.agent3 \
-            -PdiagnosticAppLabel="CS-next Runtime Probe (Agent check 3)"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-agent3.apk"
+            -PdiagnosticApplicationId=app.csnext.diagnostic.agent4 \
+            -PdiagnosticAppLabel="CS-next Runtime Probe (Agent check 4)"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-agent4.apk"
         working-directory: android
       - name: Upload side-by-side agent-check retest APK
         if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: cs-next-runtime-diagnostic-agent3
-          path: ${{ runner.temp }}/cs-next-runtime-diagnostic-agent3.apk
+          name: cs-next-runtime-diagnostic-agent4
+          path: ${{ runner.temp }}/cs-next-runtime-diagnostic-agent4.apk
           if-no-files-found: error
           retention-days: 14

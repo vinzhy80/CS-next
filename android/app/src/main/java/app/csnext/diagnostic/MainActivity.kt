@@ -327,18 +327,30 @@ class MainActivity : Activity() {
         val preferredPort = Uri.parse(gatewayUrl).port
         check(preferredPort in 1024..65535) { "Gateway port must be between 1024 and 65535" }
         // Another CS-next diagnostic package can hold the same loopback port.
-        // Keep the saved port when our gateway already answers with our key;
-        // otherwise move to the next free loopback port.
-        val ours = try {
-            httpStatusNoProxy("$gatewayUrl/api/sessions", gatewayKey) == 200
-        } catch (_: Exception) {
-            false
+        // Check the port saved in prefs first (may differ from the text field
+        // when Step 3 started the gateway on a different port), then the
+        // preferred port from the text field, then pick a free one.
+        val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val savedPort = prefs.getInt("gateway_port", 0)
+        val savedOurs = if (savedPort in 1024..65535) {
+            try { httpStatusNoProxy("http://127.0.0.1:$savedPort/api/sessions", gatewayKey) == 200 } catch (_: Exception) { false }
+        } else false
+        val preferredOurs = if (preferredPort != savedPort) {
+            try { httpStatusNoProxy("$gatewayUrl/api/sessions", gatewayKey) == 200 } catch (_: Exception) { false }
+        } else savedOurs
+        val port = when {
+            savedOurs -> savedPort
+            preferredOurs -> preferredPort
+            else -> pickFreeLoopbackPort(preferredPort)
         }
-        val port = if (ours) preferredPort else pickFreeLoopbackPort(preferredPort)
+        if (port == savedPort && savedPort != preferredPort) {
+            appendLog("Reusing Cybara gateway on 127.0.0.1:$port (already running).")
+        } else if (port != preferredPort) {
+            appendLog("Gateway port $preferredPort is busy; using 127.0.0.1:$port instead.")
+        }
         if (port != preferredPort) {
             gatewayUrl = "http://127.0.0.1:$port"
             runOnUiThread { gatewayUrlInput.setText(gatewayUrl) }
-            appendLog("Gateway port $preferredPort is busy; using 127.0.0.1:$port instead.")
         }
         getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
             .putString("gateway_url", gatewayUrl)
