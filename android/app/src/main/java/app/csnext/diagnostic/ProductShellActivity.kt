@@ -1,10 +1,10 @@
 package app.csnext.diagnostic
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,9 +36,10 @@ import org.json.JSONObject
 
 /**
  * Minimal Compose product shell that reuses the verified authenticated Bridge
- * path. It reads the saved Bridge URL/token, checks health, and lists
- * Workspaces. This is the first product-facing screen on top of the verified
- * runtime; it does not replace the diagnostic app.
+ * path. It reads the saved Bridge URL/token, checks health, lists Workspaces,
+ * then lists Projects for a selected Workspace and shows a selected Project's
+ * brief via project.get. This is the first product-facing screen on top of the
+ * verified runtime; it does not replace the diagnostic app.
  */
 class ProductShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,13 +56,22 @@ class ProductShellActivity : ComponentActivity() {
         }
     }
 
+    private data class NamedId(val id: String, val name: String)
+
     @Composable
     private fun ProductShell(initialUrl: String, initialToken: String) {
         var url by remember { mutableStateOf(initialUrl) }
         var token by remember { mutableStateOf(initialToken) }
         var status by remember { mutableStateOf("Bridge not checked yet.") }
-        val workspaces = remember { mutableStateListOf<String>() }
+        val workspaces = remember { mutableStateListOf<NamedId>() }
+        val projects = remember { mutableStateListOf<NamedId>() }
+        var selectedWorkspace by remember { mutableStateOf<NamedId?>(null) }
+        var projectTitle by remember { mutableStateOf("") }
+        var projectBrief by remember { mutableStateOf("") }
+        var selectedProjectId by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
+
+        fun client(): CsBridgeClient = CsBridgeClient(url.trim(), token.trim())
 
         Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("CS-next Studio", style = MaterialTheme.typography.headlineSmall)
@@ -74,37 +84,83 @@ class ProductShellActivity : ComponentActivity() {
                 Button(onClick = {
                     scope.launch {
                         status = "Checking Bridge…"
-                        workspaces.clear()
+                        workspaces.clear(); projects.clear()
+                        selectedWorkspace = null; selectedProjectId = ""; projectTitle = ""; projectBrief = ""
                         try {
-                            val client = CsBridgeClient(url.trim(), token.trim())
-                            val health = withContext(Dispatchers.IO) { client.health() }
-                            val ready = health.optBoolean("bridge_ready")
-                            status = if (ready) "Bridge ready" else "Bridge not ready"
-                            val data = withContext(Dispatchers.IO) {
-                                client.execute("workspace.list", JSONObject())
+                            val c = client()
+                            val health = withContext(Dispatchers.IO) { c.health() }
+                            status = if (health.optBoolean("bridge_ready")) "Bridge ready" else "Bridge not ready"
+                            val data = withContext(Dispatchers.IO) { c.execute("workspace.list", JSONObject()) }
+                            val arr = data.optJSONArray("workspaces")
+                            if (arr != null) for (i in 0 until arr.length()) {
+                                val o = arr.optJSONObject(i) ?: continue
+                                workspaces.add(NamedId(o.optString("id"), o.optString("name").ifBlank { "workspace" }))
                             }
-                            val arr = data.optJSONArray("items") ?: data.optJSONArray("workspaces")
-                            if (arr != null) {
-                                for (i in 0 until arr.length()) {
-                                    workspaces.add(arr.optJSONObject(i)?.optString("name").orEmpty().ifBlank { "workspace" })
-                                }
-                            }
-                            if (workspaces.isEmpty()) workspaces.add("(no workspaces yet)")
+                            if (workspaces.isEmpty()) status = "$status · (no workspaces)"
                         } catch (e: Exception) {
                             status = "Bridge error: ${e.message}"
                         }
                     }
                 }) { Text("Check & list workspaces") }
-                Button(onClick = {
-                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java))
-                }) { Text("Open Studio shell") }
+                Button(onClick = { startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)) }) { Text("Open Studio shell") }
             }
             Text(status)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(workspaces) { name ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Text(name, modifier = Modifier.padding(12.dp))
+
+            if (selectedWorkspace == null) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(workspaces) { ws ->
+                        Card(modifier = Modifier.fillMaxWidth().clickable {
+                            selectedWorkspace = ws
+                            scope.launch {
+                                status = "Loading projects…"
+                                projects.clear(); selectedProjectId = ""; projectTitle = ""; projectBrief = ""
+                                try {
+                                    val c = client()
+                                    val data = withContext(Dispatchers.IO) { c.execute("project.list", JSONObject().put("workspace_id", ws.id)) }
+                                    val arr = data.optJSONArray("projects")
+                                    if (arr != null) for (i in 0 until arr.length()) {
+                                        val o = arr.optJSONObject(i) ?: continue
+                                        projects.add(NamedId(o.optString("id"), o.optString("title").ifBlank { "project" }))
+                                    }
+                                    status = "Workspace: ${ws.name} · ${projects.size} project(s)"
+                                } catch (e: Exception) { status = "Project list error: ${e.message}" }
+                            }
+                        }) {
+                            Text(ws.name, modifier = Modifier.padding(12.dp))
+                        }
                     }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { selectedWorkspace = null; projects.clear(); selectedProjectId = ""; projectTitle = ""; projectBrief = "" }) { Text("Back to workspaces") }
+                }
+                if (selectedProjectId.isBlank()) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(projects) { pr ->
+                            Card(modifier = Modifier.fillMaxWidth().clickable {
+                                selectedProjectId = pr.id
+                                scope.launch {
+                                    status = "Loading project…"
+                                    try {
+                                        val c = client()
+                                        val data = withContext(Dispatchers.IO) { c.execute("project.get", JSONObject().put("workspace_id", selectedWorkspace!!.id).put("project_id", pr.id)) }
+                                        projectTitle = data.optString("title")
+                                        projectBrief = data.optString("brief")
+                                        status = "Project loaded"
+                                    } catch (e: Exception) { status = "Project get error: ${e.message}" }
+                                }
+                            }) { Text(pr.name, modifier = Modifier.padding(12.dp)) }
+                        }
+                    }
+                } else {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(projectTitle.ifBlank { "(untitled)" }, style = MaterialTheme.typography.titleMedium)
+                            Text("Brief:", style = MaterialTheme.typography.labelMedium)
+                            Text(projectBrief.ifBlank { "(no brief)" })
+                        }
+                    }
+                    Button(onClick = { selectedProjectId = ""; projectTitle = ""; projectBrief = "" }) { Text("Back to projects") }
                 }
             }
         }
