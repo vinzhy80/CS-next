@@ -292,6 +292,13 @@ class ProductShellActivity : ComponentActivity() {
                 } else {
                     TextButton(onClick = { selectedProject = null }) { Text("← Kembali ke Project") }
                     Text("Detail Project", style = MaterialTheme.typography.titleLarge)
+                    Button(onClick = {
+                        val ws = selectedWorkspace!!
+                        val pr = selectedProject!!
+                        startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java)
+                            .putExtra("workspace_id", ws.id)
+                            .putExtra("project_id", pr.id))
+                    }) { Text("Research & References") }
                     OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief konten") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
                     Button(onClick = {
