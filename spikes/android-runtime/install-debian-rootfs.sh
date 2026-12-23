@@ -46,6 +46,7 @@ mkdir -p "$HOME_DIR" "$PREFIX/tmp/csnext-proot"
 unset LD_PRELOAD
 export PREFIX TERMUX_PREFIX="$PREFIX"
 export APT_CONFIG
+export DEBIAN_FRONTEND=noninteractive
 export TERMUX__PREFIX="$PREFIX"
 export TERMUX__HOME="$HOME_DIR"
 export TERMUX_APP__PACKAGE_NAME="${TERMUX_APP__PACKAGE_NAME:-com.contentstudio.app}"

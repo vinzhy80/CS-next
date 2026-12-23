@@ -46,6 +46,21 @@ class PrepareProotScriptTests(unittest.TestCase):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('Dpkg::Options:: "--force-script-chrootless";', source)
 
+    def test_android_apt_config_keeps_existing_conffiles_without_prompt(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('Dpkg::Options:: "--force-confdef";', source)
+        self.assertIn('Dpkg::Options:: "--force-confold";', source)
+
+    def test_android_script_runs_noninteractively_without_stdin(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('.redirectInput(File("/dev/null"))', source)
+        self.assertIn('put("DEBIAN_FRONTEND", "noninteractive")', source)
+        for script in (PREPARE_PROOT, INSTALL_DEBIAN):
+            self.assertIn(
+                "export DEBIAN_FRONTEND=noninteractive",
+                script.read_text(encoding="utf-8"),
+            )
+
     def test_apt_uses_relocated_prefix_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             prefix = Path(tmp) / "usr"

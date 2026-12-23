@@ -40,6 +40,7 @@ mkdir -p "$HOST_TMP"
 unset LD_PRELOAD
 export PREFIX TERMUX_PREFIX="$PREFIX"
 export APT_CONFIG
+export DEBIAN_FRONTEND=noninteractive
 export PATH="$PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export TMPDIR="$HOST_TMP"

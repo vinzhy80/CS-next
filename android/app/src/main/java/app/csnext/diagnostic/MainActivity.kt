@@ -663,6 +663,7 @@ class MainActivity : Activity() {
         val process = ProcessBuilder(File(prefix, "bin/bash").absolutePath, script.absolutePath)
             .directory(filesDir)
             .redirectErrorStream(true)
+            .redirectInput(File("/dev/null"))
             .apply {
                 environment().apply {
                     putAll(env)
@@ -675,6 +676,7 @@ class MainActivity : Activity() {
                     put("LD_LIBRARY_PATH", "${prefix.absolutePath}/lib")
                     put("TMPDIR", runtimeTmp.absolutePath)
                     put("APT_CONFIG", "${prefix.absolutePath}/etc/apt/apt.conf")
+                    put("DEBIAN_FRONTEND", "noninteractive")
                     remove("LD_PRELOAD")
                 }
             }
@@ -857,6 +859,8 @@ Acquire::https::Verify-Host "true";
 Acquire::https::CaInfo "${prefix.absolutePath}/etc/tls/cert.pem";
 Dpkg::Options:: "--force-configure-any";
 Dpkg::Options:: "--force-bad-path";
+Dpkg::Options:: "--force-confdef";
+Dpkg::Options:: "--force-confold";
 Dpkg::Options:: "--force-script-chrootless";
 Dpkg::Options:: "--admindir=${prefix.absolutePath}/var/lib/dpkg";
 Dpkg::Options:: "--instdir=${aptRoot.absolutePath}";
