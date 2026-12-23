@@ -46,7 +46,7 @@ Build a usable, general-purpose Content Studio workflow: Workspace/DNA and Proje
 
 The `.agent3` device log shows Step 3 PASS (Bridge ready on 8767, Cybara ready on 4271) but Step 4 FAIL: Cybara `/api/health` returned HTTP -1. Root cause: Step 4's `startGateway()` did not check the port saved by Step 3 (4271). It probed the default port 4269, found it busy, and picked 4272. But the old CybaraGatewayService from Step 3 was still running on 4271 and did not switch to 4272. So Cybara never became ready on 4272.
 
-Fix: `startGateway()` now checks the saved `gateway_port` from prefs first. If the gateway is already running there with our key, it reuses that port instead of picking a new one. The workflow now builds `.agent4`. Tests: 17 Android runtime scripts + 354 full suite PASS. CI pending.
+Fix: `startGateway()` now checks the saved `gateway_port` from prefs first. If the gateway is already running there with our key, it reuses that port instead of picking a new one. The workflow now builds `.agent4`. Tests: 17 Android runtime scripts + 354 full suite PASS. Commit: c8b3646. CI pending.
 
 Current boundaries:
 1. A captured quote is stored as context, not as proof that a claim is true.
