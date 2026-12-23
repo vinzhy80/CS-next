@@ -1186,3 +1186,16 @@ Append a dated entry containing:
 - **Evidence:** GitHub readback confirms both source files contain the changes. Commits: `c3203e5` (`ProductShellActivity.kt`), `1ff6d4d` (`StudioActivity.kt`). Android runtime diagnostic APK workflow run `51383175289` was queued at the time of recording.
 - **Limitations:** Kotlin/Gradle compilation, APK installation, and device interaction are NOT VERIFIED yet. Existing Studio workflow still requires a user-provided excerpt that exactly matches captured source text; no claim is made that the end-to-end research workflow is now complete.
 - **Next action:** inspect the Android workflow result. If compilation passes, continue integrating the existing Studio flow with the product screens; do not create another parallel workflow.
+
+
+## Work log — 2026-12-23 (Android Studio research discovery)
+
+- Updated `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt` to connect the existing no-key public Research discovery backend to the Android Studio flow.
+- The Studio now submits a query to `research.discovery.search` (Wikipedia provider), displays up to eight returned candidate titles/URLs, and clearly labels them as candidates rather than verified evidence.
+- Added a direct action to promote the first returned candidate through `research.discovery.promote`; the existing backend creates/reuses a Workspace Reference and links it to the active Project/Research record.
+- Contract checked against `engine/bridge.py`, `engine/research_discovery.py`, and `engine/research.py`: action names, request fields, candidate response fields, and promotion response shape match the implementation.
+- Source commit: `88ceb6f9da9a747d4242101e5ff35168f007e43b`.
+- Added `.github/workflows/android-build.yml` to compile the diagnostic APK and upload it as an artifact. The repository has no Gradle wrapper, so CI installs Gradle 8.7 and invokes the Android project directly.
+- Workflow definition commit: `b1c3e9525ca22c071a63888ebcd386a707d30947`.
+- Verification status at handoff: source and Bridge contracts inspected; no Android compile or device run has yet been observed for these changes. The new workflow must complete before claiming APK build success.
+- Next action: inspect the new workflow run, fix any compiler/build errors found, then continue connecting the remaining existing Research/Planning/production interfaces without creating new branches.
