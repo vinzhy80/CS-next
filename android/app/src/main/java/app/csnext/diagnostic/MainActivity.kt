@@ -526,7 +526,17 @@ class MainActivity : Activity() {
 
         val gatewayKey = gatewayApiKey()
         val gatewayPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
-        val gatewayPort = gatewayPrefs.getInt("gateway_port", 4269)
+        val preferredGatewayPort = gatewayPrefs.getInt("gateway_port", 4269).let { if (it in 1024..65535) it else 4269 }
+        val gatewayOurs = try {
+            httpStatusNoProxy("http://127.0.0.1:$preferredGatewayPort/api/sessions", gatewayKey) == 200
+        } catch (_: Exception) {
+            false
+        }
+        val gatewayPort = if (gatewayOurs) preferredGatewayPort else pickFreeLoopbackPort(preferredGatewayPort)
+        if (gatewayPort != preferredGatewayPort) {
+            appendLog("Gateway port $preferredGatewayPort is busy; using 127.0.0.1:$gatewayPort instead.")
+        }
+        gatewayPrefs.edit().putInt("gateway_port", gatewayPort).commit()
         val gatewayBase = "http://127.0.0.1:$gatewayPort"
 
         startRuntimeServices()
@@ -773,9 +783,11 @@ class MainActivity : Activity() {
                 "CYBARA_GATEWAY_URL" to gatewayUrl,
                 "CYBARA_API_KEY" to gatewayKey,
                 "CYBARA_PROVIDER" to option.id,
-                "CYBARA_MODEL" to model,
-                "CYBARA_PROVIDER_KEY_FILE" to keyFile.absolutePath
+                "CYBARA_MODEL" to model
             )
+            if (providerKey.isNotEmpty()) {
+                env["CYBARA_PROVIDER_KEY_FILE"] = keyFile.absolutePath
+            }
             if (confirmFree.isChecked) {
                 env["CYBARA_CONFIRM_GROQ_FREE"] = "1"
                 env["CYBARA_CONFIRM_GOOGLE_FREE"] = "1"
