@@ -246,8 +246,23 @@ class AgentCheckScriptTests(unittest.TestCase):
         self.assertIn('Run Step 4 agent check (provider chat + CS tool)', source)
         self.assertIn('runStep4AgentCheck()', source)
         self.assertIn('"CYBARA_AGENT_NAME" to "CS-next $providerId agent"', source)
-        self.assertIn('"CS_ALLOW_SCOPE" to mcpScopeInput.text.toString().trim()', source)
+        self.assertIn('"CS_ALLOW_SCOPE" to scope', source)
         self.assertIn('runScript(File(scripts, "run-debian-agent-check.sh"), env)', source)
+
+    def test_android_step4_resolves_free_ports_and_bridge_scope(self):
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("pickFreeLoopbackPort(", source)
+        self.assertIn("ensureMcpScope(bridgeBase, bridgeToken)", source)
+        self.assertIn('client.execute("workspace.list"', source)
+        self.assertIn('"workspace.create"', source)
+        self.assertIn('"project.create"', source)
+        self.assertIn('registerMcpServers(scope, gatewayBase, gatewayKey)', source)
+
+    def test_runtime_services_reread_saved_port_after_restart(self):
+        services = MAIN_ACTIVITY.parent
+        for name in ("CsBridgeService.kt", "CybaraGatewayService.kt"):
+            source = (services / name).read_text(encoding="utf-8")
+            self.assertIn("Re-read the saved", source)
 
     def test_agent_check_verifies_provider_chat_and_readonly_cs_tools(self):
         source = AGENT_CHECK.read_text(encoding="utf-8")

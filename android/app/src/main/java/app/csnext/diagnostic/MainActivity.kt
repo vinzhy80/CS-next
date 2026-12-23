@@ -20,8 +20,13 @@ import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.ServerSocket
 import java.net.URL
 import java.security.SecureRandom
 import java.util.concurrent.Executors
@@ -239,10 +244,15 @@ class MainActivity : Activity() {
         startGatewayButton = Button(this).apply {
             text = "Start Cybara gateway"
             setOnClickListener {
-                try {
-                    startGateway()
-                } catch (e: Exception) {
-                    appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                isEnabled = false
+                worker.execute {
+                    try {
+                        startGateway()
+                    } catch (e: Exception) {
+                        appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { startGatewayButton.isEnabled = true }
+                    }
                 }
             }
         }
@@ -304,14 +314,32 @@ class MainActivity : Activity() {
     }
 
     private fun startGateway() {
-        val gatewayUrl = gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        var gatewayUrl = gatewayUrlInput.text.toString().trim()
+        var gatewayKey = gatewayKeyInput.text.toString().trim()
+        if (gatewayKey.isEmpty()) {
+            gatewayKey = gatewayApiKey()
+            runOnUiThread { gatewayKeyInput.setText(gatewayKey) }
+        }
         check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
             "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
         }
         check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
-        val port = Uri.parse(gatewayUrl).port
-        check(port in 1024..65535) { "Gateway port must be between 1024 and 65535" }
+        val preferredPort = Uri.parse(gatewayUrl).port
+        check(preferredPort in 1024..65535) { "Gateway port must be between 1024 and 65535" }
+        // Another CS-next diagnostic package can hold the same loopback port.
+        // Keep the saved port when our gateway already answers with our key;
+        // otherwise move to the next free loopback port.
+        val ours = try {
+            httpStatusNoProxy("$gatewayUrl/api/sessions", gatewayKey) == 200
+        } catch (_: Exception) {
+            false
+        }
+        val port = if (ours) preferredPort else pickFreeLoopbackPort(preferredPort)
+        if (port != preferredPort) {
+            gatewayUrl = "http://127.0.0.1:$port"
+            runOnUiThread { gatewayUrlInput.setText(gatewayUrl) }
+            appendLog("Gateway port $preferredPort is busy; using 127.0.0.1:$port instead.")
+        }
         getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
             .putString("gateway_url", gatewayUrl)
             .putString("gateway_api_key", gatewayKey)
@@ -391,17 +419,58 @@ class MainActivity : Activity() {
 
     private fun ensureBridgeToken(): String {
         val prefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
-        val existing = prefs.getString("bridge_token", null)?.trim().orEmpty()
-        if (existing.length >= 32) return existing
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        val token = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        prefs.edit()
-            .putString("bridge_url", "http://127.0.0.1:8765")
-            .putInt("bridge_port", 8765)
+        var token = prefs.getString("bridge_token", null)?.trim().orEmpty()
+        if (token.length < 32) {
+            val bytes = ByteArray(32)
+            SecureRandom().nextBytes(bytes)
+            token = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
+        val preferredPort = prefs.getInt("bridge_port", 8765).let { if (it in 1024..65535) it else 8765 }
+        val ours = try {
+            httpStatusNoProxy("http://127.0.0.1:$preferredPort/v1/health", token) == 200
+        } catch (_: Exception) {
+            false
+        }
+        val port = if (ours) preferredPort else pickFreeLoopbackPort(preferredPort)
+        if (port != preferredPort) {
+            appendLog("Bridge port $preferredPort is busy; using 127.0.0.1:$port instead.")
+        }
+        check(prefs.edit()
+            .putString("bridge_url", "http://127.0.0.1:$port")
+            .putInt("bridge_port", port)
             .putString("bridge_token", token)
-            .commit()
+            .commit()) { "Cannot save Bridge settings in private storage" }
         return token
+    }
+
+    private fun loopbackPortFree(port: Int): Boolean {
+        if (port !in 1024..65535) return false
+        return try {
+            ServerSocket().use { socket ->
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port))
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun pickFreeLoopbackPort(preferred: Int): Int {
+        val candidates = (preferred..minOf(preferred + 200, 65535)).toList() + (20000..20200).toList()
+        for (port in candidates) {
+            if (loopbackPortFree(port)) return port
+        }
+        error("No free loopback port available between 1024 and 65535")
+    }
+
+    private fun pickFirstId(array: JSONArray?): String? {
+        if (array == null) return null
+        for (i in 0 until array.length()) {
+            val id = array.optJSONObject(i)?.optString("id", "").orEmpty().trim()
+            if (id.isNotEmpty()) return id
+        }
+        return null
     }
 
     private fun httpStatusNoProxy(url: String, bearerToken: String? = null): Int {
@@ -554,9 +623,6 @@ class MainActivity : Activity() {
             "Debian ARM64 runtime not provisioned yet; tap '1-Tap Setup' first"
         }
         check(modelInput.text.toString().trim().isNotEmpty()) { "Choose a provider and model first" }
-        check(mcpScopeInput.text.toString().trim().isNotEmpty()) {
-            "Enter the MCP scope WORKSPACE_UUID:PROJECT_UUID first"
-        }
         if (!File(filesDir, "cybara/cybara").canExecute()) {
             RuntimeProvisioner.ensureCybaraBinary(this, ::appendLog)
         }
@@ -566,21 +632,21 @@ class MainActivity : Activity() {
         val bridgePrefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
         val bridgePort = bridgePrefs.getInt("bridge_port", 8765)
         val bridgeBase = "http://127.0.0.1:$bridgePort"
-        if (gatewayKeyInput.text.toString().trim().isEmpty()) {
-            gatewayKeyInput.setText(gatewayApiKey())
-        }
         startGateway()
         startRuntimeServices()
         ensureBridgeReady(bridgeBase, bridgeToken)
         val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
-        val gatewayPort = providerPrefs.getInt("gateway_port", 4269)
-        val gatewayBase = "http://127.0.0.1:$gatewayPort"
-        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        val gatewayBase = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269")?.trim().orEmpty()
+        val gatewayKey = providerPrefs.getString("gateway_api_key", "")?.trim().orEmpty()
+        check(gatewayBase.isNotEmpty() && gatewayKey.isNotEmpty()) {
+            "Gateway settings are missing; tap 'Start Cybara gateway' first"
+        }
         ensureGatewayReady(gatewayBase, gatewayKey)
 
-        registerProvider()
-        applyGatewayPolicy()
-        registerMcpServers()
+        registerProvider(gatewayBase, gatewayKey)
+        applyGatewayPolicy(gatewayBase, gatewayKey)
+        val scope = ensureMcpScope(bridgeBase, bridgeToken)
+        registerMcpServers(scope, gatewayBase, gatewayKey)
 
         val scripts = File(filesDir, "runtime-scripts")
         val dataDir = File(filesDir, "csdata").apply { mkdirs() }
@@ -596,11 +662,62 @@ class MainActivity : Activity() {
             "CYBARA_GATEWAY_URL" to gatewayBase,
             "CYBARA_API_KEY" to gatewayKey,
             "CYBARA_AGENT_NAME" to "CS-next $providerId agent",
-            "CS_ALLOW_SCOPE" to mcpScopeInput.text.toString().trim()
+            "CS_ALLOW_SCOPE" to scope
         )
         runScript(File(scripts, "run-debian-agent-check.sh"), env)
         logDeviceSummary()
         appendLog("\nPASS: Step 4 agent check completed (provider-backed chat + read-only CS tool call). Tap 'Copy log' to share results.")
+    }
+
+    private fun ensureMcpScope(bridgeBase: String, bridgeToken: String): String {
+        val client = CsBridgeClient(bridgeBase, bridgeToken)
+        val uuidPair = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+        val zero = "00000000-0000-0000-0000-000000000000"
+        val current = mcpScopeInput.text.toString().trim()
+        if (uuidPair.matches(current)) {
+            val ws = current.substringBefore(":")
+            val pr = current.substringAfter(":")
+            if (ws != zero && pr != zero) {
+                try {
+                    client.execute("workspace.get", JSONObject().put("workspace_id", ws))
+                    client.execute("project.get", JSONObject().put("workspace_id", ws).put("project_id", pr))
+                    appendLog("Using the Workspace/Project scope from the MCP scope field.")
+                    return current
+                } catch (_: Exception) {
+                    appendLog("Saved MCP scope was not found in local CS data; selecting a Workspace and Project through the Bridge.")
+                }
+            }
+        }
+        val existingWorkspace = pickFirstId(client.execute("workspace.list", JSONObject()).optJSONArray("workspaces"))
+        val workspaceId = existingWorkspace ?: client.execute(
+            "workspace.create",
+            JSONObject()
+                .put("name", "CS-next Android Workspace")
+                .put("description", "Workspace created by the Android runtime diagnostic.")
+                .put("dna", JSONObject())
+        ).optString("id", "").also {
+            check(it.isNotBlank()) { "Bridge did not return a Workspace ID" }
+            appendLog("Created Workspace through the authenticated Bridge.")
+        }
+        val existingProject = pickFirstId(
+            client.execute("project.list", JSONObject().put("workspace_id", workspaceId)).optJSONArray("projects")
+        )
+        val projectId = existingProject ?: client.execute(
+            "project.create",
+            JSONObject()
+                .put("workspace_id", workspaceId)
+                .put("title", "Android Agent Check")
+                .put("brief", "Project used to verify the Android Cybara agent runtime.")
+                .put("creative_overrides", JSONObject())
+        ).optString("id", "").also {
+            check(it.isNotBlank()) { "Bridge did not return a Project ID" }
+            appendLog("Created Project through the authenticated Bridge.")
+        }
+        val scope = "$workspaceId:$projectId"
+        getSharedPreferences("provider-settings", MODE_PRIVATE).edit().putString("mcp_scope", scope).commit()
+        runOnUiThread { mcpScopeInput.setText(scope) }
+        appendLog("PASS: MCP scope ready ($scope).")
+        return scope
     }
 
     private fun extractRuntimeScripts() {
@@ -614,11 +731,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun registerProvider() {
+    private fun registerProvider(gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
         val option = providers[providerSpinner.selectedItemPosition]
         val model = modelInput.text.toString().trim()
-        val gatewayUrl = gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyInput.text.toString().trim()
+        val gatewayUrl = gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim()
         val providerKey = keyInput.text.toString().trim()
         check(model.isNotEmpty()) { "Enter an exact model ID" }
         check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
@@ -670,10 +787,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun registerMcpServers() {
-        val gatewayUrl = gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyInput.text.toString().trim()
-        val scope = mcpScopeInput.text.toString().trim()
+    private fun registerMcpServers(scopeOverride: String? = null, gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
+        val gatewayUrl = gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim()
+        val scope = scopeOverride ?: mcpScopeInput.text.toString().trim()
         check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
             "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
         }
@@ -714,9 +831,9 @@ class MainActivity : Activity() {
         appendLog("PASS: CS MCP servers registered in Cybara (extensions ${if (allowExtensions) "enabled" else "read-only"}).")
     }
 
-    private fun applyGatewayPolicy() {
-        val gatewayUrl = gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyInput.text.toString().trim()
+    private fun applyGatewayPolicy(gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
+        val gatewayUrl = gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim()
+        val gatewayKey = gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim()
         check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
             "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
         }

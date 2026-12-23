@@ -66,14 +66,6 @@ class CybaraGatewayService : Service() {
     }
 
     private fun supervise() {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val apiKey = prefs.getString("gateway_api_key", "").orEmpty().trim()
-        val port = prefs.getInt("gateway_port", 4269)
-        if (apiKey.isEmpty()) {
-            log("FAIL: gateway API key is missing; cannot start gateway")
-            stopGateway()
-            return
-        }
         val prefix = File(filesDir, "usr")
         val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
         val packageDir = File(filesDir, "cybara")
@@ -96,7 +88,24 @@ class CybaraGatewayService : Service() {
             return
         }
 
+        val csData = File(filesDir, "csdata").apply { mkdirs() }
+
         while (!stopping) {
+            // Re-read the saved gateway key/port on every attempt so a port
+            // change made from MainActivity takes effect after a restart.
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val apiKey = prefs.getString("gateway_api_key", "").orEmpty().trim()
+            val port = prefs.getInt("gateway_port", 4269)
+            if (apiKey.isEmpty()) {
+                log("FAIL: gateway API key is missing; cannot start gateway")
+                stopGateway()
+                return
+            }
+            if (port !in 1024..65535) {
+                log("FAIL: gateway port is invalid: $port")
+                stopGateway()
+                return
+            }
             val process = try {
                 val home = File(filesDir, "home")
                 val runtimeTmp = File(prefix, "tmp/csnext-proot")
@@ -120,7 +129,6 @@ class CybaraGatewayService : Service() {
                             put("CYBARA_PACKAGE", packageDir.absolutePath)
                             put("CYBARA_GATEWAY_PORT", port.toString())
                             put("CYBARA_API_KEY", apiKey)
-                            val csData = File(filesDir, "csdata").apply { mkdirs() }
                             put("CS_DATA_DIR", csData.absolutePath)
                             if (File(csEngine, "engine/cs_mcp_server.py").isFile) {
                                 put("CS_ENGINE_DIR", csEngine.absolutePath)

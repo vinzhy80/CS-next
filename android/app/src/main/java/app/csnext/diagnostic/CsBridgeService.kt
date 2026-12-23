@@ -63,19 +63,6 @@ class CsBridgeService : Service() {
     }
 
     private fun supervise() {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val token = prefs.getString("bridge_token", "").orEmpty().trim()
-        val port = prefs.getInt("bridge_port", 8765)
-        if (token.length < 32) {
-            log("FAIL: Bridge token is missing or shorter than 32 characters")
-            stopBridge()
-            return
-        }
-        if (port !in 1024..65535) {
-            log("FAIL: Bridge port is invalid: $port")
-            stopBridge()
-            return
-        }
         val prefix = File(filesDir, "usr")
         val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
         val engine = try {
@@ -101,6 +88,21 @@ class CsBridgeService : Service() {
         }
 
         while (!stopping) {
+            // Re-read the saved token/port on every attempt so a port change
+            // made from MainActivity takes effect after a restart.
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val token = prefs.getString("bridge_token", "").orEmpty().trim()
+            val port = prefs.getInt("bridge_port", 8765)
+            if (token.length < 32) {
+                log("FAIL: Bridge token is missing or shorter than 32 characters")
+                stopBridge()
+                return
+            }
+            if (port !in 1024..65535) {
+                log("FAIL: Bridge port is invalid: $port")
+                stopBridge()
+                return
+            }
             val process = try {
                 val home = File(filesDir, "home")
                 val runtimeTmp = File(prefix, "tmp/csnext-proot")
