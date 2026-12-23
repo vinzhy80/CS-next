@@ -79,6 +79,7 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             finally { loading = false }
         }
     }
+    LaunchedEffect(Unit) { load() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -87,7 +88,6 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         Text("Sumber, catatan, dan klaim terhubung ke Project aktif.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { load() }, enabled = !loading) { Text("Muat ulang") }
-            TextButton(onClick = { (references as? MutableList<*>)?.clear(); (research as? MutableList<*>)?.clear() }) { Text("Bersihkan tampilan") }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
