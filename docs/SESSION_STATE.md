@@ -1709,3 +1709,10 @@ Append a dated entry containing:
 - **Regression:** tests cover source-type changes through Project and direct Workspace updates, including stale status/analysis state. A follow-up assertion checks that capture writes the new source-type provenance field.
 - **CI:** Core run #721 passed **444 tests** and the Cybara smoke-harness syntax check for commit `a09984fa`. The extra capture-provenance assertion was committed afterward as `a89b3e50`; its Core run is pending.
 - **Android:** diagnostic APK workflow #118 has passed diagnostic APK assembly, Robolectric screen tests, and product APK assembly/upload; product release APK assembly is still running. No release APK result claimed yet.
+
+
+### 2026-12-25 — Final capture provenance assertion and Core re-verification
+
+- **CI correction:** Core run #722 exposed a fixture expectation error, not a production defect: the test created a Reference with the default declared `source_type=website` while FFprobe correctly detected an actual video asset. The test now asserts both values separately: `source_reference_type=website` and `source_asset_type=video`.
+- **Verified:** Core run #723 passed all **444 tests** and the Cybara smoke-harness syntax check for commit `ffe8f2f1`.
+- **Android:** diagnostic APK assembly, Robolectric screen tests, and diagnostic APK upload passed in workflow #123 for the source-type/stale-status implementation. Product APK assembly is in progress; release APK result pending.
