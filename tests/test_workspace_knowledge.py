@@ -88,6 +88,23 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
                 expected_source_url="https://example.org/source",
             )
 
+    def test_workspace_analysis_save_compare_and_swap_rejects_changed_inspection(self):
+        update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            analysis={"media_inspection": {"state": "prepared_for_multimodal_agent", "revision": 1}},
+        )
+        update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            analysis={"media_inspection": {"state": "prepared_for_multimodal_agent", "revision": 2}},
+        )
+        with self.assertRaisesRegex(WorkspaceError, "Inspeksi media berubah"):
+            update_workspace_reference(
+                self.workspace["id"], self.reference["id"],
+                analysis={"analysis_state": "completed_by_agent"},
+                expected_source_url="https://example.org/source",
+                expected_media_fingerprint="stale-inspection-fingerprint",
+            )
+
     def test_knowledge_pins_reference_content_after_source_edit(self):
         knowledge = create_workspace_knowledge(
             self.workspace["id"], "Pinned finding", "A reusable sourced finding.",
