@@ -63,3 +63,6 @@ The Android Gradle release variant no longer falls back to the public debug sign
 
 
 **Latest signing-source state (25 Dec):** Gradle now fails closed for release packaging; Android CI only creates a release artifact when the owner supplies `CSNEXT_RELEASE_KEYSTORE_BASE64`, `CSNEXT_RELEASE_STORE_PASSWORD`, `CSNEXT_RELEASE_KEY_ALIAS`, and `CSNEXT_RELEASE_KEY_PASSWORD`. Without them, CI builds the product debug APK, skips release upload, and asserts that `assembleRelease` is rejected. Commits `55562e72`, `15d74d50`, `24e13232`, `3afd3d6b`. Android #125–#127 exposed a Gradle scope regression; the top-level declaration was corrected in `3afd3d6b`. #128 is pending verification. Historical debug-signed release artifact must not be distributed.
+
+
+**Multimodal locator validation update (25 Dec):** Core #748 passed the complete suite and Cybara/jq acceptance checks. Locator timestamps are now bounded to the source's supported 0–600 second duration; malformed, negative, oversized, out-of-range, and empty-ID locators are rejected. Interpretation claims require non-empty evidence. Android workflow #139 is building the current product APK and has passed diagnostic assembly; Robolectric and packaging stages remain in progress at this snapshot.
