@@ -188,8 +188,6 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
                 if valid_nonnegative_number(start) and valid_nonnegative_number(end) and end > start:
                     return True
                 time_range = value.get("time_range")
-                if isinstance(time_range, str) and time_range.strip():
-                    return True
                 if isinstance(time_range, dict):
                     range_start = time_range.get("start_seconds", time_range.get("start"))
                     range_end = time_range.get("end_seconds", time_range.get("end"))
