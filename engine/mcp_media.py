@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 from typing import Any
 
@@ -47,6 +48,9 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
         "text": json.dumps({
             "reference_id": reference["id"],
             "source_url": reference.get("source_url", ""),
+            "inspection_fingerprint": hashlib.sha256(
+                json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest(),
             "source_type": reference.get("source_type", ""),
             "inspection_state": inspection.get("state"),
             "semantic_analysis_state": inspection.get("semantic_analysis_state"),
