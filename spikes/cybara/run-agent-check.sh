@@ -179,6 +179,8 @@ if [[ -n "${CS_REFERENCE_ID:-}" ]]; then
     exit 1
   fi
   echo "PASS: provider agent completed the inspect → analyze → save workflow for $CS_REFERENCE_ID"
+else
+  echo "SKIP: live multimodal semantic analysis was not run; set CS_REFERENCE_ID to a prepared reference UUID."
 fi
 
-echo "PASS: persistent Cybara gateway verified (provider-backed chat + scoped CS MCP calls)"
+echo "PASS: persistent Cybara gateway transport verified (provider-backed chat + scoped CS MCP calls). This does not establish semantic visual/audio understanding."
