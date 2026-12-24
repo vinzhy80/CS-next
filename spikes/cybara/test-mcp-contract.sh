@@ -251,6 +251,51 @@ CONTEXT_TEXT="$(jq -r '.content[0].text' "$ROOT/get-context.json")"
   || fail "cs.get_context did not include Project claim marker"
 echo "PASS: real cs.get_context call returned Workspace DNA and the Project claim"
 
+# Verify the Cybara gateway preserves actual MCP image/audio blocks and that
+# the scoped save operation persists a structured analysis. Synthetic media
+# is used only as a transport fixture; no model inference is claimed.
+REF="$(jq -r .reference_id "$ROOT/ids.json")"
+jq -n --arg ws "$WS" --arg pr "$PR" --arg ref "$REF" \
+  '{workspace_id:$ws,project_id:$pr,reference_id:$ref}' >"$ROOT/inspect-media-args.json"
+call_mcp "cs.inspect_reference_media" "$ROOT/inspect-media-args.json" "$ROOT/inspect-media.json"
+jq -e '.isError == false and any(.content[]?; .type == "image") and any(.content[]?; .type == "audio")' \
+  "$ROOT/inspect-media.json" >/dev/null || {
+    echo "FAIL: Cybara MCP call did not preserve image and audio content blocks" >&2
+    jq -c '{isError,content_types:(.content // [] | map(.type // "text"))}' "$ROOT/inspect-media.json" >&2
+    exit 1
+  }
+echo "PASS: Cybara MCP call preserved actual image and audio content blocks"
+
+jq -n --arg ws "$WS" --arg pr "$PR" --arg ref "$REF" '{
+  workspace_id:$ws, project_id:$pr, reference_id:$ref,
+  analysis:{
+    coverage_and_limitations:{visual_seconds:2,audio_seconds:2,source:"synthetic transport fixture; no model inference asserted"},
+    visual_observations:[{timestamp_seconds:0.5,label:"observation",detail:"A one-pixel fixture was supplied; no semantic visual claim is made."}],
+    audio_observations:[{timestamp_seconds:0.0,label:"unknown",detail:"Synthetic audio fixture; audibility and content are not assessed."}],
+    timeline_and_av_relationship:[{timestamp_seconds:0.5,detail:"Timestamp metadata is preserved; no semantic synchronization claim."}],
+    editing_and_pacing:{cuts:[],pacing:"unknown"},
+    story_structure_and_delivery:{stages:[]},
+    interpretations_with_evidence:[],
+    unknowns_and_confidence:{unknowns:["No model inference was run in this transport test."],confidence:"low",reason:"Fixture validates MCP payload transport only."},
+    transferable_techniques:[]
+  }
+}' >"$ROOT/save-analysis-args.json"
+call_mcp "cs.save_reference_media_analysis" "$ROOT/save-analysis-args.json" "$ROOT/save-analysis.json"
+jq -e '.isError == false and (.content[0].text | fromjson | .saved == true)' \
+  "$ROOT/save-analysis.json" >/dev/null || {
+    echo "FAIL: Cybara MCP call could not persist the structured reference analysis" >&2
+    jq -c . "$ROOT/save-analysis.json" >&2
+    exit 1
+  }
+jq -n --arg ws "$WS" --arg pr "$PR" '{workspace_id:$ws,project_id:$pr}' >"$ROOT/list-references-args.json"
+call_mcp "cs.list_references" "$ROOT/list-references-args.json" "$ROOT/list-references.json"
+jq -r '.content[0].text' "$ROOT/list-references.json" | jq -e --arg ref "$REF" \
+  '.items[] | select(.id == $ref and .status == "analyzed" and .analysis.analysis_state == "completed_by_agent")' >/dev/null || {
+    echo "FAIL: saved multimodal analysis was not visible on the Project reference" >&2
+    exit 1
+  }
+echo "PASS: structured analysis persisted and is visible on the Project reference"
+
 jq -n --arg ws "$WS" --arg pr "$OTHER_PR" \
   '{workspace_id:$ws,project_id:$pr}' >"$ROOT/out-of-scope-args.json"
 call_mcp "cs.list_references" "$ROOT/out-of-scope-args.json" "$ROOT/out-of-scope.json"
