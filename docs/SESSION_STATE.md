@@ -1259,6 +1259,15 @@ Append a dated entry containing:
 - **Remaining:** APK compilation/device interaction remain pending CI; actual posting/scheduling remains intentionally unimplemented.
 - **Next action:** commit and push, verify Android/Core CI, then proceed to release-acceptance evidence or the next concrete product gap.
 
+## 2026-12-24 — Manual publication handoff Android UI
+
+- **Task:** prepare a manual publication handoff in the Android Studio flow without upload or scheduling.
+- **Changes:** added Project account loading, platform/format fields, `publication.prepare`, clipboard copy, and warnings display in `StudioActivity`.
+- **Evidence:** 367 Python tests passed; Core CI, Android diagnostic APK, and Android runtime diagnostic APK runs all passed. Artifact `17725014701` (9.39 MB); runtime artifacts `17726471196` and `17727025220`.
+- **Commit:** `113bea97bbba825073695e72d9b0052547406551`.
+- **Remaining:** actual target-device interaction and remote publishing remain unverified; binary media rendering/editing and archive export remain unimplemented.
+- **Next action:** move to release acceptance evidence, or implement only the smallest genuine production/editing slice justified by a concrete target deliverable.
+
 ## 2026-12-24 — Approved Content selection in Studio
 
 - **Task:** remove manual Content UUID entry from the Android export flow and select approved Project Content by title.
