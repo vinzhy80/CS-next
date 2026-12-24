@@ -101,6 +101,8 @@ class AgentContextTests(unittest.TestCase):
             current_instruction="Buat konsep baru tanpa menyalin topik referensi.",
         )
         self.assertIn("DNA_MARKER_CONTEXT_42", result["system_prompt"])
+        self.assertIn("cs.inspect_reference_media", result["system_prompt"])
+        self.assertIn("extracted files alone are not analysis", result["system_prompt"])
         self.assertIn("Brief khusus project", result["system_prompt"])
         self.assertIn("Sumber primer", result["system_prompt"])
         self.assertIn("Klaim yang diuji", result["system_prompt"])
