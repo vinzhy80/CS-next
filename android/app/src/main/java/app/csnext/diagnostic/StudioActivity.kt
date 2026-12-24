@@ -109,6 +109,7 @@ class StudioActivity : Activity() {
     private lateinit var chatAgentNameInput: EditText
     private lateinit var chatMessageInput: EditText
     private lateinit var sendChatButton: Button
+    private lateinit var analyzeReferenceButton: Button
     private lateinit var chatResponse: TextView
     private lateinit var createArchiveButton: Button
     private lateinit var openArchiveButton: Button
@@ -465,6 +466,11 @@ class StudioActivity : Activity() {
             text = "Kirim ke agent"
             setOnClickListener { sendAgentChat() }
         }
+        analyzeReferenceButton = Button(this).apply {
+            text = "Analisis media referensi tersimpan"
+            contentDescription = "Minta agent memeriksa visual dan audio referensi tersimpan"
+            setOnClickListener { analyzeCurrentReferenceWithAgent() }
+        }
         chatResponse = TextView(this).apply {
             text = "Respons agent akan tampil di sini."
             textSize = 12f
@@ -558,6 +564,7 @@ class StudioActivity : Activity() {
             addView(chatAgentNameInput)
             addView(chatMessageInput)
             addView(sendChatButton)
+            addView(analyzeReferenceButton)
             addView(chatResponse)
             addView(aiSettingsToggle)
             addView(aiSettingsPanel)
@@ -1461,6 +1468,27 @@ class StudioActivity : Activity() {
             }
             is JSONArray -> for (index in 0 until value.length()) collectAgentText(value.opt(index), out)
         }
+    }
+
+    private fun analyzeCurrentReferenceWithAgent() {
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val referenceId = studioPrefs.getString("reference_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank() || referenceId.isBlank()) {
+            chatResponse.text = "Simpan sumber dan siapkan media referensi terlebih dahulu."
+            return
+        }
+        chatMessageInput.setText(
+            "Analyze the exact CS-next reference now. Workspace ID: $workspaceId. Project ID: $projectId. " +
+                "Reference ID: $referenceId. Call cs.get_context, then cs.inspect_reference_media and inspect " +
+                "the actual image/audio payloads. Do not rely only on transcript or metadata. Produce all nine " +
+                "evidence-grounded sections with original timestamps, distinguish observations/interpretations/" +
+                "unknowns, disclose missing modalities, then call cs.save_reference_media_analysis for this " +
+                "exact reference. Confirm only after the save tool succeeds."
+        )
+        workflowStatus.text = "Permintaan analisis visual/audio dikirim ke agent. Status tersimpan akan dikonfirmasi oleh respons agent."
+        sendAgentChat()
     }
 
     private fun sendAgentChat() {
