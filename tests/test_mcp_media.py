@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 from unittest.mock import patch
 
@@ -54,6 +55,37 @@ class McpMediaTests(unittest.TestCase):
         self.assertIn("transferable_techniques", manifest)
         self.assertIn("Compare audio and visual events only where their timestamps overlap", manifest)
         self.assertIn("Perform semantic inspection of every attached image/audio block now", manifest)
+
+
+    def test_omitted_image_payload_is_explicitly_marked_partial(self):
+        reference = {
+            "id": "reference-2",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "coverage": {
+                        "visual": {"frames": [
+                            {"asset_id": "unsupported-frame", "timestamp_seconds": 3.0},
+                        ]},
+                        "audio": {"state": "no_audio_stream"},
+                    },
+                }
+            },
+        }
+
+        def open_stream(_workspace_id, _project_id, asset_id):
+            return io.BytesIO(b"fixture"), {"mime_type": "application/octet-stream"}
+
+        with patch("engine.mcp_media.get_reference", return_value=reference), \
+             patch("engine.mcp_media.open_asset_stream", side_effect=open_stream):
+            blocks = reference_media_content("workspace", "project", "reference-2")
+
+        manifest = json.loads(blocks[0]["text"])
+        self.assertEqual(manifest["payload_delivery"]["overall_state"], "partial")
+        self.assertEqual(manifest["payload_delivery"]["visual"]["state"], "partial")
+        self.assertEqual(manifest["payload_delivery"]["visual"]["delivered_assets"], 0)
+        self.assertEqual(manifest["payload_delivery"]["audio"]["state"], "not_applicable")
+        self.assertTrue(any("unsupported MIME" in item["reason"] for item in manifest["payload_delivery"]["visual"]["omitted"]))
 
     def test_does_not_claim_analysis_when_only_prepared(self):
         reference = {
