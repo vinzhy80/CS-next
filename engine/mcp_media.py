@@ -22,6 +22,8 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     coverage = inspection.get("coverage") if isinstance(inspection.get("coverage"), dict) else {}
     visual = coverage.get("visual") if isinstance(coverage.get("visual"), dict) else {}
     audio = coverage.get("audio") if isinstance(coverage.get("audio"), dict) else {}
+    source_type = str(reference.get("source_type", "")).casefold()
+    visual_state = str(visual.get("state", "")).strip().casefold()
     image_items: list[dict[str, Any]] = []
     preview_id = visual.get("preview_asset_id")
     if isinstance(preview_id, str):
@@ -37,6 +39,8 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
 
     delivered_visual: list[str] = []
     omitted_visual: list[dict[str, str]] = []
+    if source_type in {"video", "image"} and not image_items and visual_state not in {"not_applicable", "no_visual_stream"}:
+        omitted_visual.append({"asset_id": "", "reason": "visual reference has no image/frame payload available"})
     delivered_audio: list[str] = []
     omitted_audio: list[dict[str, str]] = []
     blocks: list[dict[str, Any]] = [{
@@ -156,6 +160,9 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     elif audio_state in {"extracted", "complete", "completed"}:
         omitted_audio.append({"asset_id": "", "reason": "coverage reports extracted audio but no audio asset is available"})
         blocks.append({"type": "text", "text": "Audio payload omitted: coverage reports extracted audio but no audio asset is available."})
+    elif source_type in {"video", "audio"} and audio_state not in {"no_audio_stream", "not_applicable"}:
+        omitted_audio.append({"asset_id": "", "reason": "audio coverage state is missing or unrecognized for an audio-bearing reference"})
+        blocks.append({"type": "text", "text": "Audio payload omitted: audio coverage state is missing or unrecognized for an audio-bearing reference."})
 
     payload_delivery = {
         "visual": {
