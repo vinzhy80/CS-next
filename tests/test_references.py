@@ -189,6 +189,22 @@ class ReferencePersistenceTests(unittest.TestCase):
         self.assertEqual(inspection["source_asset_id"], "legacy-video-asset")
         self.assertIn("provenance", inspection["stale_reason"])
 
+    def test_analysis_save_compare_and_swap_rejects_changed_source_url(self):
+        item = create_reference(
+            self.workspace["id"], self.project["id"], "Concurrent source",
+            source_url="https://example.org/old.mp4",
+        )
+        update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            source_url="https://example.org/new.mp4",
+        )
+        with self.assertRaisesRegex(WorkspaceError, "berubah setelah inspeksi"):
+            update_reference(
+                self.workspace["id"], self.project["id"], item["id"],
+                analysis={"analysis_state": "completed_by_agent"},
+                expected_source_url="https://example.org/old.mp4",
+            )
+
     def test_update_reference(self):
         item = create_reference(self.workspace["id"], self.project["id"], "Draft")
         updated = update_reference(
