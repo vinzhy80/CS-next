@@ -103,3 +103,8 @@ Android workflow #123 produced `cs-next-product-release`, but `android/app/build
 ### 2026-12-25 — Latest verification
 
 Core #727 (`51644711309`, commit `c1e6afe4`) passed **445 tests** and Cybara smoke-harness syntax. Android workflow #124 passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK build/upload; product release-variant assembly is still in progress. The product release-variant APK from workflow #123 has been downloaded and extracted for handoff; archive SHA-256 matches GitHub's artifact digest. It remains debug-signed and is for private testing only.
+
+
+### Release signing hardening (2026-12-25)
+
+Removed the debug-key fallback from `android/app/build.gradle.kts`. Release packaging now depends on `verifyReleaseSigning` and fails unless an owner keystore file plus all signing credentials exist. `.github/workflows/android-build.yml` conditionally decodes the owner keystore from `CSNEXT_RELEASE_KEYSTORE_BASE64`, injects the other three signing secrets, and uploads a release APK only when signing is configured. With no secrets, CI retains the product debug APK for private testing, explicitly skips release output, and runs a negative assertion that unsigned release assembly is rejected. Android workflow #126 (`51645428987`) is verifying the complete workflow; #125 (`51645420134`) is an earlier intermediate commit run. CI result pending at this inventory update.
