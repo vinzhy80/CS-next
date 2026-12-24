@@ -11,6 +11,7 @@ INSTALL_DEBIAN = ROOT / "spikes" / "android-runtime" / "install-debian-rootfs.sh
 MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "MainActivity.kt"
 PRODUCT_SHELL = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ProductShellActivity.kt"
 STUDIO_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "StudioActivity.kt"
+RESEARCH_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ResearchActivity.kt"
 ANDROID_MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
 
 
@@ -43,6 +44,15 @@ class StudioExportTests(unittest.TestCase):
         self.assertIn('execute("project.account.list"', source)
         self.assertIn('execute("publication.prepare"', source)
         self.assertIn("Upload/schedule: tidak dilakukan", source)
+
+
+    def test_research_displays_actual_multimodal_payload_delivery(self):
+        source = RESEARCH_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('optJSONObject("payload_delivery")', source)
+        self.assertIn('optInt("delivered_assets", 0)', source)
+        self.assertIn('optInt("expected_assets", 0)', source)
+        self.assertIn("Status pengiriman bukti ke model", source)
+        self.assertIn('payloadDelivery.toString(2)', source)
 
     def test_studio_can_request_and_verify_multimodal_reference_analysis(self):
         source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
