@@ -276,14 +276,14 @@ jq -n --arg ws "$WS" --arg pr "$PR" --arg ref "$REF" --arg token "$INSPECTION_TO
     audio_observations:[{timestamp_seconds:0.0,label:"unknown",detail:"Synthetic audio fixture; audibility and content are not assessed."}],
     timeline_and_av_relationship:[{timestamp_seconds:0.5,detail:"Timestamp metadata is preserved; no semantic synchronization claim."}],
     editing_and_pacing:{cuts:[],pacing:"unknown"},
-    story_structure_and_delivery:{stages:[]},
+    story_structure_and_delivery:{stages:["synthetic_transport_fixture"]},
     interpretations_with_evidence:[],
     unknowns_and_confidence:{unknowns:["No model inference was run in this transport test."],confidence:"low",reason:"Fixture validates MCP payload transport only."},
-    transferable_techniques:[]
+    transferable_techniques:[{technique:"No production technique is inferred from the synthetic fixture."}]
   }
 }' >"$ROOT/save-analysis-args.json"
 call_mcp "cs.save_reference_media_analysis" "$ROOT/save-analysis-args.json" "$ROOT/save-analysis.json"
-jq -e '.isError == false and (.content[0].text | fromjson | .saved == true)' \
+jq -e '.isError == false and (.content[0].text | fromjson | .saved == true and .payload_delivery_state == "complete")' \
   "$ROOT/save-analysis.json" >/dev/null || {
     echo "FAIL: Cybara MCP call could not persist the structured reference analysis" >&2
     jq -c . "$ROOT/save-analysis.json" >&2
@@ -292,7 +292,7 @@ jq -e '.isError == false and (.content[0].text | fromjson | .saved == true)' \
 jq -n --arg ws "$WS" --arg pr "$PR" '{workspace_id:$ws,project_id:$pr}' >"$ROOT/list-references-args.json"
 call_mcp "cs.list_references" "$ROOT/list-references-args.json" "$ROOT/list-references.json"
 jq -r '.content[0].text' "$ROOT/list-references.json" | jq -e --arg ref "$REF" \
-  '.items[] | select(.id == $ref and .status == "analyzed" and .analysis.analysis_state == "completed_by_agent")' >/dev/null || {
+  '.items[] | select(.id == $ref and .status == "analyzed" and .analysis.analysis_state == "completed_by_agent" and .analysis.media_inspection.payload_delivery.overall_state == "complete")' >/dev/null || {
     echo "FAIL: saved multimodal analysis was not visible on the Project reference" >&2
     exit 1
   }
