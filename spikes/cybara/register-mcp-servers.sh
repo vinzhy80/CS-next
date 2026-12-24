@@ -161,8 +161,8 @@ else
 fi
 
 echo "Registering cs-next-project-readonly…"
-upsert_server "cs-next-project-readonly" "$PYTHON_BIN" "$CS_ARGS" 5
-echo "PASS: cs-next-project-readonly $LAST_SERVER_ACTION id=$LAST_SERVER_ID"
+upsert_server "cs-next-project" "$PYTHON_BIN" "$CS_ARGS" 9
+echo "PASS: cs-next-project $LAST_SERVER_ACTION id=$LAST_SERVER_ID"
 echo "Registering cs-next-extensions…"
 upsert_server "cs-next-extensions" "$PYTHON_BIN" "$EXT_ARGS" "$EXT_TOOLS"
 echo "PASS: cs-next-extensions $LAST_SERVER_ACTION id=$LAST_SERVER_ID"
