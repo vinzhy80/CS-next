@@ -424,6 +424,7 @@ class AgentCheckScriptTests(unittest.TestCase):
         self.assertIn('--bind="$CS_DATA_DIR:/mnt/csdata"', source)
         self.assertIn('CYBARA_AGENT_NAME="$CYBARA_AGENT_NAME"', source)
         self.assertIn('CS_ALLOW_SCOPE="$CS_ALLOW_SCOPE"', source)
+        self.assertIn('CS_REFERENCE_ID="$CS_REFERENCE_ID"', source)
         self.assertIn('"$GUEST_BASH" /mnt/csdata/run-agent-check.sh', source)
 
     def test_agent_check_passes_with_fake_gateway_responses(self):
