@@ -1521,3 +1521,10 @@ Append a dated entry containing:
 - **Inventory:** `docs/WORK_INVENTORY.md` now records this source implementation and keeps richer timestamped timeline visualization plus device acceptance open (commit `a6ca6aa561756c1ba4c43880578bfc9dc86e6256`).
 - **Verification:** not yet built at the time of this entry. Android diagnostic APK workflow for `b6ee046c` was still building the product release APK; runtime diagnostic workflow for `b6ee046c` passed. Do not infer that this newer result-view change compiles until its own workflow completes. Core tests run `51630436857` passed for the prior Python state.
 - **Next action:** inspect the new Android workflow; fix compile/test errors if any. Then add a focused UI-level test for the result disclosure if the existing test harness can cover ResearchActivity without broad fixture churn.
+
+
+### 2026-12-25 — Preserve initial Reference load while refreshing on return
+- **Review finding:** while reviewing the new Research result view, the lifecycle-refresh change was found to have replaced the original initial `LaunchedEffect` load. Depending on Activity/Compose timing, the initial list could therefore remain empty until a later resume.
+- **Correction:** restored the initial `load()` and made the lifecycle observer skip its first `ON_RESUME` event, then refresh on subsequent resumes. This preserves first-entry loading without intentionally issuing two initial list requests. Commit: `444310853b6dc016af05268a8f17744499a00c5a`.
+- **Verification:** Android workflows for the immediately preceding result-view commit `83dc2319` had not completed at the time of this correction; the new commit's own Android workflows must be checked. No build pass is claimed for `44431085` yet.
+- **Next action:** check the `44431085` workflows and resolve any compile/test issue before adding more UI scope.
