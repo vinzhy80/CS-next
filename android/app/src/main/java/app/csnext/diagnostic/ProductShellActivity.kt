@@ -209,13 +209,8 @@ class ProductShellActivity : ComponentActivity() {
                 require(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
                     "Alamat gateway AI lokal tidak valid"
                 }
+                val providerConfigured = !prefs.getString("provider", "").isNullOrBlank()
                 val provider = prefs.getString("provider", "").orEmpty().ifBlank { "kilo" }
-                if (prefs.getString("provider", "").isNullOrBlank()) {
-                    CybaraConfiguration.registerProvider(
-                        this@ProductShellActivity, "kilo", "kilo-auto/free", "",
-                        gatewayUrl, gatewayKey, false
-                    ) { Log.i("CsNextDNA", it) }
-                }
                 val port = Uri.parse(gatewayUrl).port
                 check(port in 1024..65535) { "Port gateway AI tidak valid" }
                 prefs.edit().putString("gateway_url", gatewayUrl).putInt("gateway_port", port).commit()
@@ -234,6 +229,13 @@ class ProductShellActivity : ComponentActivity() {
                     }
                 }
                 check(healthy) { "AI lokal belum siap. Periksa status runtime dan provider." }
+
+                if (!providerConfigured) {
+                    CybaraConfiguration.registerProvider(
+                        this@ProductShellActivity, "kilo", "kilo-auto/free", "",
+                        gatewayUrl, gatewayKey, false
+                    ) { Log.i("CsNextDNA", it) }
+                }
 
                 val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
                 val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
