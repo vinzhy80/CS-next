@@ -152,7 +152,7 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         responses = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
         self.assertEqual([item.get('id') for item in responses], [1, 2, 3])
-        self.assertEqual(responses[0]['result']['serverInfo']['name'], 'cs-next-readonly')
+        self.assertEqual(responses[0]['result']['serverInfo']['name'], 'cs-next-scoped')
         tool_names = {item['name'] for item in responses[1]['result']['tools']}
         self.assertEqual(tool_names, {item['name'] for item in TOOLS})
         context = json.loads(responses[2]['result']['content'][0]['text'])
