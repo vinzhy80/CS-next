@@ -1,6 +1,6 @@
 def valid_nonnegative_number: type == "number" and isfinite and . >= 0;
 def valid_timecode:
-  type == "string" and test("^[0-9]{1,2}:[0-5][0-9]:[0-5][0-9](\\\\.[0-9]+)?$");
+  type == "string" and test("^[0-9]{1,2}:[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?$");
 
 def has_original_locator:
   if type == "object" then
@@ -15,8 +15,8 @@ def has_original_locator:
       ((.time_range.start_seconds // .time_range.start) | valid_nonnegative_number) and
       ((.time_range.end_seconds // .time_range.end) | valid_nonnegative_number) and
       (.time_range.end_seconds // .time_range.end) > (.time_range.start_seconds // .time_range.start)) or
-    (["frame_id","image_id","asset_id","source_locator","locator"] |
-      any(.[] as $key; (.[$key] | type == "string" and length > 0))) or
+    (. as $object | ["frame_id","image_id","asset_id","source_locator","locator"] |
+      any(.[] as $key; ($object[$key] | type == "string" and length > 0))) or
     ((.frame | type) == "string" and (.frame | length > 0)) or
     ((.frame | valid_nonnegative_number)) or
     any(to_entries[]; .value | has_original_locator)
