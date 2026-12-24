@@ -170,7 +170,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
 
         def valid_timecode(candidate: Any) -> bool:
             return isinstance(candidate, str) and bool(
-                re.fullmatch(r"\\d{1,2}:[0-5]\\d:[0-5]\\d(?:\\.\\d+)?", candidate.strip())
+                re.fullmatch(r"\d{1,2}:[0-5]\d:[0-5]\d(?:\.\d+)?", candidate.strip())
             )
 
         def has_original_media_locator(value: Any) -> bool:
