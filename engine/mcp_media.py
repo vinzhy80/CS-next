@@ -35,6 +35,10 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
                 "kind": frame.get("sampling_method", "video_frame"),
             })
 
+    delivered_visual: list[str] = []
+    omitted_visual: list[dict[str, str]] = []
+    delivered_audio: list[str] = []
+    omitted_audio: list[dict[str, str]] = []
     blocks: list[dict[str, Any]] = [{
         "type": "text",
         "text": json.dumps({
@@ -50,6 +54,7 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
                 "coverage_seconds": audio.get("coverage_seconds"),
                 "asset_id": audio.get("asset_id") or audio.get("preview_asset_id"),
             },
+            "payload_delivery": {},
             "rights_state": inspection.get("rights_state", "unknown"),
             "analysis_contract": {
                 "required_sections": [
@@ -92,11 +97,15 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
         finally:
             stream.close()
         if len(payload) > MAX_IMAGE_BLOCK_BYTES:
-            blocks.append({"type": "text", "text": f"Image asset {item['asset_id']} omitted: exceeds bounded 350 KiB inspection payload."})
+            reason = "exceeds bounded 350 KiB inspection payload"
+            omitted_visual.append({"asset_id": item["asset_id"], "reason": reason})
+            blocks.append({"type": "text", "text": f"Image asset {item['asset_id']} omitted: {reason}."})
             continue
         mime = asset.get("mime_type", "")
         if mime not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
-            blocks.append({"type": "text", "text": f"Image asset {item['asset_id']} omitted: unsupported MIME {mime}."})
+            reason = f"unsupported MIME {mime}"
+            omitted_visual.append({"asset_id": item["asset_id"], "reason": reason})
+            blocks.append({"type": "text", "text": f"Image asset {item['asset_id']} omitted: {reason}."})
             continue
         blocks.append({
             "type": "text",
@@ -106,8 +115,10 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
             "type": "image", "data": base64.b64encode(payload).decode("ascii"),
             "mimeType": mime,
         })
+        delivered_visual.append(item["asset_id"])
 
     audio_id = audio.get("asset_id") or audio.get("preview_asset_id")
+    audio_state = str(audio.get("state", "")).strip().casefold()
     if isinstance(audio_id, str) and audio_id:
         stream, asset = open_asset_stream(workspace_id, project_id, audio_id)
         try:
@@ -124,6 +135,31 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
                 "type": "audio", "data": base64.b64encode(payload).decode("ascii"),
                 "mimeType": mime,
             })
+            delivered_audio.append(audio_id)
         else:
-            blocks.append({"type": "text", "text": "Audio payload omitted: it exceeds the 4 MiB bounded payload or has an unsupported MIME type."})
+            reason = "exceeds bounded 4 MiB inspection payload" if len(payload) > MAX_AUDIO_BLOCK_BYTES else f"unsupported MIME {mime}"
+            omitted_audio.append({"asset_id": audio_id, "reason": reason})
+            blocks.append({"type": "text", "text": f"Audio payload omitted: {reason}."})
+    elif audio_state in {"extracted", "complete", "completed"}:
+        omitted_audio.append({"asset_id": "", "reason": "coverage reports extracted audio but no audio asset is available"})
+        blocks.append({"type": "text", "text": "Audio payload omitted: coverage reports extracted audio but no audio asset is available."})
+
+    payload_delivery = {
+        "visual": {
+            "state": "partial" if omitted_visual else ("delivered" if delivered_visual else "not_applicable"),
+            "expected_assets": len(image_items),
+            "delivered_assets": len(delivered_visual),
+            "omitted": omitted_visual,
+        },
+        "audio": {
+            "state": "partial" if omitted_audio else ("delivered" if delivered_audio else "not_applicable"),
+            "expected_assets": 1 if (isinstance(audio_id, str) and audio_id) or omitted_audio else 0,
+            "delivered_assets": len(delivered_audio),
+            "omitted": omitted_audio,
+        },
+    }
+    payload_delivery["overall_state"] = "partial" if omitted_visual or omitted_audio else "complete"
+    manifest = json.loads(blocks[0]["text"])
+    manifest["payload_delivery"] = payload_delivery
+    blocks[0]["text"] = json.dumps(manifest, ensure_ascii=False)
     return blocks
