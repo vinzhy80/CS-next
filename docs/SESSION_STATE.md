@@ -1651,3 +1651,13 @@ Append a dated entry containing:
 - **Commits:** `2ea2970f` (fail-closed behavior); `117c5680` (legacy regression test).
 - **Verification:** implementation and test were fetched back from GitHub and inspected. Core workflow lookup for the test commit returned no runs; tests remain unexecuted in this session.
 - **Next:** continue checking the Reference/URL inspection lifecycle for stale-result reuse and evidence integrity; run the repository's Core suite as soon as an executable runner is available.
+
+
+### 2026-12-25 — Invalidate Reference media at URL edit time
+
+- **Finding:** capture-failure handling alone left a stale-media window: after a user edited a Reference URL but before attempting recapture, the old inspection still had `prepared_for_multimodal_agent` and could be sent to MCP against the new URL.
+- **Change:** `update_reference` now compares the new URL with the stored URL and immediately marks any inspection whose recorded source URL does not match as `stale_source`. Legacy inspections without source provenance are also invalidated. This applies through the common update path for project-local and workspace-linked references. A fresh inspection explicitly tied to the new URL is not invalidated.
+- **Regression:** added tests for immediate invalidation after URL change, including a legacy inspection with no provenance.
+- **Commits:** `715db01d` (implementation); `b566dd44` (tests).
+- **Verification:** implementation and both tests were fetched back from GitHub and inspected. Core workflow lookup returned no run for the test commit; test execution remains unverified.
+- **Next:** inspect the semantic-save endpoint for stale-source race conditions, then run the full Core suite when a runner is available.
