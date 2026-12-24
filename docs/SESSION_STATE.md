@@ -1480,3 +1480,9 @@ Append a dated entry containing:
 - Extended the optional live acceptance check to verify presence of all nine analysis sections, not only visual/audio section keys.
 - Verification: Core runs #641–#644 passed (including malformed-token and preservation regression tests; latest run #644 covers the metadata-merge fix). Android run #79 completed diagnostic APK assembly, Robolectric screen tests, product APK assembly, and upload successfully; product release APK assembly was still running at the time of this note. Android run #81 is checking the newest metadata-preservation commit.
 - Remaining: wait for the latest Android run; execute the disposable Cybara gateway harness with the pinned binary; then run the Studio action against a prepared real reference on a configured provider/model and manually compare timestamped observations with the original media. No real model perception is claimed from CI or synthetic fixtures.
+
+## Verification update — Android build completed
+
+- Android workflow run #79 completed successfully: diagnostic APK assembled/uploaded; Robolectric screen tests passed; product APK assembled/uploaded; product release APK assembled/uploaded. This covers the Studio multimodal action and current nine-tool MCP UI fixture at the run's source commit.
+- Android run #81 is still running against the newer engine metadata-preservation commit. Core tests #641–#644 have passed.
+- Do not claim physical-device installation, live Cybara multimodal model inference, or semantic accuracy as verified; those still require a real Android/provider session.
