@@ -1231,5 +1231,7 @@ Append a dated entry containing:
 - **Changes:** updated `android/app/src/main/java/app/csnext/diagnostic/ProductShellActivity.kt` with private Bridge token generation, loopback URL/port validation, Bridge service start, authenticated health check, and active Workspace/Project persistence into `studio-settings`. Added `tests/test_android_runtime_scripts.py` ProductShell source guards.
 - **Evidence:** 357 Python tests passed via `python3 -m unittest discover -s tests -q`. Three focused ProductShell tests passed. `git diff --check` passed. **NOT VERIFIED:** Kotlin/Gradle compilation and Android device interaction for the new controls.
 - **Commit:** not committed.
-- **Remaining:** obtain a successful Android CI build for this revision, then continue UI integration and device validation for provider/MCP and the end-to-end project workflow.
-- **Next action:** commit and push these focused source changes to `main`, verify both Android workflows, and move to Step 3 device validation after compilation passes.
+- **Commit:** `3067dab8eed77979f42d3546194b53e8ed9f38e4`.
+- **Evidence after push:** GitHub Actions run `51475602338` (`Android diagnostic APK`) passed; run `51475602302` (`Android runtime diagnostic APK`) passed; run `51475602301` (`Core tests`) passed. Commit only changed Compose shell, source guards, and session state.
+- **Remaining:** on-device validation for the new Bridge controls and provider/MCP Studio controls is not available from this environment. Complete Gallery/Jobs/Media navigation and one real output workflow remain product work.
+- **Next action:** continue the independent source implementation slice for product workflow output and provenance; keep physical-device acceptance separate.
