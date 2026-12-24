@@ -6,6 +6,7 @@ references and never copy the source record.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -209,12 +210,25 @@ def list_workspace_references(workspace_id: str) -> list[dict[str, Any]]:
 
 
 @serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
+
+
+def _media_inspection_fingerprint(analysis: Any) -> str:
+    inspection = analysis.get("media_inspection") if isinstance(analysis, dict) else None
+    if not isinstance(inspection, dict):
+        return ""
+    return hashlib.sha256(
+        json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
 def update_workspace_reference(
     workspace_id: str, reference_id: str, *, title: str | None = None,
     source_url: str | None = None, source_type: str | None = None,
     creator: str | None = None, notes: str | None = None,
     tags: list[str] | None = None, status: str | None = None,
     analysis: dict[str, Any] | None = None,
+    expected_source_url: str | None = None,
+    expected_media_fingerprint: str | None = None,
 ) -> dict[str, Any]:
     changes = (title, source_url, source_type, creator, notes, tags, status, analysis)
     if all(value is None for value in changes):
@@ -223,6 +237,10 @@ def update_workspace_reference(
     record = _read(path)
     if record.get("workspace_id") != workspace_id or record.get("id") != reference_id.lower():
         raise WorkspaceError("Referensi tidak cocok dengan Workspace")
+    if expected_source_url is not None and record.get("source_url", "") != expected_source_url:
+        raise WorkspaceError("Referensi berubah setelah inspeksi media; ulangi inspeksi sebelum menyimpan analisis")
+    if expected_media_fingerprint is not None and _media_inspection_fingerprint(record.get("analysis")) != expected_media_fingerprint:
+        raise WorkspaceError("Inspeksi media berubah sebelum analisis disimpan; ulangi inspeksi media")
     if title is not None:
         record["title"] = _text(title, "Judul Referensi", 160, required=True)
     if source_url is not None:
