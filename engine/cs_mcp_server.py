@@ -42,7 +42,9 @@ def _coverage_state_is_incomplete(modality: Any) -> bool:
     if not isinstance(state, str):
         return False
     normalized = state.strip().casefold()
-    return normalized.startswith(("partial", "failed", "failure", "error", "truncated", "incomplete"))
+    markers = {"partial", "failed", "failure", "error", "truncated", "incomplete"}
+    state_tokens = set(normalized.replace("-", "_").split("_"))
+    return bool(markers & state_tokens)
 
 
 PROTOCOL_VERSION = "2024-11-05"
