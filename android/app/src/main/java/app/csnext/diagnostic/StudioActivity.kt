@@ -518,11 +518,14 @@ class StudioActivity : Activity() {
             addView(discoverButton)
             addView(discoveryStatus)
             addView(promoteCandidateButton)
+            if (!BuildConfig.PRODUCT_BUILD) {
+                addView(sectionLabel("Koneksi AI agent"))
+                addView(cybaraUrlInput)
+                addView(startCybaraButton)
+                addView(stopCybaraButton)
+                addView(cybaraStatus)
+            }
             addView(sectionLabel("AI Agent"))
-            addView(cybaraUrlInput)
-            addView(startCybaraButton)
-            addView(stopCybaraButton)
-            addView(cybaraStatus)
             addView(chatAgentNameInput)
             addView(chatMessageInput)
             addView(sendChatButton)
@@ -557,12 +560,14 @@ class StudioActivity : Activity() {
             addView(reviewContentButton)
             addView(approveContentButton)
             addView(contentStatus)
-            addView(sectionLabel("Koneksi lokal"))
-            addView(bridgeStatus)
-            addView(startBridgeButton)
-            addView(checkHealthButton)
-            addView(stopBridgeButton)
-            addView(sectionLabel("Uji impor media"))
+            if (!BuildConfig.PRODUCT_BUILD) {
+                addView(sectionLabel("Koneksi lokal"))
+                addView(bridgeStatus)
+                addView(startBridgeButton)
+                addView(checkHealthButton)
+                addView(stopBridgeButton)
+            }
+            addView(sectionLabel("Media"))
             addView(pickButton)
             addView(stagedStatus)
             addView(sectionLabel("Export lokal"))
@@ -612,6 +617,11 @@ class StudioActivity : Activity() {
                 .commit()) { "Cannot save selected Workspace/Project" }
             createStarterButton.text = "Lanjutkan penyusunan konten"
             reloadStudio()
+        }
+        if (BuildConfig.PRODUCT_BUILD && RuntimeSetup.isRuntimeReady(this)) {
+            if (!CsBridgeService.isRunning) startBridge()
+            if (!CybaraGatewayService.isRunning) startCybaraFromStudio()
+            checkHealth()
         }
     }
 

@@ -14,6 +14,8 @@ import java.util.zip.ZipInputStream
  * outside the pinned bootstrap and the existing RuntimeProvisioner sources.
  */
 internal object RuntimeSetup {
+    private const val READY_MARKER = "runtime-ready-v1"
+
     val scripts = listOf(
         "prepare-proot.sh",
         "install-debian-rootfs.sh",
@@ -38,6 +40,29 @@ internal object RuntimeSetup {
             }
             File(dir, name).setExecutable(true, true)
         }
+    }
+
+    fun isRuntimeReady(context: Context): Boolean {
+        val files = context.filesDir
+        val prefix = File(files, "usr")
+        val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
+        return File(files, READY_MARKER).isFile &&
+            File(prefix, "bin/bash").canExecute() &&
+            File(prefix, "bin/proot").canExecute() &&
+            File(prefix, "libexec/proot/loader").exists() &&
+            File(rootfs, "etc/os-release").isFile &&
+            File(files, "csengine/engine/bridge.py").isFile &&
+            File(files, "cybara/cybara").isFile
+    }
+
+    /** Provisions the local runtime once and records a marker for later starts. */
+    fun ensureRuntime(context: Context, log: (String) -> Unit) {
+        if (isRuntimeReady(context)) {
+            log("Runtime lokal sudah siap.")
+            return
+        }
+        provision(context, log)
+        check(isRuntimeReady(context)) { "Runtime lokal belum lengkap setelah penyiapan." }
     }
 
     fun provision(context: Context, log: (String) -> Unit) {
@@ -72,6 +97,9 @@ internal object RuntimeSetup {
         runScript(context, File(scriptDir, "run-debian-proot-probe.sh"), env, log)
         RuntimeProvisioner.ensureCsEngine(context, log)
         RuntimeProvisioner.ensureCybaraBinary(context, log)
+        File(context.filesDir, READY_MARKER).writeText(
+            "cybara=${RuntimeProvisioner.CYBARA_VERSION}\n", Charsets.UTF_8
+        )
         log("Runtime lokal siap: Debian ARM64 + CS engine + Cybara v${RuntimeProvisioner.CYBARA_VERSION}.")
     }
 

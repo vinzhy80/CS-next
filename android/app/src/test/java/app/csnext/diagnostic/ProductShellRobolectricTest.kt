@@ -161,6 +161,7 @@ class ProductShellRobolectricTest {
             .putString("bridge_url", "http://127.0.0.1:${server.localPort}")
             .putString("bridge_token", token)
             .commit()
+        context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit().clear().commit()
         scenario = ActivityScenario.launch(Intent(context, ProductShellActivity::class.java))
         compose.waitForIdle()
     }
@@ -190,8 +191,14 @@ class ProductShellRobolectricTest {
     @Test
     fun workspaceDnaProjectBriefAndNavigationWorkAgainstTheBridgeContract() {
         waitForText("CS-next")
-        compose.onNodeWithText("Muat Workspace").performClick()
+        // The product shell starts the runtime by itself and loads Workspaces.
         waitForText("Belum ada Workspace.")
+        assertTrue(
+            "Technical Bridge controls must stay out of the product screen",
+            compose.onAllNodes(hasText("Bridge URL")).fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodes(hasText("Token runtime")).fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodes(hasText("Siapkan runtime")).fetchSemanticsNodes().isEmpty()
+        )
 
         compose.onNodeWithText("Workspace baru").performClick()
         waitForText("Buat Workspace")
@@ -242,7 +249,7 @@ class ProductShellRobolectricTest {
         output.outputStream().use { bitmap!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("Screenshot was not written", output.length() > 0)
 
-        compose.onNodeWithText("Lanjutkan alur produksi").performScrollTo().performClick()
+        compose.onNodeWithText("Buka Studio").performScrollTo().performClick()
         idle()
         val next = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
         assertTrue("Studio intent was not started: $next", next != null && next.component?.className == StudioActivity::class.java.name)

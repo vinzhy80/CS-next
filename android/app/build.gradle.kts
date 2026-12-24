@@ -22,12 +22,13 @@ android {
         }
         manifestPlaceholders["diagnosticLauncherEnabled"] = if (productBuild) "false" else "true"
         manifestPlaceholders["productLauncherEnabled"] = if (productBuild) "true" else "false"
+        buildConfigField("boolean", "PRODUCT_BUILD", productBuild.toString())
         minSdk = 24
         // Private sideload diagnostic only: needed for app-private executable
         // files on Android 10+. This is not a Play Store distribution setting.
         targetSdk = 28
         versionCode = 1
-        versionName = if (productBuild) "0.2.0" else "0.1.0-diagnostic"
+        versionName = if (productBuild) "0.3.0" else "0.1.0-diagnostic"
     }
 
     compileOptions {
@@ -36,7 +37,28 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    val releaseStoreFile = providers.environmentVariable("CSNEXT_RELEASE_STORE_FILE").orNull
+    if (releaseStoreFile != null) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseStoreFile)
+            storePassword = providers.environmentVariable("CSNEXT_RELEASE_STORE_PASSWORD").orNull
+            keyAlias = providers.environmentVariable("CSNEXT_RELEASE_KEY_ALIAS").orNull
+            keyPassword = providers.environmentVariable("CSNEXT_RELEASE_KEY_PASSWORD").orNull
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            // Use the release keystore when the owner supplies it; otherwise
+            // keep release builds installable with the debug key for testing.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
 
     sourceSets["main"].assets.srcDirs(
         "../../spikes/android-runtime",
@@ -52,6 +74,11 @@ android {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
         }
+    }
+    lint {
+        // targetSdk 28 is intentional for app-private runtime execution in
+        // private sideload builds. Release lint still runs on demand.
+        checkReleaseBuilds = false
     }
 }
 

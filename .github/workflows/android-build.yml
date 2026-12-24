@@ -71,3 +71,18 @@ jobs:
           path: ${{ runner.temp }}/cs-next-product-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Assemble product release APK
+        run: |
+          gradle -p android :app:assembleRelease --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next"
+      - name: Copy product release APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/cs-next-product-release.apk"
+      - name: Upload product release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-next-product-release
+          path: ${{ runner.temp }}/cs-next-product-release.apk
+          if-no-files-found: error
+          retention-days: 14
