@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,12 +41,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URL
 import java.security.SecureRandom
 
 /**
@@ -102,6 +108,47 @@ class ProductShellActivity : ComponentActivity() {
         }
     }
 
+    private fun gatewayRequest(method: String, url: String, key: String, body: JSONObject?): JSONObject {
+        val connection = (URL(url).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 5_000
+            readTimeout = 180_000
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Authorization", "Bearer $key")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            val payload = if (text.isBlank()) JSONObject() else JSONObject(text)
+            check(code in 200..299) { payload.optString("error", "Gateway AI HTTP $code") }
+            return payload
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun collectAgentText(value: Any?, out: MutableList<String>) {
+        when (value) {
+            is JSONObject -> {
+                for (key in value.keys()) {
+                    val item = value.opt(key)
+                    if (key.lowercase() in setOf("content", "text", "response", "reply", "message", "answer") &&
+                        item is String && item.isNotBlank()
+                    ) out.add(item) else collectAgentText(item, out)
+                }
+            }
+            is JSONArray -> for (i in 0 until value.length()) collectAgentText(value.opt(i), out)
+        }
+    }
+
     private data class NamedId(val id: String, val name: String)
 
     @Composable
@@ -128,6 +175,11 @@ class ProductShellActivity : ComponentActivity() {
         var dnaCharacter by remember { mutableStateOf("") }
         var dnaRules by remember { mutableStateOf("") }
         var dnaStandards by remember { mutableStateOf("") }
+        var dnaExtra by remember { mutableStateOf(JSONObject()) }
+        var dnaPrompt by remember { mutableStateOf("") }
+        var dnaAssistStatus by remember { mutableStateOf("") }
+        var dnaGenerating by remember { mutableStateOf(false) }
+        var showDnaEditor by remember { mutableStateOf(false) }
         var projectTitle by remember { mutableStateOf("") }
         var projectBrief by remember { mutableStateOf("") }
         var newProjectTitle by remember { mutableStateOf("") }
@@ -139,6 +191,93 @@ class ProductShellActivity : ComponentActivity() {
 
         fun client(): CsBridgeClient = CsBridgeClient(url, token)
         fun studioPrefs() = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+
+        suspend fun buildDnaWithAgent(workspaceName: String, userContext: String): JSONObject =
+            withContext(Dispatchers.IO) {
+                val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+                var gatewayKey = prefs.getString("gateway_api_key", "").orEmpty().trim()
+                if (gatewayKey.isBlank()) {
+                    val bytes = ByteArray(32)
+                    SecureRandom().nextBytes(bytes)
+                    gatewayKey = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                    check(prefs.edit().putString("gateway_api_key", gatewayKey).commit()) {
+                        "Tidak dapat menyiapkan kunci lokal AI"
+                    }
+                }
+                val gatewayUrl = prefs.getString("gateway_url", "http://127.0.0.1:4269")
+                    .orEmpty().trim().trimEnd('/')
+                require(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
+                    "Alamat gateway AI lokal tidak valid"
+                }
+                val provider = prefs.getString("provider", "").orEmpty().ifBlank { "kilo" }
+                if (prefs.getString("provider", "").isNullOrBlank()) {
+                    CybaraConfiguration.registerProvider(
+                        this@ProductShellActivity, "kilo", "kilo-auto/free", "",
+                        gatewayUrl, gatewayKey, false
+                    ) { Log.i("CsNextDNA", it) }
+                }
+                val port = Uri.parse(gatewayUrl).port
+                check(port in 1024..65535) { "Port gateway AI tidak valid" }
+                prefs.edit().putString("gateway_url", gatewayUrl).putInt("gateway_port", port).commit()
+                val intent = Intent(this@ProductShellActivity, CybaraGatewayService::class.java)
+                    .setAction(CybaraGatewayService.ACTION_START)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+
+                var healthy = false
+                val deadline = System.currentTimeMillis() + 90_000
+                while (System.currentTimeMillis() < deadline && !healthy) {
+                    try {
+                        gatewayRequest("GET", "$gatewayUrl/api/health", gatewayKey, null)
+                        healthy = true
+                    } catch (_: Exception) {
+                        Thread.sleep(700)
+                    }
+                }
+                check(healthy) { "AI lokal belum siap. Periksa status runtime dan provider." }
+
+                val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
+                val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
+                    ?: agents.optJSONArray("items") ?: JSONArray()
+                val expectedName = "CS-next $provider agent"
+                var agentId = ""
+                for (i in 0 until list.length()) {
+                    val item = list.optJSONObject(i) ?: continue
+                    if (item.optString("name") == expectedName) {
+                        agentId = item.optString("id")
+                        break
+                    }
+                }
+                if (agentId.isBlank() && list.length() > 0) agentId = list.optJSONObject(0)?.optString("id").orEmpty()
+                check(agentId.isNotBlank()) { "Belum ada agent AI terdaftar. Selesaikan penyiapan AI satu kali terlebih dahulu." }
+
+                val prompt = """
+                    Susun rancangan DNA Workspace Content Studio berdasarkan informasi berikut.
+                    Nama Workspace: $workspaceName
+                    Keterangan pengguna: \${userContext.ifBlank { "(belum ada keterangan tambahan)" }}
+
+                    Jangan mengarang fakta, target audiens, niche, gaya, platform, atau preferensi yang tidak diberikan.
+                    Bila informasi yang hilang benar-benar menghalangi rancangan yang berguna, ajukan SATU pertanyaan klarifikasi dan keluarkan JSON:
+                    {"needs_clarification":"pertanyaan singkat"}
+                    Jika cukup, keluarkan JSON valid saja, tanpa Markdown, dengan bentuk:
+                    {"dna":{"identity":"...","direction":"...","character":"...","rules":"...","content_standards":"..."}}
+                    Isi dengan rumusan operasional yang spesifik dari konteks yang tersedia. Tandai bagian yang belum ditentukan sebagai fleksibel, jangan membuatnya menjadi aturan wajib. DNA adalah preferensi Workspace, bukan batas yang mengalahkan instruksi terbaru pengguna.
+                """.trimIndent()
+                val response = gatewayRequest(
+                    "POST", "$gatewayUrl/api/chat", gatewayKey,
+                    JSONObject().put("agentId", agentId).put("message", prompt)
+                )
+                val parts = mutableListOf<String>()
+                collectAgentText(response, parts)
+                val raw = parts.distinct().joinToString("\n").ifBlank { response.toString() }
+                val start = raw.indexOf('{')
+                val end = raw.lastIndexOf('}')
+                check(start >= 0 && end > start) { "Agent tidak mengembalikan rancangan DNA terstruktur: " + raw.take(500) }
+                val result = JSONObject(raw.substring(start, end + 1))
+                if (result.has("needs_clarification")) {
+                    throw IllegalStateException("AI perlu klarifikasi: " + result.optString("needs_clarification"))
+                }
+                result.optJSONObject("dna") ?: throw IllegalStateException("Respons AI tidak memiliki objek DNA")
+            }
 
         suspend fun bridgeHealthy(): Boolean = withContext(Dispatchers.IO) {
             try {
@@ -160,6 +299,7 @@ class ProductShellActivity : ComponentActivity() {
 
         fun setDna(dna: JSONObject?) {
             val value = dna ?: JSONObject()
+            dnaExtra = JSONObject(value.toString())
             dnaIdentity = value.optString("identity")
             dnaDirection = value.optString("direction")
             dnaCharacter = value.optString("character")
@@ -167,7 +307,7 @@ class ProductShellActivity : ComponentActivity() {
             dnaStandards = value.optString("content_standards")
         }
 
-        fun dnaObject() = JSONObject()
+        fun dnaObject() = JSONObject(dnaExtra.toString())
             .put("identity", dnaIdentity.trim())
             .put("direction", dnaDirection.trim())
             .put("character", dnaCharacter.trim())
@@ -455,59 +595,100 @@ class ProductShellActivity : ComponentActivity() {
                     }, enabled = !loading) { Text("Semua") }
                 }
                 if (selectedProject == null) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("DNA Workspace", style = MaterialTheme.typography.titleMedium)
-                            Text("Menjadi arah dan standar kerja agent. Bisa diperbarui kapan saja.")
-                            OutlinedTextField(
-                                dnaIdentity, { dnaIdentity = it },
-                                label = { Text("Identitas") },
-                                modifier = Modifier.fillMaxWidth().testTag("dna_identity")
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("DNA Workspace", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "AI membantu merumuskan identitas dan standar Workspace. Kamu cukup jelaskan kebutuhan; hasilnya bisa ditinjau sebelum disimpan.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             OutlinedTextField(
-                                dnaDirection, { dnaDirection = it },
-                                label = { Text("Arah dan tujuan") },
-                                modifier = Modifier.fillMaxWidth().testTag("dna_direction")
-                            )
-                            OutlinedTextField(
-                                dnaCharacter, { dnaCharacter = it },
-                                label = { Text("Karakter") },
-                                modifier = Modifier.fillMaxWidth().testTag("dna_character")
-                            )
-                            OutlinedTextField(
-                                dnaRules, { dnaRules = it },
-                                label = { Text("Aturan kerja") },
-                                modifier = Modifier.fillMaxWidth().testTag("dna_rules"),
+                                dnaPrompt, { dnaPrompt = it },
+                                label = { Text("Ceritakan Workspace ini (opsional)") },
+                                placeholder = { Text("Contoh: studio untuk mengembangkan konten edukasi dan dokumenter...") },
+                                modifier = Modifier.fillMaxWidth().testTag("dna_prompt"),
                                 minLines = 2
                             )
-                            OutlinedTextField(
-                                dnaStandards, { dnaStandards = it },
-                                label = { Text("Standar konten") },
-                                modifier = Modifier.fillMaxWidth().testTag("dna_standards"),
-                                minLines = 2
-                            )
-                            Button(onClick = {
-                                scope.launch {
-                                    loading = true
-                                    try {
-                                        val ws = selectedWorkspace!!
-                                        withContext(Dispatchers.IO) {
-                                            client().execute(
-                                                "workspace.update_dna",
-                                                JSONObject().put("workspace_id", ws.id).put("dna", dnaObject())
-                                            )
+                            Button(
+                                onClick = {
+                                    val ws = selectedWorkspace ?: return@Button
+                                    scope.launch {
+                                        dnaGenerating = true
+                                        dnaAssistStatus = "AI sedang menyusun rancangan DNA…"
+                                        try {
+                                            val draft = buildDnaWithAgent(ws.name, dnaPrompt)
+                                            setDna(draft)
+                                            showDnaEditor = true
+                                            dnaAssistStatus = "Rancangan siap ditinjau. Periksa dan simpan jika sudah sesuai."
+                                        } catch (e: Exception) {
+                                            dnaAssistStatus = e.message ?: "Gagal menyusun DNA dengan AI."
+                                        } finally {
+                                            dnaGenerating = false
                                         }
-                                        status = "DNA Workspace tersimpan."
-                                    } catch (e: Exception) {
-                                        status = "Gagal menyimpan DNA: ${e.message}"
-                                    } finally {
-                                        loading = false
                                     }
-                                }
-                            }, enabled = !loading) { Text("Simpan DNA") }
+                                },
+                                enabled = !loading && !dnaGenerating
+                            ) {
+                                if (dnaGenerating) CircularProgressIndicator() else Text("Susun DNA dengan AI")
+                            }
+                            if (dnaAssistStatus.isNotBlank()) {
+                                Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary)
+                            }
+                            if (!showDnaEditor) {
+                                OutlinedButton(
+                                    onClick = { showDnaEditor = true },
+                                    enabled = !loading
+                                ) { Text("Edit DNA manual") }
+                            } else {
+                                Text("Tinjau dan sesuaikan", style = MaterialTheme.typography.titleMedium)
+                                OutlinedTextField(
+                                    dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") },
+                                    modifier = Modifier.fillMaxWidth().testTag("dna_identity")
+                                )
+                                OutlinedTextField(
+                                    dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") },
+                                    modifier = Modifier.fillMaxWidth().testTag("dna_direction")
+                                )
+                                OutlinedTextField(
+                                    dnaCharacter, { dnaCharacter = it }, label = { Text("Karakter") },
+                                    modifier = Modifier.fillMaxWidth().testTag("dna_character")
+                                )
+                                OutlinedTextField(
+                                    dnaRules, { dnaRules = it }, label = { Text("Aturan kerja") },
+                                    modifier = Modifier.fillMaxWidth().testTag("dna_rules"), minLines = 2
+                                )
+                                OutlinedTextField(
+                                    dnaStandards, { dnaStandards = it }, label = { Text("Standar konten") },
+                                    modifier = Modifier.fillMaxWidth().testTag("dna_standards"), minLines = 2
+                                )
+                                Button(onClick = {
+                                    scope.launch {
+                                        loading = true
+                                        try {
+                                            val ws = selectedWorkspace!!
+                                            withContext(Dispatchers.IO) {
+                                                client().execute(
+                                                    "workspace.update_dna",
+                                                    JSONObject().put("workspace_id", ws.id).put("dna", dnaObject())
+                                                )
+                                            }
+                                            dnaAssistStatus = "DNA Workspace tersimpan."
+                                            status = "DNA Workspace tersimpan."
+                                        } catch (e: Exception) {
+                                            dnaAssistStatus = "Gagal menyimpan DNA: " + (e.message ?: "unknown error")
+                                        } finally {
+                                            loading = false
+                                        }
+                                    }
+                                }, enabled = !loading && !dnaGenerating) { Text("Simpan DNA") }
+                                TextButton(onClick = { showDnaEditor = false }) { Text("Tutup editor") }
+                            }
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
