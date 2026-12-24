@@ -1716,3 +1716,11 @@ Append a dated entry containing:
 - **CI correction:** Core run #722 exposed a fixture expectation error, not a production defect: the test created a Reference with the default declared `source_type=website` while FFprobe correctly detected an actual video asset. The test now asserts both values separately: `source_reference_type=website` and `source_asset_type=video`.
 - **Verified:** Core run #723 passed all **444 tests** and the Cybara smoke-harness syntax check for commit `ffe8f2f1`.
 - **Android:** diagnostic APK assembly, Robolectric screen tests, and diagnostic APK upload passed in workflow #123 for the source-type/stale-status implementation. Product APK assembly is in progress; release APK result pending.
+
+
+### 2026-12-25 — Core pass on final capture-provenance test; Android build progress
+
+- **Core CI:** run #723 passed all 444 tests and the Cybara smoke-harness syntax check for commit `ffe8f2f1`. The corrected test distinguishes declared Reference type (`website`) from detected media type (`video`).
+- **Android workflow #123** (commit `d01a5006`): diagnostic APK assembly passed; Robolectric product-manifest screen tests passed; diagnostic APK and product debug APK were built and uploaded. Product release APK assembly is still in progress; release artifact not yet confirmed.
+- **Available workflow artifacts:** `cs-next-android-diagnostic-debug` and `cs-next-product-debug` were listed for run #123. They are build artifacts, not installed or device-tested APKs.
+- **Next:** confirm the product release APK result, then continue the Reference/URL acceptance path toward actual provider-backed audiovisual semantic inspection. Synthetic MCP payload tests do not prove a real provider interpreted the media.
