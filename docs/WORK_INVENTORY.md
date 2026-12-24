@@ -1,7 +1,7 @@
 # CS-next Work Inventory
 
 **Snapshot:** 2026-12-25 · **Commit:** `c2bfbbc` (`main`)
-**Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md` and `READINESS_ASSESSMENT.md` are dated 2026-12-22 and are historical; this file and `SESSION_STATE.md` describe the current state.
+**Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are maintained as current evidence records; the canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Verification update (2026-12-25):** Core CI run #723 passed 444 tests and the Cybara shell syntax check at `ffe8f2f1`. New original-media locator validation and regression tests are in commits `b14a4cf7` and `c2bfbbc9`. Core #724 failed because two stale-token fixtures lacked the new locators; corrected fixtures in #725 passed all 444 tests and Cybara shell syntax. Android workflow #123 completed successfully: diagnostic APK, Robolectric product-manifest screen tests, product debug APK, and product release APK were assembled/uploaded. Release-variant artifact SHA-256: `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Gradle falls back to the debug signing key because no release keystore environment is configured; this is installable for private testing, not a properly owner-signed release. Build success does not equal installation/device acceptance.
 
@@ -26,7 +26,7 @@
 | A4 | Content creation and approval UI | Studio has a Content section: `content.create` draft, list, `content.update` to `in_review` and `approved`. |
 | A5 | Agent chat in product UI | Studio sends a message to the registered Cybara agent via `/api/agents` and `/api/chat` (loopback, gateway key) and shows the reply. |
 | A6 | Runtime provisioning in the product app | `RuntimeSetup.provision` (shared with the diagnostic screen) runs Debian/PRoot + engine + Cybara from `ProductShellActivity`. |
-| A7 | Product app package | `-PproductBuild=true` sets `app.csnext` package, product label, version 0.2.0 and the ProductShell launcher; diagnostic launcher is disabled. Workflow builds a product APK artifact. |
+| A7 | Product app package | `-PproductBuild=true` sets `app.csnext` package, product label, version 0.3.0 and the ProductShell launcher; diagnostic launcher is disabled. Workflow builds a product APK artifact. |
 | A8 | Media render UI in the product app | `LibraryActivity` Media Project has a Render control for image/video assets: `render.create` (`image_scale`/`video_trim`), then `render.verify`, shows QC size/dimensions/duration/checksum and reloads the Project media list with the new asset. |
 
 ### B. Media production and export — implemented in source (2026-12-24), device verification pending
@@ -51,7 +51,7 @@
 | # | Item | State |
 |---|---|---|
 | D1 | Run the 11 scenarios in `PRODUCT_ACCEPTANCE.md` on a clean install | **Machine part done (24 Dec):** `tests/test_release_acceptance.py` runs scenarios 1–11 at the authenticated Bridge/engine level (including real FFmpeg image scale, which now runs and passes without a skip). **UI-level part done on JVM (24 Dec):** Robolectric tests drive the text-export/archive/Content-approval/chat/MCP flows through the real activities. **OPEN:** human and physical-device parts on a clean install. |
-| D2 | Product APK acceptance | **Build part partially done (24 Dec):** product debug APK built locally (`app.csnext.product`, 0.2.0, ProductShell launcher enabled, MainActivity disabled, verified with `aapt2`). **OPEN:** install and acceptance on the target device. |
+| D2 | Product APK acceptance | **Build/assembly part done (25 Dec):** workflow #123 uploaded product debug and release-variant APKs for `app.csnext.product`, version `0.3.0`, ProductShell launcher. The release variant falls back to the debug signing key because no owner release keystore is configured. **OPEN:** proper owner signing, installation, and acceptance on the target device. |
 
 ### E. Documentation bookkeeping
 
@@ -91,3 +91,10 @@ The MCP save validator now rejects visual, audio, and audiovisual timeline claim
 ### Release signing boundary (2026-12-25)
 
 Android workflow #123 produced `cs-next-product-release`, but `android/app/build.gradle.kts` explicitly falls back to the debug signing config when `CSNEXT_RELEASE_STORE_FILE` is absent. The workflow does not inject release-keystore variables. Treat this as a release-variant test APK only. A proper owner-signed release requires a keystore and credentials delivered through secure secrets; do not create or commit signing credentials in the repository.
+
+
+### Current-state corrections (2026-12-25)
+
+- A7 product version is **0.3.0** in the current Gradle configuration, not 0.2.0.
+- D2 build evidence includes the workflow #123 product release-variant artifact, but it is debug-signed under the Gradle fallback. Proper owner release signing and target-device acceptance remain open.
+- F2 remains open at the semantic-model and platform-connector level. The latest Android release-variant build does not change that acceptance state. Core #725 passed 444 tests; Core #726 exposed a regression-test expectation error and its correction is in #727.
