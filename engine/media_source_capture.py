@@ -562,15 +562,20 @@ def capture_reference_media(
             if isinstance(prior_inspection, dict):
                 prior_source = prior_inspection.get("source")
                 prior_url = prior_source.get("requested_url") if isinstance(prior_source, dict) else None
-                if prior_url and prior_url != source_url:
-                    # Keep the old evidence for audit/history, but never present it as
-                    # the current URL's prepared media after a failed recapture.
+                if prior_url != source_url:
+                    # Missing provenance is not evidence that the old inspection
+                    # belongs to the current URL. Preserve it, but fail closed.
+                    stale_reason = (
+                        "The reference URL changed and the latest media capture failed."
+                        if prior_url else
+                        "The previous inspection has no source URL provenance; its match to the current URL cannot be verified."
+                    )
                     previous = {
                         **previous,
                         "media_inspection": {
                             **prior_inspection,
                             "state": "stale_source",
-                            "stale_reason": "The reference URL changed and the latest media capture failed.",
+                            "stale_reason": stale_reason,
                             "stale_at": _now(),
                         },
                     }
