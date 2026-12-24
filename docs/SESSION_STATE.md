@@ -1505,3 +1505,11 @@ Append a dated entry containing:
 - The final transport PASS now explicitly says that provider-backed chat and scoped MCP transport do not establish semantic visual/audio understanding.
 - Commit: `4e3861a4`.
 - Verification: Core tests run #51630436857 was queued for this commit at handoff. Earlier Core tests run #51629770036 passed on `c45ccde2`; that earlier pass does not include this final script change.
+
+
+### 2026-12-25 — Refresh Reference intelligence state after returning from Studio
+- **Task:** close the stale Research screen state after a user opens Studio to run semantic multimodal analysis and then returns.
+- **Changes:** `ResearchActivity.kt` now observes the Activity lifecycle and reloads `reference.list` + `research.list` on every `ON_RESUME`. This makes the canonical Bridge record refresh when the user returns from Studio, rather than requiring a manual refresh or showing the pre-analysis state. Commit: `b6ee046c61e33bac7beed69e2ee28d06535bb2c5`.
+- **Evidence:** source read-back confirmed the lifecycle observer is installed and removed with the composable. Core tests at `4e3861a4` passed. Android diagnostic APK and runtime diagnostic APK workflows for `b6ee046c` were queued/in progress at handoff; no build pass is claimed yet. The earlier `f83666f7` runtime diagnostic workflow passed, and its diagnostic APK workflow was still assembling product APK variants.
+- **Remaining:** verify both Android workflows for `b6ee046c`; confirm the Reference → Studio → back-to-Reference refresh on a physical Android device. A successful APK build does not prove live model visual/audio semantics.
+- **Next action:** inspect the `b6ee046c` workflow results, fix any compile/test failure immediately, then continue with the next product-facing Reference Intelligence gap.
