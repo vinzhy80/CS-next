@@ -1813,3 +1813,11 @@ Append a dated entry containing:
 
 
 **Artifact correction:** #139's extracted APK is a valid private-test build, but it predates the final 0–600 second timestamp bound and matching jq validator. The authoritative current-source build is Android #142 (`51646790659`); its product artifact must be fetched and verified before distributing the test APK link.
+
+
+### 2026-12-25 — Current-source product APK verified and extracted
+
+- Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK assembly and Robolectric product-manifest screen tests; product debug APK assembly and upload also passed. Release APK creation was correctly skipped because owner signing secrets are not configured. The workflow's final negative `assembleRelease` assertion was still in progress at the last poll; the same assertion had already passed in #128.
+- Downloaded current-source product artifact ID `17793581244`; ZIP SHA-256 verified against GitHub: `4b5f04f5a22f394d622b1e3ff421f6269892e9153ac6c47682f7f630409c537e`. Extracted APK `/mnt/data/cs-next-product-debug-validated.apk`, 39,429,842 bytes, SHA-256 `b30df6fc345e51862ca25c07fc9fd2ef05ef276abe838e0acc4952773e4272b4`.
+- This APK includes the 0–600 second MCP locator bound, matching jq validator, live agent acceptance checks, and fail-closed release signing source. It is a debug-signed private-test APK, not an official release.
+- Device install/launch, embedded Debian runtime startup, real provider-backed multimodal semantic inspection, and owner-signed release remain unverified/open.
