@@ -497,6 +497,42 @@ class StudioActivity : Activity() {
             setTextIsSelectable(true)
         }
 
+        // Provider, gateway and MCP configuration are advanced settings, not the
+        // primary content-creation workflow. Keep them available but collapsed.
+        val aiSettingsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "ai_settings_panel"
+            visibility = android.view.View.GONE
+            if (!BuildConfig.PRODUCT_BUILD) {
+                addView(sectionLabel("Koneksi AI agent"))
+                addView(cybaraUrlInput)
+                addView(startCybaraButton)
+                addView(stopCybaraButton)
+            }
+            addView(cybaraStatus)
+            addView(sectionLabel("Provider AI"))
+            addView(providerSpinner)
+            addView(modelInput)
+            addView(providerKeyInput)
+            addView(confirmFreeTier)
+            addView(registerProviderButton)
+            addView(applyPolicyButton)
+            addView(sectionLabel("Tools dan izin agent"))
+            addView(allowMcpExtensions)
+            addView(registerMcpButton)
+            addView(checkMcpButton)
+            addView(mcpStatus)
+        }
+        val aiSettingsToggle = Button(this).apply {
+            text = "Pengaturan AI & integrasi"
+            contentDescription = "Buka atau tutup pengaturan AI dan integrasi"
+            setOnClickListener {
+                val expanded = aiSettingsPanel.visibility != android.view.View.VISIBLE
+                aiSettingsPanel.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                text = if (expanded) "Tutup pengaturan AI & integrasi" else "Pengaturan AI & integrasi"
+            }
+        }
+
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 16, 16, 16)
@@ -518,30 +554,13 @@ class StudioActivity : Activity() {
             addView(discoverButton)
             addView(discoveryStatus)
             addView(promoteCandidateButton)
-            if (!BuildConfig.PRODUCT_BUILD) {
-                addView(sectionLabel("Koneksi AI agent"))
-                addView(cybaraUrlInput)
-                addView(startCybaraButton)
-                addView(stopCybaraButton)
-                addView(cybaraStatus)
-            }
             addView(sectionLabel("AI Agent"))
             addView(chatAgentNameInput)
             addView(chatMessageInput)
             addView(sendChatButton)
             addView(chatResponse)
-            addView(sectionLabel("Provider AI"))
-            addView(providerSpinner)
-            addView(modelInput)
-            addView(providerKeyInput)
-            addView(confirmFreeTier)
-            addView(registerProviderButton)
-            addView(applyPolicyButton)
-            addView(sectionLabel("Tools dan izin agent"))
-            addView(allowMcpExtensions)
-            addView(registerMcpButton)
-            addView(checkMcpButton)
-            addView(mcpStatus)
+            addView(aiSettingsToggle)
+            addView(aiSettingsPanel)
             addView(evidenceExcerptInput)
             addView(conceptAngleInput)
             addView(draftScriptInput)
