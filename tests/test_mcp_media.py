@@ -50,6 +50,10 @@ class McpMediaTests(unittest.TestCase):
         self.assertIn('"timestamp_seconds": 1.25', manifest)
         self.assertIn('"timestamp_seconds": 8.5', manifest)
         self.assertIn("not_started", manifest)
+        self.assertIn("timeline_and_av_relationship", manifest)
+        self.assertIn("transferable_techniques", manifest)
+        self.assertIn("Compare audio and visual events only where their timestamps overlap", manifest)
+        self.assertIn("Perform semantic inspection of every attached image/audio block now", manifest)
 
     def test_does_not_claim_analysis_when_only_prepared(self):
         reference = {
