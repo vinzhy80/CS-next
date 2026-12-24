@@ -10,7 +10,7 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 
 | Area | Result | Evidence |
 |---|---|---|
-| Python test suite | **PASS** — Core run #723 passed 444 tests and Cybara shell syntax check on `ffe8f2f1`. Locator-validation code commit `b14a4cf7` initially failed Core #724 because two stale-token test fixtures lacked the newly required locators; the fixtures were corrected in `c2bfbbc9`, and Core #725 passed all 444 tests plus shell syntax. | [Core run #723](https://github.com/vinzhy80/CS-next/actions/runs/51643188266) |
+| Python test suite | **PASS** — Core run #723 passed 444 tests and Cybara shell syntax check on `ffe8f2f1`. Locator-validation code commit `b14a4cf7` initially failed Core #724 because two stale-token test fixtures lacked the newly required locators; the fixtures were corrected in `c2bfbbc9`, and Core #725 passed all 444 tests plus shell syntax. Follow-up interpretation-evidence regression test passed in Core #727 (445 tests). | [Core run #723](https://github.com/vinzhy80/CS-next/actions/runs/51643188266) |
 | Real FFmpeg render | **PASS** | `tests/test_release_acceptance.py::test_real_ffmpeg_image_scale_when_available` runs a real FFmpeg image scale and `render.verify` |
 | Machine acceptance scenarios | **PASS** (Bridged) | `tests/test_release_acceptance.py`: scenarios 1–11 at the authenticated Bridge/engine level except provider-network and physical-device parts |
 | Diagnostic APK build | **PASS** | Gradle 8.7 + AGP 8.5.1 + JDK 17, `:app:assembleDebug`, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980` (39.7 MB, includes bootstrap asset) |
@@ -52,3 +52,6 @@ The semantic-save endpoint now structurally requires original-media locators for
 
 
 **Release-signing status:** a release-variant APK exists, but it is signed with the debug key under the current Gradle fallback. A properly signed owner release build requires a dedicated release keystore and credentials supplied through secure build secrets; none are configured in this workflow. Do not distribute the current artifact as an official release.
+
+
+**Core verification update:** run #727 passed **445 tests** and the Cybara smoke-harness syntax check for commit `c1e6afe4`. This includes original-media locator enforcement and interpretation-evidence validation. Android workflow #124 has passed diagnostic, Robolectric, and product debug stages; product release-variant assembly is still in progress.
