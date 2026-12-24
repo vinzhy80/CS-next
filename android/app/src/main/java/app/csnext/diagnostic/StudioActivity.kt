@@ -179,7 +179,7 @@ class StudioActivity : Activity() {
                         )
                         runOnUiThread { cybaraStatus.text = "Provider $provider tersimpan." }
                     } catch (e: Exception) {
-                        appendLog("FAIL provider: \${e.message ?: e.javaClass.simpleName}")
+                        appendLog("FAIL provider: ${e.message ?: e.javaClass.simpleName}")
                     } finally { runOnUiThread { registerProviderButton.isEnabled = true } }
                 }
             }
@@ -195,7 +195,7 @@ class StudioActivity : Activity() {
                             ensureCybaraApiKey(), ::appendLog
                         )
                     } catch (e: Exception) {
-                        appendLog("FAIL policy: \${e.message ?: e.javaClass.simpleName}")
+                        appendLog("FAIL policy: ${e.message ?: e.javaClass.simpleName}")
                     } finally { runOnUiThread { applyPolicyButton.isEnabled = true } }
                 }
             }
@@ -218,7 +218,7 @@ class StudioActivity : Activity() {
                         )
                         runOnUiThread { cybaraStatus.text = "CS MCP terhubung ke Cybara." }
                     } catch (e: Exception) {
-                        appendLog("FAIL MCP: \${e.message ?: e.javaClass.simpleName}")
+                        appendLog("FAIL MCP: ${e.message ?: e.javaClass.simpleName}")
                     } finally { runOnUiThread { registerMcpButton.isEnabled = true } }
                 }
             }
