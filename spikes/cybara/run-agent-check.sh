@@ -159,7 +159,7 @@ if [[ -n "${CS_REFERENCE_ID:-}" ]]; then
     exit 2
   fi
   MEDIA_MARKER="CSNEXT_REFERENCE_ANALYSIS_SAVED"
-  MEDIA_MESSAGE="Use the active scope Workspace $WS and Project $PR. Analyze reference $CS_REFERENCE_ID using the full CS-next multimodal reference workflow. Call cs.get_context, then cs.inspect_reference_media and inspect the actual returned image/audio payloads, not only text metadata. Produce all nine required sections, distinguish observation/interpretation/unknown, preserve original timestamps, and state missing modality coverage honestly. Then call cs.save_reference_media_analysis for exactly this reference. After the save succeeds, reply with exactly $MEDIA_MARKER."
+  MEDIA_MESSAGE="Use the active scope Workspace $WS and Project $PR. Analyze reference $CS_REFERENCE_ID using the full CS-next multimodal reference workflow. Call cs.get_context, then cs.inspect_reference_media and inspect the actual returned image/audio payloads, not only text metadata. Produce all nine required sections, distinguish observation/interpretation/unknown, preserve original timestamps, and state missing modality coverage honestly. Pass the one-time inspection_token returned by cs.inspect_reference_media to cs.save_reference_media_analysis for exactly this reference. After the save succeeds, reply with exactly $MEDIA_MARKER."
   jq -n --arg agentId "$AGENT_ID" --arg message "$MEDIA_MESSAGE" \
     '{agentId:$agentId,message:$message}' >"$TMP/media-chat.json"
   request POST /api/chat "$TMP/media-chat.json" "$TMP/media-chat-response.json"
