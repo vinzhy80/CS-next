@@ -1761,3 +1761,10 @@ Append a dated entry containing:
 - Android workflows #125–#127 failed before build because `releaseStoreFile` was declared inside the `android {}` DSL scope but referenced by a top-level Gradle task. This was a Gradle Kotlin DSL scope error, not a signing-policy failure.
 - Moved `releaseStoreFile` to the build script top level in commit `3afd3d6b`; no signing fallback was reintroduced.
 - Android workflows #128 (`51645582605`) and runtime workflow #100 (`51645582583`) are queued to verify the corrected script. Do not mark fail-closed release signing verified until #128 succeeds, including the negative unsigned-release assertion.
+
+
+### 2026-12-25 — Live acceptance script now checks evidence structure
+
+- Extended `spikes/cybara/run-agent-check.sh` so the optional real-provider path does not merely check that nine section keys exist. After a save, it now recursively checks descriptive visual/audio/timeline claims for original-media timestamp/frame/asset locators and checks interpretation claims for non-empty evidence.
+- Locally validated the jq filter with a valid structured sample and a deliberately locator-stripped sample; valid passed, missing-locator sample was rejected. The Core workflow #728 is running to execute the repository test suite and Cybara shell syntax check for this commit.
+- This improves the real-provider acceptance harness but does not execute a real provider. Provider-backed semantic inspection still requires an explicitly configured, authorized provider/agent and a prepared reference.
