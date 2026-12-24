@@ -226,6 +226,29 @@ class ReferencePersistenceTests(unittest.TestCase):
                 expected_media_fingerprint="stale-inspection-fingerprint",
             )
 
+    def test_changing_reference_type_invalidates_prepared_media_immediately(self):
+        item = create_reference(
+            self.workspace["id"], self.project["id"], "Typed source",
+            source_url="https://example.org/source", source_type="video",
+        )
+        update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            analysis={"media_inspection": {
+                "state": "prepared_for_multimodal_agent",
+                "source": {"requested_url": "https://example.org/source"},
+                "source_reference_type": "video",
+                "source_asset_id": "video-asset",
+            }},
+        )
+        updated = update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            source_type="article",
+        )
+        inspection = updated["analysis"]["media_inspection"]
+        self.assertEqual(inspection["state"], "stale_source")
+        self.assertEqual(inspection["source_asset_id"], "video-asset")
+        self.assertIn("different modality", inspection["stale_reason"])
+
     def test_update_reference(self):
         item = create_reference(self.workspace["id"], self.project["id"], "Draft")
         updated = update_reference(
