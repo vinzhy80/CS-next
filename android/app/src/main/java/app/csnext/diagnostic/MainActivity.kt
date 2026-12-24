@@ -763,135 +763,31 @@ class MainActivity : Activity() {
 
     private fun registerProvider(gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
         val option = providers[providerSpinner.selectedItemPosition]
-        val model = modelInput.text.toString().trim()
-        val gatewayUrl = gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim()
-        val providerKey = keyInput.text.toString().trim()
-        check(model.isNotEmpty()) { "Enter an exact model ID" }
-        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
-            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
-        }
-        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
-        if (option.id != "kilo") check(providerKey.isNotEmpty()) { "Enter the provider API key" }
-
-        getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
-            .putString("provider", option.id)
-            .putString("model", model)
-            .putString("gateway_url", gatewayUrl)
-            .apply()
-
-        extractRuntimeScripts()
-        val scripts = File(filesDir, "runtime-scripts")
-        val dataDir = File(filesDir, "csdata")
-        dataDir.mkdirs()
-        val prefix = File(filesDir, "usr")
-        val keyFile = File(filesDir, "provider-key-input")
-        try {
-            keyFile.delete()
-            if (providerKey.isNotEmpty()) {
-                keyFile.outputStream().use { it.write(providerKey.toByteArray(Charsets.UTF_8)) }
-                Os.chmod(keyFile.absolutePath, 384)
-            }
-            val env = mutableMapOf(
-                "PREFIX" to prefix.absolutePath,
-                "TERMUX_PREFIX" to prefix.absolutePath,
-                "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
-                "PROOT_PREFIX" to prefix.absolutePath,
-                "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
-                "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
-                "CS_DATA_DIR" to dataDir.absolutePath,
-                "CYBARA_GATEWAY_URL" to gatewayUrl,
-                "CYBARA_API_KEY" to gatewayKey,
-                "CYBARA_PROVIDER" to option.id,
-                "CYBARA_MODEL" to model
-            )
-            if (providerKey.isNotEmpty()) {
-                env["CYBARA_PROVIDER_KEY_FILE"] = keyFile.absolutePath
-            }
-            if (confirmFree.isChecked) {
-                env["CYBARA_CONFIRM_GROQ_FREE"] = "1"
-                env["CYBARA_CONFIRM_GOOGLE_FREE"] = "1"
-            }
-            runScript(File(scripts, "run-debian-register-provider.sh"), env)
-            appendLog("PASS: provider '${option.id}' saved to Cybara.")
-        } finally {
-            keyFile.delete()
-        }
+        CybaraConfiguration.registerProvider(
+            this, option.id, modelInput.text.toString().trim(), keyInput.text.toString().trim(),
+            gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim(),
+            gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim(),
+            confirmFree.isChecked, ::appendLog
+        )
     }
 
-    private fun registerMcpServers(scopeOverride: String? = null, gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
-        val gatewayUrl = gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim()
+        private fun registerMcpServers(scopeOverride: String? = null, gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
         val scope = scopeOverride ?: mcpScopeInput.text.toString().trim()
-        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
-            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
-        }
-        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
-        check(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(scope)) {
-            "MCP scope must be WORKSPACE_UUID:PROJECT_UUID"
-        }
-        val allowExtensions = allowExtensionsCheck.isChecked
-        getSharedPreferences("provider-settings", MODE_PRIVATE).edit()
-            .putString("gateway_url", gatewayUrl)
-            .putString("mcp_scope", scope)
-            .putBoolean("mcp_allow_extensions", allowExtensions)
-            .apply()
-
-        extractRuntimeScripts()
-        val scripts = File(filesDir, "runtime-scripts")
-        val dataDir = File(filesDir, "csdata").apply { mkdirs() }
-        File(dataDir, "workspaces").mkdirs()
-        val prefix = File(filesDir, "usr")
-        val env = mutableMapOf(
-            "PREFIX" to prefix.absolutePath,
-            "TERMUX_PREFIX" to prefix.absolutePath,
-            "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
-            "PROOT_PREFIX" to prefix.absolutePath,
-            "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
-            "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
-            "CS_DATA_DIR" to dataDir.absolutePath,
-            "CYBARA_GATEWAY_URL" to gatewayUrl,
-            "CYBARA_API_KEY" to gatewayKey,
-            "CS_ALLOW_SCOPE" to scope,
-            "CYBARA_EXTENSION_INSTALL" to if (allowExtensions) "1" else "0"
+        CybaraConfiguration.registerMcpServers(
+            this, scope, gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim(),
+            gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim(),
+            allowExtensionsCheck.isChecked, ::appendLog
         )
-        val csEngine = RuntimeProvisioner.ensureCsEngine(this, ::appendLog)
-        if (File(csEngine, "engine/cs_mcp_server.py").isFile) {
-            env["CS_ENGINE_DIR"] = csEngine.absolutePath
-        }
-        runScript(File(scripts, "run-debian-register-mcp-servers.sh"), env)
-        appendLog("PASS: CS MCP servers registered in Cybara (extensions ${if (allowExtensions) "enabled" else "read-only"}).")
     }
 
-    private fun applyGatewayPolicy(gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
-        val gatewayUrl = gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim()
-        val gatewayKey = gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim()
-        check(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
-            "Gateway URL must be a loopback http URL such as http://127.0.0.1:4269"
-        }
-        check(gatewayKey.isNotEmpty()) { "Enter the Cybara gateway API key" }
-
-        extractRuntimeScripts()
-        val scripts = File(filesDir, "runtime-scripts")
-        val dataDir = File(filesDir, "csdata")
-        dataDir.mkdirs()
-        val prefix = File(filesDir, "usr")
-        val env = mutableMapOf(
-            "PREFIX" to prefix.absolutePath,
-            "TERMUX_PREFIX" to prefix.absolutePath,
-            "CS_RUNTIME_HOME" to File(filesDir, "home").absolutePath,
-            "PROOT_PREFIX" to prefix.absolutePath,
-            "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
-            "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
-            "CS_DATA_DIR" to dataDir.absolutePath,
-            "CYBARA_GATEWAY_URL" to gatewayUrl,
-            "CYBARA_API_KEY" to gatewayKey
+        private fun applyGatewayPolicy(gatewayUrlOverride: String? = null, gatewayKeyOverride: String? = null) {
+        CybaraConfiguration.applyGatewayPolicy(
+            this, gatewayUrlOverride ?: gatewayUrlInput.text.toString().trim(),
+            gatewayKeyOverride ?: gatewayKeyInput.text.toString().trim(), ::appendLog
         )
-        runScript(File(scripts, "run-debian-apply-gateway-policy.sh"), env)
-        appendLog("PASS: Cybara gateway security policy applied.")
     }
 
-    private fun runScript(script: File, env: Map<String, String>) {
+        private fun runScript(script: File, env: Map<String, String>) {
         appendLog("\n> ${script.name}")
         val prefix = File(filesDir, "usr")
         val home = File(filesDir, "home")
