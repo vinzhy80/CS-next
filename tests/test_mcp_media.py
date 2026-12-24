@@ -119,6 +119,29 @@ class McpMediaTests(unittest.TestCase):
         self.assertEqual(manifest["payload_delivery"]["audio"]["delivered_assets"], 0)
         self.assertTrue(any("unsupported MIME" in item["reason"] for item in manifest["payload_delivery"]["audio"]["omitted"]))
 
+
+    def test_legacy_wav_mime_is_normalized_for_audio_payload(self):
+        reference = {
+            "id": "reference-4",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "coverage": {
+                        "visual": {"frames": []},
+                        "audio": {"state": "extracted", "asset_id": "wav-asset", "coverage_seconds": 1},
+                    },
+                }
+            },
+        }
+        with patch("engine.mcp_media.get_reference", return_value=reference), \
+             patch("engine.mcp_media.open_asset_stream", return_value=(io.BytesIO(b"RIFF-valid-wav"), {"mime_type": "audio/x-wav"})):
+            blocks = reference_media_content("workspace", "project", "reference-4")
+
+        audio_blocks = [item for item in blocks if item.get("type") == "audio"]
+        self.assertEqual(len(audio_blocks), 1)
+        self.assertEqual(audio_blocks[0]["mimeType"], "audio/wav")
+        self.assertEqual(json.loads(blocks[0]["text"])["payload_delivery"]["overall_state"], "complete")
+
     def test_does_not_claim_analysis_when_only_prepared(self):
         reference = {
             "id": "reference-1", "analysis": {
