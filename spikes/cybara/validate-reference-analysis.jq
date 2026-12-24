@@ -1,9 +1,24 @@
+def valid_nonnegative_number: type == "number" and isfinite and . >= 0;
+def valid_timecode:
+  type == "string" and test("^[0-9]{1,2}:[0-5][0-9]:[0-5][0-9](\\\\.[0-9]+)?$");
+
 def has_original_locator:
   if type == "object" then
-    (has("timestamp_seconds") or has("original_timestamp_seconds") or has("timestamp") or
-     has("start_seconds") or has("end_seconds") or has("time_range") or has("timecode") or
-     has("frame_id") or has("frame") or has("image_id") or has("asset_id") or
-     has("source_locator") or has("locator")) or
+    (.timestamp_seconds | valid_nonnegative_number) or
+    (.original_timestamp_seconds | valid_nonnegative_number) or
+    (.timestamp | valid_nonnegative_number or valid_timecode) or
+    (.timecode | valid_timecode) or
+    ((.start_seconds | valid_nonnegative_number) and
+     (.end_seconds | valid_nonnegative_number) and .end_seconds > .start_seconds) or
+    ((.time_range | type) == "string" and (.time_range | length > 0)) or
+    ((.time_range | type) == "object" and
+      ((.time_range.start_seconds // .time_range.start) | valid_nonnegative_number) and
+      ((.time_range.end_seconds // .time_range.end) | valid_nonnegative_number) and
+      (.time_range.end_seconds // .time_range.end) > (.time_range.start_seconds // .time_range.start)) or
+    (["frame_id","image_id","asset_id","source_locator","locator"] |
+      any(.[] as $key; (.[$key] | type == "string" and length > 0))) or
+    ((.frame | type) == "string" and (.frame | length > 0)) or
+    ((.frame | valid_nonnegative_number)) or
     any(to_entries[]; .value | has_original_locator)
   elif type == "array" then any(.[]; has_original_locator)
   else false end;
