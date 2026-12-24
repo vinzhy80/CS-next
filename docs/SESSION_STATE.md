@@ -1744,3 +1744,13 @@ Append a dated entry containing:
 - **Product specification:** §20.J now explicitly requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretations; save validation enforces this structurally.
 - **Commits:** validator `b14a4cf7`; test fixes `c2bfbbc9`, `c1e6afe4`; product acceptance wording `5d3cd6a8`; status/inventory/readiness updates follow.
 - **Remaining gates:** finish Android #124; install and exercise the APK on the target Xiaomi device; configure owner-controlled release signing; run a real provider-backed multimodal reference test. No real model perception is claimed.
+
+
+### 2026-12-25 — Release signing changed to fail closed
+
+- Removed `signingConfigs.debug` fallback from the Android `release` build type.
+- Added `verifyReleaseSigning`, required by all `package*Release` tasks. It rejects missing keystore file, missing store password/alias/key password, or nonexistent keystore file. Debug variant remains the private test build path.
+- Android workflow now decodes an owner-supplied base64 keystore from `CSNEXT_RELEASE_KEYSTORE_BASE64`, passes the other three credentials from GitHub Actions secrets, and creates/uploads a release APK only when all are configured. Without secrets, release packaging is skipped and CI explicitly attempts `assembleRelease` to verify the expected fail-closed error.
+- Commits: Gradle `55562e72`, conditional signing workflow `15d74d50`, negative CI assertion `24e13232`.
+- Verification: Android workflows #125 (`51645420134`) and #126 (`51645428987`) were running at last poll. #126 includes all three changes. Do not call this CI-verified until #126 completes.
+- Security: keystore and passwords are not stored in Git; only owner-controlled GitHub Actions secrets may supply them.
