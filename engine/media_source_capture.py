@@ -498,6 +498,7 @@ def capture_reference_media(
                 "source": capture,
                 "source_asset_id": source_asset["id"],
                 "source_asset_type": asset_type,
+                "source_reference_type": reference.get("source_type", ""),
                 "source_asset_sha256": source_asset["sha256"],
                 "ffprobe": {
                     "format_name": (probe.get("format") or {}).get("format_name", ""),
