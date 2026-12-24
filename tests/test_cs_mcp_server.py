@@ -10,6 +10,7 @@ import unittest
 
 from engine.cs_mcp_server import TOOLS, handle_message, parse_args
 from engine.projects import create_project
+from engine.references import create_reference
 from engine.workspaces import create_workspace
 
 class CSMCPServerTests(unittest.TestCase):
@@ -72,6 +73,27 @@ class CSMCPServerTests(unittest.TestCase):
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
         self.assertIn("outside this MCP server allowlist", response["result"]["content"][0]["text"])
+
+    def test_reference_analysis_tool_returns_grounded_prompt_for_scoped_reference(self):
+        reference = create_reference(
+            self.workspace_id, self.project_id, "Comedy clip",
+            source_url="https://example.org/clip", source_type="video",
+        )
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 44, "method": "tools/call",
+            "params": {"name": "cs.analyze_reference_text", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"],
+                "text": "POV: when the plan fails. Yeah right, wkwk, meme template.",
+                "transcript_supplied": True,
+            }},
+        }, self.scopes)
+        self.assertFalse(response["result"]["isError"])
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertIn("humor", payload["text_profile"]["lexical_signals"])
+        self.assertIn("sarcasm_irony", payload["text_profile"]["lexical_signals"])
+        self.assertIn("meme_culture", payload["text_profile"]["lexical_signals"])
+        self.assertIn("sarkasme", payload["analysis_prompt"])
 
     def test_context_tool_returns_only_allowed_project_context(self):
         response = handle_message({
