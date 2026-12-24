@@ -125,6 +125,24 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis missing required sections: " + ", ".join(missing))
         if any(not isinstance(analysis[key], (dict, list)) for key in required):
             raise MCPError("each required analysis section must be an object or array")
+
+        def has_substantive_content(value: Any) -> bool:
+            if isinstance(value, str):
+                return bool(value.strip())
+            if isinstance(value, dict):
+                return bool(value) and any(has_substantive_content(item) for item in value.values())
+            if isinstance(value, list):
+                return bool(value) and any(has_substantive_content(item) for item in value)
+            return value is not None
+
+        empty_sections = sorted(
+            key for key in required
+            if not has_substantive_content(analysis[key])
+        )
+        if empty_sections:
+            raise MCPError(
+                "required analysis sections cannot be empty: " + ", ".join(empty_sections)
+            )
         try:
             encoded = json.dumps(analysis, ensure_ascii=False, separators=(",", ":"))
         except (TypeError, ValueError) as exc:
