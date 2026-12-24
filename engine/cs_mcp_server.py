@@ -240,7 +240,7 @@ def parse_args(argv: list[str] | None = None) -> set[tuple[str, str]]:
 
 def main() -> None:
     allowed_scopes = parse_args()
-    max_message_bytes = 10 * 1024 * 1024
+    max_message_bytes = 16 * 1024 * 1024
     while True:
         line = sys.stdin.buffer.readline(max_message_bytes + 1)
         if not line:
