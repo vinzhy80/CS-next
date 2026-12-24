@@ -244,6 +244,29 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(replay["result"]["isError"])
         self.assertIn("Inspect this exact reference", replay["result"]["content"][0]["text"])
 
+    def test_multimodal_analysis_save_rejects_empty_required_sections(self):
+        reference = create_reference(self.workspace_id, self.project_id, "Empty analysis", source_type="video")
+        required = {
+            "coverage_and_limitations": {"visual": "available"},
+            "visual_observations": [],
+            "audio_observations": {"availability": "unavailable", "reason": "No audio stream."},
+            "timeline_and_av_relationship": {"reason": "No overlapping audio/video events."},
+            "editing_and_pacing": {"reason": "Insufficient visual coverage."},
+            "story_structure_and_delivery": {"reason": "Insufficient visual coverage."},
+            "interpretations_with_evidence": {"reason": "No supported interpretation."},
+            "unknowns_and_confidence": {"unknowns": ["Visual coverage is limited."]},
+            "transferable_techniques": {"reason": "Insufficient evidence."},
+        }
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 50, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": required,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("required analysis sections cannot be empty: visual_observations", response["result"]["content"][0]["text"])
+
     def test_multimodal_analysis_save_rejects_missing_contract_sections(self):
         reference = create_reference(self.workspace_id, self.project_id, "Incomplete clip", source_type="video")
         response = handle_message({
