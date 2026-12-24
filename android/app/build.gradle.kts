@@ -54,9 +54,9 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
-            // Use the release keystore when the owner supplies it; otherwise
-            // keep release builds installable with the debug key for testing.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Never silently sign a release variant with the public debug key.
+            // Private testing uses the explicit debug build variant instead.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -95,6 +95,35 @@ val packageCsEngine by tasks.registering(Zip::class) {
 
 tasks.named("preBuild") {
     dependsOn(packageCsEngine)
+}
+
+val verifyReleaseSigning by tasks.registering {
+    doLast {
+        if (releaseStoreFile == null) {
+            throw GradleException(
+                "Release APK signing is not configured. Supply the owner-controlled " +
+                    "CSNEXT_RELEASE_STORE_FILE, CSNEXT_RELEASE_STORE_PASSWORD, " +
+                    "CSNEXT_RELEASE_KEY_ALIAS, and CSNEXT_RELEASE_KEY_PASSWORD. " +
+                    "Use assembleDebug for private testing."
+            )
+        }
+        val required = listOf(
+            "CSNEXT_RELEASE_STORE_PASSWORD",
+            "CSNEXT_RELEASE_KEY_ALIAS",
+            "CSNEXT_RELEASE_KEY_PASSWORD"
+        )
+        val missing = required.filter { providers.environmentVariable(it).orNull.isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("Release signing configuration is incomplete: ${missing.joinToString()}")
+        }
+        if (!file(releaseStoreFile).isFile) {
+            throw GradleException("Configured release keystore file does not exist.")
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith("package") && it.name.endsWith("Release") }.configureEach {
+    dependsOn(verifyReleaseSigning)
 }
 
 dependencies {
