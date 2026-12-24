@@ -608,6 +608,29 @@ class CSMCPServerTests(unittest.TestCase):
             }},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
+        self.assertIn("audio_observations[0]", response["result"]["content"][0]["text"])
+
+        sections["audio_observations"][0]["timestamp_seconds"] = 2.4
+        sections["interpretations_with_evidence"][0]["evidence"] = []
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 72, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("interpretations_with_evidence[0]", response["result"]["content"][0]["text"])
+
+        sections["interpretations_with_evidence"][0]["evidence"] = ["frame-1"]
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 73, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
         self.assertIn("Inspect this exact reference", response["result"]["content"][0]["text"])
 
     def test_multimodal_tool_descriptions_require_evidence_provenance(self):
