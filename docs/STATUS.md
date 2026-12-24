@@ -66,3 +66,6 @@ The Android Gradle release variant no longer falls back to the public debug sign
 
 
 **Multimodal locator validation update (25 Dec):** Core #748 passed the complete suite and Cybara/jq acceptance checks. Locator timestamps are now bounded to the source's supported 0–600 second duration; malformed, negative, oversized, out-of-range, and empty-ID locators are rejected. Interpretation claims require non-empty evidence. Android workflow #139 is building the current product APK and has passed diagnostic assembly; Robolectric and packaging stages remain in progress at this snapshot.
+
+
+**Current test APK (25 Dec):** Product debug APK built from commit `2fe65c47` in Android workflow #139; Robolectric product screen tests passed. GitHub artifact `cs-next-product-debug` (ID `17792817195`) ZIP SHA-256 `2b634ae11029f32fad104180f29d45b0bb0fcbabeeb398bb2c3472861da2e156`. Extracted APK SHA-256 `45caa053638db7558996520a646325b14384089ff9e3207d8a43ddd44f2d5c63`. This is a private-test/debug-signed APK. Proper owner-signed release remains unavailable until owner keystore secrets are configured. Physical-device acceptance and live provider semantic inspection remain open.
