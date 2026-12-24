@@ -176,7 +176,7 @@ start_gateway
 # Register the CS MCP server. Cybara v1.0.2628 splits args as one string.
 jq -n \
   --arg args "-m engine.cs_mcp_server --workspaces-dir $WORKSPACES --allow-scope $WS:$PR" \
-  '{name:"cs-next-project-readonly",command:"python3",args:$args}' >"$ROOT/mcp.json"
+  '{name:"cs-next-project",command:"python3",args:$args}' >"$ROOT/mcp.json"
 SERVER_ID="$(curl --silent --show-error --fail -X POST "${AUTH[@]}" "${JSON[@]}" \
   --data-binary @"$ROOT/mcp.json" "$BASE/api/mcp/servers" \
   | tee "$ROOT/mcp-created.json" | jq -r '.id // .server.id // empty')"
@@ -202,7 +202,7 @@ for _ in $(seq 1 40); do
   sleep 0.25
 done
 [[ "$READY" == "1" ]] || fail "MCP server did not reach status=running with toolCount=9"
-echo "PASS: MCP server running with toolCount=5"
+echo "PASS: MCP server running with toolCount=9"
 jq -c --arg id "$SERVER_ID" \
   '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id) | {id,name,status,toolCount,transport}' \
   "$ROOT/mcp-servers.json"
