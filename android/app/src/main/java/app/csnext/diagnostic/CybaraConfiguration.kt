@@ -111,7 +111,7 @@ internal object CybaraConfiguration {
     private fun run(context: Context, scriptName: String, env: MutableMap<String, String>, log: (String) -> Unit) {
         val scriptDir = File(context.filesDir, "runtime-scripts").apply { mkdirs() }
         scripts.forEach { name ->
-            context.assets.open(name).use { input -> File(scriptDir, name).outputStream().use(input::copyTo) }
+            context.assets.open(name).use { input -> File(scriptDir, name).outputStream().use { output -> input.copyTo(output) } }
             File(scriptDir, name).setExecutable(true, true)
         }
         val prefix = File(context.filesDir, "usr")
