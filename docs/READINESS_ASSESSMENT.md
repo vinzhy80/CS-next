@@ -10,7 +10,7 @@
 
 | Layer | Verdict | Evidence |
 |---|---|---|
-| Python domain engine | **PASS for baseline** | Core run #723 passed 444 tests on `ffe8f2f1`; locator-validation implementation `b14a4cf7` plus regression tests `c2bfbbc9` passed all 444 tests in Core #725; the follow-up interpretation-evidence regression test is under correction in #727 after a test expectation error in #726. |
+| Python domain engine | **PASS for baseline** | Core run #723 passed 444 tests on `ffe8f2f1`; locator-validation implementation `b14a4cf7` plus regression tests `c2bfbbc9` passed all 444 tests in Core #725; the follow-up interpretation-evidence regression test passed Core #727 (445 tests and Cybara shell syntax) after correcting the expectation error in #726. |
 | Media render + QC | **PASS (local FFmpeg)** | `render.create`/`render.verify` tested with fake binaries and with real FFmpeg/FFprobe (`tests/test_release_acceptance.py`) |
 | Text and archive export | **PASS** | Text export, archive ZIP export, checksum verification, tamper detection; authenticated download of `archive.zip` |
 | Machine acceptance scenarios | **PARTIAL PASS** | `tests/test_release_acceptance.py` covers scenarios 1–11 at Bridge/engine level. Provider-network and device parts are NOT VERIFIED |
@@ -37,7 +37,7 @@
 | P0 | D2: accept the product APK on device and configure proper release signing | The release-variant artifact is debug-signed and not installed or used on hardware; owner keystore/secrets are not configured |
 | P1 | C2: visual acceptance of product screens | No device screenshots or interaction log yet |
 | P1 | D1: clean-install release acceptance run | Human/device scenarios in `PRODUCT_ACCEPTANCE.md`; machine-checkable part already passes |
-| P1 | Finish Core verification of interpretation-evidence regression | Core #726 exposed a test expectation error; corrected commit is queued in #727 |
+| P1 | Finish Android #124 product release-variant build | Diagnostic, Robolectric, and product debug stages passed; release-variant assembly remains in progress |
 
 ## Explicit non-goals for this stage
 
@@ -55,3 +55,6 @@ Android workflow #123 completed successfully for commit `d01a5006`, including pr
 
 
 **Latest Core test note:** Core #725 passed all 444 tests and Cybara smoke-harness syntax. Core #726 failed one newly added test because the test expected the old missing-audio error after supplying the audio timestamp; the implementation correctly advanced to the next validation stage. The test expectation was corrected in commit `c1e6afe4`; Core #727 is queued. Do not mark that follow-up test verified until #727 completes.
+
+
+**Latest CI update:** Core #727 passed 445 tests and Cybara smoke-harness syntax on `c1e6afe4`. Android workflow #124 has passed diagnostic APK, Robolectric product-manifest tests, and product debug build/upload; release-variant assembly is still in progress. The workflow #123 release-variant APK remains debug-signed; proper owner signing and device acceptance remain open.
