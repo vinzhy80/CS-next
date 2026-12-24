@@ -1,6 +1,7 @@
 """Project-scoped reference library for CS-next."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -76,6 +77,17 @@ def _analysis(value: Any) -> dict[str, Any] | None:
     if len(encoded.encode("utf-8")) > 24_000:
         raise WorkspaceError("Hasil analisis Referensi maksimal 24 KB")
     return value
+
+
+
+def _media_inspection_fingerprint(analysis: Any) -> str:
+    inspection = analysis.get("media_inspection") if isinstance(analysis, dict) else None
+    if not isinstance(inspection, dict):
+        return ""
+    return hashlib.sha256(
+        json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
 
 def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
     get_project(workspace_id, project_id)
@@ -209,6 +221,8 @@ def update_reference(
     source_type: str | None = None, creator: str | None = None,
     notes: str | None = None, tags: list[str] | None = None,
     status: str | None = None, analysis: dict[str, Any] | None = None,
+    expected_source_url: str | None = None,
+    expected_media_fingerprint: str | None = None,
 ) -> dict[str, Any]:
     if all(value is None for value in (title, source_url, source_type, creator, notes, tags, status, analysis)):
         raise WorkspaceError("Tidak ada perubahan Referensi yang diminta")
@@ -248,6 +262,8 @@ def update_reference(
                 workspace_id, reference_id, title=title, source_url=source_url,
                 source_type=source_type, creator=creator, notes=notes, tags=tags,
                 status=status, analysis=analysis,
+                expected_source_url=expected_source_url,
+                expected_media_fingerprint=expected_media_fingerprint,
             ),
             "project_id": project_id,
         }
@@ -255,6 +271,8 @@ def update_reference(
         workspace_id, project_id, reference_id,
         title=title, source_url=source_url, source_type=source_type,
         creator=creator, notes=notes, tags=tags, status=status, analysis=analysis,
+        expected_source_url=expected_source_url,
+        expected_media_fingerprint=expected_media_fingerprint,
     )
 
 
@@ -266,9 +284,15 @@ def _update_legacy_reference(
     source_type: str | None = None, creator: str | None = None,
     notes: str | None = None, tags: list[str] | None = None,
     status: str | None = None, analysis: dict[str, Any] | None = None,
+    expected_source_url: str | None = None,
+    expected_media_fingerprint: str | None = None,
 ) -> dict[str, Any]:
     path = _path(workspace_id, project_id, reference_id)
     record = _read(path)
+    if expected_source_url is not None and record.get("source_url", "") != expected_source_url:
+        raise WorkspaceError("Referensi berubah setelah inspeksi media; ulangi inspeksi sebelum menyimpan analisis")
+    if expected_media_fingerprint is not None and _media_inspection_fingerprint(record.get("analysis")) != expected_media_fingerprint:
+        raise WorkspaceError("Inspeksi media berubah sebelum analisis disimpan; ulangi inspeksi media")
     if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != reference_id.lower():
         raise WorkspaceError("Referensi tidak cocok dengan Project")
     if title is not None:
