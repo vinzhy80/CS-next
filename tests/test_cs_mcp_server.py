@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from engine.cs_mcp_server import TOOLS, handle_message, parse_args
+from engine.cs_mcp_server import TOOLS, _coverage_state_is_incomplete, handle_message, parse_args
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, update_reference
 from engine.workspaces import create_workspace
