@@ -112,3 +112,20 @@ jobs:
       - name: Report release signing not configured
         if: steps.release-signing.outputs.configured != 'true'
         run: echo "Release APK skipped. Configure CSNEXT_RELEASE_KEYSTORE_BASE64 and the three CSNEXT_RELEASE_* password/alias secrets to produce an owner-signed APK."
+      - name: Assert release build fails closed without owner signing
+        if: steps.release-signing.outputs.configured != 'true'
+        shell: bash
+        run: |
+          if gradle -p android :app:assembleRelease --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next" > "$RUNNER_TEMP/unsigned-release.log" 2>&1; then
+            echo "FAIL: release APK assembled without owner signing credentials." >&2
+            exit 1
+          fi
+          if ! grep -F "Release APK signing is not configured" "$RUNNER_TEMP/unsigned-release.log" >/dev/null; then
+            cat "$RUNNER_TEMP/unsigned-release.log" >&2
+            echo "FAIL: release build failed for a reason other than the expected signing guard." >&2
+            exit 1
+          fi
+          echo "PASS: release build is blocked when owner signing is not configured."
