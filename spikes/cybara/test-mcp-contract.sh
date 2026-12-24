@@ -277,7 +277,7 @@ jq -n --arg ws "$WS" --arg pr "$PR" --arg ref "$REF" --arg token "$INSPECTION_TO
     timeline_and_av_relationship:[{timestamp_seconds:0.5,detail:"Timestamp metadata is preserved; no semantic synchronization claim."}],
     editing_and_pacing:{cuts:[],pacing:"unknown"},
     story_structure_and_delivery:{stages:["synthetic_transport_fixture"]},
-    interpretations_with_evidence:[],
+    interpretations_with_evidence:[{interpretation:"No semantic interpretation is claimed for the synthetic fixture.",evidence:["fixture_only"]}],
     unknowns_and_confidence:{unknowns:["No model inference was run in this transport test."],confidence:"low",reason:"Fixture validates MCP payload transport only."},
     transferable_techniques:[{technique:"No production technique is inferred from the synthetic fixture."}]
   }
