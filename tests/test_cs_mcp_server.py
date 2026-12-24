@@ -200,6 +200,15 @@ class CSMCPServerTests(unittest.TestCase):
             "unknowns_and_confidence": {"unknowns": [], "confidence": "medium", "reason": "Representative frames only."},
             "transferable_techniques": [{"technique": "Delay the reveal until the subject enters."}],
         }
+        non_ascii_token = handle_message({
+            "jsonrpc": "2.0", "id": 49, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "token-ñ", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(non_ascii_token["result"]["isError"])
+        self.assertIn("inspection_token is required", non_ascii_token["result"]["content"][0]["text"])
         invalid_token = handle_message({
             "jsonrpc": "2.0", "id": 45, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
