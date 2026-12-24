@@ -127,4 +127,44 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
                 "published_at": date[:80], "provider_result_id": row["DOI"][:200]})
         return {"provider": provider, "query": query, "results": results,
                 "notice": "Metadata Crossref; abstrak dan metadata tidak membuktikan kebenaran klaim."}
+
+def search_media_sources(query: str, *, media_type: str = "image", limit: int = 10,
+                         timeout: float = 8.0) -> dict[str, Any]:
+    """Discover openly indexed media candidates; never downloads or clears rights."""
+    if not isinstance(query, str) or not query.strip() or len(query) > 500:
+        raise WorkspaceError("Query media wajib diisi dan maksimal 500 karakter")
+    if media_type not in {"image", "audio"}:
+        raise WorkspaceError("Jenis media harus image atau audio")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
+        raise WorkspaceError("Limit media harus antara 1 dan 20")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 20:
+        raise WorkspaceError("Timeout media harus antara 1 dan 20 detik")
+    endpoint = "images" if media_type == "image" else "audio"
+    params = urlencode({"q": query.strip(), "page_size": limit})
+    payload = _get_json(f"https://api.openverse.org/v1/{endpoint}/?{params}", timeout=float(timeout))
+    rows = payload.get("results", [])
+    results = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not isinstance(row.get("url"), str):
+            continue
+        results.append({
+            "title": _plain_text(row.get("title", ""), 300),
+            "creator": _plain_text(row.get("creator", ""), 200),
+            "media_type": media_type,
+            "source_url": row["url"][:2048],
+            "landing_url": str(row.get("foreign_landing_url", ""))[:2048],
+            "thumbnail_url": str(row.get("thumbnail", ""))[:2048],
+            "license": str(row.get("license", ""))[:80],
+            "license_version": str(row.get("license_version", ""))[:40],
+            "attribution": _plain_text(row.get("attribution", ""), 500),
+            "provider": "openverse",
+            "candidate_state": "unreviewed",
+            "rights_notice": "Lisensi dan atribusi wajib diperiksa pada halaman sumber sebelum penggunaan.",
+        })
+    return {
+        "provider": "openverse", "query": query.strip(), "media_type": media_type,
+        "results": results,
+        "notice": "Kandidat media Openverse; hasil belum diunduh, diverifikasi, atau disetujui untuk penggunaan.",
+    }
+
     raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia atau crossref.")
