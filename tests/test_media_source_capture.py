@@ -163,6 +163,32 @@ class MediaSourceCaptureTests(unittest.TestCase):
                 )
             self.assertFalse(target.exists())
 
+    def test_failed_non_direct_url_attempt_is_persisted_without_claiming_analysis(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
+            os.environ["CSNEXT_WORKSPACES_DIR"] = directory
+            try:
+                workspace = create_workspace("Media failure test")
+                project = create_project(workspace["id"], "Web page reference")
+                reference = create_reference(
+                    workspace["id"], project["id"], "Social page",
+                    source_url="https://example.org/watch",
+                )
+                with patch("engine.media_source_capture._download_direct",
+                           side_effect=SourceCaptureError("URL tidak mengirim file media langsung")):
+                    with self.assertRaises(SourceCaptureError):
+                        capture_reference_media(workspace["id"], project["id"], reference["id"])
+                saved = get_reference(workspace["id"], project["id"], reference["id"])
+                attempt = saved["analysis"]["media_capture_attempts"][-1]
+                self.assertEqual(attempt["state"], "failed")
+                self.assertEqual(attempt["failure_code"], "NOT_DIRECT_MEDIA_URL")
+                self.assertNotIn("media_inspection", saved["analysis"])
+            finally:
+                if previous is None:
+                    os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+                else:
+                    os.environ["CSNEXT_WORKSPACES_DIR"] = previous
+
     def test_capture_persists_media_provenance_and_never_claims_ai_analysis(self):
         with tempfile.TemporaryDirectory() as directory:
             previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
