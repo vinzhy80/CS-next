@@ -558,6 +558,22 @@ def capture_reference_media(
         try:
             latest = get_reference(workspace_id, project_id, reference_id)
             previous = latest.get("analysis") if isinstance(latest.get("analysis"), dict) else {}
+            prior_inspection = previous.get("media_inspection")
+            if isinstance(prior_inspection, dict):
+                prior_source = prior_inspection.get("source")
+                prior_url = prior_source.get("requested_url") if isinstance(prior_source, dict) else None
+                if prior_url and prior_url != source_url:
+                    # Keep the old evidence for audit/history, but never present it as
+                    # the current URL's prepared media after a failed recapture.
+                    previous = {
+                        **previous,
+                        "media_inspection": {
+                            **prior_inspection,
+                            "state": "stale_source",
+                            "stale_reason": "The reference URL changed and the latest media capture failed.",
+                            "stale_at": _now(),
+                        },
+                    }
             attempts = previous.get("media_capture_attempts", [])
             if not isinstance(attempts, list):
                 attempts = []
