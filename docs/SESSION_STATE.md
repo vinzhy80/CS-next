@@ -1768,3 +1768,12 @@ Append a dated entry containing:
 - Extended `spikes/cybara/run-agent-check.sh` so the optional real-provider path does not merely check that nine section keys exist. After a save, it now recursively checks descriptive visual/audio/timeline claims for original-media timestamp/frame/asset locators and checks interpretation claims for non-empty evidence.
 - Locally validated the jq filter with a valid structured sample and a deliberately locator-stripped sample; valid passed, missing-locator sample was rejected. The Core workflow #728 is running to execute the repository test suite and Cybara shell syntax check for this commit.
 - This improves the real-provider acceptance harness but does not execute a real provider. Provider-backed semantic inspection still requires an explicitly configured, authorized provider/agent and a prepared reference.
+
+
+### 2026-12-25 — Multimodal live-check validator extracted and fixture-tested
+
+- Extracted the saved-analysis evidence validator into `spikes/cybara/validate-reference-analysis.jq` so the live provider acceptance harness can be reviewed and reused independently.
+- `spikes/cybara/run-agent-check.sh` now invokes that filter against the saved Reference. It verifies all nine sections, original-media locators for descriptive visual/audio/timeline claims, and supporting evidence for interpretation claims.
+- Added offline fixtures in `spikes/cybara/test-analysis-validator.sh` for valid evidence-linked output, missing visual locator, missing audio locator, and missing interpretation evidence. Added this test to Core CI in `.github/workflows/python-tests.yml`.
+- Local jq 1.7 test passed: valid fixture accepted; stripped visual locator rejected. Core #729/#730/#731/#732 are being triggered for the extraction, script integration, fixtures, and CI wiring. Latest queued run #732 is the full verification target.
+- Provider-backed semantic inspection remains unexecuted; this is acceptance-harness coverage only.
