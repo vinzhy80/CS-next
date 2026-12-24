@@ -235,6 +235,44 @@ class MediaSourceCaptureTests(unittest.TestCase):
                 else:
                     os.environ["CSNEXT_WORKSPACES_DIR"] = previous
 
+    def test_failed_recapture_marks_legacy_inspection_stale_without_source_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
+            os.environ["CSNEXT_WORKSPACES_DIR"] = directory
+            try:
+                workspace = create_workspace("Legacy inspection test")
+                project = create_project(workspace["id"], "Unverified old source")
+                reference = create_reference(
+                    workspace["id"], project["id"], "Current video URL",
+                    source_url="https://example.org/current.mp4",
+                )
+                update_reference(
+                    workspace["id"], project["id"], reference["id"],
+                    analysis={
+                        "media_inspection": {
+                            "state": "prepared_for_multimodal_agent",
+                            "semantic_analysis_state": "not_started",
+                            "source_asset_id": "legacy-source-asset",
+                        },
+                    },
+                )
+                with patch(
+                    "engine.media_source_capture._download_direct",
+                    side_effect=SourceCaptureError("URL tidak mengirim file media langsung"),
+                ):
+                    with self.assertRaises(SourceCaptureError):
+                        capture_reference_media(workspace["id"], project["id"], reference["id"])
+                saved = get_reference(workspace["id"], project["id"], reference["id"])
+                inspection = saved["analysis"]["media_inspection"]
+                self.assertEqual(inspection["state"], "stale_source")
+                self.assertEqual(inspection["source_asset_id"], "legacy-source-asset")
+                self.assertIn("provenance", inspection["stale_reason"])
+            finally:
+                if previous is None:
+                    os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+                else:
+                    os.environ["CSNEXT_WORKSPACES_DIR"] = previous
+
     def test_unsafe_host_failure_is_persisted_as_access_blocked(self):
         with tempfile.TemporaryDirectory() as directory:
             previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
