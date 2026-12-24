@@ -1802,3 +1802,11 @@ Append a dated entry containing:
 - Final MCP validator accepts numeric timestamps only from 0 through 600 seconds, finite floats, valid timecodes within 600 seconds, structured time-range objects with numeric endpoints and end > start, and non-empty media identifiers. Arbitrary strings, negative/oversized/out-of-range timestamps, empty IDs, and claims without locators are rejected.
 - `validate-reference-analysis.jq` and its offline fixture test enforce the same timeline bounds and evidence requirements in the live provider acceptance harness.
 - Android product workflow #139 (`51646518503`, commit `2fe65c47`) has passed diagnostic APK assembly; Robolectric screen tests were in progress at last poll. Product APK packaging and fail-closed release assertion remain pending in that run.
+
+
+### 2026-12-25 — Current-source product debug APK artifact captured
+
+- Android product workflow #139 (`51646518503`, commit `2fe65c47`) completed diagnostic APK assembly, Robolectric product-manifest screen tests, product debug APK assembly, and product debug artifact upload. Release packaging was correctly skipped because owner signing secrets are not configured. The separate fail-closed release assertion had already passed in Android #128 (`51645582605`); #139 was still executing the same assertion at the last poll.
+- Downloaded product artifact `17792817195` (`cs-next-product-debug`) and verified its ZIP digest against GitHub: `sha256:2b634ae11029f32fad104180f29d45b0bb0fcbabeeb398bb2c3472861da2e156`. Extracted APK: `/mnt/data/cs-next-product-debug-current.apk`, size 39,429,915 bytes, SHA-256 `45caa053638db7558996520a646325b14384089ff9e3207d8a43ddd44f2d5c63`. It is a private-test/debug-signed APK, not an official release.
+- The APK build includes the fail-closed release-signing Gradle configuration, the strict 0–600 second multimodal locator validator, and the extracted Cybara evidence acceptance validator as assets. Later test-only commits do not alter APK runtime code.
+- Physical installation and runtime acceptance on the user's Poco F3 remain unverified. No provider-backed semantic media inspection was executed.
