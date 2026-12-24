@@ -22,7 +22,7 @@ from engine.cybara_extensions_mcp import (
 class _FakeClient:
     def __init__(self):
         self.calls = []
-        self.mcp_servers = [{"id": "s1", "name": "cs-next-project-readonly", "status": "running", "toolCount": 5}]
+        self.mcp_servers = [{"id": "s1", "name": "cs-next-project", "status": "running", "toolCount": 9}]
         self.skills = [{"name": "web-research", "description": "Research", "source": "bundled", "eligible": True, "disabled": False}]
         self.install_skill_result = {"success": True, "name": "content-planner"}
         self.install_mcp_result = {"success": True, "id": "mcp-1"}
@@ -213,7 +213,7 @@ class _ExtensionsMCPTests(unittest.TestCase):
     def test_read_tools_return_installed_and_search_results(self):
         context, client = self.context()
         listed = self.payload(self.call(context, "extensions.list_installed", {}))
-        self.assertEqual(listed["mcp_servers"][0]["name"], "cs-next-project-readonly")
+        self.assertEqual(listed["mcp_servers"][0]["name"], "cs-next-project")
         self.assertEqual(listed["skills"][0]["name"], "web-research")
         self.assertFalse(listed["install_enabled"])
         search_skills = self.payload(self.call(context, "extensions.search_skills", {"query": "content", "limit": 3}))
