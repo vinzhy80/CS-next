@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Disposable Linux gateway contract test for Cybara MCP/skill extensibility:
 #   - baseline policy enables agent skill_save while keeping dangerous tools blocked
-#   - cs-next-project-readonly and cs-next-extensions MCP servers register and run
+#   - cs-next-project and cs-next-extensions MCP servers register and run
 #   - the extension MCP tools are discovered and expose live registry search
 #   - the agent can save its own local skill and an operator-created skill is visible
 #   - extension install calls are audited; invalid installs fail truthfully
@@ -167,7 +167,7 @@ echo "PASS: CS MCP servers registered"
 
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/servers.json" \
   || fail "GET /api/mcp/servers failed"
-jq -e '([.[] | select(.name == "cs-next-project-readonly" and .status == "running" and .toolCount == 5)] | length == 1) and ([.[] | select(.name == "cs-next-extensions" and .status == "running" and .toolCount == 6)] | length == 1)' \
+jq -e '([.[] | select(.name == "cs-next-project-readonly" and .status == "running" and .toolCount == 9)] | length == 1) and ([.[] | select(.name == "cs-next-extensions" and .status == "running" and .toolCount == 6)] | length == 1)' \
   "$ROOT/servers.json" >/dev/null || fail "expected CS server with five tools and extensions server with six tools"
 EXT_ID="$(jq -r '.[] | select(.name == "cs-next-extensions") | .id' "$ROOT/servers.json")"
 CS_ID="$(jq -r '.[] | select(.name == "cs-next-project-readonly") | .id' "$ROOT/servers.json")"
