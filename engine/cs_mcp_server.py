@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import hmac
+import hashlib
 import secrets
 import time
 from pathlib import Path
@@ -49,7 +50,7 @@ def _coverage_state_is_incomplete(modality: Any) -> bool:
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "cs-next-scoped", "version": "0.3.0"}
-_INSPECTION_TOKENS: dict[tuple[str, str, str], tuple[str, float, dict[str, Any]]] = {}
+_INSPECTION_TOKENS: dict[tuple[str, str, str], tuple[str, float, dict[str, Any], str, str]] = {}
 _INSPECTION_TOKEN_TTL_SECONDS = 600
 
 TOOLS = [
@@ -198,12 +199,23 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             except (TypeError, json.JSONDecodeError):
                 delivery_report = {"overall_state": "unknown"}
         now = time.monotonic()
-        for expired_key, (_expired_token, expiry, _delivery) in list(_INSPECTION_TOKENS.items()):
+        for expired_key, (_expired_token, expiry, _delivery, _fingerprint, _source_url) in list(_INSPECTION_TOKENS.items()):
             if expiry < now:
                 _INSPECTION_TOKENS.pop(expired_key, None)
+        reference = get_reference(workspace_id, project_id, args["reference_id"])
+        analysis = reference.get("analysis") if isinstance(reference.get("analysis"), dict) else {}
+        inspection = analysis.get("media_inspection") if isinstance(analysis.get("media_inspection"), dict) else None
+        if not isinstance(inspection, dict) or inspection.get("state") != "prepared_for_multimodal_agent":
+            raise MCPError("Reference media changed or is no longer prepared; inspect the current media again")
+        fingerprint = hashlib.sha256(
+            json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
         token = secrets.token_urlsafe(32)
         key = (workspace_id, project_id, args["reference_id"])
-        _INSPECTION_TOKENS[key] = (token, now + _INSPECTION_TOKEN_TTL_SECONDS, delivery_report)
+        _INSPECTION_TOKENS[key] = (
+            token, now + _INSPECTION_TOKEN_TTL_SECONDS, delivery_report,
+            fingerprint, str(reference.get("source_url", "")),
+        )
         blocks.append({"type": "text", "text": "inspection_token: " + token})
         return {"__mcp_content__": blocks}
     if name == "cs.save_reference_media_analysis":
@@ -215,7 +227,19 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         reference = get_reference(workspace_id, project_id, reference_id)
         existing_analysis = reference.get("analysis") if isinstance(reference.get("analysis"), dict) else {}
         inspection = existing_analysis.get("media_inspection")
-        coverage = inspection.get("coverage") if isinstance(inspection, dict) else {}
+        if not isinstance(inspection, dict) or inspection.get("state") != "prepared_for_multimodal_agent":
+            _INSPECTION_TOKENS.pop(key, None)
+            raise MCPError("Reference media changed after inspection; inspect the current media again before saving")
+        current_fingerprint = hashlib.sha256(
+            json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if (
+            not hmac.compare_digest(current_fingerprint, issued[3])
+            or str(reference.get("source_url", "")) != issued[4]
+        ):
+            _INSPECTION_TOKENS.pop(key, None)
+            raise MCPError("Reference source or media inspection changed after inspection; inspect the current media again before saving")
+        coverage = inspection.get("coverage") if isinstance(inspection.get("coverage"), dict) else {}
         visual_coverage = coverage.get("visual") if isinstance(coverage, dict) else {}
         audio_coverage = coverage.get("audio") if isinstance(coverage, dict) else {}
         partial_visual = _coverage_state_is_incomplete(visual_coverage)
