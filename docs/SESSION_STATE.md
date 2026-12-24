@@ -1631,3 +1631,13 @@ Append a dated entry containing:
 - **CI correction:** Core run #51638109362 failed only because the source-level regression still expected the previous audio regex after the live smoke was tightened to require a positive tone descriptor. Updated the test to match the current expression in commit e1200880.
 - **Verification:** Core run #51638127662 passed on e1200880: 431 tests, 1 skipped; the Cybara smoke shell-syntax step also passed. Core run #51637999856 passed on f0cc9913 for the missing-asset and missing-coverage tests. The Android diagnostic APK run #51637987157 remained in progress at this check.
 - **Next:** confirm the Android diagnostic APK workflow; retain the live audiovisual provider run as the remaining acceptance gate. The provider-backed smoke has not been run here.
+
+
+### 2026-12-25 — Prevent stale media from appearing current after URL recapture failure
+
+- **Finding:** when a Reference URL changed and its next direct-media capture failed, the previous `media_inspection` remained marked `prepared_for_multimodal_agent`. The record therefore could present frames/audio from the old URL as if they belonged to the current source.
+- **Change:** `engine/media_source_capture.py` now preserves the prior inspection for provenance but marks it `stale_source` with a reason and timestamp when its recorded requested URL differs from the current Reference URL and recapture fails. Same-URL failures do not invalidate an otherwise matching prior inspection.
+- **Regression:** added `test_failed_recapture_marks_previous_media_stale_when_reference_url_changed`, covering preservation of the old source asset ID, stale state, reason, and latest failed capture code.
+- **Commits:** `9453a827` (stale-state behavior); `b7335e47` (regression test).
+- **Verification:** both source files were read back from GitHub after the commits. Tests were **not run** in this session; no workflow run was returned for the test commit at the time of this check.
+- **Next:** run the Core test workflow for `b7335e47` and fix any regression before moving to the next Reference/URL gap.
