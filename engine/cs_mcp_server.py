@@ -262,6 +262,8 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             workspace_id, project_id, reference["id"],
             analysis=persisted_analysis,
             status="analyzed",
+            expected_source_url=issued[4],
+            expected_media_fingerprint=issued[3],
         )
         _INSPECTION_TOKENS.pop(key, None)
         return {
