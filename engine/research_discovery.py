@@ -128,6 +128,8 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
         return {"provider": provider, "query": query, "results": results,
                 "notice": "Metadata Crossref; abstrak dan metadata tidak membuktikan kebenaran klaim."}
 
+    raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia atau crossref.")
+
 def search_media_sources(query: str, *, media_type: str = "image", limit: int = 10,
                          timeout: float = 8.0) -> dict[str, Any]:
     """Discover openly indexed media candidates; never downloads or clears rights."""
