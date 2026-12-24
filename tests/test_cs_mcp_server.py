@@ -1,6 +1,7 @@
 """Tests for the scoped, read-only CS MCP server."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -13,6 +14,14 @@ from engine.cs_mcp_server import TOOLS, _coverage_state_is_incomplete, handle_me
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, update_reference
 from engine.workspaces import create_workspace
+
+def _inspection_fingerprint(workspace_id, project_id, reference_id):
+    record = get_reference(workspace_id, project_id, reference_id)
+    inspection = record["analysis"]["media_inspection"]
+    return hashlib.sha256(
+        json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
 
 class CSMCPServerTests(unittest.TestCase):
     def setUp(self):
@@ -180,6 +189,8 @@ class CSMCPServerTests(unittest.TestCase):
         with patch("engine.cs_mcp_server.reference_media_content", return_value=[
             {"type": "text", "text": json.dumps({
                 "reference_id": reference["id"],
+                "source_url": reference.get("source_url", ""),
+                "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.project_id, reference["id"]),
                 "payload_delivery": {
                     "overall_state": "complete",
                     "visual": {"state": "delivered", "expected_assets": 1, "delivered_assets": 1, "omitted": []},
@@ -273,6 +284,8 @@ class CSMCPServerTests(unittest.TestCase):
         with patch("engine.cs_mcp_server.reference_media_content", return_value=[
             {"type": "text", "text": json.dumps({
                 "reference_id": reference["id"],
+                "source_url": reference.get("source_url", ""),
+                "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.project_id, reference["id"]),
                 "payload_delivery": {"overall_state": "complete"},
             })},
             {"type": "image", "data": "aW1hZ2U=", "mimeType": "image/png"},
@@ -424,6 +437,8 @@ class CSMCPServerTests(unittest.TestCase):
         )
         manifest = {
             "reference_id": reference["id"],
+            "source_url": reference.get("source_url", ""),
+            "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.project_id, reference["id"]),
             "payload_delivery": {
                 "overall_state": "partial",
                 "visual": {
