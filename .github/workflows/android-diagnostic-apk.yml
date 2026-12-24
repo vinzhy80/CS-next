@@ -11,6 +11,8 @@ on:
   push:
     paths:
       - "android/**"
+      - "spikes/cybara/**"
+      - "spikes/android-runtime/**"
       - "spikes/android-runtime/**"
       - ".github/workflows/android-diagnostic-apk.yml"
 
