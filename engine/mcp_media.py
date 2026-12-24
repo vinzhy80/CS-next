@@ -169,7 +169,7 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     payload_delivery = {
         "visual": {
             "state": "partial" if omitted_visual else ("delivered" if delivered_visual else "not_applicable"),
-            "expected_assets": len(image_items),
+            "expected_assets": len(image_items) if image_items else (1 if source_type in {"video", "image"} else 0),
             "delivered_assets": len(delivered_visual),
             "omitted": omitted_visual,
         },
