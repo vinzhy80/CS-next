@@ -79,6 +79,31 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             finally { loading = false }
         }
     }
+    fun captureMedia(referenceId: String) {
+        scope.launch {
+            loading = true
+            try {
+                val c = CsBridgeClient(url, token)
+                val capture = withContext(Dispatchers.IO) {
+                    c.execute("reference.capture_media", base().put("id", referenceId))
+                }
+                val inspection = capture.optJSONObject("inspection")
+                val prepared = inspection?.optString("state") == "prepared_for_multimodal_agent"
+                val refreshed = withContext(Dispatchers.IO) {
+                    c.execute("reference.get", base().put("id", referenceId))
+                }
+                val index = references.indexOfFirst { it.optString("id") == referenceId }
+                if (index >= 0) references[index] = refreshed
+                status = if (prepared) {
+                    "Media berhasil disiapkan. Analisis semantik visual/audio masih menunggu agent."
+                } else {
+                    "Capture selesai, tetapi media belum siap untuk analisis multimodal."
+                }
+            } catch (e: Exception) {
+                status = "Gagal menyiapkan media: ${e.message}"
+            } finally { loading = false }
+        }
+    }
     LaunchedEffect(Unit) { load() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -115,11 +140,32 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         Text("Daftar referensi", style = MaterialTheme.typography.titleLarge)
         if (references.isEmpty()) Text("Belum ada referensi.")
         references.forEach { ref ->
+            val analysis = ref.optJSONObject("analysis")
+            val inspection = analysis?.optJSONObject("media_inspection")
+            val coverage = inspection?.optJSONObject("coverage")
+            val visual = coverage?.optJSONObject("visual")
+            val frames = visual?.optJSONArray("frames")
+            val frameCount = frames?.length() ?: 0
+            val audio = coverage?.optJSONObject("audio")
+            val mediaState = inspection?.optString("state").orEmpty()
+            val semanticState = inspection?.optString("semantic_analysis_state").orEmpty()
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(ref.optString("title"), style = MaterialTheme.typography.titleMedium)
                     Text(ref.optString("source_url"), style = MaterialTheme.typography.bodySmall)
                     if (ref.optString("creator").isNotBlank()) Text(ref.optString("creator"), style = MaterialTheme.typography.bodySmall)
+                    if (inspection != null) {
+                        Text("Persiapan media: ${mediaState.ifBlank { "status tidak tersedia" }}", style = MaterialTheme.typography.bodySmall)
+                        Text("Visual: $frameCount frame · Audio: ${audio?.optString("state") ?: "belum diperiksa"}", style = MaterialTheme.typography.bodySmall)
+                        Text("Analisis AI: ${semanticState.ifBlank { "belum dimulai" }}", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Media belum disiapkan untuk analisis.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (ref.optString("source_url").isNotBlank()) {
+                        TextButton(onClick = { captureMedia(ref.optString("id")) }, enabled = !loading) {
+                            Text(if (mediaState == "prepared_for_multimodal_agent") "Siapkan ulang media" else "Siapkan media untuk analisis")
+                        }
+                    }
                 }
             }
         }
