@@ -435,22 +435,17 @@ def capture_reference_media(
                     probe, work_dir, reference_id,
                 )
             elif asset_type == "image":
-                video_streams = [item for item in streams if item.get("codec_type") == "video"]
-                coverage = {
-                    "visual": {"state": "image_asset_acquired", "asset_id": source_asset["id"],
-                               "width": video_streams[0].get("width") if video_streams else None,
-                               "height": video_streams[0].get("height") if video_streams else None},
-                    "audio": {"state": "not_applicable"},
-                }
+                from engine.media_preparation import prepare_image_preview
+                visual = prepare_image_preview(
+                    workspace_id, project_id, downloaded, source_asset, work_dir, reference_id,
+                )
+                coverage = {"visual": visual, "audio": {"state": "not_applicable"}}
             else:
-                audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
-                if not audio_streams:
-                    raise WorkspaceError("File audio tidak memiliki audio stream")
-                coverage = {
-                    "visual": {"state": "not_applicable"},
-                    "audio": {"state": "audio_asset_acquired", "asset_id": source_asset["id"],
-                              "stream_count": len(audio_streams)},
-                }
+                from engine.media_preparation import prepare_audio_preview
+                audio = prepare_audio_preview(
+                    workspace_id, project_id, downloaded, source_asset, work_dir, reference_id,
+                )
+                coverage = {"visual": {"state": "not_applicable"}, "audio": audio}
             inspection = {
                 "schema_version": 1, "inspection_id": str(uuid.uuid4()),
                 "state": "prepared_for_multimodal_agent",
