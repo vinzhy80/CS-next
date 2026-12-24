@@ -43,7 +43,7 @@ class CSMCPServerTests(unittest.TestCase):
             parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", os.path.join(self.temp.name, "missing")])
     def test_initialize_and_tool_catalog(self):
         initialized = handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}, self.scopes)
-        self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-readonly")
+        self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-scoped")
         listed = handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.scopes)
         self.assertEqual({item["name"] for item in listed["result"]["tools"]}, {item["name"] for item in TOOLS})
 
