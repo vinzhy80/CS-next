@@ -20,6 +20,11 @@ permissions:
 jobs:
   assemble-debug:
     runs-on: ubuntu-latest
+    env:
+      CSNEXT_RELEASE_KEYSTORE_BASE64: ${{ secrets.CSNEXT_RELEASE_KEYSTORE_BASE64 }}
+      CSNEXT_RELEASE_STORE_PASSWORD: ${{ secrets.CSNEXT_RELEASE_STORE_PASSWORD }}
+      CSNEXT_RELEASE_KEY_ALIAS: ${{ secrets.CSNEXT_RELEASE_KEY_ALIAS }}
+      CSNEXT_RELEASE_KEY_PASSWORD: ${{ secrets.CSNEXT_RELEASE_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,18 +76,39 @@ jobs:
           path: ${{ runner.temp }}/cs-next-product-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Configure owner release signing
+        id: release-signing
+        shell: bash
+        run: |
+          if [[ -z "$CSNEXT_RELEASE_KEYSTORE_BASE64" || -z "$CSNEXT_RELEASE_STORE_PASSWORD" || -z "$CSNEXT_RELEASE_KEY_ALIAS" || -z "$CSNEXT_RELEASE_KEY_PASSWORD" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "SKIP: owner release signing secrets are not configured; no release APK will be produced."
+            exit 0
+          fi
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/csnext-owner-release.jks"
+          printf '%s' "$CSNEXT_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "CSNEXT_RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
       - name: Assemble product release APK
+        if: steps.release-signing.outputs.configured == 'true'
         run: |
           gradle -p android :app:assembleRelease --no-daemon \
             -PproductBuild=true \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
       - name: Copy product release APK
+        if: steps.release-signing.outputs.configured == 'true'
         run: cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/cs-next-product-release.apk"
       - name: Upload product release APK
+        if: steps.release-signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: cs-next-product-release
           path: ${{ runner.temp }}/cs-next-product-release.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Report release signing not configured
+        if: steps.release-signing.outputs.configured != 'true'
+        run: echo "Release APK skipped. Configure CSNEXT_RELEASE_KEYSTORE_BASE64 and the three CSNEXT_RELEASE_* password/alias secrets to produce an owner-signed APK."
