@@ -161,12 +161,11 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             if not has_substantive_content(analysis[key])
         )
         def valid_nonnegative_number(candidate: Any) -> bool:
-            return (
-                isinstance(candidate, (int, float))
-                and not isinstance(candidate, bool)
-                and math.isfinite(candidate)
-                and candidate >= 0
-            )
+            if isinstance(candidate, bool):
+                return False
+            if isinstance(candidate, int):
+                return candidate >= 0
+            return isinstance(candidate, float) and math.isfinite(candidate) and candidate >= 0
 
         def valid_timecode(candidate: Any) -> bool:
             return isinstance(candidate, str) and bool(
