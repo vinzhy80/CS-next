@@ -1427,3 +1427,14 @@ Append a dated entry containing:
 - **Commits:** `cd12711db44d48400271651eb351575ad9ceaae0` (MCP analysis contract); `012fd045deb0d2054b27ebdb0d42e32e892b2c05` (contract regression assertions).
 - **Remaining:** This improves the instruction/contract only. It does NOT implement or prove semantic multimodal inference. F2 remains OPEN: Cybara/provider must actually consume and interpret the image/audio blocks; structured results must be validated and persisted with evidence/timestamps/confidence; Android Reference UI and end-to-end acceptance remain outstanding.
 - **Next action:** inspect Core tests run #602; then implement a real model-result ingestion and persistence path only after confirming the active Cybara/provider response contract can return the required structured multimodal result.
+
+## 2026-12-24 — Persist completed multimodal reference analysis
+
+- Implemented a narrowly scoped MCP write operation: `cs.save_reference_media_analysis`.
+- The agent can now save a completed multimodal analysis against the exact allowlisted Workspace/Project reference after inspecting `cs.inspect_reference_media` output.
+- Persistence requires all nine analysis-contract sections, object/array section values, valid JSON, and a 20 KB payload cap; it stores the result as `evidence_grounded_multimodal` and transitions the reference to `analyzed`.
+- The MCP server remains scope-allowlisted. This is the only new write operation; it does not expose arbitrary file, shell, publication, or credential operations.
+- Added integration tests for successful persistence and rejection of incomplete analysis.
+- Commit: `0c6483212b4dc389d14229bb7526cd3cea7e117e` (implementation); `970c3488ded7ea1afc6b923822c91705344dbd90` (tests).
+- Verification: GitHub Actions Core Tests run #604 was created for the test commit and was queued at the time of this entry. Await final result before treating tests as passed.
+- Remaining limitation: this creates the persistence endpoint but does not prove Cybara/provider consumes MCP image/audio blocks or automatically calls the save tool. End-to-end multimodal inference remains unverified.
