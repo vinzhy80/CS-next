@@ -1242,5 +1242,7 @@ Append a dated entry containing:
 - **Changes:** added `engine/export_package.py` and Bridge action `export.create`. It creates `content.md` and `manifest.json` under the Project export directory, verifies attached media, records SHA-256 and provenance, and requires `approved` status.
 - **Evidence:** focused tests passed for Markdown/file creation, checksum manifest, draft rejection, and Bridge dispatch. Four focused export/capability tests passed; the full suite passed 360 tests. `py_compile` passed for `engine/export_package.py` and `engine/bridge.py`.
 - **Commit:** not committed.
+- **Commit:** `1931651aef14d4e4f96a2b5b15989115f4d6f64e`.
+- **Evidence after push:** GitHub Actions run `51476327713` (`Core tests`) passed with 360 tests; run `51476327725` (`Android diagnostic APK`) passed and produced artifact `17723745909` (9.38 MB).
 - **Remaining:** media rendering/editing, binary export/archive generation, QC UI, and remote publishing remain unimplemented. Android on-device export/open/share behavior is not verified.
-- **Next action:** commit and push the export slice, obtain CI build/test evidence, then continue the next product workflow gap rather than waiting for unavailable physical-device work.
+- **Next action:** continue the next local product gap, keeping physical-device export/open/share acceptance separate until a target device is available.
