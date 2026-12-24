@@ -63,7 +63,7 @@ from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
     link_reference_to_project, unlink_reference_from_project, update_workspace_reference,
 )
-from engine.research_discovery import search_public_sources
+from engine.research_discovery import search_public_sources, search_media_sources
 from engine.research import (
     create_research_item, get_research_item, list_research_items,
     update_research_item, capture_research_source, record_research_discovery,
@@ -87,7 +87,7 @@ CAPABILITIES = {
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
-        "research.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
+        "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update", "planning.save",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
@@ -141,6 +141,7 @@ CAPABILITIES = {
         "reference_agent_breakdown_prompt": True,
         "research_discovery_candidate_registry": True,
         "research_public_search_wikipedia_crossref": True,
+        "openverse_image_audio_candidate_discovery": True,
         "research_discovery_candidates_in_agent_context": True,
         "research_claim_evidence": True,
         "research_human_review": True,
@@ -453,6 +454,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, found["query"], found["provider"], found["results"],
         )
         return {**stored, "notice": found["notice"]}
+    if action == "media.discovery.search":
+        return search_media_sources(
+            data.get("query"), media_type=data.get("media_type", "image"),
+            limit=data.get("limit", 10), timeout=data.get("timeout", 8.0),
+        )
     if action == "research.discovery.record":
         return record_research_discovery(
             w, p, item, data.get("query"), data.get("provider"), data.get("results", []),
