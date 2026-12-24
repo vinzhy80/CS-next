@@ -279,6 +279,60 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(response["result"]["isError"])
         self.assertIn("analysis missing required sections", response["result"]["content"][0]["text"])
 
+    def test_partial_visual_coverage_persists_analysis_as_partial(self):
+        reference = create_reference(
+            self.workspace_id, self.project_id, "Partially sampled clip",
+            source_url="https://example.org/partial-clip", source_type="video",
+        )
+        update_reference(
+            self.workspace_id, self.project_id, reference["id"],
+            analysis={"media_inspection": {
+                "state": "prepared_for_multimodal_agent",
+                "coverage": {
+                    "visual": {"state": "partial_scene_change_sampling", "frames": []},
+                    "audio": {"state": "extracted", "coverage_seconds": 12},
+                },
+            }},
+        )
+        inspected = handle_message({
+            "jsonrpc": "2.0", "id": 60, "method": "tools/call",
+            "params": {"name": "cs.inspect_reference_media", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"],
+            }},
+        }, self.scopes)
+        token_line = next(
+            item["text"] for item in inspected["result"]["content"]
+            if item.get("type") == "text" and item.get("text", "").startswith("inspection_token: ")
+        )
+        sections = {
+            "coverage_and_limitations": {"visual": "partial", "inspected_ranges": ["0-12s"]},
+            "visual_observations": [{"frame": 1, "observation": "A person enters."}],
+            "audio_observations": {"availability": "extracted"},
+            "timeline_and_av_relationship": {"reason": "Partial coverage limits synchronization."},
+            "editing_and_pacing": {"reason": "Partial visual coverage."},
+            "story_structure_and_delivery": {"stages": ["setup"]},
+            "interpretations_with_evidence": {"reason": "Insufficient complete coverage."},
+            "unknowns_and_confidence": {"unknowns": ["Unseen scene changes remain unknown."]},
+            "transferable_techniques": {"reason": "No complete technique inferred."},
+        }
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 61, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"],
+                "inspection_token": token_line.split(": ", 1)[1],
+                "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertFalse(response["result"]["isError"])
+        saved = json.loads(response["result"]["content"][0]["text"])
+        self.assertEqual(saved["analysis_state"], "partial_by_agent")
+        self.assertEqual(saved["semantic_analysis_state"], "partial")
+        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        self.assertEqual(persisted["analysis"]["analysis_state"], "partial_by_agent")
+        self.assertEqual(persisted["analysis"]["media_inspection"]["semantic_analysis_state"], "partial")
+
     def test_multimodal_tool_descriptions_require_evidence_provenance(self):
         descriptions = {tool["name"]: tool["description"] for tool in TOOLS}
         inspect = descriptions["cs.inspect_reference_media"]
