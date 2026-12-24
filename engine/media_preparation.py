@@ -19,10 +19,10 @@ def prepare_image_preview(workspace_id: str, project_id: str, source_path: Path,
     _run([
         _binary("CSNEXT_FFMPEG", "ffmpeg"), "-hide_banner", "-loglevel", "error",
         "-i", str(source_path), "-frames:v", "1",
-        "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2", "-q:v", "6",
+        "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2", "-q:v", "8",
         str(preview_path),
     ], timeout=45)
-    if not preview_path.is_file() or not 0 < preview_path.stat().st_size <= 512 * 1024:
+    if not preview_path.is_file() or not 0 < preview_path.stat().st_size <= 350 * 1024:
         raise WorkspaceError("Preview gambar aktual tidak berhasil dibuat")
     asset = _import(
         workspace_id, project_id, preview_path,
