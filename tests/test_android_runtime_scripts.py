@@ -38,6 +38,12 @@ class StudioExportTests(unittest.TestCase):
         self.assertIn("approvedContentSpinner", source)
         self.assertIn("approvedContentIds[position]", source)
 
+    def test_studio_prepares_manual_publication_handoff(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('execute("project.account.list"', source)
+        self.assertIn('execute("publication.prepare"', source)
+        self.assertIn("Upload/schedule: tidak dilakukan", source)
+
 
 class ProductShellTests(unittest.TestCase):
     def test_product_shell_generates_and_persists_bridge_token(self):

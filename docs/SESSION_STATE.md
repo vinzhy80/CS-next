@@ -1250,6 +1250,15 @@ Append a dated entry containing:
 - **Remaining:** media rendering/editing, binary export/archive generation, QC UI, and remote publishing remain unimplemented. Android on-device export/open/share behavior is not verified.
 - **Next action:** continue the next local product gap, keeping physical-device export/open/share acceptance separate until a target device is available.
 
+## 2026-12-24 — Android manual publication handoff
+
+- **Task:** close the manual publication preparation gap in the Android Studio flow without adding upload or scheduling.
+- **Changes:** added Project account loading, platform/format fields, `publication.prepare` dispatch, and clipboard handoff copy in `StudioActivity`.
+- **Evidence:** 367 Python tests passed; focused publication package, capability, and Android source guards passed; `git diff --check` passed.
+- **Commit:** not committed.
+- **Remaining:** APK compilation/device interaction remain pending CI; actual posting/scheduling remains intentionally unimplemented.
+- **Next action:** commit and push, verify Android/Core CI, then proceed to release-acceptance evidence or the next concrete product gap.
+
 ## 2026-12-24 — Approved Content selection in Studio
 
 - **Task:** remove manual Content UUID entry from the Android export flow and select approved Project Content by title.

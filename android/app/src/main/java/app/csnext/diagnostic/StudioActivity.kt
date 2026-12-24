@@ -85,9 +85,16 @@ class StudioActivity : Activity() {
     private lateinit var exportStatus: TextView
     private lateinit var createExportButton: Button
     private lateinit var shareExportButton: Button
+    private lateinit var publicationPlatformInput: EditText
+    private lateinit var publicationFormatInput: EditText
+    private lateinit var publicationAccountSpinner: Spinner
+    private lateinit var loadPublicationAccountsButton: Button
+    private lateinit var preparePublicationButton: Button
+    private lateinit var publicationStatus: TextView
     private lateinit var output: TextView
     private var latestExportDir: File? = null
     private val approvedContentIds = mutableListOf<String>()
+    private val publicationAccountIds = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -310,6 +317,30 @@ class StudioActivity : Activity() {
             isEnabled = false
             setOnClickListener { shareLatestExport() }
         }
+        publicationPlatformInput = textField("Platform publikasi", "")
+        publicationFormatInput = textField("Format/variant platform", "")
+        publicationAccountSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@StudioActivity,
+                android.R.layout.simple_spinner_item,
+                mutableListOf("Tidak pilih akun")
+            ).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+        }
+        loadPublicationAccountsButton = Button(this).apply {
+            text = "Muat akun Project"
+            setOnClickListener { loadPublicationAccounts() }
+        }
+        preparePublicationButton = Button(this).apply {
+            text = "Siapkan handoff manual"
+            setOnClickListener { prepareManualPublicationHandoff() }
+        }
+        publicationStatus = TextView(this).apply {
+            text = "Handoff belum disiapkan."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        }
         output = TextView(this).apply {
             textSize = 12f
             setPadding(8, 8, 8, 8)
@@ -376,6 +407,13 @@ class StudioActivity : Activity() {
             addView(createExportButton)
             addView(shareExportButton)
             addView(exportStatus)
+            addView(sectionLabel("Handoff publikasi manual"))
+            addView(publicationPlatformInput)
+            addView(publicationFormatInput)
+            addView(loadPublicationAccountsButton)
+            addView(publicationAccountSpinner)
+            addView(preparePublicationButton)
+            addView(publicationStatus)
             addView(sectionLabel("Output"))
             addView(Button(this@StudioActivity).apply {
                 text = "Copy output"
@@ -734,6 +772,127 @@ class StudioActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread { discoveryStatus.text = "Gagal menyimpan referensi: ${e.message ?: e.javaClass.simpleName}"; promoteCandidateButton.isEnabled = true }
                 appendLog("FAIL promoting candidate: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    private fun loadPublicationAccounts() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            publicationStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        loadPublicationAccountsButton.isEnabled = false
+        worker.execute {
+            try {
+                val result = bridgeClient(url).execute("project.account.list", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId))
+                val links = result.optJSONArray("accounts") ?: JSONArray()
+                val labels = mutableListOf("Tidak pilih akun")
+                publicationAccountIds.clear()
+                publicationAccountIds.add("")
+                for (index in 0 until links.length()) {
+                    val link = links.optJSONObject(index) ?: continue
+                    val account = link.optJSONObject("account") ?: continue
+                    val id = account.optString("id")
+                    if (id.isBlank()) continue
+                    val platform = account.optString("platform")
+                    val name = account.optString("display_name").ifBlank { "Akun" }
+                    val handle = account.optString("handle")
+                    labels.add(listOf(name, handle, platform).filter { it.isNotBlank() }.joinToString(" · "))
+                    publicationAccountIds.add(id)
+                }
+                runOnUiThread {
+                    publicationAccountSpinner.adapter = ArrayAdapter(
+                        this@StudioActivity,
+                        android.R.layout.simple_spinner_item,
+                        labels
+                    ).apply {
+                        setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                    }
+                    publicationStatus.text = "${links.length()} akun terhubung tersedia."
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    publicationStatus.text = "Gagal memuat akun: ${e.message ?: e.javaClass.simpleName}"
+                }
+            } finally {
+                runOnUiThread { loadPublicationAccountsButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun prepareManualPublicationHandoff() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val contentId = exportContentIdInput.text.toString().trim()
+        val platform = publicationPlatformInput.text.toString().trim()
+        val format = publicationFormatInput.text.toString().trim()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            publicationStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        if (!Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(contentId)) {
+            publicationStatus.text = "Pilih Content approved terlebih dahulu."
+            return
+        }
+        if (platform.isBlank()) {
+            publicationStatus.text = "Masukkan platform tujuan."
+            return
+        }
+        preparePublicationButton.isEnabled = false
+        worker.execute {
+            try {
+                val position = publicationAccountSpinner.selectedItemPosition
+                val accountId = if (position in publicationAccountIds.indices) publicationAccountIds[position] else ""
+                val payload = JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", contentId)
+                    .put("platform", platform)
+                    .put("format", format)
+                if (accountId.isNotBlank()) payload.put("account_id", accountId)
+                val handoff = bridgeClient(url).execute("publication.prepare", payload)
+                val copy = handoff.optJSONObject("copy") ?: JSONObject()
+                val warnings = handoff.optJSONArray("warnings") ?: JSONArray()
+                val warningLabels = mutableListOf<String>()
+                for (index in 0 until warnings.length()) {
+                    val warning = warnings.optString(index)
+                    if (warning.isNotBlank()) warningLabels.add(warning)
+                }
+                val account = handoff.optJSONObject("account")
+                val text = buildString {
+                    appendLine("CS-next publication handoff")
+                    appendLine("Platform: ${handoff.optString("platform")}")
+                    appendLine("Format: ${handoff.optString("format")}")
+                    if (account != null) appendLine("Akun: ${account.optString("display_name")} ${account.optString("handle")}")
+                    appendLine("Judul: ${copy.optString("title")}")
+                    if (copy.optString("caption").isNotBlank()) appendLine("Caption:\n${copy.optString("caption")}")
+                    if (copy.optString("body").isNotBlank()) appendLine("Body:\n${copy.optString("body")}")
+                    if (copy.optString("hashtags").isNotBlank()) appendLine("Hashtags: ${copy.optString("hashtags")}")
+                    if (copy.optString("call_to_action").isNotBlank()) appendLine("CTA: ${copy.optString("call_to_action")}")
+                    appendLine("Peringatan: ${warningLabels.joinToString().ifBlank { "tidak ada" }}")
+                    appendLine("Upload/schedule: tidak dilakukan")
+                }
+                runOnUiThread {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("CS-next publication handoff", text))
+                    publicationStatus.text = "Handoff disiapkan dan disalin: ${handoff.optString("content_title")} · ${warnings.length()} peringatan."
+                }
+                appendLog("Prepared manual publication handoff for content=$contentId platform=$platform")
+            } catch (e: Exception) {
+                runOnUiThread {
+                    publicationStatus.text = "Gagal menyiapkan handoff: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL publication handoff: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { preparePublicationButton.isEnabled = true }
             }
         }
     }
