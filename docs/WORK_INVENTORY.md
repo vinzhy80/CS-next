@@ -121,3 +121,8 @@ Core #748 passed after adding numeric/timecode bounds and tests for malformed, n
 ### Current product test APK artifact
 
 Android workflow #139 built the current product debug APK from `2fe65c47`; diagnostic assembly and Robolectric product-manifest screen tests passed. Artifact ID `17792817195`, GitHub ZIP SHA-256 `2b634ae11029f32fad104180f29d45b0bb0fcbabeeb398bb2c3472861da2e156`; extracted APK SHA-256 `45caa053638db7558996520a646325b14384089ff9e3207d8a43ddd44f2d5c63`. Debug-signed/private testing only. This intermediate artifact predates the final 0–600 second timestamp bound and matching jq validator; Android #142 is the current-source build candidate. Device installation and owner-signed release remain open.
+
+
+### Current-source product APK — 25 December
+
+Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK assembly, Robolectric product screen tests, and product debug APK build/upload. Artifact ID `17793581244`, ZIP SHA-256 `4b5f04f5a22f394d622b1e3ff421f6269892e9153ac6c47682f7f630409c537e`; extracted APK SHA-256 `b30df6fc345e51862ca25c07fc9fd2ef05ef276abe838e0acc4952773e4272b4`. Contains final source timeline bounds and current Cybara acceptance validator. Debug-signed private-test APK only. Device acceptance, provider-backed semantic analysis, and owner release signing remain open. Final negative release assertion in #142 was in progress at last poll; previously passed #128.
