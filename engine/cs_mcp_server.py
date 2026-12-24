@@ -190,31 +190,29 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     if name == "cs.inspect_reference_media":
         blocks = reference_media_content(workspace_id, project_id, args["reference_id"])
         delivery_report: dict[str, Any] = {}
+        manifest: dict[str, Any] = {}
         if blocks and isinstance(blocks[0].get("text"), str):
             try:
-                manifest = json.loads(blocks[0]["text"])
-                candidate = manifest.get("payload_delivery") if isinstance(manifest, dict) else None
+                parsed = json.loads(blocks[0]["text"])
+                manifest = parsed if isinstance(parsed, dict) else {}
+                candidate = manifest.get("payload_delivery")
                 if isinstance(candidate, dict):
                     delivery_report = candidate
             except (TypeError, json.JSONDecodeError):
-                delivery_report = {"overall_state": "unknown"}
+                manifest = {}
+        fingerprint = manifest.get("inspection_fingerprint")
+        source_url = manifest.get("source_url")
+        if not isinstance(fingerprint, str) or len(fingerprint) != 64 or not isinstance(source_url, str):
+            raise MCPError("Inspection manifest is missing its source revision fingerprint")
         now = time.monotonic()
         for expired_key, (_expired_token, expiry, _delivery, _fingerprint, _source_url) in list(_INSPECTION_TOKENS.items()):
             if expiry < now:
                 _INSPECTION_TOKENS.pop(expired_key, None)
-        reference = get_reference(workspace_id, project_id, args["reference_id"])
-        analysis = reference.get("analysis") if isinstance(reference.get("analysis"), dict) else {}
-        inspection = analysis.get("media_inspection") if isinstance(analysis.get("media_inspection"), dict) else None
-        if not isinstance(inspection, dict) or inspection.get("state") != "prepared_for_multimodal_agent":
-            raise MCPError("Reference media changed or is no longer prepared; inspect the current media again")
-        fingerprint = hashlib.sha256(
-            json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
         token = secrets.token_urlsafe(32)
         key = (workspace_id, project_id, args["reference_id"])
         _INSPECTION_TOKENS[key] = (
             token, now + _INSPECTION_TOKEN_TTL_SECONDS, delivery_report,
-            fingerprint, str(reference.get("source_url", "")),
+            fingerprint, source_url,
         )
         blocks.append({"type": "text", "text": "inspection_token: " + token})
         return {"__mcp_content__": blocks}
