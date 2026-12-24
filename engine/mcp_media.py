@@ -132,31 +132,27 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
                 payload = stream.read(MAX_AUDIO_BLOCK_BYTES + 1)
             finally:
                 stream.close()
-            mime = asset.get("mime_type", "")
         except (WorkspaceError, OSError):
             reason = "asset unavailable or failed integrity validation"
             omitted_audio.append({"asset_id": audio_id, "reason": reason})
             blocks.append({"type": "text", "text": f"Audio payload omitted: {reason}."})
-            audio_id = None
-            audio_state = "unavailable"
-        if audio_id is None:
-            pass
         else:
-        normalized_mime = "audio/wav" if mime == "audio/x-wav" else mime
-        if payload and len(payload) <= MAX_AUDIO_BLOCK_BYTES and normalized_mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
-            blocks.append({
-                "type": "text",
-                "text": f"Audio evidence: actual extracted audio proxy; coverage={audio.get('coverage_seconds')} seconds; asset_id={audio_id}.",
-            })
-            blocks.append({
-                "type": "audio", "data": base64.b64encode(payload).decode("ascii"),
-                "mimeType": normalized_mime,
-            })
-            delivered_audio.append(audio_id)
-        else:
-            reason = "empty audio payload" if not payload else ("exceeds bounded 4 MiB inspection payload" if len(payload) > MAX_AUDIO_BLOCK_BYTES else f"unsupported MIME {mime}")
-            omitted_audio.append({"asset_id": audio_id, "reason": reason})
-            blocks.append({"type": "text", "text": f"Audio payload omitted: {reason}."})
+            mime = asset.get("mime_type", "")
+            normalized_mime = "audio/wav" if mime == "audio/x-wav" else mime
+            if payload and len(payload) <= MAX_AUDIO_BLOCK_BYTES and normalized_mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
+                blocks.append({
+                    "type": "text",
+                    "text": f"Audio evidence: actual extracted audio proxy; coverage={audio.get('coverage_seconds')} seconds; asset_id={audio_id}.",
+                })
+                blocks.append({
+                    "type": "audio", "data": base64.b64encode(payload).decode("ascii"),
+                    "mimeType": normalized_mime,
+                })
+                delivered_audio.append(audio_id)
+            else:
+                reason = "empty audio payload" if not payload else ("exceeds bounded 4 MiB inspection payload" if len(payload) > MAX_AUDIO_BLOCK_BYTES else f"unsupported MIME {mime}")
+                omitted_audio.append({"asset_id": audio_id, "reason": reason})
+                blocks.append({"type": "text", "text": f"Audio payload omitted: {reason}."})
     elif audio_state in {"extracted", "complete", "completed"}:
         omitted_audio.append({"asset_id": "", "reason": "coverage reports extracted audio but no audio asset is available"})
         blocks.append({"type": "text", "text": "Audio payload omitted: coverage reports extracted audio but no audio asset is available."})
