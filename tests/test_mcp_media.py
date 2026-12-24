@@ -198,7 +198,7 @@ class McpMediaTests(unittest.TestCase):
         delivery = json.loads(blocks[0]["text"])["payload_delivery"]
         self.assertEqual(delivery["overall_state"], "partial")
         self.assertEqual(delivery["visual"]["state"], "partial")
-        self.assertEqual(delivery["visual"]["expected_assets"], 0)
+        self.assertEqual(delivery["visual"]["expected_assets"], 1)
         self.assertTrue(delivery["visual"]["omitted"])
 
     def test_video_with_missing_audio_coverage_state_is_marked_partial(self):
