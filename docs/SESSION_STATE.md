@@ -1547,3 +1547,11 @@ Append a dated entry containing:
 - **Verification:** GitHub Actions Core tests run #51632738749 and Android diagnostic APK run #51632731278 were in progress at the last check. No pass is claimed yet. Earlier Android diagnostic workflows for `44431085` completed successfully, but they do not verify this Python validator change.
 - **Remaining:** wait for the two current workflows; if Core tests fail, inspect the exact failing test and correct the validator/test. Semantic perception by a real multimodal model remains a separate end-to-end acceptance requirement.
 - **Next action:** inspect Core test run #51632738749 and fix any regression it reports.
+
+
+### 2026-12-25 — Correct validator regression fixture
+
+- **CI finding:** Core tests #51632738749 and #51632731273 failed one existing MCP token-validation test. The new non-empty-section validator correctly rejected that test's fixture first because `story_structure_and_delivery.stages` was empty; therefore the test never reached its intended invalid-token assertion.
+- **Correction:** changed that fixture to include representative non-empty stages. No production validator behavior was weakened. Commit: `c29d6347ce28b927c1261f0b087c275fd47a79c6`.
+- **Other verification:** Android diagnostic APK #51632731278 passed. Core test run #51634098167 for the fixture correction is queued; no pass claimed yet.
+- **Next action:** confirm the Core test result for `c29d6347`; fix only any remaining failures, then continue multimodal result-contract validation.
