@@ -106,7 +106,7 @@ upsert_server() {
   request GET /api/mcp/servers "" "$list"
   if [[ ! "$REQUEST_STATUS" =~ ^2 ]]; then fail_http GET /api/mcp/servers "$list"; fi
   local id
-  id="$(jq -r --arg name "$name" '(if type == "array" then . else (.servers // .) end)[]? | select(.name == $name) | .id' "$list" | head -n 1)"
+  id="$(jq -r --arg name "$name" '(if type == "array" then . else (.servers // .) end)[]? | select(.name == $name or ($name == "cs-next-project" and .name == "cs-next-project-readonly")) | .id' "$list" | head -n 1)"
 
   if [[ -n "$id" && "$id" != "null" ]]; then
     request PUT "/api/mcp/$id" "$payload" "$created"
