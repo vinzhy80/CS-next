@@ -340,6 +340,7 @@ class MediaSourceCaptureTests(unittest.TestCase):
                 self.assertEqual(inspection["state"], "prepared_for_multimodal_agent")
                 self.assertEqual(inspection["semantic_analysis_state"], "not_started")
                 self.assertEqual(inspection["rights_state"], "unknown")
+                self.assertEqual(inspection["source_reference_type"], "video")
                 self.assertEqual(result["semantic_analysis_state"], "not_started")
                 self.assertNotIn("stored_path", result["source_asset"])
                 self.assertNotIn("stored_path", result["audio_asset"])
