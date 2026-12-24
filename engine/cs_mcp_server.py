@@ -158,6 +158,68 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             key for key in required
             if not has_substantive_content(analysis[key])
         )
+        def has_original_media_locator(value: Any) -> bool:
+            locator_keys = {
+                "timestamp_seconds", "original_timestamp_seconds", "timestamp",
+                "start_seconds", "end_seconds", "time_range", "timecode",
+                "frame_id", "frame", "image_id", "asset_id", "source_locator", "locator",
+            }
+            if isinstance(value, dict):
+                for key in locator_keys:
+                    candidate = value.get(key)
+                    if candidate is not None and candidate is not False and str(candidate).strip():
+                        return True
+                return any(has_original_media_locator(item) for item in value.values())
+            if isinstance(value, list):
+                return any(has_original_media_locator(item) for item in value)
+            return False
+
+        def validate_claim_locators(section_name: str, value: Any) -> None:
+            claim_keys = {"observation", "detail", "event", "claim", "interpretation", "description"}
+            if isinstance(value, list):
+                for index, item in enumerate(value):
+                    validate_claim_locators(f"{section_name}[{index}]", item)
+                return
+            if not isinstance(value, dict):
+                return
+            is_claim = any(
+                isinstance(value.get(key), str) and value[key].strip()
+                for key in claim_keys
+            )
+            if is_claim and not has_original_media_locator(value):
+                raise MCPError(
+                    f"{section_name} contains a media claim without an original timestamp/time-range "
+                    "or frame/image locator"
+                )
+            for key, item in value.items():
+                if isinstance(item, (dict, list)):
+                    validate_claim_locators(f"{section_name}.{key}", item)
+
+        for section_name in (
+            "visual_observations", "audio_observations", "timeline_and_av_relationship",
+        ):
+            validate_claim_locators(section_name, analysis[section_name])
+
+        def validate_interpretation_evidence(value: Any, path: str = "interpretations_with_evidence") -> None:
+            if isinstance(value, list):
+                for index, item in enumerate(value):
+                    validate_interpretation_evidence(item, f"{path}[{index}]")
+                return
+            if not isinstance(value, dict):
+                return
+            has_interpretation = any(
+                isinstance(value.get(key), str) and value[key].strip()
+                for key in ("interpretation", "claim")
+            )
+            if has_interpretation:
+                evidence = value.get("evidence")
+                if evidence is None or evidence == "" or evidence == [] or evidence == {}:
+                    raise MCPError(f"{path} contains an interpretation without supporting evidence")
+            for key, item in value.items():
+                if isinstance(item, (dict, list)):
+                    validate_interpretation_evidence(item, f"{path}.{key}")
+
+        validate_interpretation_evidence(analysis["interpretations_with_evidence"])
         if empty_sections:
             raise MCPError(
                 "required analysis sections cannot be empty: " + ", ".join(empty_sections)
