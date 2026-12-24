@@ -1568,3 +1568,10 @@ Append a dated entry containing:
 
 - **Follow-up test:** added `test_multimodal_tool_descriptions_require_evidence_provenance` to `tests/test_cs_mcp_server.py`, asserting that inspect/save tool descriptions retain timestamp/frame locators, modality attribution, partial/unavailable coverage, and anti-fabrication requirements. Commit: `62e37b3fdd397af9189a378424969aeee86f7d4e`.
 - **CI:** Core check run #51634429110 for the test commit was queued at the last check. The earlier Core run #51634098167 for `c29d6347` is confirmed successful. Evidence-contract commit Core run #51634355880 and Android runs #51634355904/#51634361897/#51634362010 were still in progress.
+
+### 2026-12-25 — Correct evidence-contract test wording
+
+- **CI finding:** Core run #51634429110 failed only because the new test expected the exact substring `absent/unavailable/silent`, while the save description correctly said “absent/unavailable modalities” and the inspect description separately enumerates silent media. This was a brittle assertion, not a production contract failure.
+- **Correction:** changed the test to assert the actual save-contract wording `absent/unavailable`. No production code or prompt text changed. Commit: `30eb2d199e523dbcd290bfba83a2a4eff88165d6`.
+- **Verification:** corrected Core run #51634687701 was queued. Core run #51634355880 for MCP/Studio contract changes passed. Android runtime diagnostic APK #51634362010 for Studio prompt change passed; Android diagnostic runs #51634355904 and #51634361897 remained in progress at last check.
+- **Next action:** confirm corrected Core run and remaining Android diagnostic workflows, then continue the multimodal result presentation/acceptance path.
