@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from engine.mcp_media import reference_media_content
+from engine.workspaces import WorkspaceError
 
 
 class McpMediaTests(unittest.TestCase):
@@ -141,6 +142,42 @@ class McpMediaTests(unittest.TestCase):
         self.assertEqual(len(audio_blocks), 1)
         self.assertEqual(audio_blocks[0]["mimeType"], "audio/wav")
         self.assertEqual(json.loads(blocks[0]["text"])["payload_delivery"]["overall_state"], "complete")
+
+
+    def test_missing_assets_are_reported_partial_without_aborting_other_payloads(self):
+        reference = {
+            "id": "reference-5",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "coverage": {
+                        "visual": {"frames": [
+                            {"asset_id": "missing-frame", "timestamp_seconds": 1.0},
+                            {"asset_id": "valid-frame", "timestamp_seconds": 2.0},
+                        ]},
+                        "audio": {"state": "extracted", "asset_id": "missing-audio", "coverage_seconds": 3},
+                    },
+                }
+            },
+        }
+
+        def open_stream(_workspace_id, _project_id, asset_id):
+            if asset_id.startswith("missing"):
+                raise WorkspaceError("asset unavailable")
+            return io.BytesIO(b"valid-image"), {"mime_type": "image/jpeg"}
+
+        with patch("engine.mcp_media.get_reference", return_value=reference), \
+             patch("engine.mcp_media.open_asset_stream", side_effect=open_stream):
+            blocks = reference_media_content("workspace", "project", "reference-5")
+
+        manifest = json.loads(blocks[0]["text"])
+        self.assertEqual(len([item for item in blocks if item.get("type") == "image"]), 1)
+        self.assertEqual(len([item for item in blocks if item.get("type") == "audio"]), 0)
+        self.assertEqual(manifest["payload_delivery"]["overall_state"], "partial")
+        self.assertEqual(manifest["payload_delivery"]["visual"]["delivered_assets"], 1)
+        self.assertEqual(manifest["payload_delivery"]["visual"]["expected_assets"], 2)
+        self.assertEqual(manifest["payload_delivery"]["audio"]["delivered_assets"], 0)
+        self.assertEqual(manifest["payload_delivery"]["audio"]["state"], "partial")
 
     def test_does_not_claim_analysis_when_only_prepared(self):
         reference = {
