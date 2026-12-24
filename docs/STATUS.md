@@ -43,4 +43,4 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 
 ## Next action
 
-Core test runs #637 and #638 passed; run #639 and Android diagnostic APK runs #77/#79 are checking the latest changes. Once those finish, execute `spikes/cybara/run-agent-check.sh` with `CS_REFERENCE_ID` set to a prepared test reference on the target provider/model; review timestamped visual/audio findings against the source media before treating F2 as complete.
+Core test runs #637–#644 passed, including inspection-token enforcement and media-metadata preservation. Android run #79 has passed diagnostic APK build, Robolectric screen tests, and product APK build/upload; product release APK assembly remains in progress. Android run #81 is checking the newest metadata-preservation commit. After it completes, execute `spikes/cybara/run-agent-check.sh` with `CS_REFERENCE_ID` set to a prepared test reference on the target provider/model; review timestamped visual/audio findings against the source media before treating F2 as complete.
