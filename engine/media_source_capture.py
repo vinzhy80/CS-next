@@ -87,6 +87,8 @@ def _sniff(path: Path, declared: str) -> tuple[str, str]:
             break
     if head.startswith(b"RIFF") and head[8:12] == b"WAVE":
         actual = "audio/wav"
+    elif head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        actual = "image/webp"
     if len(head) >= 12 and head[4:8] == b"ftyp":
         actual = "video/mp4" if declared.startswith("video/") else "audio/mp4"
     if head.startswith(b"\x1aE\xdf\xa3"):
