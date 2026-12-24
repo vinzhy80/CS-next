@@ -10,7 +10,7 @@ import unittest
 
 from engine.cs_mcp_server import TOOLS, handle_message, parse_args
 from engine.projects import create_project
-from engine.references import create_reference, update_reference
+from engine.references import create_reference, get_reference, update_reference
 from engine.workspaces import create_workspace
 
 class CSMCPServerTests(unittest.TestCase):
@@ -230,6 +230,10 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(saved["saved"])
         self.assertEqual(saved["status"], "analyzed")
         self.assertEqual(saved["analysis_state"], "completed_by_agent")
+        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        self.assertEqual(persisted["analysis"]["media_inspection"]["state"], "prepared_for_multimodal_agent")
+        self.assertEqual(persisted["analysis"]["media_inspection"]["semantic_analysis_state"], "completed")
+        self.assertEqual(persisted["analysis"]["sections"]["visual_observations"], sections["visual_observations"])
         replay = handle_message({
             "jsonrpc": "2.0", "id": 48, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
