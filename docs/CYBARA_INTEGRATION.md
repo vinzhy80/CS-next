@@ -25,7 +25,7 @@
 
 The MCP surface is scope-restricted, not globally read-only. Eight tools are read-only. The only write is `cs.save_reference_media_analysis`: it updates the analysis and status of one reference inside the configured Workspace/Project allowlist. It rejects missing sections, invalid section types, invalid JSON, and payloads over 20 KB. It does not expose arbitrary create/update/delete, file write, shell, upload, publish, provider credential, or arbitrary Bridge dispatch operations.
 
-The intended agent sequence is: read `cs.get_context`; identify the exact reference; call `cs.inspect_reference_media`; inspect the actual returned image/audio blocks (not only the manifest/transcript); produce all nine evidence-grounded sections; call `cs.save_reference_media_analysis`; confirm the save result. A missing modality must be reported as unavailable, never inferred. The provider agent system prompt is configured with this sequence by `spikes/cybara/register-provider.sh`.
+The intended agent sequence is: read `cs.get_context`; identify the exact reference; call `cs.inspect_reference_media`; inspect the actual returned image/audio blocks (not only the manifest/transcript); retain the one-time `inspection_token` returned with those blocks; produce all nine evidence-grounded sections; pass that token to `cs.save_reference_media_analysis`; confirm the save result. The token is bound to the exact Workspace/Project/Reference, expires after ten minutes, and is consumed on successful save. A missing, wrong, expired, or replayed token is rejected. A missing modality must be reported as unavailable, never inferred. The provider agent system prompt is configured with this sequence by `spikes/cybara/register-provider.sh`.
 
 ## Scope enforcement
 
