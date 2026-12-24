@@ -168,13 +168,22 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         if issued is None or issued[1] < time.monotonic() or not hmac.compare_digest(issued[0], args["inspection_token"]):
             raise MCPError("Inspect this exact reference with cs.inspect_reference_media before saving its analysis")
         reference = get_reference(workspace_id, project_id, reference_id)
+        existing_analysis = reference.get("analysis") if isinstance(reference.get("analysis"), dict) else {}
+        persisted_analysis = {
+            **existing_analysis,
+            "analysis_type": "evidence_grounded_multimodal",
+            "analysis_state": "completed_by_agent",
+            "sections": args["analysis"],
+        }
+        inspection = existing_analysis.get("media_inspection")
+        if isinstance(inspection, dict):
+            persisted_analysis["media_inspection"] = {
+                **inspection,
+                "semantic_analysis_state": "completed",
+            }
         saved = update_reference(
             workspace_id, project_id, reference["id"],
-            analysis={
-                "analysis_type": "evidence_grounded_multimodal",
-                "analysis_state": "completed_by_agent",
-                "sections": args["analysis"],
-            },
+            analysis=persisted_analysis,
             status="analyzed",
         )
         _INSPECTION_TOKENS.pop(key, None)
