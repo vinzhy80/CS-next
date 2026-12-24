@@ -259,14 +259,20 @@ def update_reference(
                             )
                         candidate_analysis = {
                             **candidate_analysis,
+                            "analysis_state": "stale_source",
                             "media_inspection": {
                                 **prior_inspection,
                                 "state": "stale_source",
+                                "semantic_analysis_state": "stale",
                                 "stale_reason": stale_reason,
                                 "stale_at": _now(),
                             },
                         }
                         analysis = candidate_analysis
+                        if status == "analyzed":
+                            raise WorkspaceError("Referensi dengan sumber berubah harus diperiksa ulang sebelum berstatus analyzed")
+                        if status is None and current.get("status") == "analyzed":
+                            status = "inbox"
     try:
         path = _path(workspace_id, project_id, reference_id)
     except WorkspaceError as legacy_error:
