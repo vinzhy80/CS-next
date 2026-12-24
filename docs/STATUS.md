@@ -1,6 +1,6 @@
 # CS-next — Current Status
 
-**Snapshot:** 24 December 2026 · **Commit base:** `5915075` plus the 24 December working changes
+**Snapshot:** 24 December 2026 · **Specification update:** canonical product specification committed on `main`
 **Repository:** `vinzhy80/CS-next`
 **Readiness verdict:** **NOT RELEASE READY.** Source work for the product screens and media production is done and verified locally where tools exist. Physical-device acceptance has not run. See [WORK_INVENTORY.md](WORK_INVENTORY.md) for the single deduplicated list of remaining items and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for the assessment.
 
@@ -35,6 +35,10 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 - Bridge: authenticated loopback API with allowlisted actions, capabilities, media/export download (including `archive.zip`), `render.create`/`render.verify`, `export.create_archive`/`export.verify_archive`.
 - Android: product Compose shell (`ProductShellActivity`), `StudioActivity` (draft, research, discovery, provider/MCP, chat, Content approval, text export, archive export, publication handoff), `LibraryActivity` (Gallery/Jobs/Media), `ResearchActivity`, shared `RuntimeSetup` provisioning, `CybaraConfiguration`, `CsBridgeClient` with streaming download.
 - Not implemented: remote publishing/upload, scheduling, and automatic paid inference. Those stay explicit user decisions.
+
+
+- Canonical product requirements are consolidated in `docs/PRODUCT_SPECIFICATION.md`; agents are required to read it. The agent context now explicitly forbids claiming multimodal inspection from transcript/metadata alone.
+- **NOT IMPLEMENTED / NOT VERIFIED:** end-to-end multimodal URL/reference inspection (actual video frame coverage, full audio processing, timestamp alignment, actual image inspection, and persisted modality evidence). See `docs/WORK_INVENTORY.md` item F1.
 
 ## Next action
 
