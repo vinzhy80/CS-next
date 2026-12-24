@@ -1528,3 +1528,12 @@ Append a dated entry containing:
 - **Correction:** restored the initial `load()` and made the lifecycle observer skip its first `ON_RESUME` event, then refresh on subsequent resumes. This preserves first-entry loading without intentionally issuing two initial list requests. Commit: `444310853b6dc016af05268a8f17744499a00c5a`.
 - **Verification:** Android workflows for the immediately preceding result-view commit `83dc2319` had not completed at the time of this correction; the new commit's own Android workflows must be checked. No build pass is claimed for `44431085` yet.
 - **Next action:** check the `44431085` workflows and resolve any compile/test issue before adding more UI scope.
+
+
+### 2026-12-25 — Verify Reference result-view build state
+
+- **Scope:** verify the Research result disclosure and initial-load correction; no new product behavior changed in this check.
+- **Source review:** read back `ResearchActivity.kt`. It restores `LaunchedEffect(Unit) { load() }`, skips the first lifecycle `ON_RESUME`, refreshes on later resumes, and only shows saved sections when `semantic_analysis_state == completed`. The nine section keys match the MCP save contract in `engine/cs_mcp_server.py`.
+- **Workflow evidence:** Android runtime diagnostic APK run #51631402712 for `83dc2319` passed; Android runtime diagnostic APK run #51631533882 for `44431085` passed. Earlier runtime and diagnostic APK workflows for `b6ee046c` passed. Android diagnostic workflow #51631402732 for `83dc2319` was still in Robolectric screen tests at the last check; Android diagnostic workflow #51631533787 for `44431085` was still in APK assembly. These two workflows are not claimed as passed.
+- **Boundary:** successful runtime diagnostic APK assembly does not prove physical-device rendering, user interaction, or real Cybara/provider visual/audio understanding. The persisted section UI currently renders structured JSON; a richer timestamped timeline remains open.
+- **Next action:** close the outstanding Android diagnostic workflows, then use a real prepared media reference and configured multimodal provider to test the complete inspect → analyze → save → Research review path.
