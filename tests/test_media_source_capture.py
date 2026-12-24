@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.media_source_capture import (
-    SourceCaptureError, _download_direct, _sniff, capture_reference_media,
+    SourceCaptureError, _download_direct, _safe_duration, _sniff, capture_reference_media,
 )
 from engine.projects import create_project
 from engine.references import create_reference, get_reference
@@ -73,6 +73,13 @@ class MediaSourceCaptureTests(unittest.TestCase):
                     path.write_bytes(payload)
                     actual, _suffix = _sniff(path, declared)
                     self.assertEqual(actual, expected)
+
+    def test_duration_uses_stream_metadata_when_container_duration_is_missing(self):
+        self.assertEqual(_safe_duration({
+            "format": {}, "streams": [{"codec_type": "video", "duration": "12.5"}],
+        }), 12.5)
+        with self.assertRaisesRegex(ValueError, "maksimal"):
+            _safe_duration({"format": {"duration": "601"}, "streams": []})
 
     def test_sniff_rejects_html_disguised_as_video(self):
         with tempfile.TemporaryDirectory() as directory:
