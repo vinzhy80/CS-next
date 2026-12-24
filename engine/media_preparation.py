@@ -44,7 +44,7 @@ def prepare_image_preview(workspace_id: str, project_id: str, source_path: Path,
 def prepare_audio_preview(workspace_id: str, project_id: str, source_path: Path,
                           source_asset: dict[str, Any], work_dir: Path,
                           reference_id: str) -> dict[str, Any]:
-    """Decode the audio signal and produce a bounded mono 16 kHz MP3 proxy."""
+    """Decode the audio signal and produce a bounded mono 24 kHz MP3 proxy."""
     probe = _probe(source_path)
     duration = _safe_duration(probe)
     streams = [item for item in probe["streams"] if isinstance(item, dict) and item.get("codec_type") == "audio"]
@@ -54,15 +54,15 @@ def prepare_audio_preview(workspace_id: str, project_id: str, source_path: Path,
     _run([
         _binary("CSNEXT_FFMPEG", "ffmpeg"), "-hide_banner", "-loglevel", "error",
         "-i", str(source_path), "-map", "0:a:0", "-vn", "-ac", "1",
-        "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "24k",
+        "-ar", "24000", "-c:a", "libmp3lame", "-b:a", "48k",
         "-t", str(MAX_VIDEO_DURATION_SECONDS), str(proxy_path),
     ], timeout=180)
     if not proxy_path.is_file() or not 0 < proxy_path.stat().st_size <= MAX_AUDIO_BYTES:
-        raise WorkspaceError("Audio proxy tidak tersedia atau melampaui batas 2 MB")
+        raise WorkspaceError("Audio proxy tidak tersedia atau melampaui batas 4 MB")
     asset = _import(
         workspace_id, project_id, proxy_path,
         f"Audio preview referensi {reference_id[:8]}", "audio",
-        description=f"Audio proxy dari audio asset {source_asset['id']}; mono 16 kHz; durasi {duration:.3f}s.",
+        description=f"Audio proxy dari audio asset {source_asset['id']}; mono 24 kHz; durasi {duration:.3f}s.",
         tags=["reference-audio-preview", reference_id],
     )
     return {
