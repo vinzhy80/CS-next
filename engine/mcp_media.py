@@ -91,11 +91,17 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     }]
 
     for item in image_items:
-        stream, asset = open_asset_stream(workspace_id, project_id, item["asset_id"])
         try:
-            payload = stream.read(MAX_IMAGE_BLOCK_BYTES + 1)
-        finally:
-            stream.close()
+            stream, asset = open_asset_stream(workspace_id, project_id, item["asset_id"])
+            try:
+                payload = stream.read(MAX_IMAGE_BLOCK_BYTES + 1)
+            finally:
+                stream.close()
+        except (WorkspaceError, OSError):
+            reason = "asset unavailable or failed integrity validation"
+            omitted_visual.append({"asset_id": item["asset_id"], "reason": reason})
+            blocks.append({"type": "text", "text": f"Image asset {item['asset_id']} omitted: {reason}."})
+            continue
         if not payload or len(payload) > MAX_IMAGE_BLOCK_BYTES:
             reason = "empty image payload" if not payload else "exceeds bounded 350 KiB inspection payload"
             omitted_visual.append({"asset_id": item["asset_id"], "reason": reason})
@@ -120,12 +126,22 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     audio_id = audio.get("asset_id") or audio.get("preview_asset_id")
     audio_state = str(audio.get("state", "")).strip().casefold()
     if isinstance(audio_id, str) and audio_id:
-        stream, asset = open_asset_stream(workspace_id, project_id, audio_id)
         try:
-            payload = stream.read(MAX_AUDIO_BLOCK_BYTES + 1)
-        finally:
-            stream.close()
-        mime = asset.get("mime_type", "")
+            stream, asset = open_asset_stream(workspace_id, project_id, audio_id)
+            try:
+                payload = stream.read(MAX_AUDIO_BLOCK_BYTES + 1)
+            finally:
+                stream.close()
+            mime = asset.get("mime_type", "")
+        except (WorkspaceError, OSError):
+            reason = "asset unavailable or failed integrity validation"
+            omitted_audio.append({"asset_id": audio_id, "reason": reason})
+            blocks.append({"type": "text", "text": f"Audio payload omitted: {reason}."})
+            audio_id = None
+            audio_state = "unavailable"
+        if audio_id is None:
+            pass
+        else:
         normalized_mime = "audio/wav" if mime == "audio/x-wav" else mime
         if payload and len(payload) <= MAX_AUDIO_BLOCK_BYTES and normalized_mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
             blocks.append({
