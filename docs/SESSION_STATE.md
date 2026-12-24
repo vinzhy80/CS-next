@@ -1565,3 +1565,6 @@ Append a dated entry containing:
 - **Verification:** Core tests run #51634355880 and Android diagnostic workflows #51634355904, #51634361897, and #51634362010 were queued at the time of this entry. No pass is claimed yet. The prior Core test run #51634098167 for `c29d6347` passed.
 - **Boundary:** these changes improve instructions only. They do not prove that the selected provider actually inspected pixels/audio, nor that reported evidence is true. A live multimodal end-to-end run remains required.
 - **Next action:** verify Core and Android workflow results; then add test coverage for the analysis contract text or build evidence-aware rendering without changing the nine-section compatibility contract.
+
+- **Follow-up test:** added `test_multimodal_tool_descriptions_require_evidence_provenance` to `tests/test_cs_mcp_server.py`, asserting that inspect/save tool descriptions retain timestamp/frame locators, modality attribution, partial/unavailable coverage, and anti-fabrication requirements. Commit: `62e37b3fdd397af9189a378424969aeee86f7d4e`.
+- **CI:** Core check run #51634429110 for the test commit was queued at the last check. The earlier Core run #51634098167 for `c29d6347` is confirmed successful. Evidence-contract commit Core run #51634355880 and Android runs #51634355904/#51634361897/#51634362010 were still in progress.
