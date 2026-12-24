@@ -23,7 +23,6 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     visual = coverage.get("visual") if isinstance(coverage.get("visual"), dict) else {}
     audio = coverage.get("audio") if isinstance(coverage.get("audio"), dict) else {}
     source_type = str(reference.get("source_type", "")).casefold()
-    visual_state = str(visual.get("state", "")).strip().casefold()
     image_items: list[dict[str, Any]] = []
     preview_id = visual.get("preview_asset_id")
     if isinstance(preview_id, str):
