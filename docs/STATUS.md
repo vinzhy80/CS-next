@@ -10,7 +10,7 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 
 | Area | Result | Evidence |
 |---|---|---|
-| Python test suite | **PASS** — Core run #723 passed 444 tests and Cybara shell syntax check on `ffe8f2f1`. New locator-validation commits `b14a4cf7`/`c2bfbbc9` are pending Core runs #724/#725. | [Core run #723](https://github.com/vinzhy80/CS-next/actions/runs/51643995000) |
+| Python test suite | **PASS** — Core run #723 passed 444 tests and Cybara shell syntax check on `ffe8f2f1`. Locator-validation code commit `b14a4cf7` initially failed Core #724 because two stale-token test fixtures lacked the newly required locators; the fixtures were corrected in `c2bfbbc9`, and Core #725 passed all 444 tests plus shell syntax. | [Core run #723](https://github.com/vinzhy80/CS-next/actions/runs/51643188266) |
 | Real FFmpeg render | **PASS** | `tests/test_release_acceptance.py::test_real_ffmpeg_image_scale_when_available` runs a real FFmpeg image scale and `render.verify` |
 | Machine acceptance scenarios | **PASS** (Bridged) | `tests/test_release_acceptance.py`: scenarios 1–11 at the authenticated Bridge/engine level except provider-network and physical-device parts |
 | Diagnostic APK build | **PASS** | Gradle 8.7 + AGP 8.5.1 + JDK 17, `:app:assembleDebug`, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980` (39.7 MB, includes bootstrap asset) |
@@ -48,4 +48,4 @@ Core test runs #637–#644 passed, including inspection-token enforcement and me
 
 ## 25 December implementation update
 
-The semantic-save endpoint now structurally requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretation claims. This reduces untraceable output but does not prove model perception or claim truth. Core CI for the new commits is pending. Product release APK build/upload is confirmed in Android workflow #123; device acceptance remains NOT VERIFIED.
+The semantic-save endpoint now structurally requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretation claims. This reduces untraceable output but does not prove model perception or claim truth. Core #725 passed all 444 tests and shell syntax after the test fixtures were corrected. Android workflow #124 for the locator-validation code is still running. Product release APK build/upload is confirmed in Android workflow #123; device acceptance remains NOT VERIFIED.
