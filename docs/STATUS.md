@@ -10,7 +10,7 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 
 | Area | Result | Evidence |
 |---|---|---|
-| Python test suite | **Verification pending.** Latest CI attempt ran 411 tests and found two test-call errors caused by omitted explicit capture bounds; corrected in commit `3af7195`, but a clean rerun is not yet available. | GitHub Actions Core tests run #579; rerun pending |
+| Python test suite | **PASS — 414 tests** on commit `ff15214` (Core tests run #597). Run #599 is checking the newest additional failure-path tests. | GitHub Actions Core tests; 414 passed, latest rerun pending |
 | Real FFmpeg render | **PASS** | `tests/test_release_acceptance.py::test_real_ffmpeg_image_scale_when_available` runs a real FFmpeg image scale and `render.verify` |
 | Machine acceptance scenarios | **PASS** (Bridged) | `tests/test_release_acceptance.py`: scenarios 1–11 at the authenticated Bridge/engine level except provider-network and physical-device parts |
 | Diagnostic APK build | **PASS** | Gradle 8.7 + AGP 8.5.1 + JDK 17, `:app:assembleDebug`, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980` (39.7 MB, includes bootstrap asset) |
