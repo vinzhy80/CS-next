@@ -443,6 +443,21 @@ The following are release-blocking acceptance scenarios for a claim of complete 
 - Expected: state the exact modality that was not inspected and why. No fabricated timestamps, scenes, voices, music, or visual details.
 - Fail if the agent claims to have watched/listened based only on text or metadata.
 
+**I. Direct media URL acquisition and preparation**
+- Input: authorized direct URLs for an image, a video with multiple scenes and an audio stream, and an audio-only file.
+- Expected: pinned public-IP transport; MIME and magic-byte validation; bounded streaming; FFprobe validation; actual image decode; video scene-change detection and timestamped frames; audio proxy covering the available track; checksummed assets; persisted source URL, capture time, hashes, coverage, and rights state `unknown`; no local filesystem paths in Bridge responses.
+- Fail if an HTML login page is accepted as media, a private/loopback redirect is followed, a file exceeds configured limits, or acquisition is described as licensed.
+
+**J. Multimodal MCP handoff**
+- Input: a prepared reference with actual frame/image and audio assets.
+- Expected: `cs.inspect_reference_media` returns MCP `image` and `audio` content blocks, plus a manifest mapping frames to original-media timestamps. The receiving model must demonstrate visual and audio understanding from those blocks before the result can be marked semantically analyzed.
+- Fail if binary media is flattened to filenames/metadata, if timestamps are lost, if a model response merely repeats transcript/metadata, or if MCP/client incompatibility is reported as successful multimodal analysis.
+
+**K. Access and resource boundaries**
+- Input: private/loopback IP, mixed public/private DNS, redirect to private IP, HTTPS downgrade, unsupported media type, oversized file, duration beyond limit, and a platform page instead of a direct media file.
+- Expected: reject unsafe access, enforce byte/duration/time limits, persist exact failure codes, and use text-only fallback only when actual page text can be captured.
+- Fail if the system bypasses login/DRM, follows unsafe redirects, downloads arbitrary unbounded content, or labels partial text capture as video inspection.
+
 ## 21. Current implementation boundary
 
 This document defines approved product requirements; it does not claim they are already implemented.
