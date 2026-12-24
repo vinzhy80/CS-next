@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Verify the persistent Cybara gateway from inside the Debian ARM64 guest:
 #   1. the saved CS-next provider/agent answers one provider-backed chat turn;
-#   2. one real read-only CS MCP tool call (cs.list_research) and
+#   2. real scoped CS MCP tool calls (cs.list_research) and
 #      cs.get_context return scoped Workspace/Project data.
 #
 # This script never creates or deletes persistent provider/agent/MCP records
@@ -99,14 +99,14 @@ fi
 echo "PASS: provider-backed Cybara chat returned the expected marker"
 echo "session_id=$SESSION_ID"
 
-# 2. Real read-only CS MCP tool call through the running gateway.
+# 2. Real scoped CS MCP tool call through the running gateway.
 request GET /api/mcp/servers "" "$TMP/servers.json"
 if [[ ! "$REQUEST_STATUS" =~ ^2 ]]; then fail_http GET /api/mcp/servers "$TMP/servers.json"; fi
 SERVER_ID="$(jq -r \
   '(if type == "array" then . else (.servers // .) end)[]? | select(.name == "cs-next-project" and .status == "running") | .id' \
   "$TMP/servers.json" | head -n 1)"
 if [[ -z "$SERVER_ID" || "$SERVER_ID" == "null" ]]; then
-  echo "FAIL: cs-next-project-readonly MCP server is not running; tap 'Register CS MCP servers' first" >&2
+  echo "FAIL: cs-next-project MCP server is not running; tap 'Register CS MCP servers' first" >&2
   exit 1
 fi
 
