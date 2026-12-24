@@ -1376,3 +1376,13 @@ Append a dated entry containing:
 - **NOT VERIFIED:** first-run provisioning and runtime auto-start on a real device (no device here; runtime path itself was verified earlier on Xiaomi `.agent4`); product Studio still shows provider/model/MCP setup controls (AI provider setup is not yet automatic); release APK is debug-key signed until the owner supplies `CSNEXT_RELEASE_*` secrets; Python suite not re-run because no Python engine files changed.
 - **Commit:** see the following commit on `main`.
 - **Next action:** push to `main`, check Actions (core tests, Robolectric, both APK builds, plus product release job if added), then install the product APK on the Xiaomi device and verify first-run provisioning, auto-resume, Studio flows, and provider setup.
+
+
+## 2026-12-24 — Simplify the main Studio workflow
+
+- **Task:** remove provider/model/API-key/MCP configuration from the always-visible content workflow without removing those capabilities.
+- **Changes:** `StudioActivity.kt` now groups gateway, provider, model, API-key, security-policy and MCP controls inside a collapsed `Pengaturan AI & integrasi` panel. The normal Studio path keeps the agent chat visible and does not expose infrastructure setup unless the user opens the settings panel. Added a Robolectric test that checks the panel starts hidden, can be opened, and can be closed.
+- **Evidence:** both changed Kotlin files were fetched back from GitHub and checked for the panel and test. GitHub Actions runs `51590013461` and `51590013357` were created for the pushed commit and were **QUEUED** at handoff. Test/build result: **PENDING**; no local Gradle run in this session. No physical-device visual check.
+- **Commit:** `e8fd7e62b4579017574ed2838095bf2dd8fede29` (test file; Studio implementation is in parent `826e1e7e9bc20a34743547531fdd679276ab506d`).
+- **Remaining:** verify CI Robolectric and APK builds; inspect the screen on the target Android device; continue simplifying the Studio's long single-scroll workflow into product navigation and focused task surfaces.
+- **Next action:** check both GitHub Actions runs and fix any compilation/test failure before starting another UI slice.
