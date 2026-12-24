@@ -159,6 +159,17 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn("-PproductBuild=true", workflow)
         self.assertIn("cs-next-product-debug", workflow)
 
+
+    def test_multimodal_mcp_smoke_script_has_valid_shell_and_live_gate(self):
+        script = ROOT / "spikes" / "cybara" / "test-mcp-contract.sh"
+        result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = script.read_text(encoding="utf-8")
+        self.assertIn("CYBARA_MULTIMODAL_PROVIDER_SMOKE", source)
+        self.assertIn("CYBARA_MULTIMODAL_CONFIRMED", source)
+        self.assertIn("audio-tone observation", source)
+        self.assertIn("payload_delivery.overall_state", source)
+
     def test_mcp_status_check_and_install_verification(self):
         studio = STUDIO_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('/api/mcp/servers', studio)
