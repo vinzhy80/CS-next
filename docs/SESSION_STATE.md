@@ -1450,3 +1450,13 @@ Append a dated entry containing:
 - Added CI syntax checks for the new/updated Cybara scripts. Updated `STATUS.md`, `WORK_INVENTORY.md`, and `CYBARA_INTEGRATION.md` to distinguish implemented transport/persistence from unverified model semantics.
 - Key commits: `0c648321` (bounded save), `970c3488` (save tests), `9ca9516d` (tool sequence descriptions), `04f06a88` (Cybara transport/persistence harness), `a3739ffe` (agent system prompt), `f6c4e4ad` (live agent acceptance option), `fab8489e` (CI shell syntax checks).
 - Verification: Core tests run #604 passed on `970c3488`; CI for the latest integration commits has been triggered and must be checked before reporting the newest changes as passing. Live provider multimodal inference and physical Android runtime remain unverified.
+
+## 2026-12-24 — Add a user-triggered Reference analysis path in Studio
+
+- Added the Studio action `Analisis media referensi tersimpan`. It uses the saved Workspace, Project, and Reference IDs, asks the registered CS-next agent to run the multimodal inspect → analyze → save workflow, and does not require the user to manually compose the MCP tool sequence.
+- Added canonical post-chat verification: because Studio's worker is single-threaded, it queries Bridge `reference.get` after the agent chat task finishes and checks for `status=analyzed`, `analysis_state=completed_by_agent`, and a persisted sections object. The UI reports success only from this persisted state, not from the agent's natural-language claim.
+- Added a source-contract test for the Studio action and canonical verification.
+- Updated Android's agent-check wrapper to forward optional `CS_REFERENCE_ID` into the guest, and extended the live acceptance script to verify a prepared reference's persisted visual/audio sections.
+- Updated MCP migration fixtures and extension contract tests to use the nine-tool `cs-next-project` server; registration now migrates an existing `cs-next-project-readonly` server in place instead of creating a duplicate.
+- Core test run #621 passed after the stale MCP name regression was corrected; Core run #625 is checking the new Studio action. Android diagnostic APK run #71 is compiling the Studio change; wait for its Robolectric/build result before reporting Android verification as passed.
+- Important limitation: no live provider-backed reference analysis has yet been executed against actual source media. The disposable Cybara harness validates transport/persistence only with synthetic fixtures. The Reference workspace screen and physical-device runtime remain incomplete.
