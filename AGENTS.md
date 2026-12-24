@@ -4,7 +4,7 @@ Build CS-next into a usable Android-first Content Studio. Prefer working product
 
 ## Authoritative product goal
 
-Read [Product Goal](docs/PRODUCT_GOAL.md) before making product or architecture decisions. It defines the intended complete product and takes precedence over narrow interpretations of individual implementation tasks. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool.
+Read [Product Goal](docs/PRODUCT_GOAL.md) and [Canonical Product Specification](docs/PRODUCT_SPECIFICATION.md) before product or architecture work. The Product Specification defines detailed approved behavior and acceptance criteria; Product Goal defines the overall outcome; DECISIONS records architecture decisions. Apply the precedence rules in the specification. Do not substitute vague interpretations for its observable requirements. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool.
 
 - Do not ask the owner to choose between completing the product UI and delivering the APK. They are both required parts of the same goal.
 - Do not treat the current UI, architecture, agent framework, or runtime implementation as final merely because it exists. Evaluate and replace weak foundations when justified.
