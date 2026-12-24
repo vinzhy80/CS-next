@@ -1537,3 +1537,13 @@ Append a dated entry containing:
 - **Workflow evidence:** Android runtime diagnostic APK run #51631402712 for `83dc2319` passed; Android runtime diagnostic APK run #51631533882 for `44431085` passed. Earlier runtime and diagnostic APK workflows for `b6ee046c` passed. Android diagnostic workflow #51631402732 for `83dc2319` was still in Robolectric screen tests at the last check; Android diagnostic workflow #51631533787 for `44431085` was still in APK assembly. These two workflows are not claimed as passed.
 - **Boundary:** successful runtime diagnostic APK assembly does not prove physical-device rendering, user interaction, or real Cybara/provider visual/audio understanding. The persisted section UI currently renders structured JSON; a richer timestamped timeline remains open.
 - **Next action:** close the outstanding Android diagnostic workflows, then use a real prepared media reference and configured multimodal provider to test the complete inspect → analyze → save → Research review path.
+
+
+### 2026-12-25 — Reject empty multimodal analysis sections
+
+- **Task:** strengthen the single semantic-analysis persistence path so an agent cannot mark all nine required sections complete with empty section values.
+- **Changes:** `engine/cs_mcp_server.py` now checks required sections for substantive content before persistence and returns the exact empty section names. Added a regression test in `tests/test_cs_mcp_server.py` for an empty visual-observations section while other modality/coverage sections contain valid unavailable/limitation explanations. This is structural validation only; it does not prove that a model actually perceived the supplied media or that its claims are true.
+- **Commits:** `9d27f539fee920672ac38b9c0fc202b24e031445` (validator); `dcaf1d21a69caa271e66fec588f91dfe3fd74ee8` (regression test); inventory update follows.
+- **Verification:** GitHub Actions Core tests run #51632738749 and Android diagnostic APK run #51632731278 were in progress at the last check. No pass is claimed yet. Earlier Android diagnostic workflows for `44431085` completed successfully, but they do not verify this Python validator change.
+- **Remaining:** wait for the two current workflows; if Core tests fail, inspect the exact failing test and correct the validator/test. Semantic perception by a real multimodal model remains a separate end-to-end acceptance requirement.
+- **Next action:** inspect Core test run #51632738749 and fix any regression it reports.
