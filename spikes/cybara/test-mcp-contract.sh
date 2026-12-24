@@ -354,9 +354,12 @@ if [[ "${CYBARA_MULTIMODAL_PROVIDER_SMOKE:-0}" == "1" ]]; then
       and ($analysis.media_inspection.semantic_analysis_state == "completed")
       and ($analysis.media_inspection.payload_delivery.overall_state == "complete")
       and (["coverage_and_limitations","visual_observations","audio_observations","timeline_and_av_relationship","editing_and_pacing","story_structure_and_delivery","interpretations_with_evidence","unknowns_and_confidence","transferable_techniques"] | all(.[]; ($analysis.sections[.] != null)))
-      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("red|rouge"))
-      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("blue|square|rectangle"))
-      and (($analysis.sections.audio_observations | tojson | ascii_downcase) | test("tone|beep|hum|sine|pitch"))
+      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("red"))
+      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("circle"))
+      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("blue"))
+      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("square|rectangle"))
+      and (($analysis.sections.audio_observations | tojson | ascii_downcase) | test("tone|beep|hum|sine|440|buzz|whine"))
+      and ((($analysis.sections.audio_observations | tojson | ascii_downcase) | test("not audible|could not|unable to hear|no audio payload")) | not)
   ' "$ROOT/live-multimodal-reference.json" >/dev/null || {
     echo "FAIL: live provider did not save a complete, evidence-specific image+audio analysis" >&2
     jq -c --arg ref "$REF" '.items[]? | select(.id == $ref) | {status,analysis_state:.analysis.analysis_state,semantic_state:.analysis.media_inspection.semantic_analysis_state,payload_delivery:.analysis.media_inspection.payload_delivery,visual:.analysis.sections.visual_observations,audio:.analysis.sections.audio_observations}' "$ROOT/live-multimodal-reference.json" >&2 || true
