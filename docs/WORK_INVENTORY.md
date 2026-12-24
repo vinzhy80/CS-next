@@ -1,9 +1,9 @@
 # CS-next Work Inventory
 
-**Snapshot:** 2026-12-24 · **Commit:** `5915075` (`main`)
+**Snapshot:** 2026-12-25 · **Commit:** `c2bfbbc` (`main`)
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md` and `READINESS_ASSESSMENT.md` are dated 2026-12-22 and are historical; this file and `SESSION_STATE.md` describe the current state.
 
-**Local check in this snapshot:** `python3 -m unittest discover -s tests -q` → 389 tests, OK, no skips (Python 3.12.3, FFmpeg/FFprobe on `PATH`; the real FFmpeg `image_scale` acceptance test ran and passed). Android JVM screen tests: `gradle -p android :app:testDebugUnitTest` (with product build flags) → 3 Robolectric tests OK, 0 skipped (Library, ProductShell, Studio screens against loopback fake servers; evidence in `docs/evidence/robolectric-ui-2026-12-24/`). Kotlin compilation verified locally with JDK 17, Gradle 8.7, AGP 8.5.1 and Android SDK 34: diagnostic and product debug APKs built. GitHub Actions runs were not re-checked here.
+**Verification update (2026-12-25):** Core CI run #723 passed 444 tests and the Cybara shell syntax check at `ffe8f2f1`. New original-media locator validation and regression tests are in commits `b14a4cf7` and `c2bfbbc9`; Core runs #724 and #725 are pending. Android workflow #123 completed successfully: diagnostic APK, Robolectric product-manifest screen tests, product debug APK, and product release APK were assembled/uploaded. Release artifact SHA-256: `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Build success does not equal installation/device acceptance.
 
 ## Already done — do not count again
 
@@ -81,3 +81,8 @@ The MCP inspection manifest now reports per-modality payload delivery (expected_
 - B1 is the engine; B2 and B3 depend on it but are separate outputs; B4 depends on B3.
 - C1 covers verification only; it does not duplicate A6 or B4.
 - Done items listed above are excluded from the count.
+
+
+### 2026-12-25 — Enforce original-media locators on semantic observations
+
+The MCP save validator now rejects visual, audio, and audiovisual timeline claims that have descriptive observation/detail/event/interpretation text but no original-media locator (timestamp/time range, frame/image, asset, or source locator). Interpretation/claim records must also include supporting evidence. This is a structural provenance guard; it cannot establish whether the model's claim is true. Regression tests cover missing visual locators, missing audio locators, acceptance of a frame locator, and existing stale-token flows. Commits: `b14a4cf7` (validator), `c2bfbbc9` (tests). Core runs #724/#725 are pending; do not mark this change verified until they finish.
