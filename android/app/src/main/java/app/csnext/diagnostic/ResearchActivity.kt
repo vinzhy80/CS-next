@@ -111,10 +111,14 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             } finally { loading = false }
         }
     }
+    LaunchedEffect(Unit) { load() }
     DisposableEffect(context) {
         val owner = context as? LifecycleOwner
+        var hasObservedResume = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) load()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (hasObservedResume) load() else hasObservedResume = true
+            }
         }
         owner?.lifecycle?.addObserver(observer)
         onDispose { owner?.lifecycle?.removeObserver(observer) }
