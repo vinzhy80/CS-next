@@ -1724,3 +1724,13 @@ Append a dated entry containing:
 - **Android workflow #123** (commit `d01a5006`): diagnostic APK assembly passed; Robolectric product-manifest screen tests passed; diagnostic APK and product debug APK were built and uploaded. Product release APK assembly is still in progress; release artifact not yet confirmed.
 - **Available workflow artifacts:** `cs-next-android-diagnostic-debug` and `cs-next-product-debug` were listed for run #123. They are build artifacts, not installed or device-tested APKs.
 - **Next:** confirm the product release APK result, then continue the Reference/URL acceptance path toward actual provider-backed audiovisual semantic inspection. Synthetic MCP payload tests do not prove a real provider interpreted the media.
+
+
+### 2026-12-25 — Original-media locator validation and Android release build confirmed
+
+- **Product gap closed in source:** `cs.save_reference_media_analysis` now rejects descriptive visual/audio/AV timeline claims without an original-media locator (timestamp/time range, frame/image, asset, or source locator). Interpretation/claim records require supporting evidence. This is structural traceability, not proof of semantic correctness.
+- **Regression coverage:** added missing-visual-locator rejection, frame-locator acceptance, missing-audio-locator rejection, and preserved stale URL/inspection token regression behavior by updating those fixtures with explicit frame locators.
+- **CI:** Core #724 initially failed two stale-token tests because their fixtures did not yet include the newly required frame locators. Corrected in `c2bfbbc9`; Core #725 passed all **444 tests** and Cybara smoke-harness syntax check. Run #725: `51644301586`. Core #723 baseline: `51643188266`. Android workflow #124 for code commit `b14a4cf7` remains in progress at this entry.
+- **Android release build:** workflow #123 (`51642887177`, commit `d01a5006`) completed successfully. Diagnostic APK, product debug APK, and product release APK were uploaded. Product release artifact `cs-next-product-release`, artifact ID `17792150383`, SHA-256 `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Build artifact is not device-tested.
+- **Commits:** `b14a4cf7` (validator), `c2bfbbc9` (tests); docs refreshed in commits `0d70c966`, `07777919`, `dadea547` and subsequent corrections.
+- **Remaining acceptance gates:** run Android workflow #124 to completion; execute live provider-backed multimodal analysis with an explicitly selected no-cost/authorized provider and prepared reference; install product release APK and run physical-device acceptance. No real provider semantic inspection is claimed.
