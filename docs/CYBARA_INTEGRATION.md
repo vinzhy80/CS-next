@@ -15,11 +15,17 @@
 |---|---|
 | `cs.get_context` | Bounded Workspace DNA, Project brief, research, references, artifacts, jobs, and safe media/content context |
 | `cs.list_research` | Project research claims and evidence assessments |
-| `cs.list_references` | Project-visible references, including explicitly linked Workspace references |
+| `cs.analyze_reference_text` | Text/transcript analysis only; explicitly does not claim visual/audio understanding |
+| `cs.search_media` | Search Openverse image/audio candidates with source/license metadata |
+| `cs.inspect_reference_media` | Returns actual prepared image/audio payload blocks with original timestamps and coverage |
+| `cs.save_reference_media_analysis` | Persists the nine-section structured analysis and marks the selected scoped reference analyzed |
+| `cs.list_references` | Project-visible references, including explicitly linked Workspace Library references |
 | `cs.list_artifacts` | Canonical Concepts, Scripts, and Scene Plans |
 | `cs.list_gallery` | Gallery metadata for Content and Media; no binary file or managed path |
 
-All exposed tools are read-only. List tools cap each response at 30 records and return a `truncated` indicator. No create/update/delete, file write, shell, upload, publish, provider credential, or arbitrary Bridge dispatch tool is exposed.
+The MCP surface is scope-restricted, not globally read-only. Eight tools are read-only. The only write is `cs.save_reference_media_analysis`: it updates the analysis and status of one reference inside the configured Workspace/Project allowlist. It rejects missing sections, invalid section types, invalid JSON, and payloads over 20 KB. It does not expose arbitrary create/update/delete, file write, shell, upload, publish, provider credential, or arbitrary Bridge dispatch operations.
+
+The intended agent sequence is: read `cs.get_context`; identify the exact reference; call `cs.inspect_reference_media`; inspect the actual returned image/audio blocks (not only the manifest/transcript); produce all nine evidence-grounded sections; call `cs.save_reference_media_analysis`; confirm the save result. A missing modality must be reported as unavailable, never inferred. The provider agent system prompt is configured with this sequence by `spikes/cybara/register-provider.sh`.
 
 ## Scope enforcement
 
@@ -43,13 +49,13 @@ The last command is a stdio server and will wait for JSON-RPC input; it is not a
 
 ```json
 {
-  "name": "cs-next-project-readonly",
+  "name": "cs-next-project",
   "command": "python3",
   "args": "-m engine.cs_mcp_server --workspaces-dir /app-private/cs-data/workspaces --allow-scope WORKSPACE_UUID:PROJECT_UUID"
 }
 ```
 
-Then inspect `GET /api/mcp/servers` and `GET /api/mcp/tools`. Confirm that only the five `cs.*` tools appear for this server. Do not register a broad filesystem MCP server as a substitute for these domain tools. A single tool can be called through `POST /api/mcp/{id}/call` with `{"tool": "cs.list_research", "args": {...}}`.
+Then inspect `GET /api/mcp/servers` and `GET /api/mcp/tools`. Confirm that all nine scoped `cs.*` tools appear for this server. Do not register a broad filesystem MCP server as a substitute for these domain tools. A single tool can be called through `POST /api/mcp/{id}/call` with `{"tool": "cs.list_research", "args": {...}}`.
 
 **Runtime configuration:** The MCP child accepts `--workspaces-dir` so Cybara does not need undocumented per-server environment injection. Pass the absolute app-private Workspace data directory as an ordinary argument in the registered `args` list. The server rejects relative, missing, and symlink directory paths, then sets `CSNEXT_WORKSPACES_DIR` inside its own process before any CS data operation. The directory path is configuration, not a credential; do not pass a bearer token or other secret in command-line arguments. The gateway still needs a Python environment where the installed CS-next package is importable. The Cybara registration contract remains only `name`, `command`, and `args`.
 
