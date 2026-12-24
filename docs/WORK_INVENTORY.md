@@ -59,9 +59,15 @@
 |---|---|---|
 | E1 | Refresh stale status docs | **Done (24 Dec).** `STATUS.md` and `READINESS_ASSESSMENT.md` updated to the 24 December state. |
 
+### F. Multimodal URL & Reference Intelligence — NOT IMPLEMENTED / NOT VERIFIED
+
+| # | Item | Required behavior | State |
+|---|---|---|---|
+| F1 | End-to-end multimodal URL/reference inspection | Accept URLs and authorized user media; retrieve actual content; inspect video frames across scenes and actual audio across duration; inspect actual image pixels; parse actual webpage/document body; align visual/audio observations to original timestamps; persist modality-specific evidence, provenance, coverage, and partial/failure states; expose analysis in Android UI and agent context. Transcript, captions, title, metadata, and thumbnail are supplementary and cannot substitute for media inspection. | **NOT IMPLEMENTED / NOT VERIFIED.** Existing bounded text capture and agent-context instructions do not provide actual frame/audio inspection. Requires provider/tool capability proof, secure acquisition, media extraction, multimodal model/tool handoff, persistence, UI, and acceptance tests. |
+
 ## Counting rule
 
-- Total items: 18 (A1–A8, B1–B4, C1–C3, D1–D2, E1).
+- Total items: 19 (A1–A8, B1–B4, C1–C3, D1–D2, E1, F1).
 - Done in source/local: A1–A8, B1–B4, C3, D1 machine part + JVM UI part, D2 build part, E1.
 - Open: C1 (device part), C2 (device part), D1 device/human part, D2 device part. All four need the physical Android device (or a device farm). Robolectric JVM tests cover the UI flows without a device, but they use fake loopback servers and do not replace Android runtime/device acceptance.
 - A1–A3 are one new screen with three sections; each section is still a separate Bridge domain.
