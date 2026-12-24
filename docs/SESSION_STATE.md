@@ -1754,3 +1754,10 @@ Append a dated entry containing:
 - Commits: Gradle `55562e72`, conditional signing workflow `15d74d50`, negative CI assertion `24e13232`.
 - Verification: Android workflows #125 (`51645420134`) and #126 (`51645428987`) were running at last poll. #126 includes all three changes. Do not call this CI-verified until #126 completes.
 - Security: keystore and passwords are not stored in Git; only owner-controlled GitHub Actions secrets may supply them.
+
+
+### Release signing CI correction — 2026-12-25
+
+- Android workflows #125–#127 failed before build because `releaseStoreFile` was declared inside the `android {}` DSL scope but referenced by a top-level Gradle task. This was a Gradle Kotlin DSL scope error, not a signing-policy failure.
+- Moved `releaseStoreFile` to the build script top level in commit `3afd3d6b`; no signing fallback was reintroduced.
+- Android workflows #128 (`51645582605`) and runtime workflow #100 (`51645582583`) are queued to verify the corrected script. Do not mark fail-closed release signing verified until #128 succeeds, including the negative unsigned-release assertion.
