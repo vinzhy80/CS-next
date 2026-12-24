@@ -3,6 +3,14 @@
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
 **Last updated:** 2026-12-23
 
+## Current authority — read this before the historical log
+
+- **Product definition:** [docs/PRODUCT_GOAL.md](PRODUCT_GOAL.md) is the authoritative definition of the finished CS-next product. UI completion and APK delivery are one combined goal; never ask the owner to choose between them.
+- **Current implementation snapshot:** use [docs/WORK_INVENTORY.md](WORK_INVENTORY.md) and [docs/STATUS.md](STATUS.md), dated 2026-12-24, for current implementation and verification state. Older entries below are historical records, not current status.
+- Historical statements below such as “finished product UI NOT YET IMPLEMENTED” describe the 2026-12-23 state and are superseded by the 2026-12-24 implementation and Robolectric evidence. Physical-device acceptance remains open as documented in the current inventory/status.
+- Before asking the owner a question, inspect these current documents and the actual source. Do not ask whether they want a complete Content Studio, a release APK, or both; the answer is already defined by the Product Goal. Ask only for a genuinely unresolved product decision, authorization, or an action that truly requires the owner's device.
+- A repository instruction cannot retroactively change an already-running agent session. A contributor starting or continuing work must reload these files into its active context.
+
 ## Non-negotiable operating rules
 
 1. Work only in this standalone CS-next repository. Do not inspect, copy from, depend on, or modify the old `CS` or `HH` repositories.
