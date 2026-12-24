@@ -1386,3 +1386,18 @@ Append a dated entry containing:
 - **Commit:** `e8fd7e62b4579017574ed2838095bf2dd8fede29` (test file; Studio implementation is in parent `826e1e7e9bc20a34743547531fdd679276ab506d`).
 - **Remaining:** verify CI Robolectric and APK builds; inspect the screen on the target Android device; continue simplifying the Studio's long single-scroll workflow into product navigation and focused task surfaces.
 - **Next action:** check both GitHub Actions runs and fix any compilation/test failure before starting another UI slice.
+
+
+## 2026-12-24 — Canonical product specification and multimodal reference requirements
+
+- **Task:** consolidate the owner's approved CS-next product decisions into an implementation-ready canonical specification and eliminate ambiguity around URL/video/image/audio analysis.
+- **Changes:**
+  - Added `docs/PRODUCT_SPECIFICATION.md` covering product scope, precedence/user authority, Workspace/Project and three-layer DNA, URL and modality inspection, Reference Intelligence, Research, adaptive content/production, faceless modes, media discovery/acquisition and rights, Music & Audio Intelligence, editing, human-AI interaction, QC, publishing, learning, versioning, UI, logo, runtime/provider constraints, agent discipline, and acceptance tests.
+  - Updated `AGENTS.md` to require agents to read the canonical specification before product/architecture work; linked it from `README.md`.
+  - Updated `docs/PRODUCT_GOAL.md` to make actual audiovisual inspection a mandatory product requirement.
+  - Updated `engine/agent_context.py` so the production agent is explicitly prohibited from treating transcript, captions, metadata, title, description, or thumbnail as full video inspection. It requires actual frame/audio evidence and honest modality limitations.
+  - Added inventory item F1 and updated `docs/STATUS.md`: end-to-end multimodal URL/reference inspection is **NOT IMPLEMENTED / NOT VERIFIED**. Existing text capture and agent prompt instructions are not proof of actual multimodal capability.
+- **Repository commits:** `a63cd2f` (canonical specification), `2b3b011` (AGENTS), `394a71c` (README), `2697853` (Product Goal), `e2ca3da` (agent context), `80217d4` (work inventory), `970f974` (status).
+- **Evidence:** GitHub file writes acknowledged and source files fetched before editing. No Python tests, Android tests, APK builds, real URL retrieval, video frame extraction, audio inspection, or device tests were run in this session.
+- **Limitations:** The product requirement is now explicit and agent instructions are stricter, but the actual multimodal acquisition/inspection pipeline, persisted evidence model, Android presentation, and real-source acceptance tests still need implementation and runtime verification.
+- **Next action:** implement the F1 multimodal URL/reference vertical slice, starting with secure authorized acquisition and actual media probing/frame/audio extraction, then connect verified visual/audio inspection tools and persist timestamped evidence.
