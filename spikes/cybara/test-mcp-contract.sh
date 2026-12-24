@@ -323,7 +323,50 @@ jq -r '.content[0].text' "$ROOT/list-references.json" | jq -e --arg ref "$REF" \
     echo "FAIL: saved multimodal analysis was not visible on the Project reference" >&2
     exit 1
   }
+
 echo "PASS: structured analysis persisted and is visible on the Project reference"
+
+# Optional real-provider acceptance. This is deliberately separate from the
+# synthetic MCP transport test and requires an operator-confirmed model that
+# supports BOTH image and audio input.
+if [[ "${CYBARA_MULTIMODAL_PROVIDER_SMOKE:-0}" == "1" ]]; then
+  [[ "${CYBARA_MULTIMODAL_CONFIRMED:-0}" == "1" ]] || fail "set CYBARA_MULTIMODAL_CONFIRMED=1 only after confirming the selected provider/model supports image and audio input"
+  : "${CYBARA_PROVIDER:?Set CYBARA_PROVIDER}"
+  : "${CYBARA_MODEL:?Set CYBARA_MODEL to the exact multimodal model ID}"
+  export CYBARA_GATEWAY_URL="$BASE"
+  bash "$SCRIPT_DIR/register-provider.sh" >"$ROOT/provider-registration.log" 2>&1 || {
+    tail -n 40 "$ROOT/provider-registration.log" >&2
+    fail "provider registration or provider test failed"
+  }
+  AGENT_ID="$(sed -n 's/^agent_id=//p' "$ROOT/provider-registration.log" | tail -n 1)"
+  [[ -n "$AGENT_ID" ]] || fail "provider registration did not expose an agent ID"
+
+  jq -n --arg agentId "$AGENT_ID" --arg message "Perform a real audiovisual analysis of reference $REF in Workspace $WS and Project $PR. First call cs.get_context, then call cs.inspect_reference_media for this exact reference. Inspect the actual attached image and listen to the actual attached audio payload; do not infer media contents from filenames, metadata, or this instruction. In visual_observations identify visible objects, colors, shapes, and their relative positions. In audio_observations describe the audible sound and its characteristics, or explicitly state that the audio payload could not be perceived. Preserve the evidence locators and separate observation, interpretation, and unknown. Save all nine required sections with the one-time inspection_token. Do not fabricate if either modality is inaccessible." \
+    '{agentId:$agentId,message:$message}' >"$ROOT/live-multimodal-chat.json"
+  request POST /api/chat "$ROOT/live-multimodal-chat.json" "$ROOT/live-multimodal-chat-response.json"
+
+  call_mcp "cs.list_references" "$ROOT/list-references-args.json" "$ROOT/live-multimodal-list-references.json"
+  jq -r '.content[0].text' "$ROOT/live-multimodal-list-references.json" >"$ROOT/live-multimodal-reference.json"
+  jq -e --arg ref "$REF" '
+    .items[] | select(.id == $ref)
+    | .analysis as $analysis
+    | ($analysis.analysis_state == "completed_by_agent")
+      and ($analysis.media_inspection.semantic_analysis_state == "completed")
+      and ($analysis.media_inspection.payload_delivery.overall_state == "complete")
+      and (["coverage_and_limitations","visual_observations","audio_observations","timeline_and_av_relationship","editing_and_pacing","story_structure_and_delivery","interpretations_with_evidence","unknowns_and_confidence","transferable_techniques"] | all(.[]; ($analysis.sections[.] != null)))
+      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("red|rouge"))
+      and (($analysis.sections.visual_observations | tojson | ascii_downcase) | test("blue|square|rectangle"))
+      and (($analysis.sections.audio_observations | tojson | ascii_downcase) | test("tone|beep|hum|sine|pitch"))
+  ' "$ROOT/live-multimodal-reference.json" >/dev/null || {
+    echo "FAIL: live provider did not save a complete, evidence-specific image+audio analysis" >&2
+    jq -c --arg ref "$REF" '.items[]? | select(.id == $ref) | {status,analysis_state:.analysis.analysis_state,semantic_state:.analysis.media_inspection.semantic_analysis_state,payload_delivery:.analysis.media_inspection.payload_delivery,visual:.analysis.sections.visual_observations,audio:.analysis.sections.audio_observations}' "$ROOT/live-multimodal-reference.json" >&2 || true
+    jq -c '{error,message,response}' "$ROOT/live-multimodal-chat-response.json" >&2 || true
+    exit 1
+  }
+  echo "PASS: live multimodal provider perceived visual and audio fixtures and saved all nine sections"
+  echo "provider=$CYBARA_PROVIDER"
+  echo "model=$CYBARA_MODEL"
+fi
 
 jq -n --arg ws "$WS" --arg pr "$OTHER_PR" \
   '{workspace_id:$ws,project_id:$pr}' >"$ROOT/out-of-scope-args.json"
