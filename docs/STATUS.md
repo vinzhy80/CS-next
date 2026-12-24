@@ -1,8 +1,8 @@
 # CS-next — Current Status
 
-**Snapshot:** 24 December 2026 · **Latest source update:** scoped multimodal inspect → structured save path added; provider inference remains unverified
+**Snapshot:** 25 December 2026 · **Latest source update:** original-media locator validation added to multimodal semantic-save path; real provider inference remains unverified
 **Repository:** `vinzhy80/CS-next`
-**Readiness verdict:** **NOT RELEASE READY.** Source work for the product screens and media production is done and verified locally where tools exist. Physical-device acceptance has not run. See [WORK_INVENTORY.md](WORK_INVENTORY.md) for the single deduplicated list of remaining items and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for the assessment.
+**Readiness verdict:** **NOT RELEASE READY.** Android workflow #123 successfully built and uploaded the product release APK, but physical-device installation/runtime acceptance, clean-install acceptance, and real provider-backed audiovisual analysis remain unverified. See [WORK_INVENTORY.md](WORK_INVENTORY.md) for the single deduplicated list of remaining items and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for the assessment.
 
 Older snapshots in this file's history (20–23 December) are replaced by this section. `SESSION_STATE.md` is the chronological log.
 
@@ -10,14 +10,14 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 
 | Area | Result | Evidence |
 |---|---|---|
-| Python test suite | **PASS** — Core tests run #604 passed on commit `970c3488`; later integration/script updates are pending CI. | [Core tests run #604](https://github.com/vinzhy80/CS-next/actions/runs/51627283477) |
+| Python test suite | **PASS** — Core run #723 passed 444 tests and Cybara shell syntax check on `ffe8f2f1`. New locator-validation commits `b14a4cf7`/`c2bfbbc9` are pending Core runs #724/#725. | [Core run #723](https://github.com/vinzhy80/CS-next/actions/runs/51643995000) |
 | Real FFmpeg render | **PASS** | `tests/test_release_acceptance.py::test_real_ffmpeg_image_scale_when_available` runs a real FFmpeg image scale and `render.verify` |
 | Machine acceptance scenarios | **PASS** (Bridged) | `tests/test_release_acceptance.py`: scenarios 1–11 at the authenticated Bridge/engine level except provider-network and physical-device parts |
 | Diagnostic APK build | **PASS** | Gradle 8.7 + AGP 8.5.1 + JDK 17, `:app:assembleDebug`, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980` (39.7 MB, includes bootstrap asset) |
 | Product APK build | **PASS** | `-PproductBuild=true`, package `app.csnext.product`, version `0.2.0`, label `CS-next`, ProductShellActivity enabled and MainActivity disabled (checked with `aapt2 dump xmltree`), SHA-256 `ed633e17a0013ad2918ecb38c40548b1d86b0dbb0d1b24876ec6c8d963d43aff` |
 | Debian rootfs install script | **PASS** (syntax) | `bash -n spikes/android-runtime/install-debian-rootfs.sh`, includes `ffmpeg`/`ffprobe` |
 
-Local tools were installed outside the repository for verification: JDK 17, Gradle 8.7, Android SDK platform 34/build-tools 34, static FFmpeg/FFprobe. APKs were built locally, not uploaded.
+Android workflow #123 also passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK upload. Artifacts are GitHub Actions build outputs; they have not been installed or exercised on the target phone.
 
 ## NOT VERIFIED (needs the target Android device)
 
@@ -27,7 +27,7 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 - Gallery/Jobs/Media screens, Content approval flow, archive Open/Share, real FFmpeg rendering inside the Debian guest.
 - Visual acceptance of Workspace/Project/Studio/Research/Library screens.
 - Release acceptance on a clean install (`PRODUCT_ACCEPTANCE.md` scenarios that need a person and the device).
-- GitHub Actions runs for the new commits.
+- Core runs #724/#725 for the new locator-validation commits are pending at the time of this snapshot.
 
 ## Implemented capabilities (source)
 
@@ -43,4 +43,9 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 
 ## Next action
 
-Core test runs #637–#644 passed, including inspection-token enforcement and media-metadata preservation. Android run #79 passed the full diagnostic APK, Robolectric screen tests, product APK, and product release APK build/upload. Android run #81 is checking the newest metadata-preservation commit. After it completes, execute `spikes/cybara/run-agent-check.sh` with `CS_REFERENCE_ID` set to a prepared test reference on the target provider/model; review timestamped visual/audio findings against the source media before treating F2 as complete.
+Core test runs #637–#644 passed, including inspection-token enforcement and media-metadata preservation. Android workflow #123 passed diagnostic, Robolectric, product debug, and product release build/upload. The next acceptance gate is a real target-device run and a provider-backed `spikes/cybara/run-agent-check.sh` using a prepared `CS_REFERENCE_ID`; verify saved visual/audio claims against the original media. Synthetic tests and successful APK assembly do not satisfy this gate.
+
+
+## 25 December implementation update
+
+The semantic-save endpoint now structurally requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretation claims. This reduces untraceable output but does not prove model perception or claim truth. Core CI for the new commits is pending. Product release APK build/upload is confirmed in Android workflow #123; device acceptance remains NOT VERIFIED.
