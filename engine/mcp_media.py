@@ -96,8 +96,8 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
             payload = stream.read(MAX_IMAGE_BLOCK_BYTES + 1)
         finally:
             stream.close()
-        if len(payload) > MAX_IMAGE_BLOCK_BYTES:
-            reason = "exceeds bounded 350 KiB inspection payload"
+        if not payload or len(payload) > MAX_IMAGE_BLOCK_BYTES:
+            reason = "empty image payload" if not payload else "exceeds bounded 350 KiB inspection payload"
             omitted_visual.append({"asset_id": item["asset_id"], "reason": reason})
             blocks.append({"type": "text", "text": f"Image asset {item['asset_id']} omitted: {reason}."})
             continue
@@ -126,7 +126,7 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
         finally:
             stream.close()
         mime = asset.get("mime_type", "")
-        if len(payload) <= MAX_AUDIO_BLOCK_BYTES and mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
+        if payload and len(payload) <= MAX_AUDIO_BLOCK_BYTES and mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
             blocks.append({
                 "type": "text",
                 "text": f"Audio evidence: actual extracted audio proxy; coverage={audio.get('coverage_seconds')} seconds; asset_id={audio_id}.",
@@ -137,7 +137,7 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
             })
             delivered_audio.append(audio_id)
         else:
-            reason = "exceeds bounded 4 MiB inspection payload" if len(payload) > MAX_AUDIO_BLOCK_BYTES else f"unsupported MIME {mime}"
+            reason = "empty audio payload" if not payload else ("exceeds bounded 4 MiB inspection payload" if len(payload) > MAX_AUDIO_BLOCK_BYTES else f"unsupported MIME {mime}")
             omitted_audio.append({"asset_id": audio_id, "reason": reason})
             blocks.append({"type": "text", "text": f"Audio payload omitted: {reason}."})
     elif audio_state in {"extracted", "complete", "completed"}:
