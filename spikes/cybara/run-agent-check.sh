@@ -174,7 +174,7 @@ if [[ -n "${CS_REFERENCE_ID:-}" ]]; then
     '{workspace_id:$ws,project_id:$pr}' >"$TMP/list-references-args.json"
   call_mcp "cs.list_references" "$TMP/list-references-args.json" "$TMP/list-references.json"
   if ! jq -r '.content[0].text' "$TMP/list-references.json" | jq -e --arg ref "$CS_REFERENCE_ID" \
-    '.items[] | select(.id == $ref and .status == "analyzed" and .analysis.analysis_state == "completed_by_agent" and (.analysis.sections.visual_observations != null) and (.analysis.sections.audio_observations != null))' >/dev/null; then
+    '.items[] | select(.id == $ref and .status == "analyzed" and .analysis.analysis_state == "completed_by_agent" and (.analysis.sections | type == "object") and (.analysis.sections.coverage_and_limitations != null) and (.analysis.sections.visual_observations != null) and (.analysis.sections.audio_observations != null) and (.analysis.sections.timeline_and_av_relationship != null) and (.analysis.sections.editing_and_pacing != null) and (.analysis.sections.story_structure_and_delivery != null) and (.analysis.sections.interpretations_with_evidence != null) and (.analysis.sections.unknowns_and_confidence != null) and (.analysis.sections.transferable_techniques != null))' >/dev/null; then
     echo "FAIL: reference analysis was not persisted with visual/audio sections" >&2
     exit 1
   fi
