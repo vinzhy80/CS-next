@@ -29,6 +29,22 @@ from engine.research import list_research_items
 from engine.projects import get_project
 from engine.workspaces import WorkspaceError, get_workspace
 
+def _coverage_state_is_incomplete(modality: Any) -> bool:
+    """Return true only for explicit incomplete extraction/sampling states.
+
+    Missing or inapplicable modalities (for example no_audio_stream or
+    not_applicable) are not extraction failures and must not downgrade a
+    complete analysis.
+    """
+    if not isinstance(modality, dict):
+        return False
+    state = modality.get("state")
+    if not isinstance(state, str):
+        return False
+    normalized = state.strip().casefold()
+    return normalized.startswith(("partial", "failed", "failure", "error", "truncated", "incomplete"))
+
+
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "cs-next-scoped", "version": "0.3.0"}
 _INSPECTION_TOKENS: dict[tuple[str, str, str], tuple[str, float]] = {}
@@ -40,7 +56,7 @@ TOOLS = [
     {"name": "cs.analyze_reference_text", "description": "Analyze supplied source text or transcript for evidence-grounded content signals and return a structured semantic-analysis prompt. Does not fetch media or claim visual/audio understanding. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}, "text": {"type": "string", "maxLength": 80000}, "transcript_supplied": {"type": "boolean"}}, "required": ["workspace_id", "project_id", "reference_id", "text"], "additionalProperties": False}},
     {"name": "cs.search_media", "description": "Search Openverse for public image or audio candidates. Returns source and license metadata only; does not download, verify rights, or import files.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "query": {"type": "string", "maxLength": 500}, "media_type": {"type": "string", "enum": ["image", "audio"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["workspace_id", "project_id", "query"], "additionalProperties": False}},
     {"name": "cs.inspect_reference_media", "description": "For a prepared reference, return the actual decoded image frames and extracted audio as MCP image/audio blocks with original timestamps and coverage. The agent MUST inspect the actual returned image/audio payloads, not only the manifest. In the saved nine-section result, distinguish direct observations from interpretations/inferences and unknowns; attach original timestamp or time-range locators to time-based claims and identify the modality/evidence supporting each claim. For still-image observations, use the image/frame locator rather than inventing a time. Explicitly state when audio/video is absent, unavailable, silent, or only partially inspected; never invent speech, music, visuals, edits, or events. Report inspected and failed/unavailable ranges in coverage_and_limitations. An empty/no-event result is valid only when the reason and inspected coverage are stated. Retain the one-time inspection_token returned in this result and pass it to cs.save_reference_media_analysis. Extraction is not semantic analysis.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "reference_id"], "additionalProperties": False}},
-    {"name": "cs.save_reference_media_analysis", "description": "Persist the completed evidence-grounded multimodal analysis only after cs.inspect_reference_media was called and the returned image/audio payloads were actually inspected. Pass the one-time inspection_token returned by that exact inspect call. Each section must contain substantive content. Time-based observations and interpretations should include original timestamp/time-range locators and identify supporting modality/evidence; distinguish observation, inference, and unknown. Explicitly describe absent/unavailable modalities and partial coverage instead of fabricating content. If stored visual or audio coverage state begins with partial, the saved analysis remains partial_by_agent/partial and must not be represented as completed. Requires all nine sections; changes only the selected scoped reference analysis/status.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}, "inspection_token": {"type": "string", "maxLength": 128}, "analysis": {"type": "object"}}, "required": ["workspace_id", "project_id", "reference_id", "inspection_token", "analysis"], "additionalProperties": False}},
+    {"name": "cs.save_reference_media_analysis", "description": "Persist the completed evidence-grounded multimodal analysis only after cs.inspect_reference_media was called and the returned image/audio payloads were actually inspected. Pass the one-time inspection_token returned by that exact inspect call. Each section must contain substantive content. Time-based observations and interpretations should include original timestamp/time-range locators and identify supporting modality/evidence; distinguish observation, inference, and unknown. Explicitly describe absent/unavailable modalities and partial coverage instead of fabricating content. If stored visual or audio coverage explicitly indicates partial, failed, errored, truncated, or incomplete extraction/sampling, the saved analysis remains partial_by_agent/partial. States such as no_audio_stream and not_applicable are legitimate modality absence and do not by themselves downgrade completion. Requires all nine sections; changes only the selected scoped reference analysis/status.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}, "inspection_token": {"type": "string", "maxLength": 128}, "analysis": {"type": "object"}}, "required": ["workspace_id", "project_id", "reference_id", "inspection_token", "analysis"], "additionalProperties": False}},
     {"name": "cs.list_references", "description": "List Project-visible references, including explicitly linked Workspace Library references. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_artifacts", "description": "List canonical Project concepts, scripts, and scene plans with their current versions and lineage. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "artifact_type": {"type": "string", "enum": ["concept", "script", "scene_plan"]}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_gallery", "description": "List metadata for Project content and media outputs. Does not expose managed filesystem paths or full media binaries. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "item_type": {"type": "string", "enum": ["content", "media"]}, "search": {"type": "string", "maxLength": 200}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
@@ -191,8 +207,8 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         coverage = inspection.get("coverage") if isinstance(inspection, dict) else {}
         visual_coverage = coverage.get("visual") if isinstance(coverage, dict) else {}
         audio_coverage = coverage.get("audio") if isinstance(coverage, dict) else {}
-        partial_visual = isinstance(visual_coverage, dict) and str(visual_coverage.get("state", "")).startswith("partial")
-        partial_audio = isinstance(audio_coverage, dict) and str(audio_coverage.get("state", "")).startswith("partial")
+        partial_visual = _coverage_state_is_incomplete(visual_coverage)
+        partial_audio = _coverage_state_is_incomplete(audio_coverage)
         completion_state = "partial_by_agent" if partial_visual or partial_audio else "completed_by_agent"
         semantic_state = "partial" if completion_state == "partial_by_agent" else "completed"
         persisted_analysis = {
