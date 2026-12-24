@@ -9,6 +9,7 @@ No filesystem, shell, mutation, publication, or credential tools are exposed.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import sys
@@ -19,6 +20,7 @@ from engine.agent_context import build_agent_context
 from engine.artifacts import list_artifacts
 from engine.gallery import list_gallery_items
 from engine.references import get_reference, list_references
+from engine.assets import open_asset_stream
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
 from engine.research_discovery import search_media_sources
 from engine.research import list_research_items
@@ -33,6 +35,7 @@ TOOLS = [
     {"name": "cs.list_research", "description": "List the active Project research claims and evidence assessments. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.analyze_reference_text", "description": "Analyze supplied source text or transcript for evidence-grounded content signals and return a structured semantic-analysis prompt. Does not fetch media or claim visual/audio understanding. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}, "text": {"type": "string", "maxLength": 80000}, "transcript_supplied": {"type": "boolean"}}, "required": ["workspace_id", "project_id", "reference_id", "text"], "additionalProperties": False}},
     {"name": "cs.search_media", "description": "Search Openverse for public image or audio candidates. Returns source and license metadata only; does not download, verify rights, or import files.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "query": {"type": "string", "maxLength": 500}, "media_type": {"type": "string", "enum": ["image", "audio"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["workspace_id", "project_id", "query"], "additionalProperties": False}},
+    {"name": "cs.inspect_reference_media", "description": "Return actual decoded image frames and extracted audio as MCP image/audio blocks for a reference prepared by reference.capture_media. Includes original timestamps and modality coverage. Extraction is not semantic analysis. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "reference_id"], "additionalProperties": False}},
     {"name": "cs.list_references", "description": "List Project-visible references, including explicitly linked Workspace Library references. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_artifacts", "description": "List canonical Project concepts, scripts, and scene plans with their current versions and lineage. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "artifact_type": {"type": "string", "enum": ["concept", "script", "scene_plan"]}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_gallery", "description": "List metadata for Project content and media outputs. Does not expose managed filesystem paths or full media binaries. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "item_type": {"type": "string", "enum": ["content", "media"]}, "search": {"type": "string", "maxLength": 200}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
@@ -58,6 +61,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.list_research": {"workspace_id", "project_id"},
         "cs.analyze_reference_text": {"workspace_id", "project_id", "reference_id", "text", "transcript_supplied"},
         "cs.search_media": {"workspace_id", "project_id", "query", "media_type", "limit"},
+        "cs.inspect_reference_media": {"workspace_id", "project_id", "reference_id"},
         "cs.list_references": {"workspace_id", "project_id"},
         "cs.list_artifacts": {"workspace_id", "project_id", "artifact_type"},
         "cs.list_gallery": {"workspace_id", "project_id", "item_type", "search"},
