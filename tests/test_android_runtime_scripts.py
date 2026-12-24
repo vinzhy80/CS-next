@@ -44,6 +44,15 @@ class StudioExportTests(unittest.TestCase):
         self.assertIn('execute("publication.prepare"', source)
         self.assertIn("Upload/schedule: tidak dilakukan", source)
 
+    def test_studio_can_request_and_verify_multimodal_reference_analysis(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("Analisis media referensi tersimpan", source)
+        self.assertIn("analyzeCurrentReferenceWithAgent()", source)
+        self.assertIn('execute(\n                    "reference.get"', source)
+        self.assertIn('analysis.optString("analysis_state") == "completed_by_agent"', source)
+        self.assertIn("cs.inspect_reference_media", source)
+        self.assertIn("cs.save_reference_media_analysis", source)
+
 
 class ProductShellTests(unittest.TestCase):
     def test_product_shell_generates_and_persists_bridge_token(self):
