@@ -1661,3 +1661,13 @@ Append a dated entry containing:
 - **Commits:** `715db01d` (implementation); `b566dd44` (tests).
 - **Verification:** implementation and both tests were fetched back from GitHub and inspected. Core workflow lookup returned no run for the test commit; test execution remains unverified.
 - **Next:** inspect the semantic-save endpoint for stale-source race conditions, then run the full Core suite when a runner is available.
+
+
+### 2026-12-25 — Bind multimodal save token to the exact inspected media revision
+
+- **Finding:** the single-use token was scoped to a Reference ID but not to the exact media inspection. A Reference could change between inspect and save, allowing observations from old media to be persisted against a newer source. A second read after payload assembly also left a race where the token could accidentally bind to a newer record than the bytes returned to the agent.
+- **Change:** `cs.inspect_reference_media` now emits a SHA-256 fingerprint of the exact inspection snapshot and the source URL in the same manifest that accompanies the media blocks. The MCP server issues its token from that manifest snapshot. `cs.save_reference_media_analysis` recomputes the current inspection fingerprint and source URL and rejects/consumes the token if either changed or the inspection is no longer prepared.
+- **Regression:** added a test that inspects a reference, changes its URL, and verifies that save is rejected and no analysis sections are persisted. Existing mocked inspect manifests now include revision metadata.
+- **Commits:** `b3396455` (manifest fingerprint); `b1a13ed4` (revision-bound token); `8d5cbcf5` (regression fixtures/test).
+- **Verification:** implementation and test files were fetched back from GitHub. Core tests workflow run #700 was created and is queued for commit `8d5cbcf5`; result pending.
+- **Next:** inspect the Core workflow result, then cover same-URL inspection mutation if the current test run passes.
