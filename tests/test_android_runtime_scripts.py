@@ -29,6 +29,13 @@ class StudioExportTests(unittest.TestCase):
         self.assertIn('"${applicationId}.fileprovider"', manifest)
         self.assertIn("@xml/file_paths", manifest)
 
+    def test_studio_lists_approved_content_before_export(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('execute("content.list"', source)
+        self.assertIn('.put("status", "approved")', source)
+        self.assertIn("approvedContentSpinner", source)
+        self.assertIn("approvedContentIds[position]", source)
+
 
 class ProductShellTests(unittest.TestCase):
     def test_product_shell_generates_and_persists_bridge_token(self):

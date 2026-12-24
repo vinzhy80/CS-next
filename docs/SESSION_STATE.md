@@ -1248,6 +1248,15 @@ Append a dated entry containing:
 - **Remaining:** media rendering/editing, binary export/archive generation, QC UI, and remote publishing remain unimplemented. Android on-device export/open/share behavior is not verified.
 - **Next action:** continue the next local product gap, keeping physical-device export/open/share acceptance separate until a target device is available.
 
+## 2026-12-24 — Approved Content selection in Studio
+
+- **Task:** remove manual Content UUID entry from the Android export flow and select approved Project Content by title.
+- **Changes:** added `StudioActivity` approved-Content loading through `content.list(status=approved)`, a Spinner-backed selection, and automatic export ID selection.
+- **Evidence:** 365 Python tests passed; focused approved-Content/export/HTTP tests passed; `git diff --check` passed. Android Kotlin/Gradle compilation and device interaction remain pending CI/device evidence.
+- **Commit:** not committed.
+- **Remaining:** approved Content selection is source/UI-only until a successful Android build and a target-device check prove interaction behavior.
+- **Next action:** commit and push, verify Android and Core CI, then continue to QC/provenance UI or release acceptance if builds pass.
+
 ## 2026-12-24 — Android export Open/Share handoff
 
 - **Task:** connect the existing text export package to the authenticated loopback Bridge and Android Studio UI.

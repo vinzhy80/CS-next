@@ -79,11 +79,15 @@ class StudioActivity : Activity() {
     private lateinit var pickButton: Button
     private lateinit var stagedStatus: TextView
     private lateinit var exportContentIdInput: EditText
+    private lateinit var approvedContentSpinner: Spinner
+    private lateinit var loadApprovedContentButton: Button
+    private lateinit var approvedContentStatus: TextView
     private lateinit var exportStatus: TextView
     private lateinit var createExportButton: Button
     private lateinit var shareExportButton: Button
     private lateinit var output: TextView
     private var latestExportDir: File? = null
+    private val approvedContentIds = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -267,6 +271,31 @@ class StudioActivity : Activity() {
             setPadding(0, 0, 0, 8)
         }
         exportContentIdInput = textField("Content ID yang sudah approved", "")
+        approvedContentSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@StudioActivity,
+                android.R.layout.simple_spinner_item,
+                mutableListOf("Belum ada Content approved")
+            ).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    if (position in approvedContentIds.indices) {
+                        exportContentIdInput.setText(approvedContentIds[position])
+                    }
+                }
+            }
+        }
+        loadApprovedContentButton = Button(this).apply {
+            text = "Muat Content approved"
+            setOnClickListener { loadApprovedContent() }
+        }
+        approvedContentStatus = TextView(this).apply {
+            text = "Belum ada daftar Content."
+            textSize = 12f
+        }
         exportStatus = TextView(this).apply {
             text = "Export belum dibuat."
             textSize = 12f
@@ -341,6 +370,9 @@ class StudioActivity : Activity() {
             addView(stagedStatus)
             addView(sectionLabel("Export lokal"))
             addView(exportContentIdInput)
+            addView(loadApprovedContentButton)
+            addView(approvedContentStatus)
+            addView(approvedContentSpinner)
             addView(createExportButton)
             addView(shareExportButton)
             addView(exportStatus)
@@ -702,6 +734,62 @@ class StudioActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread { discoveryStatus.text = "Gagal menyimpan referensi: ${e.message ?: e.javaClass.simpleName}"; promoteCandidateButton.isEnabled = true }
                 appendLog("FAIL promoting candidate: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    private fun loadApprovedContent() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            approvedContentStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        loadApprovedContentButton.isEnabled = false
+        worker.execute {
+            try {
+                val result = bridgeClient(url).execute("content.list", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("status", "approved"))
+                val items = result.optJSONArray("content") ?: JSONArray()
+                val labels = mutableListOf<String>()
+                approvedContentIds.clear()
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    val title = item.optString("title").ifBlank { "Content approved" }
+                    if (id.isNotBlank()) {
+                        approvedContentIds.add(id)
+                        labels.add(title)
+                    }
+                }
+                runOnUiThread {
+                    val choices = if (labels.isEmpty()) mutableListOf("Belum ada Content approved") else labels
+                    approvedContentSpinner.adapter = ArrayAdapter(
+                        this@StudioActivity,
+                        android.R.layout.simple_spinner_item,
+                        choices
+                    ).apply {
+                        setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                    }
+                    if (approvedContentIds.isNotEmpty()) {
+                        val selected = approvedContentIds[0]
+                        exportContentIdInput.setText(selected)
+                        approvedContentStatus.text = "${approvedContentIds.size} Content approved tersedia."
+                    } else {
+                        exportContentIdInput.setText("")
+                        approvedContentStatus.text = "Belum ada Content berstatus approved."
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    approvedContentStatus.text = "Gagal memuat Content: ${e.message ?: e.javaClass.simpleName}"
+                }
+            } finally {
+                runOnUiThread { loadApprovedContentButton.isEnabled = true }
             }
         }
     }
