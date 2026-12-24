@@ -126,14 +126,15 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
         finally:
             stream.close()
         mime = asset.get("mime_type", "")
-        if payload and len(payload) <= MAX_AUDIO_BLOCK_BYTES and mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
+        normalized_mime = "audio/wav" if mime == "audio/x-wav" else mime
+        if payload and len(payload) <= MAX_AUDIO_BLOCK_BYTES and normalized_mime in {"audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"}:
             blocks.append({
                 "type": "text",
                 "text": f"Audio evidence: actual extracted audio proxy; coverage={audio.get('coverage_seconds')} seconds; asset_id={audio_id}.",
             })
             blocks.append({
                 "type": "audio", "data": base64.b64encode(payload).decode("ascii"),
-                "mimeType": mime,
+                "mimeType": normalized_mime,
             })
             delivered_audio.append(audio_id)
         else:
