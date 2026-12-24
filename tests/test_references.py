@@ -205,6 +205,27 @@ class ReferencePersistenceTests(unittest.TestCase):
                 expected_source_url="https://example.org/old.mp4",
             )
 
+    def test_analysis_save_compare_and_swap_rejects_changed_inspection(self):
+        item = create_reference(
+            self.workspace["id"], self.project["id"], "Changed inspection",
+            source_url="https://example.org/current.mp4",
+        )
+        update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            analysis={"media_inspection": {"state": "prepared_for_multimodal_agent", "revision": 1}},
+        )
+        update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            analysis={"media_inspection": {"state": "prepared_for_multimodal_agent", "revision": 2}},
+        )
+        with self.assertRaisesRegex(WorkspaceError, "Inspeksi media berubah"):
+            update_reference(
+                self.workspace["id"], self.project["id"], item["id"],
+                analysis={"analysis_state": "completed_by_agent"},
+                expected_source_url="https://example.org/current.mp4",
+                expected_media_fingerprint="stale-inspection-fingerprint",
+            )
+
     def test_update_reference(self):
         item = create_reference(self.workspace["id"], self.project["id"], "Draft")
         updated = update_reference(
