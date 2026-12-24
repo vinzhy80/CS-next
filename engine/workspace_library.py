@@ -209,9 +209,6 @@ def list_workspace_references(workspace_id: str) -> list[dict[str, Any]]:
     return sorted(records, key=lambda item: item.get("updated_at", ""), reverse=True)
 
 
-@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
-
-
 def _media_inspection_fingerprint(analysis: Any) -> str:
     inspection = analysis.get("media_inspection") if isinstance(analysis, dict) else None
     if not isinstance(inspection, dict):
@@ -221,6 +218,7 @@ def _media_inspection_fingerprint(analysis: Any) -> str:
     ).hexdigest()
 
 
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / '.reference-knowledge-update.lock')
 def update_workspace_reference(
     workspace_id: str, reference_id: str, *, title: str | None = None,
     source_url: str | None = None, source_type: str | None = None,
