@@ -208,6 +208,9 @@ class ProductShellRobolectricTest {
 
         compose.onNodeWithText("Studio Uji").performClick()
         waitForText("DNA Workspace")
+        waitForText("Susun DNA dengan AI")
+        compose.onNodeWithTag("dna_prompt").performScrollTo()
+        compose.onNodeWithText("Edit DNA manual").performScrollTo().performClick()
         compose.onNodeWithTag("dna_identity").performScrollTo().performTextInput("Studio kopi rumahan")
         compose.onNodeWithText("Simpan DNA").performScrollTo().performClick()
         waitForText("DNA Workspace tersimpan.")
