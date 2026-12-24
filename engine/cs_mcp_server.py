@@ -111,7 +111,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("reference_id must be a non-empty string of at most 128 characters")
     if name == "cs.save_reference_media_analysis":
         token = args.get("inspection_token")
-        if not isinstance(token, str) or not token.strip() or len(token) > 128:
+        if not isinstance(token, str) or not token.strip() or len(token) > 128 or not token.isascii():
             raise MCPError("inspection_token is required from cs.inspect_reference_media")
         analysis = args.get("analysis")
         required = {
