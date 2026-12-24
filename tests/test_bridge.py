@@ -101,6 +101,41 @@ class BridgeTests(unittest.TestCase):
                 })
             get_asset.assert_not_called()
 
+    def test_reference_analyze_text_persists_signals_and_returns_agent_prompt(self):
+        workspace = create_workspace("Reference Analysis")
+        project = create_project(workspace["id"], "Comedy Reference")
+        reference = dispatch("reference.create", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "title": "Comedy clip", "source_url": "https://example.org/clip",
+            "source_type": "video",
+        })
+        result = dispatch("reference.analyze_text", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "id": reference["id"],
+            "text": "POV: when everything goes wrong. Yeah right, wkwk, meme.",
+            "transcript_supplied": True,
+        })
+        profile = result["reference"]["analysis"]["text_profile"]
+        self.assertIn("humor", profile["lexical_signals"])
+        self.assertIn("sarcasm_irony", profile["lexical_signals"])
+        self.assertIn("meme_culture", profile["lexical_signals"])
+        self.assertEqual(result["reference"]["analysis"]["semantic_analysis"]["state"], "awaiting_agent")
+        self.assertIn("REFERENCE MATERIAL JSON", result["analysis_prompt"])
+        self.assertIn("sarkasme", result["analysis_prompt"])
+
+    def test_reference_analyze_text_rejects_non_boolean_transcript_flag(self):
+        workspace = create_workspace("Reference Analysis Validation")
+        project = create_project(workspace["id"], "Validation")
+        reference = dispatch("reference.create", {
+            "workspace_id": workspace["id"], "project_id": project["id"], "title": "Source",
+        })
+        from engine.workspaces import WorkspaceError
+        with self.assertRaisesRegex(WorkspaceError, "boolean"):
+            dispatch("reference.analyze_text", {
+                "workspace_id": workspace["id"], "project_id": project["id"],
+                "id": reference["id"], "text": "Some text", "transcript_supplied": "true",
+            })
+
     def test_requires_bearer_token(self):
         status, payload = self.request({"action": "workspace.list", "input": {}})
         self.assertEqual(status, 401)
