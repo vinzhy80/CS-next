@@ -17,7 +17,7 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 | Product APK build | **PASS** | `-PproductBuild=true`, package `app.csnext.product`, version `0.2.0`, label `CS-next`, ProductShellActivity enabled and MainActivity disabled (checked with `aapt2 dump xmltree`), SHA-256 `ed633e17a0013ad2918ecb38c40548b1d86b0dbb0d1b24876ec6c8d963d43aff` |
 | Debian rootfs install script | **PASS** (syntax) | `bash -n spikes/android-runtime/install-debian-rootfs.sh`, includes `ffmpeg`/`ffprobe` |
 
-Android workflow #123 also passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK upload. The release-variant APK uses the debug signing fallback because no owner release keystore was configured. Artifacts are GitHub Actions build outputs; they have not been installed or exercised on the target phone.
+Android workflow #123 also passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK upload. The historical release-variant artifact used the debug signing fallback. Current source removes that fallback; new release packaging is blocked without owner signing secrets. Artifacts are GitHub Actions build outputs; they have not been installed or exercised on the target phone.
 
 ## NOT VERIFIED (needs the target Android device)
 
@@ -43,7 +43,7 @@ Android workflow #123 also passed diagnostic APK assembly, Robolectric product-m
 
 ## Next action
 
-Core test runs #637–#644 passed, including inspection-token enforcement and media-metadata preservation. Android workflow #123 passed diagnostic, Robolectric, product debug, and product release-variant build/upload. The release-variant APK is debug-signed, not a production-signed release. The next acceptance gate is a real target-device run and a provider-backed `spikes/cybara/run-agent-check.sh` using a prepared `CS_REFERENCE_ID`; verify saved visual/audio claims against the original media. Synthetic tests and successful APK assembly do not satisfy this gate.
+Core test runs #637–#644 passed, including inspection-token enforcement and media-metadata preservation. Android workflow #123 passed diagnostic, Robolectric, product debug, and product release-variant build/upload. The previously uploaded release-variant APK is debug-signed; current source now blocks unsigned release packaging. The next acceptance gate is a real target-device run and a provider-backed `spikes/cybara/run-agent-check.sh` using a prepared `CS_REFERENCE_ID`; verify saved visual/audio claims against the original media. Synthetic tests and successful APK assembly do not satisfy this gate.
 
 
 ## 25 December implementation update
@@ -60,3 +60,6 @@ The semantic-save endpoint now structurally requires original-media locators for
 ## 25 December — Release signing hardening
 
 The Android Gradle release variant no longer falls back to the public debug signing key. `packageRelease` tasks depend on `verifyReleaseSigning`, which requires the owner keystore file, store password, alias, and key password. The Android CI workflow now creates/uploads a release APK only when all four owner-controlled GitHub secrets are configured; otherwise it skips release packaging and explicitly tests that `assembleRelease` fails closed. Product debug APK remains available for private testing. Workflow runs #125/#126 are verifying this change; do not mark it CI-verified until the relevant latest run completes.
+
+
+**Latest signing-source state (25 Dec):** Gradle now fails closed for release packaging; Android CI only creates a release artifact when the owner supplies `CSNEXT_RELEASE_KEYSTORE_BASE64`, `CSNEXT_RELEASE_STORE_PASSWORD`, `CSNEXT_RELEASE_KEY_ALIAS`, and `CSNEXT_RELEASE_KEY_PASSWORD`. Without them, CI builds the product debug APK, skips release upload, and asserts that `assembleRelease` is rejected. Commits `55562e72`, `15d74d50`, `24e13232`, `3afd3d6b`. Android #125–#127 exposed a Gradle scope regression; the top-level declaration was corrected in `3afd3d6b`. #128 is pending verification. Historical debug-signed release artifact must not be distributed.
