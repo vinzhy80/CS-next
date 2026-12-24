@@ -49,14 +49,14 @@ class ProductShellTests(unittest.TestCase):
     def test_product_shell_generates_and_persists_bridge_token(self):
         source = PRODUCT_SHELL.read_text(encoding="utf-8")
         self.assertIn("SecureRandom().nextBytes(bytes)", source)
-        self.assertIn('putString("bridge_token", initialToken)', source)
-        self.assertIn('putInt("bridge_port", uri.port)', source)
+        self.assertIn('putString("bridge_token", token)', source)
+        self.assertIn('putInt("bridge_port", port)', source)
 
     def test_product_shell_can_start_and_check_bridge(self):
         source = PRODUCT_SHELL.read_text(encoding="utf-8")
         self.assertIn("CsBridgeService.ACTION_START", source)
         self.assertIn("client().health()", source)
-        self.assertIn("Bridge siap.", source)
+        self.assertIn("Layanan lokal belum merespons. Coba lagi.", source)
 
     def test_product_shell_persists_active_project_selection(self):
         source = PRODUCT_SHELL.read_text(encoding="utf-8")
@@ -110,14 +110,14 @@ class ProductWorkflowTests(unittest.TestCase):
             '"workspace_media.list"', '"project.media.link"', '"project.media.unlink"',
         ):
             self.assertIn(action, source)
-        self.assertIn('"Gallery, Jobs & Media"', PRODUCT_SHELL.read_text(encoding="utf-8"))
+        self.assertIn('"Gallery & Media"', PRODUCT_SHELL.read_text(encoding="utf-8"))
         manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
         self.assertIn('.LibraryActivity"', manifest)
 
     def test_product_shell_provisions_runtime_from_shared_setup(self):
         shell = PRODUCT_SHELL.read_text(encoding="utf-8")
-        self.assertIn("RuntimeSetup.provision(this@ProductShellActivity)", shell)
-        self.assertIn("Siapkan runtime", shell)
+        self.assertIn("RuntimeSetup.ensureRuntime(this@ProductShellActivity)", shell)
+        self.assertIn("Menyiapkan ruang kerja pertama kali", shell)
         main = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn("RuntimeSetup.provision(this, ::appendLog)", main)
         setup = self.RUNTIME_SETUP.read_text(encoding="utf-8")
@@ -133,7 +133,7 @@ class ProductWorkflowTests(unittest.TestCase):
         gradle = self.BUILD_GRADLE.read_text(encoding="utf-8")
         self.assertIn('gradleProperty("productBuild")', gradle)
         self.assertIn('manifestPlaceholders["productLauncherEnabled"]', gradle)
-        self.assertIn("0.2.0", gradle)
+        self.assertIn("0.3.0", gradle)
         workflow = self.ANDROID_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("-PproductBuild=true", workflow)
         self.assertIn("cs-next-product-debug", workflow)
