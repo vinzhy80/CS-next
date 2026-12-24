@@ -177,13 +177,24 @@ class CSMCPServerTests(unittest.TestCase):
                 "coverage": {"visual": {"frames": []}, "audio": {"state": "no_audio_stream"}},
             }},
         )
-        inspected = handle_message({
-            "jsonrpc": "2.0", "id": 44, "method": "tools/call",
-            "params": {"name": "cs.inspect_reference_media", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+        with patch("engine.cs_mcp_server.reference_media_content", return_value=[
+            {"type": "text", "text": json.dumps({
                 "reference_id": reference["id"],
-            }},
-        }, self.scopes)
+                "payload_delivery": {
+                    "overall_state": "complete",
+                    "visual": {"state": "delivered", "expected_assets": 1, "delivered_assets": 1, "omitted": []},
+                    "audio": {"state": "not_applicable", "expected_assets": 0, "delivered_assets": 0, "omitted": []},
+                },
+            })},
+            {"type": "image", "data": "aW1hZ2U=", "mimeType": "image/png"},
+        ]):
+            inspected = handle_message({
+                "jsonrpc": "2.0", "id": 44, "method": "tools/call",
+                "params": {"name": "cs.inspect_reference_media", "arguments": {
+                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "reference_id": reference["id"],
+                }},
+            }, self.scopes)
         self.assertFalse(inspected["result"]["isError"])
         token_line = next(
             item["text"] for item in inspected["result"]["content"]
