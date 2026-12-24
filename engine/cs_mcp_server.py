@@ -1,10 +1,10 @@
-"""Read-only Model Context Protocol server exposing scoped CS-next data to Cybara.
+"""Scoped Model Context Protocol server exposing CS-next data and bounded reference-analysis persistence to Cybara.
 
 Run as a Cybara stdio MCP server with one or more explicit --allow-scope values:
   python -m engine.cs_mcp_server --allow-scope WORKSPACE_UUID:PROJECT_UUID
 
 The allowlist is mandatory and is enforced independently of model instructions.
-No filesystem, shell, mutation, publication, or credential tools are exposed.
+No filesystem, shell, publication, or credential tools are exposed. The only write is saving validated analysis for an explicitly scoped reference.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from typing import Any
 from engine.agent_context import build_agent_context
 from engine.artifacts import list_artifacts
 from engine.gallery import list_gallery_items
-from engine.references import get_reference, list_references
+from engine.references import get_reference, list_references, update_reference
 from engine.mcp_media import reference_media_content
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
 from engine.research_discovery import search_media_sources
@@ -35,6 +35,7 @@ TOOLS = [
     {"name": "cs.analyze_reference_text", "description": "Analyze supplied source text or transcript for evidence-grounded content signals and return a structured semantic-analysis prompt. Does not fetch media or claim visual/audio understanding. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}, "text": {"type": "string", "maxLength": 80000}, "transcript_supplied": {"type": "boolean"}}, "required": ["workspace_id", "project_id", "reference_id", "text"], "additionalProperties": False}},
     {"name": "cs.search_media", "description": "Search Openverse for public image or audio candidates. Returns source and license metadata only; does not download, verify rights, or import files.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "query": {"type": "string", "maxLength": 500}, "media_type": {"type": "string", "enum": ["image", "audio"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["workspace_id", "project_id", "query"], "additionalProperties": False}},
     {"name": "cs.inspect_reference_media", "description": "Return actual decoded image frames and extracted audio as MCP image/audio blocks for a reference prepared by reference.capture_media. Includes original timestamps and modality coverage. Extraction is not semantic analysis. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "reference_id"], "additionalProperties": False}},
+    {"name": "cs.save_reference_media_analysis", "description": "Persist the model's completed evidence-grounded multimodal analysis after it has called cs.inspect_reference_media and inspected the returned image/audio blocks. Requires all nine analysis sections; this is the only bounded write tool.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "reference_id": {"type": "string"}, "analysis": {"type": "object"}}, "required": ["workspace_id", "project_id", "reference_id", "analysis"], "additionalProperties": False}},
     {"name": "cs.list_references", "description": "List Project-visible references, including explicitly linked Workspace Library references. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_artifacts", "description": "List canonical Project concepts, scripts, and scene plans with their current versions and lineage. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "artifact_type": {"type": "string", "enum": ["concept", "script", "scene_plan"]}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_gallery", "description": "List metadata for Project content and media outputs. Does not expose managed filesystem paths or full media binaries. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "item_type": {"type": "string", "enum": ["content", "media"]}, "search": {"type": "string", "maxLength": 200}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
@@ -61,6 +62,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.analyze_reference_text": {"workspace_id", "project_id", "reference_id", "text", "transcript_supplied"},
         "cs.search_media": {"workspace_id", "project_id", "query", "media_type", "limit"},
         "cs.inspect_reference_media": {"workspace_id", "project_id", "reference_id"},
+        "cs.save_reference_media_analysis": {"workspace_id", "project_id", "reference_id", "analysis"},
         "cs.list_references": {"workspace_id", "project_id"},
         "cs.list_artifacts": {"workspace_id", "project_id", "artifact_type"},
         "cs.list_gallery": {"workspace_id", "project_id", "item_type", "search"},
@@ -98,10 +100,29 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("text must contain 1–80000 characters")
         if not isinstance(transcript, bool):
             raise MCPError("transcript_supplied must be boolean")
-    if name == "cs.inspect_reference_media":
+    if name in {"cs.inspect_reference_media", "cs.save_reference_media_analysis"}:
         reference_id = args.get("reference_id")
         if not isinstance(reference_id, str) or not reference_id.strip() or len(reference_id) > 128:
             raise MCPError("reference_id must be a non-empty string of at most 128 characters")
+    if name == "cs.save_reference_media_analysis":
+        analysis = args.get("analysis")
+        required = {
+            "coverage_and_limitations", "visual_observations", "audio_observations",
+            "timeline_and_av_relationship", "editing_and_pacing",
+            "story_structure_and_delivery", "interpretations_with_evidence",
+            "unknowns_and_confidence", "transferable_techniques",
+        }
+        if not isinstance(analysis, dict) or required - set(analysis):
+            missing = sorted(required - set(analysis)) if isinstance(analysis, dict) else sorted(required)
+            raise MCPError("analysis missing required sections: " + ", ".join(missing))
+        if any(not isinstance(analysis[key], (dict, list)) for key in required):
+            raise MCPError("each required analysis section must be an object or array")
+        try:
+            encoded = json.dumps(analysis, ensure_ascii=False, separators=(",", ":"))
+        except (TypeError, ValueError) as exc:
+            raise MCPError("analysis must be valid JSON") from exc
+        if len(encoded.encode("utf-8")) > 20_000:
+            raise MCPError("analysis exceeds the 20 KB persistence limit")
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -123,6 +144,23 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     workspace_id, project_id = _scope(args, allowed_scopes)
     if name == "cs.inspect_reference_media":
         return {"__mcp_content__": reference_media_content(workspace_id, project_id, args["reference_id"])}
+    if name == "cs.save_reference_media_analysis":
+        reference = get_reference(workspace_id, project_id, args["reference_id"])
+        saved = update_reference(
+            workspace_id, project_id, reference["id"],
+            analysis={
+                "analysis_type": "evidence_grounded_multimodal",
+                "analysis_state": "completed_by_agent",
+                "sections": args["analysis"],
+            },
+            status="analyzed",
+        )
+        return {
+            "reference_id": saved["id"],
+            "status": saved.get("status"),
+            "analysis_state": saved.get("analysis", {}).get("analysis_state"),
+            "saved": True,
+        }
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
