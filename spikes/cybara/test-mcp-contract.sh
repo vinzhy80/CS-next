@@ -75,9 +75,12 @@ fail() {
 }
 
 python3 - "$ROOT" <<'PY'
-import base64
 import json
+import math
+import struct
 import sys
+import wave
+import zlib
 from pathlib import Path
 
 from engine.assets import import_asset
@@ -101,12 +104,36 @@ research = create_research_item(
     workspace["id"], project["id"], "CSNEXT_MCP_CLAIM_MARKER claim",
     reference_ids=[reference["id"]], verdict="supported",
 )
+def png_chunk(kind, payload):
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff)
+
+width, height = 320, 180
+rows = []
+for y in range(height):
+    row = bytearray([255])
+    for x in range(width):
+        if (x - 82) ** 2 + (y - 90) ** 2 <= 42 ** 2:
+            row.extend((235, 35, 45))  # red circle, left
+        elif 190 <= x < 278 and 46 <= y < 134:
+            row.extend((35, 85, 230))  # blue square, right
+        else:
+            row.extend((248, 248, 248))
+    rows.append(bytes(row))
+raw_png = b"".join(rows)
+png = b"\\x89PNG\\r\\n\\x1a\\n"
+png += png_chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0))
+png += png_chunk(b"IDAT", zlib.compress(raw_png)) + png_chunk(b"IEND", b"")
 image_path = root / "probe.png"
-image_path.write_bytes(base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII="
-))
-audio_path = root / "probe.mp3"
-audio_path.write_bytes(b"ID3" + b"CSNEXT_MULTIMODAL_AUDIO_PROBE")
+image_path.write_bytes(png)
+
+# A valid, audible mono WAV fixture: one steady 440 Hz tone for one second.
+audio_path = root / "probe.wav"
+with wave.open(str(audio_path), "wb") as wav:
+    wav.setnchannels(1)
+    wav.setsampwidth(2)
+    wav.setframerate(16000)
+    samples = [int(6000 * math.sin(2 * math.pi * 440 * i / 16000)) for i in range(16000)]
+    wav.writeframes(b"".join(struct.pack("<h", sample) for sample in samples))
 image = import_asset(workspace["id"], project["id"], str(image_path), "Probe frame", asset_type="image")
 audio = import_asset(workspace["id"], project["id"], str(audio_path), "Probe audio", asset_type="audio")
 update_reference(
