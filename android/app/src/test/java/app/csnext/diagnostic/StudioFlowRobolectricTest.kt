@@ -279,6 +279,24 @@ class StudioFlowRobolectricTest {
     }
 
     @Test
+    fun advancedAiSettingsAreCollapsedUntilRequested() {
+        waitFor("CS-next Studio")
+        val panel = allViews().firstOrNull { it.tag == "ai_settings_panel" }
+            ?: throw AssertionError("AI settings panel not found")
+        assertEquals(android.view.View.GONE, panel.visibility)
+        assertTrue(allViews().none { it is EditText && it.hint?.toString() == "ID model provider" })
+
+        click("Pengaturan AI & integrasi")
+        idle()
+        assertEquals(android.view.View.VISIBLE, panel.visibility)
+        assertTrue(allViews().any { it is EditText && it.hint?.toString() == "ID model provider" })
+
+        click("Tutup pengaturan AI & integrasi")
+        idle()
+        assertEquals(android.view.View.GONE, panel.visibility)
+    }
+
+    @Test
     fun studioFlowPersistsDraftApprovesContentExportsArchiveChatsAndChecksMcp() {
         waitFor("CS-next Studio")
 
