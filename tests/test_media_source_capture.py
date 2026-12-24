@@ -1,0 +1,176 @@
+import hashlib
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.media_source_capture import (
+    SourceCaptureError, _download_direct, _sniff, capture_reference_media,
+)
+from engine.projects import create_project
+from engine.references import create_reference, get_reference
+from engine.workspaces import create_workspace
+
+
+PUBLIC_IP = "93.184.216.34"
+
+
+def public_resolver(host, port, type=None):
+    return [(None, None, None, None, (PUBLIC_IP, port))]
+
+
+class FakeHeaders(dict):
+    def get(self, name, default=None):
+        return dict.get(self, name.lower(), default)
+
+
+class FakeResponse:
+    def __init__(self, body=b"", status=200, headers=None):
+        self.status = status
+        self.body = body
+        self.headers = FakeHeaders({k.lower(): v for k, v in (headers or {}).items()})
+
+    def read(self, limit):
+        chunk, self.body = self.body[:limit], self.body[limit:]
+        return chunk
+
+    def close(self):
+        pass
+
+
+class FakeConnection:
+    def __init__(self, response):
+        self.response = response
+        self.requests = []
+
+    def request(self, method, target, headers=None):
+        self.requests.append((method, target, headers))
+
+    def getresponse(self):
+        return self.response
+
+    def close(self):
+        pass
+
+
+class MediaSourceCaptureTests(unittest.TestCase):
+    def test_sniff_accepts_actual_supported_image_video_and_audio_signatures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.bin"
+            samples = [
+                (b"\xff\xd8\xff" + b"x" * 20, "image/jpeg", "image/jpeg"),
+                (b"\x89PNG\r\n\x1a\n" + b"x" * 20, "image/png", "image/png"),
+                (b"RIFF" + b"\x00" * 4 + b"WEBP" + b"x" * 20, "image/webp", "image/webp"),
+                (b"GIF89a" + b"x" * 20, "image/gif", "image/gif"),
+                (b"\x00\x00\x00\x18ftypisom" + b"x" * 20, "video/mp4", "video/mp4"),
+                (b"RIFF" + b"\x00" * 4 + b"WAVE" + b"x" * 20, "audio/wav", "audio/wav"),
+                (b"ID3" + b"x" * 20, "audio/mpeg", "audio/mpeg"),
+                (b"OggS" + b"x" * 20, "audio/ogg", "audio/ogg"),
+            ]
+            for payload, declared, expected in samples:
+                with self.subTest(expected=expected):
+                    path.write_bytes(payload)
+                    actual, _suffix = _sniff(path, declared)
+                    self.assertEqual(actual, expected)
+
+    def test_sniff_rejects_html_disguised_as_video(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.bin"
+            path.write_bytes(b"<html><title>not a video</title></html>")
+            with self.assertRaises(SourceCaptureError):
+                _sniff(path, "video/mp4")
+
+    def test_download_uses_pinned_public_connection_and_hashes_bytes(self):
+        payload = b"\x00\x00\x00\x18ftypisom" + b"media-payload"
+        response = FakeResponse(payload, headers={
+            "Content-Type": "video/mp4",
+            "Content-Length": str(len(payload)),
+        })
+        connection = FakeConnection(response)
+        factory_calls = []
+
+        def factory(scheme, host, port, *, timeout, pinned_addresses):
+            factory_calls.append((scheme, host, port, pinned_addresses))
+            return connection
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "source.bin"
+            result = _download_direct(
+                "https://example.org/video.mp4", target,
+                resolver=public_resolver, connection_factory=factory,
+            )
+            self.assertEqual(target.read_bytes(), payload)
+            self.assertEqual(result["capture_state"], "captured")
+            self.assertEqual(result["content_type"], "video/mp4")
+            self.assertEqual(result["sha256"], hashlib.sha256(payload).hexdigest())
+            self.assertEqual(factory_calls, [("https", "example.org", 443, [PUBLIC_IP])])
+
+    def test_download_rejects_non_media_html_page(self):
+        response = FakeResponse(b"<html>login page</html>", headers={"Content-Type": "text/html"})
+        connection = FakeConnection(response)
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "source.bin"
+            with self.assertRaisesRegex(SourceCaptureError, "file media langsung"):
+                _download_direct(
+                    "https://example.org/watch", target,
+                    resolver=public_resolver,
+                    connection_factory=lambda *a, **k: connection,
+                )
+            self.assertFalse(target.exists())
+
+    def test_capture_persists_media_provenance_and_never_claims_ai_analysis(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
+            os.environ["CSNEXT_WORKSPACES_DIR"] = directory
+            try:
+                workspace = create_workspace("Media capture test")
+                project = create_project(workspace["id"], "Video reference")
+                reference = create_reference(
+                    workspace["id"], project["id"], "Direct video",
+                    source_url="https://example.org/video.mp4",
+                )
+                def fake_download(url, target, **kwargs):
+                    target.write_bytes(b"\x00\x00\x00\x18ftypisom" + b"video")
+                    return {
+                        "requested_url": url, "final_url": url, "http_status": 200,
+                        "content_type": "video/mp4", "size_bytes": target.stat().st_size,
+                        "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                        "capture_state": "captured", "captured_at": "2026-12-24T00:00:00+00:00",
+                    }
+                fake_probe = {
+                    "format": {"format_name": "mov,mp4,m4a", "duration": "12.0"},
+                    "streams": [
+                        {"codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720, "r_frame_rate": "30/1"},
+                        {"codec_type": "audio", "codec_name": "aac"},
+                    ],
+                }
+                with patch("engine.media_source_capture._download_direct", side_effect=fake_download), \
+                     patch("engine.media_source_capture._probe", return_value=fake_probe), \
+                     patch("engine.media_source_capture._import", return_value={
+                         "id": "asset-source", "sha256": "a" * 64,
+                     }), \
+                     patch("engine.media_source_capture._extract_video", return_value=(
+                         [{"asset_id": "frame-1", "timestamp_seconds": 0.0, "sampling_method": "fixed_coverage"}],
+                         {"id": "audio-1"},
+                         {"duration_seconds": 12.0, "visual": {"state": "frames_extracted", "frames": [
+                             {"asset_id": "frame-1", "timestamp_seconds": 0.0, "sampling_method": "fixed_coverage"}
+                         ]}, "audio": {"state": "extracted", "asset_id": "audio-1", "coverage_seconds": 12.0}},
+                     )):
+                    result = capture_reference_media(workspace["id"], project["id"], reference["id"])
+                inspection = result["inspection"]
+                self.assertEqual(inspection["state"], "prepared_for_multimodal_agent")
+                self.assertEqual(inspection["semantic_analysis_state"], "not_started")
+                self.assertEqual(inspection["rights_state"], "unknown")
+                self.assertEqual(result["semantic_analysis_state"], "not_started")
+                saved = get_reference(workspace["id"], project["id"], reference["id"])
+                self.assertEqual(saved["analysis"]["media_inspection"]["source_asset_id"], "asset-source")
+            finally:
+                if previous is None:
+                    os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+                else:
+                    os.environ["CSNEXT_WORKSPACES_DIR"] = previous
+
+
+if __name__ == "__main__":
+    unittest.main()
