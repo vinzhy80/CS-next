@@ -241,21 +241,34 @@ def update_workspace_reference(
         raise WorkspaceError("Inspeksi media berubah sebelum analisis disimpan; ulangi inspeksi media")
     if title is not None:
         record["title"] = _text(title, "Judul Referensi", 160, required=True)
-    if source_url is not None:
-        normalized_url = _url(source_url)
-        if normalized_url != record.get("source_url", ""):
+    normalized_url = _url(source_url) if source_url is not None else record.get("source_url", "")
+    if source_url is not None or source_type is not None:
+        new_type = source_type if source_type is not None else record.get("source_type", "")
+        url_changed = normalized_url != record.get("source_url", "")
+        type_changed = new_type != record.get("source_type", "")
+        if url_changed or type_changed:
             candidate_analysis = analysis if analysis is not None else record.get("analysis")
             if isinstance(candidate_analysis, dict):
                 prior_inspection = candidate_analysis.get("media_inspection")
                 if isinstance(prior_inspection, dict):
                     prior_source = prior_inspection.get("source")
                     prior_url = prior_source.get("requested_url") if isinstance(prior_source, dict) else None
-                    if prior_url != normalized_url:
-                        stale_reason = (
-                            "The reference URL changed; this inspection belongs to a different source."
-                            if prior_url else
-                            "The previous inspection has no source URL provenance; its match to the updated URL cannot be verified."
-                        )
+                    prior_type = prior_inspection.get("source_reference_type")
+                    url_mismatch = prior_url != normalized_url
+                    type_mismatch = type_changed and prior_type != new_type
+                    if url_mismatch or type_mismatch:
+                        if url_mismatch:
+                            stale_reason = (
+                                "The reference URL changed; this inspection belongs to a different source."
+                                if prior_url else
+                                "The previous inspection has no source URL provenance; its match to the updated URL cannot be verified."
+                            )
+                        else:
+                            stale_reason = (
+                                "The reference source type changed; this inspection was prepared for a different modality."
+                                if prior_type else
+                                "The previous inspection has no source-type provenance; its modality cannot be verified."
+                            )
                         candidate_analysis = {
                             **candidate_analysis,
                             "media_inspection": {
@@ -266,6 +279,7 @@ def update_workspace_reference(
                             },
                         }
                         analysis = candidate_analysis
+    if source_url is not None:
         record["source_url"] = normalized_url
     if source_type is not None:
         if not isinstance(source_type, str) or source_type not in REFERENCE_TYPES:
