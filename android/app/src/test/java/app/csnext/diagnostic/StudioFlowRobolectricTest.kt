@@ -146,7 +146,7 @@ class StudioFlowRobolectricTest {
                             return
                         }
                         json(output, 200, JSONObject().put("servers", JSONArray()
-                            .put(JSONObject().put("name", "cs-next-project-readonly").put("status", "running").put("toolCount", 5))
+                            .put(JSONObject().put("name", "cs-next-project").put("status", "running").put("toolCount", 5))
                             .put(JSONObject().put("name", "cs-next-extensions").put("status", "stopped").put("toolCount", 6))))
                     }
                     else -> json(output, 404, JSONObject().put("ok", false).put("error", "unknown path $path"))
@@ -355,7 +355,7 @@ class StudioFlowRobolectricTest {
         waitFor("Halo dari agent uji")
 
         click("Periksa status MCP")
-        waitFor("cs-next-project-readonly: running (5 tool) OK")
+        waitFor("cs-next-project: running (9 tool) OK")
         waitFor("cs-next-extensions: stopped (6 tool) BELUM BERJALAN")
 
         val scroll = allViews().filterIsInstance<ScrollView>().first()
