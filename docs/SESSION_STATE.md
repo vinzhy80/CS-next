@@ -1471,3 +1471,12 @@ Append a dated entry containing:
 - Commits: `1eaaebc2` (token enforcement), `a5212308` (MCP tests), `e7cdb74a` (Cybara harness token handoff), `c2f76d66` (provider agent prompt), `5b45b363` (live acceptance prompt), `85a42f24` (Studio prompt), `0803cde4` (token expiry cleanup), `4542723b` (tool description).
 - Verification: Core run #636 passed for the live-agent prompt update; Core runs #637–#639 are checking token enforcement/tests and the final tool description. Android APK runs #77–#79 are checking the Studio changes. Do not mark token flow or Android build as passed until those runs complete.
 - Remaining: execute the disposable Cybara harness against the pinned Cybara binary, then perform live provider/model analysis against a prepared real reference and review the returned observations against source media. No semantic multimodal inference is claimed yet.
+
+## 2026-12-24 — Preserve source media metadata after semantic analysis
+
+- Fixed a persistence issue in `cs.save_reference_media_analysis`: it now merges the semantic result into the existing Reference analysis instead of replacing the entire analysis object. This preserves the original `media_inspection` coverage, frame/audio asset references, and provenance while setting `semantic_analysis_state=completed`.
+- Added regression assertions that the captured media inspection remains available after saving and that the structured observations are stored alongside it.
+- Hardened inspection-token validation against non-ASCII values so malformed input is rejected as a normal MCP tool error rather than risking a comparison exception.
+- Extended the optional live acceptance check to verify presence of all nine analysis sections, not only visual/audio section keys.
+- Verification: Core runs #641–#644 passed (including malformed-token and preservation regression tests; latest run #644 covers the metadata-merge fix). Android run #79 completed diagnostic APK assembly, Robolectric screen tests, product APK assembly, and upload successfully; product release APK assembly was still running at the time of this note. Android run #81 is checking the newest metadata-preservation commit.
+- Remaining: wait for the latest Android run; execute the disposable Cybara gateway harness with the pinned binary; then run the Studio action against a prepared real reference on a configured provider/model and manually compare timestamped observations with the original media. No real model perception is claimed from CI or synthetic fixtures.
