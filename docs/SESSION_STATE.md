@@ -1555,3 +1555,13 @@ Append a dated entry containing:
 - **Correction:** changed that fixture to include representative non-empty stages. No production validator behavior was weakened. Commit: `c29d6347ce28b927c1261f0b087c275fd47a79c6`.
 - **Other verification:** Android diagnostic APK #51632731278 passed. Core test run #51634098167 for the fixture correction is queued; no pass claimed yet.
 - **Next action:** confirm the Core test result for `c29d6347`; fix only any remaining failures, then continue multimodal result-contract validation.
+
+
+### 2026-12-25 — Strengthen multimodal evidence provenance instructions
+
+- **Task:** make the inspect/save contract and Studio handoff prompt explicit about evidence provenance and modality-specific limitations without imposing a brittle new JSON schema on valid media cases.
+- **Changes:** MCP tool descriptions now require direct observation vs inference vs unknown separation; timestamp/time-range locators for temporal claims; frame/image locators for still-image claims; modality/evidence attribution; explicit absent, unavailable, silent, and partial-coverage reporting; and no fabricated media events. Studio's analysis instruction now carries the same requirements and asks for inspected/failed ranges.
+- **Commits:** `f2e62c82a354dd518507c1fa8daa8cd939fb49fa` (MCP contract); `dd4500f6aaf38d6ccffc0f905d4d01deb9d9a50b` (Studio instruction).
+- **Verification:** Core tests run #51634355880 and Android diagnostic workflows #51634355904, #51634361897, and #51634362010 were queued at the time of this entry. No pass is claimed yet. The prior Core test run #51634098167 for `c29d6347` passed.
+- **Boundary:** these changes improve instructions only. They do not prove that the selected provider actually inspected pixels/audio, nor that reported evidence is true. A live multimodal end-to-end run remains required.
+- **Next action:** verify Core and Android workflow results; then add test coverage for the analysis contract text or build evidence-aware rendering without changing the nine-section compatibility contract.
