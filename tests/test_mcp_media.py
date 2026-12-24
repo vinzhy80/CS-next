@@ -179,6 +179,51 @@ class McpMediaTests(unittest.TestCase):
         self.assertEqual(manifest["payload_delivery"]["audio"]["delivered_assets"], 0)
         self.assertEqual(manifest["payload_delivery"]["audio"]["state"], "partial")
 
+
+    def test_video_with_no_frame_payload_is_marked_partial(self):
+        reference = {
+            "id": "reference-6", "source_type": "video",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "coverage": {
+                        "visual": {"state": "complete_scene_change_sampling", "frames": []},
+                        "audio": {"state": "no_audio_stream"},
+                    },
+                }
+            },
+        }
+        with patch("engine.mcp_media.get_reference", return_value=reference):
+            blocks = reference_media_content("workspace", "project", "reference-6")
+        delivery = json.loads(blocks[0]["text"])["payload_delivery"]
+        self.assertEqual(delivery["overall_state"], "partial")
+        self.assertEqual(delivery["visual"]["state"], "partial")
+        self.assertEqual(delivery["visual"]["expected_assets"], 0)
+        self.assertTrue(delivery["visual"]["omitted"])
+
+    def test_video_with_missing_audio_coverage_state_is_marked_partial(self):
+        reference = {
+            "id": "reference-7", "source_type": "video",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "coverage": {
+                        "visual": {"state": "complete_scene_change_sampling", "frames": [
+                            {"asset_id": "frame-7", "timestamp_seconds": 1.0},
+                        ]},
+                        "audio": {},
+                    },
+                }
+            },
+        }
+        with patch("engine.mcp_media.get_reference", return_value=reference), \
+             patch("engine.mcp_media.open_asset_stream", return_value=(io.BytesIO(b"frame"), {"mime_type": "image/jpeg"})):
+            blocks = reference_media_content("workspace", "project", "reference-7")
+        delivery = json.loads(blocks[0]["text"])["payload_delivery"]
+        self.assertEqual(delivery["overall_state"], "partial")
+        self.assertEqual(delivery["visual"]["state"], "delivered")
+        self.assertEqual(delivery["audio"]["state"], "partial")
+
     def test_does_not_claim_analysis_when_only_prepared(self):
         reference = {
             "id": "reference-1", "analysis": {
