@@ -152,4 +152,33 @@ fi
 echo "PASS: real cs.get_context call returned a bounded Project context"
 printf '%s' "$CONTEXT_TEXT" | jq -c '{keys: (keys | sort), context_bytes: length}'
 
-echo "PASS: persistent Cybara gateway verified (provider-backed chat + read-only CS MCP tool call)"
+# 3. Optional real provider/model orchestration against a prepared reference.
+if [[ -n "${CS_REFERENCE_ID:-}" ]]; then
+  if [[ ! "$CS_REFERENCE_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+    echo "CS_REFERENCE_ID must be a reference UUID" >&2
+    exit 2
+  fi
+  MEDIA_MARKER="CSNEXT_REFERENCE_ANALYSIS_SAVED"
+  MEDIA_MESSAGE="Use the active scope Workspace $WS and Project $PR. Analyze reference $CS_REFERENCE_ID using the full CS-next multimodal reference workflow. Call cs.get_context, then cs.inspect_reference_media and inspect the actual returned image/audio payloads, not only text metadata. Produce all nine required sections, distinguish observation/interpretation/unknown, preserve original timestamps, and state missing modality coverage honestly. Then call cs.save_reference_media_analysis for exactly this reference. After the save succeeds, reply with exactly $MEDIA_MARKER."
+  jq -n --arg agentId "$AGENT_ID" --arg message "$MEDIA_MESSAGE" \
+    '{agentId:$agentId,message:$message}' >"$TMP/media-chat.json"
+  request POST /api/chat "$TMP/media-chat.json" "$TMP/media-chat-response.json"
+  if [[ ! "$REQUEST_STATUS" =~ ^2 ]]; then fail_http POST /api/chat "$TMP/media-chat-response.json"; fi
+  if ! jq -e --arg marker "$MEDIA_MARKER" '.. | strings | select(contains($marker))' \
+    "$TMP/media-chat-response.json" >/dev/null; then
+    echo "FAIL: agent did not confirm the multimodal reference save" >&2
+    jq -c '{error,message}' "$TMP/media-chat-response.json" >&2 || true
+    exit 1
+  fi
+  jq -n --arg ws "$WS" --arg pr "$PR" \
+    '{workspace_id:$ws,project_id:$pr}' >"$TMP/list-references-args.json"
+  call_mcp "cs.list_references" "$TMP/list-references-args.json" "$TMP/list-references.json"
+  if ! jq -r '.content[0].text' "$TMP/list-references.json" | jq -e --arg ref "$CS_REFERENCE_ID" \
+    '.items[] | select(.id == $ref and .status == "analyzed" and .analysis.analysis_state == "completed_by_agent" and (.analysis.sections.visual_observations != null) and (.analysis.sections.audio_observations != null))' >/dev/null; then
+    echo "FAIL: reference analysis was not persisted with visual/audio sections" >&2
+    exit 1
+  fi
+  echo "PASS: provider agent completed the inspect → analyze → save workflow for $CS_REFERENCE_ID"
+fi
+
+echo "PASS: persistent Cybara gateway verified (provider-backed chat + scoped CS MCP calls)"
