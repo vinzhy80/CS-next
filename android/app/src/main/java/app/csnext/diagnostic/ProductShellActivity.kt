@@ -253,7 +253,7 @@ class ProductShellActivity : ComponentActivity() {
                 val prompt = """
                     Susun rancangan DNA Workspace Content Studio berdasarkan informasi berikut.
                     Nama Workspace: $workspaceName
-                    Keterangan pengguna: \${userContext.ifBlank { "(belum ada keterangan tambahan)" }}
+                    Keterangan pengguna: ${userContext.ifBlank { "(belum ada keterangan tambahan)" }}
 
                     Jangan mengarang fakta, target audiens, niche, gaya, platform, atau preferensi yang tidak diberikan.
                     Bila informasi yang hilang benar-benar menghalangi rancangan yang berguna, ajukan SATU pertanyaan klarifikasi dan keluarkan JSON:
@@ -622,7 +622,13 @@ class ProductShellActivity : ComponentActivity() {
                                         dnaAssistStatus = "AI sedang menyusun rancangan DNA…"
                                         try {
                                             val draft = buildDnaWithAgent(ws.name, dnaPrompt)
-                                            setDna(draft)
+                                            val merged = JSONObject(dnaExtra.toString())
+                                            val keys = draft.keys()
+                                            while (keys.hasNext()) {
+                                                val key = keys.next()
+                                                merged.put(key, draft.get(key))
+                                            }
+                                            setDna(merged)
                                             showDnaEditor = true
                                             dnaAssistStatus = "Rancangan siap ditinjau. Periksa dan simpan jika sudah sesuai."
                                         } catch (e: Exception) {
