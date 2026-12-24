@@ -1508,10 +1508,12 @@ class StudioActivity : Activity() {
                 val sections = analysis?.optJSONObject("sections")
                 val saved = analysis != null &&
                     reference.optString("status") == "analyzed" &&
-                    analysis.optString("analysis_state") == "completed_by_agent" &&
+                    analysis.optString("analysis_state") in setOf("completed_by_agent", "partial_by_agent") &&
                     sections != null
                 runOnUiThread {
-                    workflowStatus.text = if (saved) {
+                    workflowStatus.text = if (saved && analysis?.optString("analysis_state") == "partial_by_agent") {
+                        "Analisis PARSIAL tersimpan. Cakupan media tidak lengkap; tinjau batasan sebelum digunakan dan lengkapi sumber bila tersedia."
+                    } else if (saved) {
                         "Analisis media tersimpan pada Reference. Periksa temuan dan bukti waktunya sebelum digunakan."
                     } else {
                         "Analisis belum terkonfirmasi tersimpan. Periksa respons agent dan pastikan MCP/provider aktif."
