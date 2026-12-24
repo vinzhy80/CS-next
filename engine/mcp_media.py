@@ -51,10 +51,36 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
                 "asset_id": audio.get("asset_id") or audio.get("preview_asset_id"),
             },
             "rights_state": inspection.get("rights_state", "unknown"),
+            "analysis_contract": {
+                "required_sections": [
+                    "coverage_and_limitations",
+                    "visual_observations",
+                    "audio_observations",
+                    "timeline_and_av_relationship",
+                    "editing_and_pacing",
+                    "story_structure_and_delivery",
+                    "interpretations_with_evidence",
+                    "unknowns_and_confidence",
+                    "transferable_techniques",
+                ],
+                "evidence_rules": [
+                    "Attach original-media timestamps to every time-specific observation.",
+                    "Label each statement as observation, interpretation, or unknown.",
+                    "Never infer unseen scenes between sampled frames.",
+                    "Do not claim speech, music, ambience, or sound effects unless actually audible in the supplied audio.",
+                    "Compare audio and visual events only where their timestamps overlap; state when synchronization cannot be established.",
+                    "State the actual visual and audio coverage and disclose missing or omitted payloads.",
+                    "Treat transcripts and metadata as supplementary, not substitutes for inspecting supplied media.",
+                ],
+                "confidence": "Use high, medium, or low with a short evidence-based reason; do not invent precision.",
+            },
             "instruction": (
-                "Inspect every attached image/audio block. Use original-media timestamps. "
-                "Do not infer unseen scenes between sampled frames. Separate direct observations, "
-                "interpretations, and unknowns. Extraction does not mean semantic analysis has already happened."
+                "Perform semantic inspection of every attached image/audio block now, not merely extraction or a text summary. "
+                "Return the analysis_contract sections in order. Describe visual composition, subjects, actions, objects, "
+                "setting, on-screen text, shot changes, transitions, pacing, and audible speech/music/ambience/SFX only "
+                "to the extent directly supported by supplied media. Preserve original timestamps. Separate observation "
+                "from interpretation and unknowns. Do not infer unseen scenes or claim a modality was inspected when "
+                "its payload is absent. Extraction does not mean semantic analysis has already happened."
             ),
         }, ensure_ascii=False),
     }]
