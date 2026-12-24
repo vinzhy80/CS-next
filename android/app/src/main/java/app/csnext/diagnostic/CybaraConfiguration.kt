@@ -91,7 +91,7 @@ internal object CybaraConfiguration {
             put("CYBARA_EXTENSION_INSTALL", if (allowExtensions) "1" else "0")
         }
         val csEngine = RuntimeProvisioner.ensureCsEngine(context, log)
-        if (File(csEngine, "engine/cs_mcp_server.py").isFile) put("CS_ENGINE_DIR", csEngine.absolutePath)
+        if (File(csEngine, "engine/cs_mcp_server.py").isFile) env.put("CS_ENGINE_DIR", csEngine.absolutePath)
         run(context, "run-debian-register-mcp-servers.sh", env, log)
         log("PASS: CS MCP servers terdaftar (extensions ${if (allowExtensions) "enabled" else "read-only"}).")
     }
