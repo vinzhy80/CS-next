@@ -49,7 +49,7 @@ def _coverage_state_is_incomplete(modality: Any) -> bool:
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "cs-next-scoped", "version": "0.3.0"}
-_INSPECTION_TOKENS: dict[tuple[str, str, str], tuple[str, float]] = {}
+_INSPECTION_TOKENS: dict[tuple[str, str, str], tuple[str, float, dict[str, Any]]] = {}
 _INSPECTION_TOKEN_TTL_SECONDS = 600
 
 TOOLS = [
@@ -188,13 +188,22 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     workspace_id, project_id = _scope(args, allowed_scopes)
     if name == "cs.inspect_reference_media":
         blocks = reference_media_content(workspace_id, project_id, args["reference_id"])
+        delivery_report: dict[str, Any] = {}
+        if blocks and isinstance(blocks[0].get("text"), str):
+            try:
+                manifest = json.loads(blocks[0]["text"])
+                candidate = manifest.get("payload_delivery") if isinstance(manifest, dict) else None
+                if isinstance(candidate, dict):
+                    delivery_report = candidate
+            except (TypeError, json.JSONDecodeError):
+                delivery_report = {"overall_state": "unknown"}
         now = time.monotonic()
-        for expired_key, (_expired_token, expiry) in list(_INSPECTION_TOKENS.items()):
+        for expired_key, (_expired_token, expiry, _delivery) in list(_INSPECTION_TOKENS.items()):
             if expiry < now:
                 _INSPECTION_TOKENS.pop(expired_key, None)
         token = secrets.token_urlsafe(32)
         key = (workspace_id, project_id, args["reference_id"])
-        _INSPECTION_TOKENS[key] = (token, now + _INSPECTION_TOKEN_TTL_SECONDS)
+        _INSPECTION_TOKENS[key] = (token, now + _INSPECTION_TOKEN_TTL_SECONDS, delivery_report)
         blocks.append({"type": "text", "text": "inspection_token: " + token})
         return {"__mcp_content__": blocks}
     if name == "cs.save_reference_media_analysis":
@@ -211,7 +220,9 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         audio_coverage = coverage.get("audio") if isinstance(coverage, dict) else {}
         partial_visual = _coverage_state_is_incomplete(visual_coverage)
         partial_audio = _coverage_state_is_incomplete(audio_coverage)
-        completion_state = "partial_by_agent" if partial_visual or partial_audio else "completed_by_agent"
+        delivery_report = issued[2] if isinstance(issued[2], dict) else {}
+        partial_delivery = str(delivery_report.get("overall_state", "")).casefold() in {"partial", "failed", "error", "incomplete"}
+        completion_state = "partial_by_agent" if partial_visual or partial_audio or partial_delivery else "completed_by_agent"
         semantic_state = "partial" if completion_state == "partial_by_agent" else "completed"
         persisted_analysis = {
             **existing_analysis,
@@ -223,6 +234,7 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             persisted_analysis["media_inspection"] = {
                 **inspection,
                 "semantic_analysis_state": semantic_state,
+                "payload_delivery": delivery_report,
             }
         saved = update_reference(
             workspace_id, project_id, reference["id"],
@@ -235,6 +247,7 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             "status": saved.get("status"),
             "analysis_state": saved.get("analysis", {}).get("analysis_state"),
             "semantic_analysis_state": saved.get("analysis", {}).get("media_inspection", {}).get("semantic_analysis_state"),
+            "payload_delivery_state": delivery_report.get("overall_state", "unknown"),
             "saved": True,
         }
     if name == "cs.get_context":
