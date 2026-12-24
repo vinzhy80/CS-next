@@ -1700,3 +1700,12 @@ Append a dated entry containing:
 - **Verified:** Core run #712 passed the full standard-library suite and Cybara smoke-harness syntax check after the decorator correction. This run includes the compare-and-swap tests and the debug assertions that report MCP error payloads if a future regression occurs.
 - **Commits:** `c9496a11` (Project-local CAS); `a07834a9` (Workspace CAS); `2d8a69b5` (MCP save preconditions); `7249bae8` / `73148bf3` (CAS tests); `8d4dbbdc` (restore canonical update lock).
 - **Android:** diagnostic APK workflow #118 is still building at the time of this entry; no APK build result claimed yet.
+
+
+### 2026-12-25 — Source-type provenance and stale-analysis lifecycle
+
+- **Finding:** changing a Reference's declared source type (for example, video → article) could leave media prepared for the previous modality marked current. In addition, the record could retain top-level `analysis_state=completed_by_agent` and `status=analyzed` after its media became stale.
+- **Change:** capture now records `source_reference_type` in media provenance. Both Project and canonical Workspace Reference update paths compare URL and source type; a mismatch or missing legacy source-type provenance marks the inspection `stale_source`, sets `semantic_analysis_state=stale` and top-level `analysis_state=stale_source`, preserves prior evidence, and resets an analyzed Reference to `inbox`. Explicitly requesting `analyzed` while changing the source is rejected.
+- **Regression:** tests cover source-type changes through Project and direct Workspace updates, including stale status/analysis state. A follow-up assertion checks that capture writes the new source-type provenance field.
+- **CI:** Core run #721 passed **444 tests** and the Cybara smoke-harness syntax check for commit `a09984fa`. The extra capture-provenance assertion was committed afterward as `a89b3e50`; its Core run is pending.
+- **Android:** diagnostic APK workflow #118 has passed diagnostic APK assembly, Robolectric screen tests, and product APK assembly/upload; product release APK assembly is still running. No release APK result claimed yet.
