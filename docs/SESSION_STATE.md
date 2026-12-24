@@ -81,6 +81,16 @@ Current boundaries:
 - Verification: repository file creation and subsequent read-back/commit confirmation. No  run.
 - Next action: inspect current Research implementation and implement the smallest real source-fetch/evidence vertical slice with locally runnable tests.
 
+### 2026-12-25 — Extend partial coverage classification and repair stale regression
+
+- **Task:** ensure explicit extraction/sampling failures and truncations cannot be saved as completed multimodal analysis.
+- **Changes:** `engine/cs_mcp_server.py` now treats state labels containing explicit `partial`, `failed`/`failure`, `error`, `truncated`, or `incomplete` markers as incomplete, including compound labels such as `audio_extraction_failed` and `frame_sampling_truncated`. Legitimate modality states such as `no_audio_stream` and `not_applicable` remain non-failures. Added regression coverage for positive and benign states in `tests/test_cs_mcp_server.py`.
+- **Commits:** `89e1f8f1` (explicit incomplete states); `8da79851` (state regression tests); `a6b763bb` (compound state marker handling); `b42b1785` (compound marker tests).
+- **CI correction:** initial Core runs #51635658408, #51635673649, and #51635769444 exposed a stale assertion in `tests/test_android_runtime_scripts.py` that required only `completed_by_agent`. The product UI correctly accepts both completed and partial states. Updated the regression to assert both accepted states and the visible partial warning in commit `72df8613`.
+- **Verification:** Core run #51635841572 on `72df8613` passed: 422 tests, 1 skipped. Android diagnostic APK runs #51635769531 (source `a6b763bb`) and #51635658303 (source `89e1f8f1`) were still running at the time of this entry. Prior Android diagnostic and runtime diagnostic runs #51634914892 and #51634914882 on `58215d4b` passed; they cover the Studio/Research partial UI change.
+- **Boundary:** the classifier depends on explicit coverage-state metadata. Capture failures that abort preparation remain capture failures and cannot be saved as semantic analysis. Passing structural/unit tests does not prove a live provider inspected actual image/audio payloads.
+- **Next action:** confirm Android diagnostic APK workflow completion, then proceed to a live multimodal end-to-end verification using the existing harness/provider path if the test fixture permits it.
+
 ## Required end-of-session update format
 
 Append a dated entry containing:
