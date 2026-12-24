@@ -195,7 +195,7 @@ class CSMCPServerTests(unittest.TestCase):
             "audio_observations": [{"timestamp_seconds": 1.2, "label": "observation", "detail": "A short spoken phrase is audible."}],
             "timeline_and_av_relationship": [{"timestamp_seconds": 1.2, "detail": "Speech overlaps the visible action."}],
             "editing_and_pacing": {"cuts": [], "pacing": "steady"},
-            "story_structure_and_delivery": {"stages": []},
+            "story_structure_and_delivery": {"stages": ["setup", "reveal"]},
             "interpretations_with_evidence": [{"interpretation": "The entrance functions as a reveal.", "evidence": [1.0]}],
             "unknowns_and_confidence": {"unknowns": [], "confidence": "medium", "reason": "Representative frames only."},
             "transferable_techniques": [{"technique": "Delay the reveal until the subject enters."}],
