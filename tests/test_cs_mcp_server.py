@@ -200,8 +200,17 @@ class CSMCPServerTests(unittest.TestCase):
             "unknowns_and_confidence": {"unknowns": [], "confidence": "medium", "reason": "Representative frames only."},
             "transferable_techniques": [{"technique": "Delay the reveal until the subject enters."}],
         }
-        response = handle_message({
+        invalid_token = handle_message({
             "jsonrpc": "2.0", "id": 45, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "wrong-token", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(invalid_token["result"]["isError"])
+        self.assertIn("Inspect this exact reference", invalid_token["result"]["content"][0]["text"])
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 47, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
                 "workspace_id": self.workspace_id, "project_id": self.project_id,
                 "reference_id": reference["id"], "inspection_token": inspection_token, "analysis": sections,
@@ -212,6 +221,15 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(saved["saved"])
         self.assertEqual(saved["status"], "analyzed")
         self.assertEqual(saved["analysis_state"], "completed_by_agent")
+        replay = handle_message({
+            "jsonrpc": "2.0", "id": 48, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": inspection_token, "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(replay["result"]["isError"])
+        self.assertIn("Inspect this exact reference", replay["result"]["content"][0]["text"])
 
     def test_multimodal_analysis_save_rejects_missing_contract_sections(self):
         reference = create_reference(self.workspace_id, self.project_id, "Incomplete clip", source_type="video")
