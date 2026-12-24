@@ -285,41 +285,62 @@ def _extract_video(
 
     frame_dir = work_dir / "frames"
     frame_dir.mkdir(mode=0o700)
-    scene_pattern = str(frame_dir / "scene-%02d.jpg")
-    scene_result = _run([
-        _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "info",
-        "-i", str(source_path), "-vf",
-        f"select='gt(scene,0.20)',showinfo,scale='min({MAX_FRAME_EDGE},iw)':-2",
-        "-fps_mode", "vfr", "-frames:v", str(MAX_SCENE_FRAMES),
-        "-q:v", "5", scene_pattern,
-    ], timeout=180)
-    scene_logs = scene_result.stderr.decode("utf-8", errors="replace")
-    scene_times = [float(value) for value in re.findall(r"pts_time:([0-9]+(?:\.[0-9]+)?)", scene_logs)]
-    frame_specs: list[tuple[float, Path, str]] = []
-    for index, frame_path in enumerate(sorted(frame_dir.glob("scene-*.jpg"))):
-        timestamp = scene_times[index] if index < len(scene_times) else None
-        if timestamp is not None:
-            frame_specs.append((timestamp, frame_path, "scene_change"))
     fixed_dir = work_dir / "fixed"
     fixed_dir.mkdir(mode=0o700)
-    fixed_times = sorted(set([0.0, min(0.25, duration / 2), duration * 0.25,
-                              duration * 0.5, duration * 0.75, max(0.0, duration - 0.25)]))
+    fixed_times = sorted(set([0.0, duration * 0.25, duration * 0.5, duration * 0.75, max(0.0, duration - 0.25)]))
+    frame_specs: list[tuple[float, Path, str]] = []
     for index, timestamp in enumerate(fixed_times):
-        if len(frame_specs) >= MAX_TOTAL_FRAMES:
-            break
         frame_path = fixed_dir / f"fixed-{index:02d}.jpg"
         _run([
             _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
             "-ss", f"{timestamp:.3f}", "-i", str(source_path),
             "-frames:v", "1", "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2",
-            "-q:v", "5", str(frame_path),
+            "-q:v", "6", str(frame_path),
         ], timeout=45)
         if frame_path.is_file() and frame_path.stat().st_size > 0:
-            if all(abs(timestamp - prior[0]) > 0.75 for prior in frame_specs):
-                frame_specs.append((timestamp, frame_path, "fixed_coverage"))
+            frame_specs.append((timestamp, frame_path, "fixed_coverage"))
+
+    # Detect every scene-change timestamp without creating an unbounded number of files.
+    detect = _run([
+        _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "info",
+        "-i", str(source_path), "-vf", "select='gt(scene,0.20)',showinfo",
+        "-an", "-f", "null", "-",
+    ], timeout=180)
+    detect_logs = detect.stderr.decode("utf-8", errors="replace")
+    scene_times = [float(value) for value in re.findall(r"pts_time:([0-9]+(?:\.[0-9]+)?)", detect_logs)]
+    unique_scene_times: list[float] = []
+    for timestamp in scene_times:
+        if all(abs(timestamp - prior) > 0.75 for prior in unique_scene_times):
+            unique_scene_times.append(timestamp)
+    scene_times = unique_scene_times
+    remaining = max(0, MAX_TOTAL_FRAMES - len(frame_specs))
+    if len(scene_times) > MAX_SCENE_FRAMES:
+        # Keep temporal coverage across the detected changes, but mark it partial.
+        picks = [scene_times[round(index * (len(scene_times) - 1) / max(1, MAX_SCENE_FRAMES - 1))]
+                 for index in range(MAX_SCENE_FRAMES)]
+    else:
+        picks = scene_times
+    picks = [timestamp for timestamp in picks if all(abs(timestamp - prior[0]) > 0.75 for prior in frame_specs)]
+    picks = picks[:min(MAX_SCENE_FRAMES, remaining)]
+    for index, timestamp in enumerate(picks):
+        frame_path = frame_dir / f"scene-{index:02d}.jpg"
+        _run([
+            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
+            "-ss", f"{timestamp:.3f}", "-i", str(source_path),
+            "-frames:v", "1", "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2",
+            "-q:v", "6", str(frame_path),
+        ], timeout=45)
+        if frame_path.is_file() and frame_path.stat().st_size > 0:
+            frame_specs.append((timestamp, frame_path, "scene_change"))
     frame_specs.sort(key=lambda item: item[0])
+    scene_sampling_state = "complete_scene_change_sampling" if len(scene_times) <= MAX_SCENE_FRAMES else "partial_scene_change_sampling"
+    if len(scene_times) > MAX_SCENE_FRAMES:
+        scene_sampling_state = "partial_scene_change_sampling"
+    if len(frame_specs) < min(len(fixed_times), MAX_TOTAL_FRAMES):
+        scene_sampling_state = "partial_visual_sampling"
     if not frame_specs:
         raise WorkspaceError("FFmpeg tidak menghasilkan frame video yang dapat diperiksa")
+
 
     frames: list[dict[str, Any]] = []
     for timestamp, frame_path, method in frame_specs[:MAX_TOTAL_FRAMES]:
@@ -362,8 +383,10 @@ def _extract_video(
         },
         "audio_stream_count": len(audio_streams),
         "visual": {
-            "state": "frames_extracted",
+            "state": scene_sampling_state,
             "frames": frames,
+            "detected_scene_change_count": len(scene_times),
+            "sampled_scene_change_count": sum(1 for item in frames if item["sampling_method"] == "scene_change"),
             "scene_change_threshold": 0.20,
             "max_scene_frames": MAX_SCENE_FRAMES,
             "max_total_frames": MAX_TOTAL_FRAMES,
