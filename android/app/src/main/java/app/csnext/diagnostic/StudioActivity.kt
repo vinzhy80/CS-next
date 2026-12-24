@@ -1487,8 +1487,38 @@ class StudioActivity : Activity() {
                 "unknowns, disclose missing modalities, then call cs.save_reference_media_analysis for this " +
                 "exact reference. Confirm only after the save tool succeeds."
         )
-        workflowStatus.text = "Permintaan analisis visual/audio dikirim ke agent. Status tersimpan akan dikonfirmasi oleh respons agent."
+        workflowStatus.text = "Agent sedang memeriksa media. CS-next akan memverifikasi hasil yang benar-benar tersimpan."
+        analyzeReferenceButton.isEnabled = false
         sendAgentChat()
+        // The executor is single-threaded: this verification runs after the chat
+        // request completes, so the UI checks canonical Bridge data, not only
+        // an agent's natural-language claim that it saved the analysis.
+        worker.execute {
+            try {
+                val reference = bridgeClient(bridgeUrlInput.text.toString().trim()).execute(
+                    "reference.get",
+                    JSONObject().put("workspace_id", workspaceId)
+                        .put("project_id", projectId).put("id", referenceId)
+                )
+                val analysis = reference.optJSONObject("analysis")
+                val saved = reference.optString("status") == "analyzed" &&
+                    analysis?.optString("analysis_state") == "completed_by_agent" &&
+                    analysis.optJSONObject("sections") != null
+                runOnUiThread {
+                    workflowStatus.text = if (saved) {
+                        "Analisis media tersimpan pada Reference. Periksa temuan dan bukti waktunya sebelum digunakan."
+                    } else {
+                        "Analisis belum terkonfirmasi tersimpan. Periksa respons agent dan pastikan MCP/provider aktif."
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    workflowStatus.text = "Tidak dapat memverifikasi hasil analisis: ${error.message ?: error.javaClass.simpleName}"
+                }
+            } finally {
+                runOnUiThread { analyzeReferenceButton.isEnabled = true }
+            }
+        }
     }
 
     private fun sendAgentChat() {
