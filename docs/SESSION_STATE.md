@@ -1460,3 +1460,14 @@ Append a dated entry containing:
 - Updated MCP migration fixtures and extension contract tests to use the nine-tool `cs-next-project` server; registration now migrates an existing `cs-next-project-readonly` server in place instead of creating a duplicate.
 - Core test run #621 passed after the stale MCP name regression was corrected; Core run #625 is checking the new Studio action. Android diagnostic APK run #71 is compiling the Studio change; wait for its Robolectric/build result before reporting Android verification as passed.
 - Important limitation: no live provider-backed reference analysis has yet been executed against actual source media. The disposable Cybara harness validates transport/persistence only with synthetic fixtures. The Reference workspace screen and physical-device runtime remain incomplete.
+
+## 2026-12-24 — Enforce inspect-before-save with a single-use capability token
+
+- `cs.inspect_reference_media` now issues a random, in-memory inspection token bound to the exact Workspace/Project/Reference. The token is returned alongside the actual media blocks, expires after ten minutes, and is replaced by a newer inspection for that same reference.
+- `cs.save_reference_media_analysis` now requires that token. Wrong, expired, missing, cross-reference, or replayed tokens are rejected; a successful save consumes the token. Expired in-memory entries are pruned on subsequent inspections.
+- Updated MCP schemas/descriptions, provider agent system prompt, Studio action prompt, and live acceptance prompt to pass the token from inspect to save.
+- Extended the Python MCP test to prove wrong-token rejection, successful save with the correct token, and replay rejection. Extended the disposable Cybara transport/persistence harness to extract and pass the actual token returned by the running MCP server.
+- Updated integration documentation and the F2 inventory to describe the enforcement boundary.
+- Commits: `1eaaebc2` (token enforcement), `a5212308` (MCP tests), `e7cdb74a` (Cybara harness token handoff), `c2f76d66` (provider agent prompt), `5b45b363` (live acceptance prompt), `85a42f24` (Studio prompt), `0803cde4` (token expiry cleanup), `4542723b` (tool description).
+- Verification: Core run #636 passed for the live-agent prompt update; Core runs #637–#639 are checking token enforcement/tests and the final tool description. Android APK runs #77–#79 are checking the Studio changes. Do not mark token flow or Android build as passed until those runs complete.
+- Remaining: execute the disposable Cybara harness against the pinned Cybara binary, then perform live provider/model analysis against a prepared real reference and review the returned observations against source media. No semantic multimodal inference is claimed yet.
