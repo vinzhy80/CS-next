@@ -133,7 +133,7 @@ def search_media_sources(query: str, *, media_type: str = "image", limit: int = 
     """Discover openly indexed media candidates; never downloads or clears rights."""
     if not isinstance(query, str) or not query.strip() or len(query) > 500:
         raise WorkspaceError("Query media wajib diisi dan maksimal 500 karakter")
-    if media_type not in {"image", "audio"}:
+    if not isinstance(media_type, str) or media_type not in {"image", "audio"}:
         raise WorkspaceError("Jenis media harus image atau audio")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise WorkspaceError("Limit media harus antara 1 dan 20")
