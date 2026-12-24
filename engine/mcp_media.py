@@ -39,7 +39,7 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
 
     delivered_visual: list[str] = []
     omitted_visual: list[dict[str, str]] = []
-    if source_type in {"video", "image"} and not image_items and visual_state not in {"not_applicable", "no_visual_stream"}:
+    if source_type in {"video", "image"} and not image_items:
         omitted_visual.append({"asset_id": "", "reason": "visual reference has no image/frame payload available"})
     delivered_audio: list[str] = []
     omitted_audio: list[dict[str, str]] = []
@@ -160,9 +160,12 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     elif audio_state in {"extracted", "complete", "completed"}:
         omitted_audio.append({"asset_id": "", "reason": "coverage reports extracted audio but no audio asset is available"})
         blocks.append({"type": "text", "text": "Audio payload omitted: coverage reports extracted audio but no audio asset is available."})
-    elif source_type in {"video", "audio"} and audio_state not in {"no_audio_stream", "not_applicable"}:
-        omitted_audio.append({"asset_id": "", "reason": "audio coverage state is missing or unrecognized for an audio-bearing reference"})
-        blocks.append({"type": "text", "text": "Audio payload omitted: audio coverage state is missing or unrecognized for an audio-bearing reference."})
+    elif source_type == "video" and audio_state != "no_audio_stream":
+        omitted_audio.append({"asset_id": "", "reason": "video audio coverage must explicitly report extracted audio or no_audio_stream"})
+        blocks.append({"type": "text", "text": "Audio payload omitted: video audio coverage is missing or unrecognized."})
+    elif source_type == "audio" and audio_state not in {"extracted", "complete", "completed"}:
+        omitted_audio.append({"asset_id": "", "reason": "audio reference has no extracted audio asset"})
+        blocks.append({"type": "text", "text": "Audio payload omitted: audio reference has no extracted audio asset."})
 
     payload_delivery = {
         "visual": {
