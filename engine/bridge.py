@@ -59,6 +59,7 @@ from engine.planning import (
 from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
+from engine.media_source_capture import capture_reference_media
 from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
     link_reference_to_project, unlink_reference_from_project, update_workspace_reference,
@@ -81,7 +82,7 @@ CAPABILITIES = {
     "domain_operations": [
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
-        "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text",
+        "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
         "project.reference.link", "project.reference.unlink",
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
@@ -139,6 +140,9 @@ CAPABILITIES = {
         "research_source_capture": True,
         "reference_text_signal_analysis": True,
         "reference_agent_breakdown_prompt": True,
+        "authorized_direct_media_acquisition": True,
+        "video_frame_and_audio_preparation": True,
+        "image_pixel_decode_preview": True,
         "research_discovery_candidate_registry": True,
         "research_public_search_wikipedia_crossref": True,
         "openverse_image_audio_candidate_discovery": True,
@@ -163,6 +167,9 @@ CAPABILITIES = {
         "android_product_agent_chat": True,
     },
     "not_implemented": {
+        "multimodal_semantic_ai_inspection": True,
+        "social_platform_protected_media_access": True,
+        "pdf_page_visual_extraction": True,
         "remote_publishing": True,
         "research_publisher_reputation_assessment": True,
         "research_absolute_truth_verification": True,
@@ -364,6 +371,16 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             },
         })
         return {"reference": saved, "analysis_prompt": prompt}
+    if action == "reference.capture_media":
+        timeout = data.get("timeout", 15.0)
+        max_bytes = data.get("max_bytes", 96 * 1024 * 1024)
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise WorkspaceError("timeout harus berupa angka")
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int):
+            raise WorkspaceError("max_bytes harus berupa bilangan bulat")
+        return capture_reference_media(
+            w, p, item, timeout=timeout, max_bytes=max_bytes,
+        )
     if action == "reference.update":
         return update_reference(
             w, p, item, title=data.get("title"), source_url=data.get("source_url"),
