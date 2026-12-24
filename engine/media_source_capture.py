@@ -194,13 +194,9 @@ def _download_direct(
                 raise
             if copied <= 0 or (declared and copied != declared_size):
                 raise SourceCaptureError("Ukuran media aktual tidak cocok dengan Content-Length")
-            actual_type, suffix = _sniff(destination, content_type)
+            actual_type, _suffix = _sniff(destination, content_type)
             if content_type.startswith(("image/", "video/", "audio/")) and actual_type.split("/", 1)[0] != content_type.split("/", 1)[0]:
                 raise SourceCaptureError("Jenis media aktual berbeda dari Content-Type sumber")
-            if destination.suffix != suffix:
-                renamed = destination.with_suffix(suffix)
-                os.replace(destination, renamed)
-                destination = renamed
             return {
                 "requested_url": url, "final_url": current_url,
                 "http_status": response.status, "declared_content_type": content_type,
