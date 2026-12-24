@@ -1484,8 +1484,9 @@ class StudioActivity : Activity() {
                 "Reference ID: $referenceId. Call cs.get_context, then cs.inspect_reference_media and inspect " +
                 "the actual image/audio payloads. Do not rely only on transcript or metadata. Produce all nine " +
                 "evidence-grounded sections with original timestamps, distinguish observations/interpretations/" +
-                "unknowns, disclose missing modalities, then call cs.save_reference_media_analysis for this " +
-                "exact reference. Confirm only after the save tool succeeds."
+                "unknowns, disclose missing modalities, then pass the one-time inspection_token returned by " +
+                "cs.inspect_reference_media to cs.save_reference_media_analysis for this exact reference. " +
+                "Confirm only after the save tool succeeds."
         )
         workflowStatus.text = "Agent sedang memeriksa media. CS-next akan memverifikasi hasil yang benar-benar tersimpan."
         analyzeReferenceButton.isEnabled = false
