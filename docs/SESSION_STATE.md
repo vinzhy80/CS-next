@@ -1734,3 +1734,13 @@ Append a dated entry containing:
 - **Android release build:** workflow #123 (`51642887177`, commit `d01a5006`) completed successfully. Diagnostic APK, product debug APK, and product release APK were uploaded. Product release artifact `cs-next-product-release`, artifact ID `17792150383`, SHA-256 `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Build artifact is not device-tested.
 - **Commits:** `b14a4cf7` (validator), `c2bfbbc9` (tests); docs refreshed in commits `0d70c966`, `07777919`, `dadea547` and subsequent corrections.
 - **Remaining acceptance gates:** run Android workflow #124 to completion; execute live provider-backed multimodal analysis with an explicitly selected no-cost/authorized provider and prepared reference; install product release APK and run physical-device acceptance. No real provider semantic inspection is claimed.
+
+
+### 2026-12-25 — Locator validation CI pass and APK artifact inspection
+
+- **Core CI:** #725 passed 444 tests for observation locator validation. #726 failed one newly added test because the test expected an audio-locator error after the audio timestamp had already been added; the implementation correctly advanced to the inspection-token guard. Corrected in `c1e6afe4`; Core #727 passed **445 tests** and Cybara smoke-harness syntax (`51644711309`). No production behavior was weakened.
+- **Android CI #124** (`51644251554`, code commit `b14a4cf7`): diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK build/upload passed; product release-variant assembly was still in progress at the latest poll.
+- **Artifact inspection:** downloaded workflow #123 artifact `17792150383`; ZIP SHA-256 verified as `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Extracted `cs-next-product-release.apk` (36,680,615 bytes; Android APK file recognized). This artifact is **debug-signed**, not a proper owner-signed release: Gradle falls back to `signingConfigs.debug` when `CSNEXT_RELEASE_STORE_FILE` is absent, and the workflow configures no release keystore secrets. Do not distribute it as an official release.
+- **Product specification:** §20.J now explicitly requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretations; save validation enforces this structurally.
+- **Commits:** validator `b14a4cf7`; test fixes `c2bfbbc9`, `c1e6afe4`; product acceptance wording `5d3cd6a8`; status/inventory/readiness updates follow.
+- **Remaining gates:** finish Android #124; install and exercise the APK on the target Xiaomi device; configure owner-controlled release signing; run a real provider-backed multimodal reference test. No real model perception is claimed.
