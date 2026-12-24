@@ -167,7 +167,7 @@ class ProductWorkflowTests(unittest.TestCase):
         source = script.read_text(encoding="utf-8")
         self.assertIn("CYBARA_MULTIMODAL_PROVIDER_SMOKE", source)
         self.assertIn("CYBARA_MULTIMODAL_CONFIRMED", source)
-        self.assertIn("audio-tone observation", source)
+        self.assertIn("tone|beep|hum|sine|pitch", source)
         self.assertIn("payload_delivery.overall_state", source)
 
     def test_mcp_status_check_and_install_verification(self):
