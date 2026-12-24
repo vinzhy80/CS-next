@@ -164,5 +164,46 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(all(name.startswith("cs.") for name in names))
         self.assertFalse(any("create" in name or "update" in name or "delete" in name for name in names))
 
+    def test_multimodal_analysis_can_be_saved_only_with_complete_sections(self):
+        reference = create_reference(
+            self.workspace_id, self.project_id, "Multimodal clip",
+            source_url="https://example.org/clip", source_type="video",
+        )
+        sections = {
+            "coverage_and_limitations": {"visual_seconds": 12, "audio_seconds": 12},
+            "visual_observations": [{"timestamp_seconds": 1.0, "label": "observation", "detail": "A person enters frame."}],
+            "audio_observations": [{"timestamp_seconds": 1.2, "label": "observation", "detail": "A short spoken phrase is audible."}],
+            "timeline_and_av_relationship": [{"timestamp_seconds": 1.2, "detail": "Speech overlaps the visible action."}],
+            "editing_and_pacing": {"cuts": [], "pacing": "steady"},
+            "story_structure_and_delivery": {"stages": []},
+            "interpretations_with_evidence": [{"interpretation": "The entrance functions as a reveal.", "evidence": [1.0]}],
+            "unknowns_and_confidence": {"unknowns": [], "confidence": "medium", "reason": "Representative frames only."},
+            "transferable_techniques": [{"technique": "Delay the reveal until the subject enters."}],
+        }
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 45, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertFalse(response["result"]["isError"])
+        saved = json.loads(response["result"]["content"][0]["text"])
+        self.assertTrue(saved["saved"])
+        self.assertEqual(saved["status"], "analyzed")
+        self.assertEqual(saved["analysis_state"], "completed_by_agent")
+
+    def test_multimodal_analysis_save_rejects_missing_contract_sections(self):
+        reference = create_reference(self.workspace_id, self.project_id, "Incomplete clip", source_type="video")
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 46, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "analysis": {"visual_observations": []},
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("analysis missing required sections", response["result"]["content"][0]["text"])
+
 if __name__ == "__main__":
     unittest.main()
