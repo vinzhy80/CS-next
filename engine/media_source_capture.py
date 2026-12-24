@@ -249,10 +249,21 @@ def _probe(path: Path) -> dict[str, Any]:
 
 def _safe_duration(probe: dict[str, Any]) -> float:
     fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
+    candidates: list[float] = []
     try:
-        duration = float(fmt.get("duration"))
+        candidates.append(float(fmt.get("duration")))
     except (TypeError, ValueError):
-        duration = 0.0
+        pass
+    streams = probe.get("streams") if isinstance(probe.get("streams"), list) else []
+    for stream in streams:
+        if not isinstance(stream, dict):
+            continue
+        try:
+            candidates.append(float(stream.get("duration")))
+        except (TypeError, ValueError):
+            continue
+    valid = [value for value in candidates if value > 0]
+    duration = max(valid, default=0.0)
     if not 0 < duration <= MAX_VIDEO_DURATION_SECONDS:
         raise WorkspaceError(f"Durasi media harus di atas 0 dan maksimal {MAX_VIDEO_DURATION_SECONDS} detik")
     return duration
