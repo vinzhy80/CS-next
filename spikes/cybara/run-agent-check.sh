@@ -103,7 +103,7 @@ echo "session_id=$SESSION_ID"
 request GET /api/mcp/servers "" "$TMP/servers.json"
 if [[ ! "$REQUEST_STATUS" =~ ^2 ]]; then fail_http GET /api/mcp/servers "$TMP/servers.json"; fi
 SERVER_ID="$(jq -r \
-  '(if type == "array" then . else (.servers // .) end)[]? | select(.name == "cs-next-project-readonly" and .status == "running") | .id' \
+  '(if type == "array" then . else (.servers // .) end)[]? | select(.name == "cs-next-project" and .status == "running") | .id' \
   "$TMP/servers.json" | head -n 1)"
 if [[ -z "$SERVER_ID" || "$SERVER_ID" == "null" ]]; then
   echo "FAIL: cs-next-project-readonly MCP server is not running; tap 'Register CS MCP servers' first" >&2
