@@ -308,7 +308,7 @@ class CSMCPServerTests(unittest.TestCase):
         )
         sections = {
             "coverage_and_limitations": {"visual": "inspected"},
-            "visual_observations": [{"observation": "A subject is visible."}],
+            "visual_observations": [{"frame": 1, "observation": "A subject is visible."}],
             "audio_observations": {"availability": "no audio stream"},
             "timeline_and_av_relationship": {"unknown": "No audio timeline."},
             "editing_and_pacing": {"observation": "Limited sample."},
@@ -379,7 +379,7 @@ class CSMCPServerTests(unittest.TestCase):
         )
         sections = {
             "coverage_and_limitations": {"visual": "inspected"},
-            "visual_observations": [{"observation": "A subject is visible."}],
+            "visual_observations": [{"frame": 1, "observation": "A subject is visible."}],
             "audio_observations": {"availability": "no audio stream"},
             "timeline_and_av_relationship": {"unknown": "No audio timeline."},
             "editing_and_pacing": {"observation": "Limited sample."},
@@ -560,6 +560,55 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(saved["payload_delivery_state"], "partial")
         persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
         self.assertEqual(persisted["analysis"]["media_inspection"]["payload_delivery"]["overall_state"], "partial")
+
+    def test_multimodal_analysis_rejects_observations_without_original_media_locators(self):
+        reference = create_reference(
+            self.workspace_id, self.project_id, "Unlocated observations",
+            source_url="https://example.org/clip.mp4", source_type="video",
+        )
+        sections = {
+            "coverage_and_limitations": {"visual": "complete", "audio": "complete"},
+            "visual_observations": [{"label": "observation", "detail": "A person enters the room."}],
+            "audio_observations": [{"label": "observation", "detail": "A spoken phrase is audible."}],
+            "timeline_and_av_relationship": [{"timestamp_seconds": 1.2, "detail": "Speech overlaps the action."}],
+            "editing_and_pacing": {"pacing": "steady"},
+            "story_structure_and_delivery": {"stages": ["setup", "reveal"]},
+            "interpretations_with_evidence": [{"interpretation": "The entrance is a reveal.", "evidence": ["frame-1"]}],
+            "unknowns_and_confidence": {"unknowns": [], "confidence": "medium"},
+            "transferable_techniques": [{"technique": "Delay the reveal."}],
+        }
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 70, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("visual_observations[0]", response["result"]["content"][0]["text"])
+        self.assertIn("original timestamp/time-range or frame/image locator", response["result"]["content"][0]["text"])
+
+        sections["visual_observations"][0]["frame"] = "frame-1"
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 71, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("audio_observations[0]", response["result"]["content"][0]["text"])
+
+        sections["audio_observations"][0]["timestamp_seconds"] = 2.4
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 72, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("Inspect this exact reference", response["result"]["content"][0]["text"])
 
     def test_multimodal_tool_descriptions_require_evidence_provenance(self):
         descriptions = {tool["name"]: tool["description"] for tool in TOOLS}
