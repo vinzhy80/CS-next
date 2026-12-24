@@ -107,6 +107,41 @@ class MediaSourceCaptureTests(unittest.TestCase):
             self.assertEqual(result["sha256"], hashlib.sha256(payload).hexdigest())
             self.assertEqual(factory_calls, [("https", "example.org", 443, [PUBLIC_IP])])
 
+    def test_download_rejects_redirect_to_loopback_before_second_connection(self):
+        response = FakeResponse(b"", status=302, headers={
+            "Location": "http://127.0.0.1/private.mp4",
+        })
+        connection = FakeConnection(response)
+        calls = []
+        def factory(*args, **kwargs):
+            calls.append(args)
+            return connection
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "source.bin"
+            with self.assertRaises(SourceCaptureError):
+                _download_direct(
+                    "https://example.org/redirect", target, timeout=15.0,
+                    max_bytes=96 * 1024 * 1024, resolver=public_resolver,
+                    connection_factory=factory,
+                )
+        self.assertEqual(len(calls), 1)
+
+    def test_download_rejects_declared_size_above_limit_before_streaming(self):
+        payload = b"\x00\x00\x00\x18ftypisom" + b"x" * 40
+        response = FakeResponse(payload, headers={
+            "Content-Type": "video/mp4", "Content-Length": str(len(payload)),
+        })
+        connection = FakeConnection(response)
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "source.bin"
+            with self.assertRaisesRegex(SourceCaptureError, "melampaui batas"):
+                _download_direct(
+                    "https://example.org/video.mp4", target, timeout=15.0,
+                    max_bytes=16, resolver=public_resolver,
+                    connection_factory=lambda *a, **k: connection,
+                )
+            self.assertFalse(target.exists())
+
     def test_download_rejects_non_media_html_page(self):
         response = FakeResponse(b"<html>login page</html>", headers={"Content-Type": "text/html"})
         connection = FakeConnection(response)
