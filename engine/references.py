@@ -228,20 +228,35 @@ def update_reference(
         raise WorkspaceError("Tidak ada perubahan Referensi yang diminta")
     if source_url is not None:
         source_url = _url(source_url)
+    if source_url is not None or source_type is not None:
         current = get_reference(workspace_id, project_id, reference_id)
-        if source_url != current.get("source_url", ""):
+        new_url = source_url if source_url is not None else current.get("source_url", "")
+        new_type = source_type if source_type is not None else current.get("source_type", "")
+        url_changed = new_url != current.get("source_url", "")
+        type_changed = new_type != current.get("source_type", "")
+        if url_changed or type_changed:
             candidate_analysis = analysis if analysis is not None else current.get("analysis")
             if isinstance(candidate_analysis, dict):
                 prior_inspection = candidate_analysis.get("media_inspection")
                 if isinstance(prior_inspection, dict):
                     prior_source = prior_inspection.get("source")
                     prior_url = prior_source.get("requested_url") if isinstance(prior_source, dict) else None
-                    if prior_url != source_url:
-                        stale_reason = (
-                            "The reference URL changed; this inspection belongs to a different source."
-                            if prior_url else
-                            "The previous inspection has no source URL provenance; its match to the updated URL cannot be verified."
-                        )
+                    prior_type = prior_inspection.get("source_reference_type")
+                    url_mismatch = prior_url != new_url
+                    type_mismatch = type_changed and prior_type != new_type
+                    if url_mismatch or type_mismatch:
+                        if url_mismatch:
+                            stale_reason = (
+                                "The reference URL changed; this inspection belongs to a different source."
+                                if prior_url else
+                                "The previous inspection has no source URL provenance; its match to the updated URL cannot be verified."
+                            )
+                        else:
+                            stale_reason = (
+                                "The reference source type changed; this inspection was prepared for a different modality."
+                                if prior_type else
+                                "The previous inspection has no source-type provenance; its modality cannot be verified."
+                            )
                         candidate_analysis = {
                             **candidate_analysis,
                             "media_inspection": {
