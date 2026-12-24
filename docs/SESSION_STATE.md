@@ -1575,3 +1575,12 @@ Append a dated entry containing:
 - **Correction:** changed the test to assert the actual save-contract wording `absent/unavailable`. No production code or prompt text changed. Commit: `30eb2d199e523dbcd290bfba83a2a4eff88165d6`.
 - **Verification:** corrected Core run #51634687701 was queued. Core run #51634355880 for MCP/Studio contract changes passed. Android runtime diagnostic APK #51634362010 for Studio prompt change passed; Android diagnostic runs #51634355904 and #51634361897 remained in progress at last check.
 - **Next action:** confirm corrected Core run and remaining Android diagnostic workflows, then continue the multimodal result presentation/acceptance path.
+
+### 2026-12-25 — Preserve partial multimodal analysis as partial
+
+- **Finding:** the save handler previously marked every accepted nine-section analysis as `completed_by_agent` / `semantic_analysis_state=completed`, even when persisted media coverage explicitly declared `visual.state=partial_scene_change_sampling`. This violated Product Specification §20.G.
+- **Changes:** save now detects visual/audio coverage states beginning with `partial` and persists `partial_by_agent` / `semantic_analysis_state=partial`; complete coverage retains the existing completed state. The save response returns both states. Studio accepts a persisted partial result but reports it explicitly as partial. Research displays the saved sections with a clear partial-coverage warning.
+- **Commits:** `01f5c57e` (save-state logic); `9a176726` (partial-state regression test); `6646604e` (Studio status); `58215d4b` (Research partial-result display).
+- **Verification:** Core run #51634687701 for the corrected evidence-description test passed. Core runs #51634861088 and #51634883860 for the partial-state logic/test were in progress at last check. Android diagnostic workflows for server/Studio/Research changes were queued or in progress; no pass claimed for these new UI changes yet.
+- **Boundary:** the state is derived from the persisted extraction coverage flags; it still cannot prove model perception. It prevents known partial scene-sampling results from being mislabeled complete. It does not yet classify every possible extraction truncation/failure mode.
+- **Next action:** verify Core and Android workflows; then extend the partial-coverage classifier to all documented extraction limitations without conflating media types that legitimately lack a modality.
