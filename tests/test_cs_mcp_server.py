@@ -279,5 +279,25 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(response["result"]["isError"])
         self.assertIn("analysis missing required sections", response["result"]["content"][0]["text"])
 
+    def test_multimodal_tool_descriptions_require_evidence_provenance(self):
+        descriptions = {tool["name"]: tool["description"] for tool in TOOLS}
+        inspect = descriptions["cs.inspect_reference_media"]
+        save = descriptions["cs.save_reference_media_analysis"]
+        for phrase in (
+            "actual returned image/audio payloads",
+            "timestamp or time-range locators",
+            "modality/evidence",
+            "partially inspected",
+            "never invent",
+        ):
+            self.assertIn(phrase, inspect)
+        for phrase in (
+            "timestamp/time-range locators",
+            "modality/evidence",
+            "absent/unavailable/silent",
+            "fabricating content",
+        ):
+            self.assertIn(phrase, save)
+
 if __name__ == "__main__":
     unittest.main()
