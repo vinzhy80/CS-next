@@ -120,7 +120,7 @@ for y in range(height):
             row.extend((248, 248, 248))
     rows.append(bytes(row))
 raw_png = b"".join(rows)
-png = b"\\x89PNG\\r\\n\\x1a\\n"
+png = b"\x89PNG\r\n\x1a\n"
 png += png_chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0))
 png += png_chunk(b"IDAT", zlib.compress(raw_png)) + png_chunk(b"IEND", b"")
 image_path = root / "probe.png"
