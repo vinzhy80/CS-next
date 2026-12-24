@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from engine.cs_mcp_server import TOOLS, _coverage_state_is_incomplete, handle_message, parse_args
 from engine.projects import create_project
@@ -332,6 +333,76 @@ class CSMCPServerTests(unittest.TestCase):
         persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
         self.assertEqual(persisted["analysis"]["analysis_state"], "partial_by_agent")
         self.assertEqual(persisted["analysis"]["media_inspection"]["semantic_analysis_state"], "partial")
+
+
+    def test_payload_delivery_omission_persists_analysis_as_partial(self):
+        reference = create_reference(
+            self.workspace_id, self.project_id, "Payload omission clip",
+            source_url="https://example.org/payload-omission", source_type="video",
+        )
+        update_reference(
+            self.workspace_id, self.project_id, reference["id"],
+            analysis={"media_inspection": {
+                "state": "prepared_for_multimodal_agent",
+                "coverage": {
+                    "visual": {"state": "complete", "frames": [{"asset_id": "frame-omitted"}]},
+                    "audio": {"state": "no_audio_stream"},
+                },
+            }},
+        )
+        manifest = {
+            "reference_id": reference["id"],
+            "payload_delivery": {
+                "overall_state": "partial",
+                "visual": {
+                    "state": "partial", "expected_assets": 1, "delivered_assets": 0,
+                    "omitted": [{"asset_id": "frame-omitted", "reason": "unsupported MIME application/octet-stream"}],
+                },
+                "audio": {"state": "not_applicable", "expected_assets": 0, "delivered_assets": 0, "omitted": []},
+            },
+        }
+        with patch("engine.cs_mcp_server.reference_media_content", return_value=[
+            {"type": "text", "text": json.dumps(manifest)},
+        ]):
+            inspected = handle_message({
+                "jsonrpc": "2.0", "id": 62, "method": "tools/call",
+                "params": {"name": "cs.inspect_reference_media", "arguments": {
+                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "reference_id": reference["id"],
+                }},
+            }, self.scopes)
+
+        token_line = next(
+            item["text"] for item in inspected["result"]["content"]
+            if item.get("type") == "text" and item.get("text", "").startswith("inspection_token: ")
+        )
+        sections = {
+            "coverage_and_limitations": {"visual": "partial; one frame omitted due unsupported MIME"},
+            "visual_observations": {"availability": "unavailable", "reason": "No image payload reached the model."},
+            "audio_observations": {"availability": "no_audio_stream"},
+            "timeline_and_av_relationship": {"reason": "Visual evidence was not delivered."},
+            "editing_and_pacing": {"reason": "Insufficient delivered visual evidence."},
+            "story_structure_and_delivery": {"reason": "Insufficient delivered visual evidence."},
+            "interpretations_with_evidence": {"reason": "No visual interpretation is supportable."},
+            "unknowns_and_confidence": {"unknowns": ["The omitted frame cannot be inspected."], "confidence": "low"},
+            "transferable_techniques": {"reason": "No technique inferred from unavailable evidence."},
+        }
+        saved_response = handle_message({
+            "jsonrpc": "2.0", "id": 63, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"],
+                "inspection_token": token_line.split(": ", 1)[1],
+                "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertFalse(saved_response["result"]["isError"])
+        saved = json.loads(saved_response["result"]["content"][0]["text"])
+        self.assertEqual(saved["analysis_state"], "partial_by_agent")
+        self.assertEqual(saved["semantic_analysis_state"], "partial")
+        self.assertEqual(saved["payload_delivery_state"], "partial")
+        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        self.assertEqual(persisted["analysis"]["media_inspection"]["payload_delivery"]["overall_state"], "partial")
 
     def test_multimodal_tool_descriptions_require_evidence_provenance(self):
         descriptions = {tool["name"]: tool["description"] for tool in TOOLS}
