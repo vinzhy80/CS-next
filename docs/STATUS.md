@@ -10,7 +10,7 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 
 | Area | Result | Evidence |
 |---|---|---|
-| Python test suite | **PASS** — 389 tests | `python3 -m unittest discover -s tests -q` on Python 3.12.3, with FFmpeg/FFprobe on `PATH` |
+| Python test suite | **Verification pending.** Latest CI attempt ran 411 tests and found two test-call errors caused by omitted explicit capture bounds; corrected in commit `3af7195`, but a clean rerun is not yet available. | GitHub Actions Core tests run #579; rerun pending |
 | Real FFmpeg render | **PASS** | `tests/test_release_acceptance.py::test_real_ffmpeg_image_scale_when_available` runs a real FFmpeg image scale and `render.verify` |
 | Machine acceptance scenarios | **PASS** (Bridged) | `tests/test_release_acceptance.py`: scenarios 1–11 at the authenticated Bridge/engine level except provider-network and physical-device parts |
 | Diagnostic APK build | **PASS** | Gradle 8.7 + AGP 8.5.1 + JDK 17, `:app:assembleDebug`, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980` (39.7 MB, includes bootstrap asset) |
@@ -31,14 +31,15 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 
 ## Implemented capabilities (source)
 
-- Engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, capture, evidence, review, assessment), Runtime settings, text export, archive (ZIP) export, media render (`image_scale`, `video_trim`) with QC, manual publication handoff.
+- Engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, text capture, evidence, review, assessment), Runtime settings, text export, archive (ZIP) export, media render (`image_scale`, `video_trim`) with QC, manual publication handoff.
+- Reference media preparation: authorized direct image/video/audio URL acquisition with the pinned SSRF-aware transport; MIME/signature validation; FFprobe metadata; decoded image previews; video scene-change timestamps and extracted frames; bounded audio proxies; source hashes/provenance and persisted capture attempts; Bridge action `reference.capture_media`; read-only MCP tool `cs.inspect_reference_media` returns actual image/audio content blocks.
 - Bridge: authenticated loopback API with allowlisted actions, capabilities, media/export download (including `archive.zip`), `render.create`/`render.verify`, `export.create_archive`/`export.verify_archive`.
 - Android: product Compose shell (`ProductShellActivity`), `StudioActivity` (draft, research, discovery, provider/MCP, chat, Content approval, text export, archive export, publication handoff), `LibraryActivity` (Gallery/Jobs/Media), `ResearchActivity`, shared `RuntimeSetup` provisioning, `CybaraConfiguration`, `CsBridgeClient` with streaming download.
-- Not implemented: remote publishing/upload, scheduling, and automatic paid inference. Those stay explicit user decisions.
+- Not implemented / not verified: end-to-end semantic multimodal AI inspection, Cybara consumption of MCP image/audio blocks, social-platform media connectors, structured visual/audio analysis persistence, and full Android Reference UI. The source now prepares and exposes actual media inputs, but does not claim the AI has seen/heard them. Remote publishing/upload, scheduling, and automatic paid inference also remain unavailable.
 
 
 - Canonical product requirements are consolidated in `docs/PRODUCT_SPECIFICATION.md`; agents are required to read it. The agent context now explicitly forbids claiming multimodal inspection from transcript/metadata alone.
-- **NOT IMPLEMENTED / NOT VERIFIED:** end-to-end multimodal URL/reference inspection (actual video frame coverage, full audio processing, timestamp alignment, actual image inspection, and persisted modality evidence). See `docs/WORK_INVENTORY.md` item F1.
+- **PARTIALLY IMPLEMENTED IN SOURCE / NOT VERIFIED END-TO-END:** direct media URL acquisition, file validation, actual image decode, video frame/audio extraction, timestamp/provenance persistence, and MCP image/audio payload delivery. Semantic model inspection, platform-page connectors, structured analysis persistence, Cybara compatibility, and device UI remain open. See `docs/WORK_INVENTORY.md` items F1–F2.
 
 ## Next action
 
