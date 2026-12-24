@@ -15,6 +15,9 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 
 from engine.assets import import_asset
+from engine.content import create_content
+from engine.projects import create_project
+from engine.workspaces import create_workspace
 
 from engine.bridge import dispatch, make_handler
 
@@ -103,6 +106,44 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertFalse(payload["ok"])
 
+    def test_authenticated_export_download_returns_markdown_and_manifest(self):
+        workspace = create_workspace("Export HTTP")
+        project = create_project(workspace["id"], "Export HTTP Project")
+        content = create_content(
+            workspace["id"],
+            project["id"],
+            "HTTP export",
+            content_type="article",
+            body="Authenticated export body.",
+            status="approved",
+        )
+        status, payload = self.request({
+            "action": "export.create",
+            "input": {
+                "workspace_id": workspace["id"],
+                "project_id": project["id"],
+                "id": content["id"],
+            },
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        export_id = payload["data"]["id"]
+        query = urlencode({
+            "workspace_id": workspace["id"],
+            "project_id": project["id"],
+            "export_id": export_id,
+            "file": "content.md",
+        })
+        request = Request(
+            self.base + "/v1/export/download?" + query,
+            headers={"Authorization": f"Bearer {self.token}"},
+            method="GET",
+        )
+        with urlopen(request, timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get_content_type(), "text/markdown")
+            data = response.read()
+        self.assertIn(b"Authenticated export body.", data)
+
     def test_health_endpoint_requires_authentication(self):
         request = Request(self.base + "/v1/health", method="GET")
         with self.assertRaises(HTTPError) as raised:
@@ -143,6 +184,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("gallery.list", payload["data"]["domain_operations"])
         self.assertIn("media.download", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["implemented"]["authenticated_media_download"])
+        self.assertTrue(payload["data"]["implemented"]["authenticated_export_download"])
         self.assertIn("publication.prepare", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["implemented"]["manual_publication_handoff"])
         self.assertIn("planning.revisions.list", payload["data"]["domain_operations"])

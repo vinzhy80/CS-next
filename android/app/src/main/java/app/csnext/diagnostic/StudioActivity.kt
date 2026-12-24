@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
@@ -19,6 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -76,7 +78,12 @@ class StudioActivity : Activity() {
     private lateinit var reloadButton: Button
     private lateinit var pickButton: Button
     private lateinit var stagedStatus: TextView
+    private lateinit var exportContentIdInput: EditText
+    private lateinit var exportStatus: TextView
+    private lateinit var createExportButton: Button
+    private lateinit var shareExportButton: Button
     private lateinit var output: TextView
+    private var latestExportDir: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -259,6 +266,21 @@ class StudioActivity : Activity() {
             textSize = 12f
             setPadding(0, 0, 0, 8)
         }
+        exportContentIdInput = textField("Content ID yang sudah approved", "")
+        exportStatus = TextView(this).apply {
+            text = "Export belum dibuat."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        }
+        createExportButton = Button(this).apply {
+            text = "Buat dan buka export teks"
+            setOnClickListener { createAndOpenExport() }
+        }
+        shareExportButton = Button(this).apply {
+            text = "Bagikan file export terakhir"
+            isEnabled = false
+            setOnClickListener { shareLatestExport() }
+        }
         output = TextView(this).apply {
             textSize = 12f
             setPadding(8, 8, 8, 8)
@@ -317,6 +339,11 @@ class StudioActivity : Activity() {
             addView(sectionLabel("Uji impor media"))
             addView(pickButton)
             addView(stagedStatus)
+            addView(sectionLabel("Export lokal"))
+            addView(exportContentIdInput)
+            addView(createExportButton)
+            addView(shareExportButton)
+            addView(exportStatus)
             addView(sectionLabel("Output"))
             addView(Button(this@StudioActivity).apply {
                 text = "Copy output"
@@ -677,6 +704,97 @@ class StudioActivity : Activity() {
                 appendLog("FAIL promoting candidate: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
+    }
+
+    private fun createAndOpenExport() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val contentId = exportContentIdInput.text.toString().trim()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            exportStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        if (!Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(contentId)) {
+            exportStatus.text = "Masukkan ID Content approved yang valid."
+            return
+        }
+        createExportButton.isEnabled = false
+        worker.execute {
+            try {
+                val client = bridgeClient(url)
+                val manifest = client.execute("export.create", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", contentId))
+                val exportId = manifest.optString("id")
+                check(exportId.isNotBlank()) { "Bridge tidak mengembalikan ID export" }
+                val directory = File(cacheDir, "exports/$exportId").apply { mkdirs() }
+                fun encoded(value: String): String =
+                    URLEncoder.encode(value, Charsets.UTF_8.name())
+                fun download(fileName: String): ByteArray = client.download(
+                    "/v1/export/download?" +
+                        "workspace_id=${encoded(workspaceId)}&" +
+                        "project_id=${encoded(projectId)}&" +
+                        "export_id=${encoded(exportId)}&" +
+                        "file=${encoded(fileName)}"
+                )
+                val contentBytes = download("content.md")
+                val manifestBytes = download("manifest.json")
+                val contentFile = File(directory, "content.md")
+                val manifestFile = File(directory, "manifest.json")
+                contentFile.writeBytes(contentBytes)
+                manifestFile.writeBytes(manifestBytes)
+                latestExportDir = directory
+                runOnUiThread {
+                    exportStatus.text = "Export siap: ${contentBytes.size} bytes + manifest."
+                    shareExportButton.isEnabled = true
+                    openExportFile(contentFile)
+                }
+                appendLog("Export created id=$exportId content_sha256=${manifest.optJSONArray("files")?.optJSONObject(0)?.optString("sha256")}")
+            } catch (e: Exception) {
+                runOnUiThread {
+                    exportStatus.text = "Gagal export: ${e.message ?: e.javaClass.simpleName}"
+                    shareExportButton.isEnabled = false
+                }
+                appendLog("FAIL export: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { createExportButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun openExportFile(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "text/markdown")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, "Buka export"))
+    }
+
+    private fun shareLatestExport() {
+        val directory = latestExportDir ?: run {
+            exportStatus.text = "Belum ada export yang dapat dibagikan."
+            return
+        }
+        val files = directory.listFiles()?.filter { it.isFile } ?: emptyList()
+        if (files.isEmpty()) {
+            exportStatus.text = "File export belum tersedia."
+            return
+        }
+        val uris = files.map { FileProvider.getUriForFile(this, "$packageName.fileprovider", it) }
+        val intent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND)
+                .setType("text/markdown")
+                .putExtra(Intent.EXTRA_STREAM, uris.first())
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE)
+                .setType("*/*")
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, "Bagikan export"))
     }
 
     private fun saveBrief() {

@@ -40,6 +40,32 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         return response.optJSONObject("data") ?: JSONObject()
     }
 
+    fun download(path: String): ByteArray {
+        require(path.startsWith("/v1/export/download?")) { "Only authenticated export downloads are allowed" }
+        val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "*/*")
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val data = stream.use { it.readBytes() }
+            check(data.size <= MAX_EXPORT_BYTES) { "Export file is too large" }
+            if (code !in 200..299) {
+                val message = try { JSONObject(data.toString(Charsets.UTF_8)).optString("error") } catch (_: Exception) { "" }
+                throw IllegalStateException(message.ifBlank { "Export download returned HTTP $code" })
+            }
+            return data
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun request(method: String, path: String, body: ByteArray?): JSONObject {
         val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             requestMethod = method
@@ -98,5 +124,6 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         private const val READ_TIMEOUT_MS = 60_000
         private const val MAX_REQUEST_BYTES = 256 * 1024
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_EXPORT_BYTES = 2 * 1024 * 1024
     }
 }

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from engine.assets import import_asset
 from engine.bridge import dispatch
 from engine.content import create_content
-from engine.export_package import create_text_export
+from engine.export_package import create_text_export, open_export_file
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -91,6 +91,42 @@ class TextExportPackageTests(unittest.TestCase):
                 self.workspace["id"],
                 self.project["id"],
                 content["id"],
+            )
+
+    def test_export_files_can_be_opened_for_authenticated_download(self):
+        content = create_content(
+            self.workspace["id"],
+            self.project["id"],
+            "Downloadable export",
+            content_type="article",
+            body="Readable export.",
+            status="approved",
+        )
+        export = create_text_export(
+            self.workspace["id"],
+            self.project["id"],
+            content["id"],
+        )
+        stream, size = open_export_file(
+            self.workspace["id"],
+            self.project["id"],
+            export["id"],
+            "content.md",
+        )
+        try:
+            data = stream.read()
+        finally:
+            stream.close()
+        self.assertGreater(size, 0)
+        self.assertEqual(len(data), size)
+        self.assertIn(b"Readable export.", data)
+
+        with self.assertRaisesRegex(WorkspaceError, "tidak valid"):
+            open_export_file(
+                self.workspace["id"],
+                self.project["id"],
+                export["id"],
+                "../manifest.json",
             )
 
     def test_bridge_exposes_text_export_action(self):

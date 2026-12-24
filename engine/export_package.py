@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 import uuid
 from pathlib import Path
@@ -173,3 +174,44 @@ def create_text_export(
     manifest_data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     _atomic_write(directory, directory / "manifest.json", manifest_data)
     return manifest
+
+
+def open_export_file(
+    workspace_id: str,
+    project_id: str,
+    export_id: str,
+    file_name: str,
+):
+    if not isinstance(export_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        export_id,
+        re.I,
+    ):
+        raise WorkspaceError("ID export tidak valid")
+    if file_name not in {"content.md", "manifest.json"}:
+        raise WorkspaceError("File export tidak valid")
+    root = _export_root(workspace_id, project_id)
+    directory = root / export_id.lower()
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.resolve(strict=True).parent != root
+    ):
+        raise WorkspaceError("Export tidak ditemukan atau tidak aman")
+    path = directory / file_name
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or path.resolve(strict=True).parent != directory.resolve(strict=True)
+    ):
+        raise WorkspaceError("File export tidak ditemukan atau tidak aman")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        stream = os.fdopen(fd, "rb")
+        metadata = os.fstat(stream.fileno())
+    except OSError as exc:
+        raise WorkspaceError("File export tidak dapat dibuka") from exc
+    if not stat.S_ISREG(metadata.st_mode):
+        stream.close()
+        raise WorkspaceError("File export harus berupa file reguler")
+    return stream, metadata.st_size

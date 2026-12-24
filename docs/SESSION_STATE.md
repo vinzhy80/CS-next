@@ -1246,3 +1246,12 @@ Append a dated entry containing:
 - **Evidence after push:** GitHub Actions run `51476327713` (`Core tests`) passed with 360 tests; run `51476327725` (`Android diagnostic APK`) passed and produced artifact `17723745909` (9.38 MB).
 - **Remaining:** media rendering/editing, binary export/archive generation, QC UI, and remote publishing remain unimplemented. Android on-device export/open/share behavior is not verified.
 - **Next action:** continue the next local product gap, keeping physical-device export/open/share acceptance separate until a target device is available.
+
+## 2026-12-24 — Android export Open/Share handoff
+
+- **Task:** connect the existing text export package to the authenticated loopback Bridge and Android Studio UI.
+- **Changes:** added authenticated `/v1/export/download` for `content.md` and `manifest.json`, Android `CsBridgeClient.download()`, Studio export ID/Open/Share controls, and a private cache `FileProvider`.
+- **Evidence:** 363 Python tests passed; focused authenticated export HTTP and Android source guards passed; `py_compile` passed. **NOT VERIFIED:** Android Kotlin/Gradle compilation and Open/Share behavior on a device.
+- **Commit:** not committed.
+- **Remaining:** the user still cannot select approved Content through a complete list UI; export currently requires the Content UUID. Binary rendering/editing, QC UI, and remote publishing remain unimplemented.
+- **Next action:** commit and push this slice, verify Android CI compilation and tests, then add approved-Content selection/navigation if the build passes.

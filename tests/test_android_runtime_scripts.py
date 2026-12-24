@@ -10,6 +10,24 @@ PREPARE_PROOT = ROOT / "spikes" / "android-runtime" / "prepare-proot.sh"
 INSTALL_DEBIAN = ROOT / "spikes" / "android-runtime" / "install-debian-rootfs.sh"
 MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "MainActivity.kt"
 PRODUCT_SHELL = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ProductShellActivity.kt"
+STUDIO_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "StudioActivity.kt"
+ANDROID_MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+
+
+class StudioExportTests(unittest.TestCase):
+    def test_studio_requests_export_and_downloads_both_files(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('execute("export.create"', source)
+        self.assertIn('"content.md"', source)
+        self.assertIn('"manifest.json"', source)
+        self.assertIn("openExportFile(contentFile)", source)
+        self.assertIn("shareLatestExport()", source)
+
+    def test_android_manifest_exposes_private_export_cache_to_sharing(self):
+        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
+        self.assertIn("androidx.core.content.FileProvider", manifest)
+        self.assertIn('"${applicationId}.fileprovider"', manifest)
+        self.assertIn("@xml/file_paths", manifest)
 
 
 class ProductShellTests(unittest.TestCase):

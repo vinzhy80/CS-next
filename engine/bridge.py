@@ -47,7 +47,7 @@ from engine.content import (
     update_content, update_publication,
 )
 from engine.publication_package import prepare_manual_publication
-from engine.export_package import create_text_export
+from engine.export_package import create_text_export, open_export_file
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, save_plan, update_plan,
@@ -112,6 +112,7 @@ CAPABILITIES = {
         "project_media_linking": True,
         "workspace_gallery_index": True,
         "authenticated_media_download": True,
+        "authenticated_export_download": True,
         "manual_publication_handoff": True,
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
@@ -618,6 +619,46 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                 self._send(200, {"ok": True, "data": CAPABILITIES})
                 return
             parsed = urlsplit(self.path)
+            if parsed.path == "/v1/export/download":
+                stream = None
+                try:
+                    query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                    if set(query) != {"workspace_id", "project_id", "export_id", "file"} or any(
+                        len(values) != 1 or not values[0] for values in query.values()
+                    ):
+                        raise ValueError("Parameter download export tidak lengkap atau tidak valid")
+                    file_name = query["file"][0]
+                    if file_name not in {"content.md", "manifest.json"}:
+                        raise ValueError("File export tidak valid")
+                    stream, size = open_export_file(
+                        query["workspace_id"][0],
+                        query["project_id"][0],
+                        query["export_id"][0],
+                        file_name,
+                    )
+                    mime_type = "text/markdown" if file_name == "content.md" else "application/json"
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime_type)
+                    self.send_header("Content-Length", str(size))
+                    self.send_header("Content-Disposition", f'attachment; filename="{file_name}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                    return
+                except WorkspaceError:
+                    self._send(404, {"ok": False, "error": "Export tidak ditemukan atau tidak dapat diverifikasi"})
+                    return
+                except ValueError as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
+                    return
+                finally:
+                    if stream is not None:
+                        stream.close()
             if parsed.path == "/v1/media/download":
                 stream = None
                 try:
