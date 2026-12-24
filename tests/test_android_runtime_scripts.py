@@ -169,6 +169,9 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn("CYBARA_MULTIMODAL_CONFIRMED", source)
         self.assertIn("tone|beep|hum|sine|pitch", source)
         self.assertIn("payload_delivery.overall_state", source)
+        provider_prompt = (ROOT / "spikes" / "cybara" / "register-provider.sh").read_text(encoding="utf-8")
+        self.assertIn("payload_delivery counts and omission reasons", provider_prompt)
+        self.assertIn("report the result as partial", provider_prompt)
 
     def test_mcp_status_check_and_install_verification(self):
         studio = STUDIO_ACTIVITY.read_text(encoding="utf-8")
