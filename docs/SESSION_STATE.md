@@ -1210,3 +1210,17 @@ Append a dated entry containing:
 - Workflow corrections: `c8ce57c0d2a86aa958969229811b7b74fa4f0469`, `63db567e719d30bc6d81d70f7638d461b23f36e4`, `6dc15e888f8aa875eeaf336d490fe9496878b044`.
 - Current build status: the original run failed before compilation. No subsequent workflow run was returned for the later commits, so Kotlin compilation and APK output remain unverified. Do not mark the APK as built.
 - Next action: obtain a CI run for the corrected workflow, resolve any actual Kotlin/Gradle errors, then integrate provider registration and CS MCP setup into the Studio flow using the existing scripts and service contracts.
+
+
+## 2026-12-24 — Studio provider and MCP configuration integration
+
+- **Implemented on `main`:**
+  - Added `CybaraConfiguration.kt` as the shared implementation for provider registration, gateway security policy, and CS MCP registration.
+  - Refactored `MainActivity` diagnostic actions to call the shared implementation instead of maintaining a second copy of those operations.
+  - Added provider selection (Kilo, Groq, Google AI, OpenRouter, Z.AI), model ID, provider key, free-tier confirmation, gateway policy, MCP scope from the active Workspace/Project, and extension permission controls directly to `StudioActivity`.
+  - Provider keys are written only to a short-lived app-private file for the registration process and deleted in `finally`; the generated gateway key remains in private preferences. No provider key is displayed in logs.
+  - MCP registration uses the currently selected Workspace and Project IDs already saved by Studio; it does not ask the user to retype the scope.
+- **Commits:** `fd7686f` (shared configurator), `cdbe8de` (diagnostic actions use shared configurator), `45728ed` (asset copy correction), `8057a3d` (MCP environment propagation correction), `0966ac0` (Studio provider/MCP controls), `5ab6f6b` (configuration error reporting).
+- **Source inspection:** the six runtime scripts referenced by the shared configurator are present in MainActivity's packaged runtime-script asset list. Studio's Cybara start path writes the same gateway URL, port and API key preferences consumed by the foreground service.
+- **Not verified:** Android/Kotlin compilation, a newly triggered GitHub Actions APK build, and a fresh on-device run of the newly added Studio controls. The GitHub connector returned no push workflow run for the latest commit; it does not expose a workflow-dispatch action in this session. Do not report this integration as build- or device-verified.
+- **Next action:** obtain a CI run for the current `main` revision and fix any Kotlin/Gradle failures it exposes; then validate provider registration, gateway policy and MCP registration from Studio on device.
