@@ -1,0 +1,75 @@
+import io
+import unittest
+from unittest.mock import patch
+
+from engine.mcp_media import reference_media_content
+
+
+class McpMediaTests(unittest.TestCase):
+    def test_returns_actual_image_and_audio_blocks_with_timestamp_manifest(self):
+        reference = {
+            "id": "reference-1",
+            "source_url": "https://example.org/clip.mp4",
+            "source_type": "video",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "semantic_analysis_state": "not_started",
+                    "coverage": {
+                        "duration_seconds": 12.0,
+                        "visual": {"frames": [
+                            {"asset_id": "frame-1", "timestamp_seconds": 1.25, "sampling_method": "scene_change"},
+                            {"asset_id": "frame-2", "timestamp_seconds": 8.5, "sampling_method": "fixed_coverage"},
+                        ]},
+                        "audio": {"state": "extracted", "asset_id": "audio-1", "coverage_seconds": 12.0},
+                    },
+                }
+            },
+        }
+        payloads = {
+            "frame-1": (b"jpeg-frame-1", {"mime_type": "image/jpeg"}),
+            "frame-2": (b"jpeg-frame-2", {"mime_type": "image/jpeg"}),
+            "audio-1": (b"mp3-audio", {"mime_type": "audio/mpeg"}),
+        }
+
+        def open_stream(workspace_id, project_id, asset_id):
+            data, metadata = payloads[asset_id]
+            return io.BytesIO(data), metadata
+
+        with patch("engine.mcp_media.get_reference", return_value=reference), \
+             patch("engine.mcp_media.open_asset_stream", side_effect=open_stream):
+            blocks = reference_media_content("workspace", "project", "reference-1")
+
+        images = [item for item in blocks if item.get("type") == "image"]
+        audios = [item for item in blocks if item.get("type") == "audio"]
+        self.assertEqual(len(images), 2)
+        self.assertEqual(len(audios), 1)
+        self.assertEqual(images[0]["mimeType"], "image/jpeg")
+        self.assertEqual(audios[0]["mimeType"], "audio/mpeg")
+        manifest = blocks[0]["text"]
+        self.assertIn('"timestamp_seconds": 1.25', manifest)
+        self.assertIn('"timestamp_seconds": 8.5', manifest)
+        self.assertIn("not_started", manifest)
+
+    def test_does_not_claim_analysis_when_only_prepared(self):
+        reference = {
+            "id": "reference-1", "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "semantic_analysis_state": "not_started",
+                    "coverage": {"visual": {"frames": []}, "audio": {"state": "no_audio_stream"}},
+                }
+            },
+        }
+        with patch("engine.mcp_media.get_reference", return_value=reference):
+            blocks = reference_media_content("workspace", "project", "reference-1")
+        self.assertIn("Extraction does not mean semantic analysis", blocks[0]["text"])
+
+    def test_rejects_reference_without_prepared_media(self):
+        with patch("engine.mcp_media.get_reference", return_value={"id": "reference-1", "analysis": {}}):
+            with self.assertRaisesRegex(ValueError, "belum memiliki media inspection"):
+                reference_media_content("workspace", "project", "reference-1")
+
+
+if __name__ == "__main__":
+    unittest.main()
