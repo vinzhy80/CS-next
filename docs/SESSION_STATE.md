@@ -1497,3 +1497,11 @@ Append a dated entry containing:
 - Commits: `817d5844` (media preparation controls); `f83666f7` (handoff to Studio); `b2dc4cfb` (inventory update).
 - Verification: Android diagnostic APK workflows for `817d5844` were still in progress when checked; workflows for `f83666f7` were queued. No compile/test result for the new handoff is claimed yet. Core tests passed on `c45ccde2`; that does not verify the Android changes.
 - Remaining: await Android build/JVM screen-test workflows; verify the capture → Studio → AI analysis flow on a real Android device with a configured Cybara agent/provider. The model must still be shown to semantically inspect actual image/audio payloads; transport and saved structured data alone are not proof of perception.
+
+
+## 2026-12-24 — Make live multimodal acceptance skip state explicit
+
+- Updated `spikes/cybara/run-agent-check.sh`: when `CS_REFERENCE_ID` is absent, the script now prints an explicit `SKIP` for live multimodal semantic analysis instead of leaving that optional stage implicit.
+- The final transport PASS now explicitly says that provider-backed chat and scoped MCP transport do not establish semantic visual/audio understanding.
+- Commit: `4e3861a4`.
+- Verification: Core tests run #51630436857 was queued for this commit at handoff. Earlier Core tests run #51629770036 passed on `c45ccde2`; that earlier pass does not include this final script change.
