@@ -1501,15 +1501,19 @@ class StudioActivity : Activity() {
                         .put("project_id", projectId).put("id", referenceId)
                 )
                 val analysis = reference.optJSONObject("analysis")
+                val sections = analysis?.optJSONObject("sections")
                 val saved = analysis != null &&
                     reference.optString("status") == "analyzed" &&
                     analysis.optString("analysis_state") == "completed_by_agent" &&
-                    analysis.optJSONObject("sections") != null
+                    sections != null
                 runOnUiThread {
                     workflowStatus.text = if (saved) {
                         "Analisis media tersimpan pada Reference. Periksa temuan dan bukti waktunya sebelum digunakan."
                     } else {
                         "Analisis belum terkonfirmasi tersimpan. Periksa respons agent dan pastikan MCP/provider aktif."
+                    }
+                    if (saved) {
+                        chatResponse.text = sections?.toString(2) ?: "Analisis tersimpan, tetapi bagian hasil tidak tersedia."
                     }
                 }
             } catch (error: Exception) {
