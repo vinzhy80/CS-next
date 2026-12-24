@@ -43,6 +43,18 @@ if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$MISSING_AUDIO_LOCATOR" >/
   exit 1
 fi
 
+MALFORMED_TIMESTAMP="$(jq '.items[0].analysis.sections.visual_observations[0].timestamp_seconds = "not-a-time"' <<<"$VALID")"
+if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$MALFORMED_TIMESTAMP" >/dev/null; then
+  echo "FAIL: malformed timestamp string was accepted as a media locator" >&2
+  exit 1
+fi
+
+NEGATIVE_TIMESTAMP="$(jq '.items[0].analysis.sections.visual_observations[0].timestamp_seconds = -1' <<<"$VALID")"
+if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$NEGATIVE_TIMESTAMP" >/dev/null; then
+  echo "FAIL: negative timestamp was accepted as a media locator" >&2
+  exit 1
+fi
+
 MISSING_INTERPRETATION_EVIDENCE="$(jq '.items[0].analysis.sections.interpretations_with_evidence[0].evidence = []' <<<"$VALID")"
 if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$MISSING_INTERPRETATION_EVIDENCE" >/dev/null; then
   echo "FAIL: interpretation without supporting evidence was accepted" >&2
