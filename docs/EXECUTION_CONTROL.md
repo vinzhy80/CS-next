@@ -1,5 +1,10 @@
 # CS-next Execution Guidance
 
+**Authoritative product definition:** [docs/PRODUCT_GOAL.md](PRODUCT_GOAL.md). **Current implementation/evidence:** [docs/WORK_INVENTORY.md](WORK_INVENTORY.md) and [docs/STATUS.md](STATUS.md). Historical notes in SESSION_STATE are not current status when superseded by the dated 2026-12-24 snapshot.
+
+Do not ask the owner to choose between finishing the Content Studio UI and delivering its Android APK. They are parts of one product goal. Inspect current source and evidence first; ask only for a genuinely unresolved decision, authorization, or physical-device action. Reload repository guidance into the active agent context; commits do not alter an already-running session.
+
+
 CS-next exists to become a usable Content Studio. Work should produce working product behavior, not more process.
 
 ## Product direction
