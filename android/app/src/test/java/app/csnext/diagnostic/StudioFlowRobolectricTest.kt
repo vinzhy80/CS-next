@@ -146,7 +146,7 @@ class StudioFlowRobolectricTest {
                             return
                         }
                         json(output, 200, JSONObject().put("servers", JSONArray()
-                            .put(JSONObject().put("name", "cs-next-project").put("status", "running").put("toolCount", 5))
+                            .put(JSONObject().put("name", "cs-next-project").put("status", "running").put("toolCount", 9))
                             .put(JSONObject().put("name", "cs-next-extensions").put("status", "stopped").put("toolCount", 6))))
                     }
                     else -> json(output, 404, JSONObject().put("ok", false).put("error", "unknown path $path"))
