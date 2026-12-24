@@ -7,10 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -56,6 +59,14 @@ class StudioActivity : Activity() {
     private lateinit var cybaraStatus: TextView
     private lateinit var startCybaraButton: Button
     private lateinit var stopCybaraButton: Button
+    private lateinit var providerSpinner: Spinner
+    private lateinit var modelInput: EditText
+    private lateinit var providerKeyInput: EditText
+    private lateinit var confirmFreeTier: CheckBox
+    private lateinit var allowMcpExtensions: CheckBox
+    private lateinit var registerProviderButton: Button
+    private lateinit var applyPolicyButton: Button
+    private lateinit var registerMcpButton: Button
     private lateinit var evidenceExcerptInput: EditText
     private lateinit var conceptAngleInput: EditText
     private lateinit var draftScriptInput: EditText
@@ -134,6 +145,84 @@ class StudioActivity : Activity() {
                 cybaraStatus.text = "Permintaan penghentian Cybara dikirim."
             }
         }
+        val providerIds = listOf("kilo", "groq", "google", "openrouter", "z.ai")
+        val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        providerSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@StudioActivity, android.R.layout.simple_spinner_item,
+                listOf("Kilo Gateway (free)", "Groq", "Google AI", "OpenRouter", "Z.AI")
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        }
+        providerSpinner.setSelection(providerIds.indexOf(providerPrefs.getString("provider", "kilo")).coerceAtLeast(0))
+        modelInput = textField("ID model provider", providerPrefs.getString("model", "kilo-auto/free") ?: "kilo-auto/free")
+        providerKeyInput = textField("API key provider (kosongkan untuk Kilo anonim)", "")
+        providerKeyInput.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        confirmFreeTier = CheckBox(this).apply { text = "Konfirmasi model Groq/Google termasuk free tier" }
+        allowMcpExtensions = CheckBox(this).apply {
+            text = "Izinkan instalasi extension oleh agent (diaudit)"
+            isChecked = providerPrefs.getBoolean("mcp_allow_extensions", true)
+        }
+        registerProviderButton = Button(this).apply {
+            text = "Simpan provider ke Cybara"
+            setOnClickListener {
+                isEnabled = false
+                worker.execute {
+                    try {
+                        val provider = providerIds[providerSpinner.selectedItemPosition]
+                        val model = modelInput.text.toString().trim().ifBlank {
+                            if (provider == "kilo") "kilo-auto/free" else ""
+                        }
+                        CybaraConfiguration.registerProvider(
+                            this@StudioActivity, provider, model, providerKeyInput.text.toString().trim(),
+                            cybaraUrlInput.text.toString().trim(), ensureCybaraApiKey(),
+                            confirmFreeTier.isChecked, ::appendLog
+                        )
+                        runOnUiThread { cybaraStatus.text = "Provider $provider tersimpan." }
+                    } catch (e: Exception) {
+                        appendLog("FAIL provider: \${e.message ?: e.javaClass.simpleName}")
+                    } finally { runOnUiThread { registerProviderButton.isEnabled = true } }
+                }
+            }
+        }
+        applyPolicyButton = Button(this).apply {
+            text = "Terapkan kebijakan keamanan agent"
+            setOnClickListener {
+                isEnabled = false
+                worker.execute {
+                    try {
+                        CybaraConfiguration.applyGatewayPolicy(
+                            this@StudioActivity, cybaraUrlInput.text.toString().trim(),
+                            ensureCybaraApiKey(), ::appendLog
+                        )
+                    } catch (e: Exception) {
+                        appendLog("FAIL policy: \${e.message ?: e.javaClass.simpleName}")
+                    } finally { runOnUiThread { applyPolicyButton.isEnabled = true } }
+                }
+            }
+        }
+        registerMcpButton = Button(this).apply {
+            text = "Hubungkan tools CS (MCP)"
+            setOnClickListener {
+                isEnabled = false
+                worker.execute {
+                    try {
+                        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+                        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+                        check(workspaceId.isNotBlank() && projectId.isNotBlank()) {
+                            "Buat atau pilih Workspace dan Project terlebih dahulu."
+                        }
+                        CybaraConfiguration.registerMcpServers(
+                            this@StudioActivity, "$workspaceId:$projectId",
+                            cybaraUrlInput.text.toString().trim(), ensureCybaraApiKey(),
+                            allowMcpExtensions.isChecked, ::appendLog
+                        )
+                        runOnUiThread { cybaraStatus.text = "CS MCP terhubung ke Cybara." }
+                    } catch (e: Exception) {
+                        appendLog("FAIL MCP: \${e.message ?: e.javaClass.simpleName}")
+                    } finally { runOnUiThread { registerMcpButton.isEnabled = true } }
+                }
+            }
+        }
         evidenceExcerptInput = textField("Kutipan persis dari sumber", "")
         conceptAngleInput = textField("Sudut pandang naskah", "")
         draftScriptInput = textField("Tulis draf naskah", "")
@@ -203,6 +292,16 @@ class StudioActivity : Activity() {
             addView(startCybaraButton)
             addView(stopCybaraButton)
             addView(cybaraStatus)
+            addView(sectionLabel("Provider AI"))
+            addView(providerSpinner)
+            addView(modelInput)
+            addView(providerKeyInput)
+            addView(confirmFreeTier)
+            addView(registerProviderButton)
+            addView(applyPolicyButton)
+            addView(sectionLabel("Tools dan izin agent"))
+            addView(allowMcpExtensions)
+            addView(registerMcpButton)
             addView(evidenceExcerptInput)
             addView(conceptAngleInput)
             addView(draftScriptInput)
@@ -246,6 +345,19 @@ class StudioActivity : Activity() {
             createStarterButton.text = "Lanjutkan penyusunan konten"
             reloadStudio()
         }
+    }
+
+    private fun ensureCybaraApiKey(): String {
+        val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val existing = prefs.getString("gateway_api_key", "").orEmpty()
+        if (existing.isNotBlank()) return existing
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val key = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        check(prefs.edit().putString("gateway_api_key", key).commit()) {
+            "Tidak dapat menyimpan kunci gateway"
+        }
+        return key
     }
 
     private fun textField(hintText: String, initial: String = ""): EditText =
