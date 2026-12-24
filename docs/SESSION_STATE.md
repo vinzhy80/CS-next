@@ -1794,3 +1794,11 @@ Append a dated entry containing:
 - Added Python regressions for malformed strings, negative timestamps, huge integers, and timestamps beyond 600 seconds; jq fixtures cover malformed/negative/out-of-range timestamps, empty frame IDs, missing locators, and missing interpretation evidence.
 - Core runs #745–#748 are verifying successive commits; #744 failure is resolved in source but must not be called fixed until the latest run passes.
 - Product spec §20.J now records the same 0–600 second locator bounds.
+
+
+### 2026-12-25 — Strict locator validation CI confirmed
+
+- Core #748 (`51646808206`) passed the complete Python suite, Cybara shell syntax, and offline jq acceptance fixtures after the timestamp-range changes. Core #745 (`51646738027`), #746 (`51646771488`), and #747 (`51646790619`) also passed; #744 was the earlier expected-to-fail edge-case run that identified unbounded Python integers.
+- Final MCP validator accepts numeric timestamps only from 0 through 600 seconds, finite floats, valid timecodes within 600 seconds, structured time-range objects with numeric endpoints and end > start, and non-empty media identifiers. Arbitrary strings, negative/oversized/out-of-range timestamps, empty IDs, and claims without locators are rejected.
+- `validate-reference-analysis.jq` and its offline fixture test enforce the same timeline bounds and evidence requirements in the live provider acceptance harness.
+- Android product workflow #139 (`51646518503`, commit `2fe65c47`) has passed diagnostic APK assembly; Robolectric screen tests were in progress at last poll. Product APK packaging and fail-closed release assertion remain pending in that run.
