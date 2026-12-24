@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from engine.research_discovery import search_public_sources
+from engine.research_discovery import search_public_sources, search_media_sources
 from engine.workspaces import WorkspaceError
 
 
@@ -39,6 +39,32 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
             "title": ["Safe paper"], "abstract": "<jats:p>Evidence <i>summary</i>.</jats:p><script>bad()</script>"}]}}
         crossref = search_public_sources("safe", provider="crossref")
         self.assertEqual(crossref["results"][0]["snippet"], "Evidence summary.")
+    @patch("engine.research_discovery._get_json")
+    def test_openverse_image_and_audio_candidates_preserve_license_and_attribution(self, get_json):
+        get_json.return_value = {"results": [{
+            "title": "A public image", "creator": "Creator",
+            "url": "https://cdn.example.org/image.jpg",
+            "foreign_landing_url": "https://openverse.org/image/123",
+            "thumbnail": "https://cdn.example.org/thumb.jpg",
+            "license": "by-sa", "license_version": "4.0",
+            "attribution": "Creator / CC BY-SA",
+        }]}
+        image = search_media_sources("sports crowd", media_type="image")
+        self.assertEqual(image["provider"], "openverse")
+        self.assertEqual(image["results"][0]["license"], "by-sa")
+        self.assertEqual(image["results"][0]["attribution"], "Creator / CC BY-SA")
+        self.assertEqual(image["results"][0]["candidate_state"], "unreviewed")
+        self.assertIn("belum diunduh", image["notice"])
+        audio = search_media_sources("ambient", media_type="audio")
+        self.assertEqual(audio["results"][0]["media_type"], "audio")
+        self.assertIn("/audio/", get_json.call_args.args[0])
+
+    def test_media_discovery_rejects_unknown_types_and_invalid_queries(self):
+        with self.assertRaises(WorkspaceError):
+            search_media_sources("music", media_type="video")
+        with self.assertRaises(WorkspaceError):
+            search_media_sources(" ")
+
     def test_unknown_provider_and_invalid_limits_are_rejected(self):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", provider="unknown")
