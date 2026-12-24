@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Register (or update), start, and verify the CS-next MCP servers in a running
 # Cybara gateway:
-#   - cs-next-project-readonly (engine.cs_mcp_server, 5 read-only cs.* tools)
+#   - cs-next-project (engine.cs_mcp_server, 9 scoped cs.* tools)
 #   - cs-next-extensions (engine.cybara_extensions_mcp, skill/MCP registry
 #     search, local skill save, and optional install tools)
 #
