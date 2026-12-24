@@ -50,6 +50,7 @@ class StudioExportTests(unittest.TestCase):
         self.assertIn("analyzeCurrentReferenceWithAgent()", source)
         self.assertIn('execute(\n                    "reference.get"', source)
         self.assertIn('analysis.optString("analysis_state") == "completed_by_agent"', source)
+        self.assertIn("chatResponse.text = sections?.toString(2)", source)
         self.assertIn("cs.inspect_reference_media", source)
         self.assertIn("cs.save_reference_media_analysis", source)
 
