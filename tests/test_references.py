@@ -140,6 +140,55 @@ class ReferencePersistenceTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             get_reference(other_workspace["id"], other_project["id"], item["id"])
 
+    def test_changing_reference_url_invalidates_prepared_media_immediately(self):
+        item = create_reference(
+            self.workspace["id"], self.project["id"], "Captured source",
+            source_url="https://example.org/old.mp4", source_type="video",
+        )
+        update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            analysis={
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "semantic_analysis_state": "not_started",
+                    "source": {"requested_url": "https://example.org/old.mp4"},
+                    "source_asset_id": "old-video-asset",
+                },
+            },
+        )
+        updated = update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            source_url="https://example.org/new.mp4",
+        )
+        inspection = updated["analysis"]["media_inspection"]
+        self.assertEqual(inspection["state"], "stale_source")
+        self.assertEqual(inspection["source_asset_id"], "old-video-asset")
+        self.assertIn("different source", inspection["stale_reason"])
+
+    def test_changing_reference_url_invalidates_legacy_inspection_without_provenance(self):
+        item = create_reference(
+            self.workspace["id"], self.project["id"], "Legacy source",
+            source_url="https://example.org/old.mp4", source_type="video",
+        )
+        update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            analysis={
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "semantic_analysis_state": "not_started",
+                    "source_asset_id": "legacy-video-asset",
+                },
+            },
+        )
+        updated = update_reference(
+            self.workspace["id"], self.project["id"], item["id"],
+            source_url="https://example.org/new.mp4",
+        )
+        inspection = updated["analysis"]["media_inspection"]
+        self.assertEqual(inspection["state"], "stale_source")
+        self.assertEqual(inspection["source_asset_id"], "legacy-video-asset")
+        self.assertIn("provenance", inspection["stale_reason"])
+
     def test_update_reference(self):
         item = create_reference(self.workspace["id"], self.project["id"], "Draft")
         updated = update_reference(
