@@ -58,3 +58,8 @@ A release-quality build must be a properly configured, signed Android release pa
 When choosing the next action, ask: **Does this materially move CS-next toward a coherent, working, end-to-end Content Studio on Android?**
 
 Prefer implementing and integrating the highest-value missing product behavior. Inspect the actual repository and current evidence before asking the owner questions. Do not ask the owner to choose between UI completion and APK delivery: both are parts of the same product goal. Ask only for a genuinely unresolved product decision, required authorization, or a physical-device action that cannot be performed remotely. Do not stop at another plan or checklist when implementation can proceed.
+
+
+## Mandatory multimodal reference understanding
+
+For accessible video references, CS-next must inspect actual visual frames across the content and process the actual audio track when present and accessible. It must align meaningful visual/audio events by original-media timestamps. Transcript, subtitles, title, description, metadata, and thumbnail are supplementary inputs; none substitutes for inspecting the audiovisual media. Image references require inspection of actual image pixels. Audio references require processing the actual audio signal. If a modality cannot be accessed through an authorized method, the system must identify that exact limitation and must not claim complete analysis. Detailed pipeline requirements and acceptance tests are defined in [Canonical Product Specification](PRODUCT_SPECIFICATION.md), §§4 and 20.
