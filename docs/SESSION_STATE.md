@@ -1785,3 +1785,12 @@ Append a dated entry containing:
 - **Android runtime CI #100** (`51645582583`) passed diagnostic APK and side-by-side agent-check retest APK build/upload.
 - **Important packaging trigger fix:** both Android workflows now trigger when `spikes/cybara/**` or `spikes/android-runtime/**` changes. These directories are included as APK assets, so omitting them from path filters previously allowed stale packaged scripts. New product run #129 (`51646075678`) and runtime run #101 (`51646082912`) are queued to build the current script state.
 - Product debug artifact from #128 is verified as a real APK ZIP member (`cs-next-product-debug.apk`, SHA-256 `46e7345c845b33a0c2ede3f07b7ee25e392b02f4fff35146724bf27563e9e19c`), but it predates the extracted evidence-validator script; wait for #129 for the current build artifact.
+
+### 2026-12-25 — Locator validation tightened to source timeline bounds
+
+- CI #744 exposed a real edge case: arbitrary-size positive Python integers were treated as valid timestamps because Python integers do not overflow. The new regression test caught it; this was not a provider or APK failure.
+- Updated MCP validation to accept numeric timestamps only in the supported 0–600 second media window, finite floats only, valid `HH:MM:SS[.fraction]` timecodes within the same window, and structured numeric time-range objects with end > start. Empty frame/asset/source IDs, negative values, malformed strings, and out-of-range values are rejected.
+- Updated the shared jq acceptance validator to match the same 600-second bound and structured time-range requirement. Offline jq 1.7 samples passed for valid timestamps/timecodes and rejected malformed, negative, empty-ID, and >600-second samples.
+- Added Python regressions for malformed strings, negative timestamps, huge integers, and timestamps beyond 600 seconds; jq fixtures cover malformed/negative/out-of-range timestamps, empty frame IDs, missing locators, and missing interpretation evidence.
+- Core runs #745–#748 are verifying successive commits; #744 failure is resolved in source but must not be called fixed until the latest run passes.
+- Product spec §20.J now records the same 0–600 second locator bounds.
