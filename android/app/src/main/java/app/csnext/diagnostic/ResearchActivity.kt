@@ -186,7 +186,13 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                             Text(if (mediaState == "prepared_for_multimodal_agent") "Siapkan ulang media" else "Siapkan media untuk analisis")
                         }
                     }
-                    if (semanticState == "completed" && sections != null) {
+                    if (semanticState in setOf("completed", "partial") && sections != null) {
+                        Text(
+                            if (semanticState == "partial") "HASIL ANALISIS PARSIAL — cakupan media tidak lengkap"
+                            else "HASIL ANALISIS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (semanticState == "partial") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
                         TextButton(onClick = { showAnalysis = !showAnalysis }) {
                             Text(if (showAnalysis) "Tutup hasil analisis" else "Lihat hasil analisis")
                         }
