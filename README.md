@@ -78,6 +78,8 @@ This context builder is not yet connected to Cybara chat/tool execution. The Bri
 
 The authenticated `GET /v1/media/download?workspace_id=...&project_id=...&asset_id=...` endpoint streams a Project-visible media asset only after checking its managed path, file size, and SHA-256. It supports Project-owned media and Workspace Library media explicitly linked to the Project. Downloads currently do not support HTTP Range/resume. `job.complete_with_outputs` can then associate a running Project Job with one or more already-imported, checksum-verified Project-visible assets; the Gallery media record shows the producing Job provenance. This is a metadata handoff only: it does not execute production or create media files.
 
+Approved Content can create a real local text export through Bridge action `export.create`. The export writes `content.md` plus `manifest.json` under the Project's app-private export directory, with the content SHA-256, media checksums, approval state, and provenance. It is an openable Markdown/export result, not an archive or rendered media file, and it does not publish or upload anything.
+
 This is a source implementation, not yet a verified Android-to-runtime connection. [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) describes the eventual user and release outcomes; it is not a prerequisite for continuing development.
 
 

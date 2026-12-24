@@ -158,7 +158,9 @@ class BridgeTests(unittest.TestCase):
         self.assertNotIn("research_independent_fact_verification", payload["data"]["not_implemented"])
         self.assertTrue(payload["data"]["not_implemented"]["research_publisher_reputation_assessment"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
-        self.assertTrue(payload["data"]["not_implemented"]["export_generation"])
+        self.assertTrue(payload["data"]["implemented"]["text_export_generation"])
+        self.assertIn("export.create", payload["data"]["domain_operations"])
+        self.assertNotIn("export_generation", payload["data"]["not_implemented"])
 
 
     def test_legacy_planning_migration_is_available_through_http(self):

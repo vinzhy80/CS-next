@@ -47,6 +47,7 @@ from engine.content import (
     update_content, update_publication,
 )
 from engine.publication_package import prepare_manual_publication
+from engine.export_package import create_text_export
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, save_plan, update_plan,
@@ -93,6 +94,7 @@ CAPABILITIES = {
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
         "publication.add", "publication.update", "publication.prepare",
+        "export.create",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
@@ -136,12 +138,12 @@ CAPABILITIES = {
         "research_cross_source_corroboration_only": True,
         "provider_model_settings": True,
         "job_worker_scheduler": True,
+        "text_export_generation": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "media_rendering_and_editing": True,
-        "export_generation": True,
         "remote_publishing": True,
         "research_publisher_reputation_assessment": True,
         "research_absolute_truth_verification": True,
@@ -557,6 +559,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, platform=data.get("platform"),
             account_id=data.get("account_id"), format=data.get("format", ""),
         )
+    if action == "export.create":
+        return create_text_export(w, p, item)
     if action == "publication.add":
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),

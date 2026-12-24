@@ -1235,3 +1235,12 @@ Append a dated entry containing:
 - **Evidence after push:** GitHub Actions run `51475602338` (`Android diagnostic APK`) passed; run `51475602302` (`Android runtime diagnostic APK`) passed; run `51475602301` (`Core tests`) passed. Commit only changed Compose shell, source guards, and session state.
 - **Remaining:** on-device validation for the new Bridge controls and provider/MCP Studio controls is not available from this environment. Complete Gallery/Jobs/Media navigation and one real output workflow remain product work.
 - **Next action:** continue the independent source implementation slice for product workflow output and provenance; keep physical-device acceptance separate.
+
+## 2026-12-24 — Approved text export package
+
+- **Task:** implement the smallest real export output so approved Content produces an inspectable local file instead of only metadata.
+- **Changes:** added `engine/export_package.py` and Bridge action `export.create`. It creates `content.md` and `manifest.json` under the Project export directory, verifies attached media, records SHA-256 and provenance, and requires `approved` status.
+- **Evidence:** focused tests passed for Markdown/file creation, checksum manifest, draft rejection, and Bridge dispatch. Four focused export/capability tests passed; the full suite passed 360 tests. `py_compile` passed for `engine/export_package.py` and `engine/bridge.py`.
+- **Commit:** not committed.
+- **Remaining:** media rendering/editing, binary export/archive generation, QC UI, and remote publishing remain unimplemented. Android on-device export/open/share behavior is not verified.
+- **Next action:** commit and push the export slice, obtain CI build/test evidence, then continue the next product workflow gap rather than waiting for unavailable physical-device work.
