@@ -30,6 +30,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check Cybara smoke harness syntax
         run: |
+          bash -n spikes/cybara/test-analysis-validator.sh
           bash -n spikes/cybara/run-smoke.sh
           bash -n spikes/cybara/run-provider-smoke.sh
           bash -n spikes/cybara/download-linux-arm64.sh
@@ -37,6 +38,7 @@ jobs:
           bash -n spikes/cybara/register-provider.sh
           bash -n spikes/cybara/test-mcp-contract.sh
           bash -n spikes/cybara/run-agent-check.sh
+          bash spikes/cybara/test-analysis-validator.sh
           bash -n spikes/cybara/manage-extensions.sh
           bash -n spikes/cybara/test-extensions-contract.sh
           bash -n spikes/android-runtime/run-debian-register-mcp-servers.sh
