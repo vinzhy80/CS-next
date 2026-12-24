@@ -10,7 +10,7 @@ from engine.references import get_reference
 from engine.workspaces import WorkspaceError
 
 MAX_IMAGE_BLOCK_BYTES = 350 * 1024
-MAX_AUDIO_BLOCK_BYTES = 2 * 1024 * 1024
+MAX_AUDIO_BLOCK_BYTES = 4 * 1024 * 1024
 
 
 def reference_media_content(workspace_id: str, project_id: str, reference_id: str) -> list[dict[str, Any]]:
@@ -99,5 +99,5 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
                 "mimeType": mime,
             })
         else:
-            blocks.append({"type": "text", "text": "Audio payload omitted: it exceeds the bounded payload or has an unsupported MIME type."})
+            blocks.append({"type": "text", "text": "Audio payload omitted: it exceeds the 4 MiB bounded payload or has an unsupported MIME type."})
     return blocks
