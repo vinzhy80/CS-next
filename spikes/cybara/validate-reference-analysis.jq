@@ -1,6 +1,10 @@
-def valid_nonnegative_number: type == "number" and isfinite and . >= 0;
-def valid_timecode:
-  type == "string" and test("^[0-9]{1,2}:[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?$");
+def valid_nonnegative_number: type == "number" and isfinite and . >= 0 and . <= 600;
+def timecode_seconds:
+  if type == "string" and test("^[0-9]{1,2}:[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?$") then
+    split(":") as $parts |
+    ($parts[0] | tonumber) * 3600 + ($parts[1] | tonumber) * 60 + ($parts[2] | tonumber)
+  else null end;
+def valid_timecode: (timecode_seconds != null and timecode_seconds <= 600);
 
 def has_original_locator:
   if type == "object" then
