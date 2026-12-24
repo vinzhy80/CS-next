@@ -167,6 +167,9 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             val audio = coverage?.optJSONObject("audio")
             val mediaState = inspection?.optString("state").orEmpty()
             val semanticState = inspection?.optString("semantic_analysis_state").orEmpty()
+            val payloadDelivery = inspection?.optJSONObject("payload_delivery")
+            val visualDelivery = payloadDelivery?.optJSONObject("visual")
+            val audioDelivery = payloadDelivery?.optJSONObject("audio")
             val sections = analysis?.optJSONObject("sections")
             var showAnalysis by remember(ref.optString("id")) { mutableStateOf(false) }
             Card(Modifier.fillMaxWidth()) {
@@ -178,6 +181,12 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                         Text("Persiapan media: ${mediaState.ifBlank { "status tidak tersedia" }}", style = MaterialTheme.typography.bodySmall)
                         Text("Visual: $frameCount frame · Audio: ${audio?.optString("state") ?: "belum diperiksa"}", style = MaterialTheme.typography.bodySmall)
                         Text("Analisis AI: ${semanticState.ifBlank { "belum dimulai" }}", style = MaterialTheme.typography.bodySmall)
+                        if (payloadDelivery != null) {
+                            Text(
+                                "Payload ke model: visual ${visualDelivery?.optInt("delivered_assets", 0) ?: 0}/${visualDelivery?.optInt("expected_assets", 0) ?: 0} · audio ${audioDelivery?.optInt("delivered_assets", 0) ?: 0}/${audioDelivery?.optInt("expected_assets", 0) ?: 0} · ${payloadDelivery.optString("overall_state", "unknown")}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     } else {
                         Text("Media belum disiapkan untuk analisis.", style = MaterialTheme.typography.bodySmall)
                     }
@@ -197,6 +206,10 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                             Text(if (showAnalysis) "Tutup hasil analisis" else "Lihat hasil analisis")
                         }
                         if (showAnalysis) {
+                            if (payloadDelivery != null) {
+                                Text("Status pengiriman bukti ke model", style = MaterialTheme.typography.titleSmall)
+                                Text(payloadDelivery.toString(2), style = MaterialTheme.typography.bodySmall)
+                            }
                             val sectionLabels = listOf(
                                 "coverage_and_limitations" to "Cakupan dan batasan",
                                 "visual_observations" to "Observasi visual",
