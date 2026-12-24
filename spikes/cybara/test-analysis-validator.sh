@@ -55,6 +55,18 @@ if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$NEGATIVE_TIMESTAMP" >/dev
   exit 1
 fi
 
+OUT_OF_RANGE_TIMESTAMP="$(jq '.items[0].analysis.sections.visual_observations[0].timestamp_seconds = 601' <<<"$VALID")"
+if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$OUT_OF_RANGE_TIMESTAMP" >/dev/null; then
+  echo "FAIL: timestamp beyond the supported 600-second media duration was accepted" >&2
+  exit 1
+fi
+
+OUT_OF_RANGE_TIMECODE="$(jq '.items[0].analysis.sections.visual_observations[0].timestamp_seconds = null | .items[0].analysis.sections.visual_observations[0].timecode = "00:10:01"' <<<"$VALID")"
+if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$OUT_OF_RANGE_TIMECODE" >/dev/null; then
+  echo "FAIL: timecode beyond the supported 600-second media duration was accepted" >&2
+  exit 1
+fi
+
 EMPTY_LOCATOR_ID="$(jq '.items[0].analysis.sections.visual_observations[0] |= (del(.timestamp_seconds) + {frame_id:""})' <<<"$VALID")"
 if jq -e --arg ref fixture-reference -f "$FILTER" <<<"$EMPTY_LOCATOR_ID" >/dev/null; then
   echo "FAIL: empty frame ID was accepted as a media locator" >&2
