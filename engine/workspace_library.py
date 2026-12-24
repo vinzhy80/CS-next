@@ -226,7 +226,31 @@ def update_workspace_reference(
     if title is not None:
         record["title"] = _text(title, "Judul Referensi", 160, required=True)
     if source_url is not None:
-        record["source_url"] = _url(source_url)
+        normalized_url = _url(source_url)
+        if normalized_url != record.get("source_url", ""):
+            candidate_analysis = analysis if analysis is not None else record.get("analysis")
+            if isinstance(candidate_analysis, dict):
+                prior_inspection = candidate_analysis.get("media_inspection")
+                if isinstance(prior_inspection, dict):
+                    prior_source = prior_inspection.get("source")
+                    prior_url = prior_source.get("requested_url") if isinstance(prior_source, dict) else None
+                    if prior_url != normalized_url:
+                        stale_reason = (
+                            "The reference URL changed; this inspection belongs to a different source."
+                            if prior_url else
+                            "The previous inspection has no source URL provenance; its match to the updated URL cannot be verified."
+                        )
+                        candidate_analysis = {
+                            **candidate_analysis,
+                            "media_inspection": {
+                                **prior_inspection,
+                                "state": "stale_source",
+                                "stale_reason": stale_reason,
+                                "stale_at": _now(),
+                            },
+                        }
+                        analysis = candidate_analysis
+        record["source_url"] = normalized_url
     if source_type is not None:
         if not isinstance(source_type, str) or source_type not in REFERENCE_TYPES:
             raise WorkspaceError(f"Jenis Referensi harus salah satu dari: {', '.join(sorted(REFERENCE_TYPES))}")
