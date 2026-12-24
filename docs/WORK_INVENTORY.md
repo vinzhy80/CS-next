@@ -97,4 +97,9 @@ Android workflow #123 produced `cs-next-product-release`, but `android/app/build
 
 - A7 product version is **0.3.0** in the current Gradle configuration, not 0.2.0.
 - D2 build evidence includes the workflow #123 product release-variant artifact, but it is debug-signed under the Gradle fallback. Proper owner release signing and target-device acceptance remain open.
-- F2 remains open at the semantic-model and platform-connector level. The latest Android release-variant build does not change that acceptance state. Core #725 passed 444 tests; Core #726 exposed a regression-test expectation error and its correction is in #727.
+- F2 remains open at the semantic-model and platform-connector level. The latest Android release-variant build does not change that acceptance state. Core #725 passed 444 tests; Core #726 exposed a regression-test expectation error; corrected in #727, which passed 445 tests plus Cybara shell syntax.
+
+
+### 2026-12-25 — Latest verification
+
+Core #727 (`51644711309`, commit `c1e6afe4`) passed **445 tests** and Cybara smoke-harness syntax. Android workflow #124 passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK build/upload; product release-variant assembly is still in progress. The product release-variant APK from workflow #123 has been downloaded and extracted for handoff; archive SHA-256 matches GitHub's artifact digest. It remains debug-signed and is for private testing only.
