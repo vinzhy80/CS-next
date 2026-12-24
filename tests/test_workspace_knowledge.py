@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from engine.projects import create_project
 from engine.evidence import is_snapshot_valid, is_provenance_snapshot_valid
-from engine.workspace_library import create_workspace_reference, link_reference_to_project
+from engine.workspace_library import create_workspace_reference, link_reference_to_project, update_workspace_reference
 from engine.research import create_research_item, update_research_item
 from engine.workspace_knowledge import (
     create_workspace_knowledge, get_workspace_knowledge,
@@ -56,6 +56,25 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         )
         self.assertEqual(get_workspace_knowledge(self.workspace["id"], knowledge["id"])["status"], "accepted")
         self.assertEqual(len(list_workspace_knowledge(self.workspace["id"], status="accepted")), 1)
+
+    def test_direct_workspace_reference_url_update_invalidates_media_inspection(self):
+        update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            analysis={"media_inspection": {
+                "state": "prepared_for_multimodal_agent",
+                "semantic_analysis_state": "not_started",
+                "source": {"requested_url": "https://example.org/source"},
+                "source_asset_id": "workspace-old-media",
+            }},
+        )
+        updated = update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            source_url="https://example.org/changed-source",
+        )
+        inspection = updated["analysis"]["media_inspection"]
+        self.assertEqual(inspection["state"], "stale_source")
+        self.assertEqual(inspection["source_asset_id"], "workspace-old-media")
+        self.assertIn("different source", inspection["stale_reason"])
 
     def test_knowledge_pins_reference_content_after_source_edit(self):
         knowledge = create_workspace_knowledge(
