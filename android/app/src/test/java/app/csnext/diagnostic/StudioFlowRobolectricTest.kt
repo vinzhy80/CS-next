@@ -284,12 +284,12 @@ class StudioFlowRobolectricTest {
         val panel = allViews().firstOrNull { it.tag == "ai_settings_panel" }
             ?: throw AssertionError("AI settings panel not found")
         assertEquals(android.view.View.GONE, panel.visibility)
-        assertTrue(allViews().none { it is EditText && it.hint?.toString() == "ID model provider" })
+        assertTrue(!field("ID model provider").isShown)
 
         click("Pengaturan AI & integrasi")
         idle()
         assertEquals(android.view.View.VISIBLE, panel.visibility)
-        assertTrue(allViews().any { it is EditText && it.hint?.toString() == "ID model provider" })
+        assertTrue(field("ID model provider").isShown)
 
         click("Tutup pengaturan AI & integrasi")
         idle()
