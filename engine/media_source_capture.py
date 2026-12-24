@@ -500,9 +500,18 @@ def capture_reference_media(
                     "Extracted frames/audio are not semantic AI analysis until a multimodal model consumes them.",
                 ],
             }
+            previous_analysis = reference.get("analysis") if isinstance(reference.get("analysis"), dict) else {}
+            attempts = previous_analysis.get("media_capture_attempts", [])
+            if not isinstance(attempts, list):
+                attempts = []
+            attempts = (attempts + [{
+                "state": "captured", "failure_code": None, "error": "",
+                "captured_at": _now(), "source_sha256": capture["sha256"],
+                "source_asset_id": source_asset["id"],
+            }])[-10:]
             saved = update_reference(
                 workspace_id, project_id, reference_id,
-                analysis={**(reference.get("analysis") or {}), "media_inspection": inspection},
+                analysis={**previous_analysis, "media_inspection": inspection, "media_capture_attempts": attempts},
             )
             return {
                 "reference": saved,
@@ -512,5 +521,38 @@ def capture_reference_media(
                 "audio_asset": audio_asset,
                 "semantic_analysis_state": "not_started",
             }
-    except (SourceCaptureError, WorkspaceError):
+    except (SourceCaptureError, WorkspaceError) as exc:
+        message = str(exc)[:500]
+        lower = message.casefold()
+        if "http media gagal: 401" in lower or "http media gagal: 403" in lower:
+            failure_code = "ACCESS_RESTRICTED"
+        elif "http media gagal: 404" in lower:
+            failure_code = "SOURCE_UNAVAILABLE"
+        elif "file media langsung" in lower:
+            failure_code = "NOT_DIRECT_MEDIA_URL"
+        elif "format media" in lower or "mime sumber" in lower:
+            failure_code = "UNSUPPORTED_MEDIA_FORMAT"
+        elif "melampaui batas" in lower or "batas ukuran" in lower:
+            failure_code = "SIZE_LIMIT"
+        elif "ffmpeg" in lower or "ffprobe" in lower or "pemrosesan media" in lower:
+            failure_code = "MEDIA_PROCESSING_FAILED"
+        else:
+            failure_code = "MEDIA_CAPTURE_FAILED"
+        try:
+            latest = get_reference(workspace_id, project_id, reference_id)
+            previous = latest.get("analysis") if isinstance(latest.get("analysis"), dict) else {}
+            attempts = previous.get("media_capture_attempts", [])
+            if not isinstance(attempts, list):
+                attempts = []
+            attempts = (attempts + [{
+                "state": "failed", "failure_code": failure_code, "error": message,
+                "attempted_at": _now(), "source_url": source_url,
+            }])[-10:]
+            update_reference(
+                workspace_id, project_id, reference_id,
+                analysis={**previous, "media_capture_attempts": attempts},
+            )
+        except Exception:
+            # Preserve the original acquisition/processing error if recording also fails.
+            pass
         raise
