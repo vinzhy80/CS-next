@@ -1438,3 +1438,15 @@ Append a dated entry containing:
 - Commit: `0c6483212b4dc389d14229bb7526cd3cea7e117e` (implementation); `970c3488ded7ea1afc6b923822c91705344dbd90` (tests).
 - Verification: GitHub Actions Core Tests run #604 was created for the test commit and was queued at the time of this entry. Await final result before treating tests as passed.
 - Remaining limitation: this creates the persistence endpoint but does not prove Cybara/provider consumes MCP image/audio blocks or automatically calls the save tool. End-to-end multimodal inference remains unverified.
+
+## 2026-12-24 — Connect Cybara multimodal inspect → analyze → save path
+
+- Updated the scoped MCP server catalog to identify its actual permission boundary: eight read-only tools plus one narrowly scoped `cs.save_reference_media_analysis` operation.
+- Clarified the `cs.inspect_reference_media` and save-tool descriptions so the agent is instructed to inspect actual image/audio payload blocks and then save all nine evidence sections; absent modalities must be reported as unavailable.
+- Updated persistent provider registration to configure the CS-next agent with the inspect → analyze → save workflow. Re-registering the provider updates the existing named agent's system prompt.
+- Renamed the project MCP server from `cs-next-project-readonly` to `cs-next-project`, updated the registration script to expect nine tools, and aligned the Cybara integration documentation.
+- Extended `spikes/cybara/test-mcp-contract.sh` with synthetic image/audio assets. It now checks that the real Cybara MCP call returns both image and audio content blocks, saves a structured analysis through the MCP route, and confirms the saved result is visible in the Project reference. Synthetic fixtures validate transport and persistence only; they do not claim model perception.
+- Extended `spikes/cybara/run-agent-check.sh` with optional `CS_REFERENCE_ID` for a provider-backed live attempt that asks the configured agent to inspect a prepared reference and verifies that all required result sections are persisted.
+- Added CI syntax checks for the new/updated Cybara scripts. Updated `STATUS.md`, `WORK_INVENTORY.md`, and `CYBARA_INTEGRATION.md` to distinguish implemented transport/persistence from unverified model semantics.
+- Key commits: `0c648321` (bounded save), `970c3488` (save tests), `9ca9516d` (tool sequence descriptions), `04f06a88` (Cybara transport/persistence harness), `a3739ffe` (agent system prompt), `f6c4e4ad` (live agent acceptance option), `fab8489e` (CI shell syntax checks).
+- Verification: Core tests run #604 passed on `970c3488`; CI for the latest integration commits has been triggered and must be checked before reporting the newest changes as passing. Live provider multimodal inference and physical Android runtime remain unverified.
