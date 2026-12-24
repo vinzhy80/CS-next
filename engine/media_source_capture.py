@@ -258,6 +258,12 @@ def _safe_duration(probe: dict[str, Any]) -> float:
     return duration
 
 
+def _public_asset(record: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(record, dict):
+        return None
+    allowed = ("id", "title", "asset_type", "mime_type", "size_bytes", "sha256", "tags", "created_at")
+    return {key: record[key] for key in allowed if key in record}
+
 def _import(
     workspace_id: str, project_id: str, path: Path, title: str, asset_type: str,
     *, description: str, tags: list[str],
@@ -512,9 +518,9 @@ def capture_reference_media(
             return {
                 "reference": saved,
                 "inspection": inspection,
-                "source_asset": source_asset,
+                "source_asset": _public_asset(source_asset),
                 "frame_assets": frames,
-                "audio_asset": audio_asset,
+                "audio_asset": _public_asset(audio_asset),
                 "semantic_analysis_state": "not_started",
             }
     except (SourceCaptureError, WorkspaceError) as exc:
