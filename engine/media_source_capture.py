@@ -333,11 +333,15 @@ def _extract_video(
         if frame_path.is_file() and frame_path.stat().st_size > 0:
             frame_specs.append((timestamp, frame_path, "scene_change"))
     frame_specs.sort(key=lambda item: item[0])
-    scene_sampling_state = "complete_scene_change_sampling" if len(scene_times) <= MAX_SCENE_FRAMES else "partial_scene_change_sampling"
-    if len(scene_times) > MAX_SCENE_FRAMES:
-        scene_sampling_state = "partial_scene_change_sampling"
-    if len(frame_specs) < min(len(fixed_times), MAX_TOTAL_FRAMES):
-        scene_sampling_state = "partial_visual_sampling"
+    covered_scene_count = sum(
+        1 for timestamp in scene_times
+        if any(abs(timestamp - frame[0]) <= 0.75 for frame in frame_specs)
+    )
+    scene_sampling_state = (
+        "complete_scene_change_sampling"
+        if covered_scene_count == len(scene_times) and len(frame_specs) >= len(fixed_times)
+        else "partial_scene_change_sampling"
+    )
     if not frame_specs:
         raise WorkspaceError("FFmpeg tidak menghasilkan frame video yang dapat diperiksa")
 
@@ -386,6 +390,7 @@ def _extract_video(
             "state": scene_sampling_state,
             "frames": frames,
             "detected_scene_change_count": len(scene_times),
+            "covered_scene_change_count": covered_scene_count,
             "sampled_scene_change_count": sum(1 for item in frames if item["sampling_method"] == "scene_change"),
             "scene_change_threshold": 0.20,
             "max_scene_frames": MAX_SCENE_FRAMES,
