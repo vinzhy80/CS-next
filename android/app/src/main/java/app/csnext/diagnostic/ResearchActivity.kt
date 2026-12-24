@@ -1,5 +1,7 @@
 package app.csnext.diagnostic
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +51,7 @@ class ResearchActivity : ComponentActivity() {
 @Composable
 private fun ResearchScreen(url: String, token: String, workspaceId: String, projectId: String) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val references = remember { mutableStateListOf<JSONObject>() }
     val research = remember { mutableStateListOf<JSONObject>() }
     var title by remember { mutableStateOf("") }
@@ -164,6 +168,23 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                     if (ref.optString("source_url").isNotBlank()) {
                         TextButton(onClick = { captureMedia(ref.optString("id")) }, enabled = !loading) {
                             Text(if (mediaState == "prepared_for_multimodal_agent") "Siapkan ulang media" else "Siapkan media untuk analisis")
+                        }
+                    }
+                    if (mediaState == "prepared_for_multimodal_agent") {
+                        TextButton(onClick = {
+                            val selectedId = ref.optString("id")
+                            val saved = context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit()
+                                .putString("workspace_id", workspaceId)
+                                .putString("project_id", projectId)
+                                .putString("reference_id", selectedId)
+                                .commit()
+                            if (saved) {
+                                context.startActivity(Intent(context, StudioActivity::class.java))
+                            } else {
+                                status = "Tidak dapat menyimpan referensi aktif untuk Studio."
+                            }
+                        }, enabled = !loading) {
+                            Text("Buka Studio untuk analisis AI")
                         }
                     }
                 }
