@@ -75,12 +75,14 @@ fail() {
 }
 
 python3 - "$ROOT" <<'PY'
+import base64
 import json
 import sys
 from pathlib import Path
 
+from engine.assets import import_asset
 from engine.projects import create_project
-from engine.references import create_reference
+from engine.references import create_reference, update_reference
 from engine.research import create_research_item
 from engine.workspaces import create_workspace
 
@@ -99,12 +101,34 @@ research = create_research_item(
     workspace["id"], project["id"], "CSNEXT_MCP_CLAIM_MARKER claim",
     reference_ids=[reference["id"]], verdict="supported",
 )
+image_path = root / "probe.png"
+image_path.write_bytes(base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII="
+))
+audio_path = root / "probe.mp3"
+audio_path.write_bytes(b"ID3" + b"CSNEXT_MULTIMODAL_AUDIO_PROBE")
+image = import_asset(workspace["id"], project["id"], str(image_path), "Probe frame", asset_type="image")
+audio = import_asset(workspace["id"], project["id"], str(audio_path), "Probe audio", asset_type="audio")
+update_reference(
+    workspace["id"], project["id"], reference["id"],
+    analysis={"media_inspection": {
+        "state": "prepared_for_multimodal_agent",
+        "semantic_analysis_state": "not_started",
+        "coverage": {
+            "duration_seconds": 2.0,
+            "visual": {"frames": [{"asset_id": image["id"], "timestamp_seconds": 0.5, "sampling_method": "integration_probe"}]},
+            "audio": {"state": "extracted", "asset_id": audio["id"], "coverage_seconds": 2.0},
+        },
+    }},
+)
 (root / "ids.json").write_text(json.dumps({
     "workspace_id": workspace["id"],
     "project_id": project["id"],
     "other_project_id": other_project["id"],
     "research_id": research["id"],
     "reference_id": reference["id"],
+    "image_asset_id": image["id"],
+    "audio_asset_id": audio["id"],
 }))
 PY
 
