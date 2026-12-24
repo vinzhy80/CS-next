@@ -76,6 +76,18 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         self.assertEqual(inspection["source_asset_id"], "workspace-old-media")
         self.assertIn("different source", inspection["stale_reason"])
 
+    def test_workspace_analysis_save_compare_and_swap_rejects_changed_source_url(self):
+        update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            source_url="https://example.org/changed",
+        )
+        with self.assertRaisesRegex(WorkspaceError, "berubah setelah inspeksi"):
+            update_workspace_reference(
+                self.workspace["id"], self.reference["id"],
+                analysis={"analysis_state": "completed_by_agent"},
+                expected_source_url="https://example.org/source",
+            )
+
     def test_knowledge_pins_reference_content_after_source_edit(self):
         knowledge = create_workspace_knowledge(
             self.workspace["id"], "Pinned finding", "A reusable sourced finding.",
