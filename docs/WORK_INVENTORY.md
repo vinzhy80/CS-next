@@ -116,3 +116,8 @@ Removed the debug-key fallback from `android/app/build.gradle.kts`. Release pack
 ### 25 December — strict media evidence locator verification
 
 Core #748 passed after adding numeric/timecode bounds and tests for malformed, negative, huge-integer, >600-second, empty-ID, missing visual/audio locator, and missing interpretation-evidence cases. The live Cybara acceptance script uses the same jq filter and runs offline fixtures in Core CI. Android product workflow #139 is in progress after diagnostic APK assembly; final current-source APK artifact remains pending.
+
+
+### Current product test APK artifact
+
+Android workflow #139 built the current product debug APK from `2fe65c47`; diagnostic assembly and Robolectric product-manifest screen tests passed. Artifact ID `17792817195`, GitHub ZIP SHA-256 `2b634ae11029f32fad104180f29d45b0bb0fcbabeeb398bb2c3472861da2e156`; extracted APK SHA-256 `45caa053638db7558996520a646325b14384089ff9e3207d8a43ddd44f2d5c63`. Debug-signed/private testing only. Device installation and owner-signed release remain open.
