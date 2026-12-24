@@ -111,3 +111,8 @@ Removed the debug-key fallback from `android/app/build.gradle.kts`. Release pack
 
 
 **Current release signing implementation:** Gradle's `release` build type has no debug-key fallback. `verifyReleaseSigning` is a dependency of release packaging tasks. CI only creates/uploads a release APK when the four owner-controlled secrets are configured; otherwise it skips release output and runs a negative assertion that unsigned `assembleRelease` fails with the expected guard. The first CI attempt found a Gradle Kotlin DSL scope error; moved `releaseStoreFile` to top-level in `3afd3d6b`. Android workflow #128 is queued/in progress; verification remains pending.
+
+
+### 25 December — strict media evidence locator verification
+
+Core #748 passed after adding numeric/timecode bounds and tests for malformed, negative, huge-integer, >600-second, empty-ID, missing visual/audio locator, and missing interpretation-evidence cases. The live Cybara acceptance script uses the same jq filter and runs offline fixtures in Core CI. Android product workflow #139 is in progress after diagnostic APK assembly; final current-source APK artifact remains pending.
