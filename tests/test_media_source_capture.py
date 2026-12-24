@@ -9,7 +9,7 @@ from engine.media_source_capture import (
     SourceCaptureError, _download_direct, _safe_duration, _sniff, capture_reference_media,
 )
 from engine.projects import create_project
-from engine.references import create_reference, get_reference
+from engine.references import create_reference, get_reference, update_reference
 from engine.workspaces import create_workspace
 
 
@@ -183,6 +183,52 @@ class MediaSourceCaptureTests(unittest.TestCase):
                 self.assertEqual(attempt["state"], "failed")
                 self.assertEqual(attempt["failure_code"], "NOT_DIRECT_MEDIA_URL")
                 self.assertNotIn("media_inspection", saved["analysis"])
+            finally:
+                if previous is None:
+                    os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+                else:
+                    os.environ["CSNEXT_WORKSPACES_DIR"] = previous
+
+    def test_failed_recapture_marks_previous_media_stale_when_reference_url_changed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
+            os.environ["CSNEXT_WORKSPACES_DIR"] = directory
+            try:
+                workspace = create_workspace("Stale media test")
+                project = create_project(workspace["id"], "Changed source URL")
+                reference = create_reference(
+                    workspace["id"], project["id"], "Updated video URL",
+                    source_url="https://example.org/new-video.mp4",
+                )
+                update_reference(
+                    workspace["id"], project["id"], reference["id"],
+                    analysis={
+                        "media_inspection": {
+                            "state": "prepared_for_multimodal_agent",
+                            "semantic_analysis_state": "not_started",
+                            "source": {"requested_url": "https://example.org/old-video.mp4"},
+                            "source_asset_id": "old-source-asset",
+                        },
+                    },
+                )
+                with patch(
+                    "engine.media_source_capture._download_direct",
+                    side_effect=SourceCaptureError("URL tidak mengirim file media langsung"),
+                ):
+                    with self.assertRaises(SourceCaptureError):
+                        capture_reference_media(workspace["id"], project["id"], reference["id"])
+                saved = get_reference(workspace["id"], project["id"], reference["id"])
+                inspection = saved["analysis"]["media_inspection"]
+                self.assertEqual(inspection["state"], "stale_source")
+                self.assertEqual(inspection["source_asset_id"], "old-source-asset")
+                self.assertEqual(
+                    inspection["stale_reason"],
+                    "The reference URL changed and the latest media capture failed.",
+                )
+                self.assertEqual(
+                    saved["analysis"]["media_capture_attempts"][-1]["failure_code"],
+                    "NOT_DIRECT_MEDIA_URL",
+                )
             finally:
                 if previous is None:
                     os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
