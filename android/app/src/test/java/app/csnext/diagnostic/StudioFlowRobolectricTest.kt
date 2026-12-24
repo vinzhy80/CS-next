@@ -1,0 +1,369 @@
+package app.csnext.diagnostic
+
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.Executors
+
+/**
+ * JVM screen test (no device) for the main Studio screen (View-based UI).
+ * It drives the real StudioActivity against a loopback HTTP fake of the Bridge
+ * and Cybara gateway protocols and checks the main product flow:
+ * workspace/project/reference/research/plan -> brief edit -> Content draft ->
+ * review -> approve -> text export -> ZIP archive -> agent chat -> MCP status.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class StudioFlowRobolectricTest {
+    private val token = "0123456789abcdef0123456789abcdef"
+    private val gatewayKey = "fedcba9876543210fedcba9876543210"
+    private val workspaceId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    private val projectId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    private val contentId = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+    private val exportId = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    private val archiveId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+
+    private lateinit var server: ServerSocket
+    private val workers = Executors.newCachedThreadPool()
+    private var scenario: ActivityScenario<StudioActivity>? = null
+    private var activity: StudioActivity? = null
+    private val actions = mutableListOf<Pair<String, JSONObject>>()
+    private var contentStatus = "draft"
+
+    private fun readLine(input: InputStream): String {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val byte = input.read()
+            if (byte < 0 || byte == '\n'.code) break
+            if (byte != '\r'.code) out.write(byte)
+        }
+        return out.toString("UTF-8")
+    }
+
+    private fun writeResponse(output: java.io.OutputStream, status: Int, contentType: String, body: ByteArray) {
+        val head = "HTTP/1.1 $status OK\r\nContent-Type: $contentType\r\n" +
+            "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+        output.write(head.toByteArray(Charsets.US_ASCII))
+        output.write(body)
+        output.flush()
+    }
+
+    private fun json(output: java.io.OutputStream, status: Int, payload: JSONObject) =
+        writeResponse(output, status, "application/json; charset=utf-8", payload.toString().toByteArray(Charsets.UTF_8))
+
+    private fun handle(client: Socket) {
+        client.use { socket ->
+            val input = socket.getInputStream()
+            val requestLine = readLine(input)
+            val headers = mutableMapOf<String, String>()
+            while (true) {
+                val line = readLine(input)
+                if (line.isEmpty()) break
+                val index = line.indexOf(':')
+                if (index > 0) headers[line.substring(0, index).trim().lowercase()] = line.substring(index + 1).trim()
+            }
+            val length = headers["content-length"]?.toIntOrNull() ?: 0
+            val bytes = ByteArray(length)
+            var read = 0
+            while (read < length) {
+                val count = input.read(bytes, read, length - read)
+                if (count < 0) break
+                read += count
+            }
+            val output = socket.getOutputStream()
+            val parts = requestLine.split(" ")
+            val method = parts.getOrElse(0) { "" }
+            val path = parts.getOrElse(1) { "" }.substringBefore("?")
+            try {
+                when {
+                    path == "/v1/execute" && method == "POST" -> {
+                        if (headers["authorization"] != "Bearer $token") {
+                            json(output, 401, JSONObject().put("ok", false).put("error", "auth"))
+                            return
+                        }
+                        val request = JSONObject(String(bytes, 0, read, Charsets.UTF_8))
+                        val data = handleExecute(request.optString("action"), request.optJSONObject("input") ?: JSONObject())
+                        json(output, 200, JSONObject().put("ok", true).put("data", data))
+                    }
+                    path == "/v1/export/download" && method == "GET" -> {
+                        if (headers["authorization"] != "Bearer $token") {
+                            json(output, 401, JSONObject().put("ok", false).put("error", "auth"))
+                            return
+                        }
+                        val body = when {
+                            path.endsWith("x") -> ByteArray(0) // never reached; keeps branches explicit
+                            requestLine.contains("file=archive.zip") -> "PK-fake-archive".toByteArray(Charsets.UTF_8)
+                            requestLine.contains("file=manifest.json") -> "{}\n".toByteArray(Charsets.UTF_8)
+                            else -> "# Panduan kopi tubruk\n".toByteArray(Charsets.UTF_8)
+                        }
+                        writeResponse(output, 200, "application/octet-stream", body)
+                    }
+                    path == "/api/agents" && method == "GET" -> {
+                        if (headers["authorization"] != "Bearer $gatewayKey") {
+                            json(output, 401, JSONObject().put("error", "gateway auth"))
+                            return
+                        }
+                        json(output, 200, JSONObject().put("agents", JSONArray()
+                            .put(JSONObject().put("id", "agent-1").put("name", "CS-next kilo agent").put("status", "running"))))
+                    }
+                    path == "/api/chat" && method == "POST" -> {
+                        if (headers["authorization"] != "Bearer $gatewayKey") {
+                            json(output, 401, JSONObject().put("error", "gateway auth"))
+                            return
+                        }
+                        json(output, 200, JSONObject().put("sessionId", "session-1").put("content", "Halo dari agent uji"))
+                    }
+                    path == "/api/mcp/servers" && method == "GET" -> {
+                        if (headers["authorization"] != "Bearer $gatewayKey") {
+                            json(output, 401, JSONObject().put("error", "gateway auth"))
+                            return
+                        }
+                        json(output, 200, JSONObject().put("servers", JSONArray()
+                            .put(JSONObject().put("name", "cs-next-project-readonly").put("status", "running").put("toolCount", 5))
+                            .put(JSONObject().put("name", "cs-next-extensions").put("status", "stopped").put("toolCount", 6))))
+                    }
+                    else -> json(output, 404, JSONObject().put("ok", false).put("error", "unknown path $path"))
+                }
+            } catch (e: Exception) {
+                json(output, 400, JSONObject().put("ok", false).put("error", e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    private fun handleExecute(action: String, data: JSONObject): JSONObject {
+        actions.add(action to data)
+        return when (action) {
+            "workspace.create" -> JSONObject().put("id", workspaceId).put("name", data.optString("name"))
+            "workspace.get" -> JSONObject().put("id", workspaceId).put("name", "Studio Saya").put("dna", JSONObject())
+            "project.create" -> JSONObject().put("id", projectId).put("title", data.optString("title"))
+                .put("brief", data.optString("brief"))
+            "project.update" -> JSONObject().put("id", projectId).put("title", data.optString("title"))
+                .put("brief", data.optString("brief"))
+            "project.get" -> JSONObject().put("id", projectId).put("title", data.optString("title"))
+                .put("brief", data.optString("brief"))
+            "reference.create", "reference.update" -> JSONObject().put("id", "ffffffff-ffff-ffff-ffff-ffffffffffff")
+                .put("title", data.optString("title"))
+            "research.create", "research.update" -> JSONObject().put("id", "12121212-1212-1212-1212-121212121212")
+                .put("claim", data.optString("claim"))
+            "research.capture_source" -> JSONObject().put("capture_state", "captured")
+            "research.evidence.add" -> JSONObject().put("id", "13131313-1313-1313-1313-131313131313")
+            "planning.save" -> JSONObject().put("id", "14141414-1414-1414-1414-141414141414")
+            "planning.get" -> JSONObject()
+            "content.create" -> {
+                contentStatus = data.optString("status", "draft")
+                JSONObject().put("id", contentId).put("title", data.optString("title"))
+                    .put("content_type", data.optString("content_type")).put("status", contentStatus)
+            }
+            "content.list" -> JSONObject().put("content", JSONArray().put(JSONObject()
+                .put("id", contentId).put("title", "Panduan kopi tubruk").put("content_type", "article")
+                .put("summary", "").put("body", "Naskah final kopi tubruk.").put("status", contentStatus)))
+            "content.update" -> {
+                contentStatus = data.optString("status")
+                JSONObject().put("id", contentId).put("status", contentStatus)
+            }
+            "export.create" -> JSONObject().put("id", exportId)
+                .put("files", JSONArray().put(JSONObject().put("name", "content.md")
+                    .put("sha256", "a".repeat(64)).put("size_bytes", 25)))
+            "export.verify" -> JSONObject().put("verified", true).put("media_checksum_count", 0)
+            "export.create_archive" -> JSONObject().put("id", archiveId)
+                .put("archive", JSONObject().put("name", "archive.zip")
+                    .put("sha256", "b".repeat(64)).put("size_bytes", 16))
+            "export.verify_archive" -> JSONObject().put("verified", true).put("media_checksum_count", 0)
+            else -> throw IllegalArgumentException("Unexpected action $action")
+        }
+    }
+
+    @Before
+    fun setUp() {
+        server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        workers.execute {
+            while (!server.isClosed) {
+                try {
+                    val client = server.accept()
+                    workers.execute { handle(client) }
+                } catch (_: Exception) {
+                    break
+                }
+            }
+        }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val base = "http://127.0.0.1:${server.localPort}"
+        context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE).edit()
+            .putString("bridge_url", base)
+            .putString("bridge_token", token)
+            .commit()
+        context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
+            .putString("gateway_url", base)
+            .putString("gateway_api_key", gatewayKey)
+            .putString("provider", "kilo")
+            .commit()
+        scenario = ActivityScenario.launch(Intent(context, StudioActivity::class.java))
+        scenario!!.onActivity { activity = it }
+        idle()
+    }
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+        server.close()
+        workers.shutdownNow()
+    }
+
+    private fun idle() {
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun allViews(): List<View> {
+        val out = mutableListOf<View>()
+        fun walk(view: View) {
+            out.add(view)
+            if (view is ViewGroup) for (index in 0 until view.childCount) walk(view.getChildAt(index))
+        }
+        activity!!.window.decorView?.let { walk(it) }
+        return out
+    }
+
+    private fun button(text: String): Button =
+        allViews().filterIsInstance<Button>().firstOrNull { it.text.toString() == text }
+            ?: throw AssertionError("Button not found: $text")
+
+    private fun field(hint: String): EditText =
+        allViews().filterIsInstance<EditText>().firstOrNull { it.hint?.toString() == hint }
+            ?: throw AssertionError("Field not found: $hint")
+
+    private fun hasText(part: String): Boolean =
+        allViews().any { it is TextView && it !is Button && it !is EditText && it.text.toString().contains(part) }
+
+    private fun waitFor(part: String, timeoutMs: Long = 20_000) = waitForAny(listOf(part), timeoutMs)
+
+    private fun waitForAny(parts: List<String>, timeoutMs: Long = 20_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            idle()
+            if (parts.any { hasText(it) }) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Text not found within ${timeoutMs}ms: $parts")
+    }
+
+    private fun click(text: String) {
+        button(text).performClick()
+        idle()
+    }
+
+    @Test
+    fun studioFlowPersistsDraftApprovesContentExportsArchiveChatsAndChecksMcp() {
+        waitFor("CS-next Studio")
+
+        field("Nama proyek").setText("Proyek Kopi")
+        field("Ide: apa yang ingin dibuat?").setText("Panduan kopi tubruk")
+        field("Judul sumber").setText("Sumber uji")
+        field("Tautan sumber publik").setText("https://example.org/kopi")
+        field("Klaim yang ingin diperiksa").setText("Kopi tubruk diseduh dengan air mendidih.")
+        field("Kutipan persis dari sumber").setText("air mendidih")
+        field("Sudut pandang naskah").setText("Edukasi")
+        field("Tulis draf naskah").setText("Naskah kopi tubruk")
+        click("Simpan riset dan draf baru")
+        waitFor("PASS saved source-backed draft")
+        waitFor("Draf tersimpan.")
+        assertEquals("workspace.create", actions.first().first)
+        assertTrue(actions.any { it.first == "research.capture_source" })
+        assertTrue(actions.any { it.first == "planning.save" })
+
+        field("Ide: apa yang ingin dibuat?").setText("Brief kopi tubruk diperbarui")
+        click("Simpan perubahan ide")
+        waitFor("PASS project brief updated")
+        assertEquals("Brief kopi tubruk diperbarui",
+            actions.last { it.first == "project.update" }.second.optString("brief"))
+
+        field("Judul Content").setText("Panduan kopi tubruk")
+        field("Isi atau naskah Content").setText("Naskah final kopi tubruk.")
+        click("Simpan Content draft")
+        waitFor("Content draft tersimpan")
+        assertEquals("Panduan kopi tubruk", actions.last { it.first == "content.create" }.second.optString("title"))
+
+        click("Muat daftar Content")
+        waitForAny(listOf("1 Content tersedia.", "Content dipilih: Panduan kopi tubruk"))
+        click("Ajukan review")
+        waitFor("Status Content sekarang: in_review")
+        click("Setujui Content")
+        waitFor("Status Content sekarang: approved")
+        assertEquals("approved", contentStatus)
+
+        click("Muat Content approved")
+        waitFor("1 Content approved tersedia.")
+        click("Buat dan buka export teks")
+        waitFor("QC lulus · Export siap")
+        waitFor("Export created")
+        assertEquals(contentId, actions.last { it.first == "export.create" }.second.optString("id"))
+
+        click("Buat arsip media (ZIP)")
+        waitFor("QC lulus · Arsip siap")
+        waitFor("Archive export created")
+        assertEquals(contentId, actions.last { it.first == "export.create_archive" }.second.optString("id"))
+        assertTrue(button("Buka arsip").isEnabled)
+        assertTrue(button("Bagikan arsip").isEnabled)
+
+        field("Tulis instruksi untuk agent").setText("Halo agent")
+        click("Kirim ke agent")
+        waitFor("Halo dari agent uji")
+
+        click("Periksa status MCP")
+        waitFor("cs-next-project-readonly: running (5 tool) OK")
+        waitFor("cs-next-extensions: stopped (6 tool) BELUM BERJALAN")
+
+        val scroll = allViews().filterIsInstance<ScrollView>().first()
+        val anchor = allViews().first { it is TextView && it.text.toString() == "Export arsip media" }
+        var offset = 0
+        var current: View? = anchor
+        while (current != null && current !== scroll) {
+            offset += current.top
+            current = current.parent as? View
+        }
+        scroll.scrollTo(0, offset)
+        idle()
+        val decor = activity!!.window.decorView
+        if (decor.width <= 0 || decor.height <= 0) {
+            decor.measure(
+                View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY)
+            )
+            decor.layout(0, 0, 1233, 2673)
+        }
+        val rendered = android.graphics.Bitmap.createBitmap(
+            decor.width.coerceAtLeast(1), decor.height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888
+        )
+        decor.draw(android.graphics.Canvas(rendered))
+        val output = File("build/reports/robolectric/studio-export.png")
+        output.parentFile?.mkdirs()
+        output.outputStream().use { rendered.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("Screenshot was not written", output.length() > 0)
+    }
+}

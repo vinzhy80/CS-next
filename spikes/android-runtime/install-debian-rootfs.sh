@@ -104,15 +104,15 @@ fi
 # The PRoot wrapper exports the Termux LD_LIBRARY_PATH for the host proot
 # process. Use isolated login so that prefix is not bound into the guest and
 # the guest's glibc dynamic linker cannot pick up the Bionic libraries.
-if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" || ! -x "$ROOTFS/usr/bin/python3" ]]; then
+if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" || ! -x "$ROOTFS/usr/bin/python3" || ! -x "$ROOTFS/usr/bin/ffmpeg" || ! -x "$ROOTFS/usr/bin/ffprobe" ]]; then
   PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login --isolated "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
   PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login --isolated "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
-      ca-certificates curl coreutils procps jq grep python3
+      ca-certificates curl coreutils procps jq grep python3 ffmpeg
 fi
 
-for utility in bash curl env grep jq seq od tr mktemp sleep python3; do
+for utility in bash curl env grep jq seq od tr mktemp sleep python3 ffmpeg ffprobe; do
   [[ -x "$ROOTFS/usr/bin/$utility" || -x "$ROOTFS/bin/$utility" ]] || {
     echo "Debian rootfs is missing required utility: $utility" >&2
     exit 24

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.csnext.diagnostic.StudioFlowRobolectricTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-24T07:41:49" hostname="7pxxtf0ri2" time="10.207">
+  <properties/>
+  <testcase name="studioFlowPersistsDraftApprovesContentExportsArchiveChatsAndChecksMcp" classname="app.csnext.diagnostic.StudioFlowRobolectricTest" time="10.207"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

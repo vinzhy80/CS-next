@@ -1294,3 +1294,63 @@ Append a dated entry containing:
 - **Commit:** not committed.
 - **Remaining:** the user still cannot select approved Content through a complete list UI; export currently requires the Content UUID. Binary rendering/editing, QC UI, and remote publishing remain unimplemented.
 - **Next action:** commit and push this slice, verify Android CI compilation and tests, then add approved-Content selection/navigation if the build passes.
+
+## 2026-12-24 — Product screens A1–A7 and media production B1–B4 implemented
+
+- **Task:** finish remaining Android product items A1–A7 and media production/export items B1–B4 from `docs/WORK_INVENTORY.md`.
+- **Changes:**
+  - Android A1–A3: added `LibraryActivity` (Compose) with Gallery (`gallery.list`, search/type filter), Jobs (`job.list`, `job.get` detail), and Media (`media.list`, `workspace_media.list`, `project.media.link/unlink`), opened from Project detail.
+  - Android A4: Studio Content section using `content.create`, `content.list` and `content.update` (`in_review`, `approved`) with a Content spinner and editable fields.
+  - Android A5: Studio agent chat uses the authenticated Cybara gateway (`GET /api/agents`, `POST /api/chat`) and shows the reply; no provider key is written to logs.
+  - Android A6: added `RuntimeSetup` with the shared one-tap provisioning (bootstrap, Debian/PRoot, engine, Cybara). `ProductShellActivity` can provision and start the Bridge; diagnostic `MainActivity.runDiagnostic` delegates to the same object.
+  - Android A7: `-PproductBuild=true` selects `app.csnext` package, product label, version 0.2.0 and the ProductShell launcher; diagnostic launcher is disabled. `android-build.yml` now downloads the pinned bootstrap and builds/uploads both diagnostic and product APKs.
+  - Engine B1/B2: added `engine/render.py` with FFmpeg/FFprobe rendering (`image_scale`, `video_trim`), output imported as a Project media asset, QC (dimensions, duration tolerance, stream presence, SHA-256) and `render.verify`. Bridge exposes `render.create`/`render.verify`. Debian rootfs install script now installs and checks `ffmpeg`/`ffprobe`.
+  - Engine B3: `export_package.create_archive_export`/`verify_archive_export` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums; Bridge exposes `export.create_archive`/`export.verify_archive` and download of `archive.zip`.
+  - Android B4: `CsBridgeClient.downloadToFile` streams authenticated downloads; Studio archive section creates, downloads, verifies, opens and shares `archive.zip` as `application/zip`.
+  - Capabilities updated: `media_rendering_and_editing`, `media_render_qc`, `binary_media_export`, `binary_media_export_verification`, `android_document_picker`, `cybara_agent_execution`, `android_product_agent_chat` are implemented; `remote_publishing` remains not implemented.
+  - `docs/WORK_INVENTORY.md` updated with the new state.
+- **Evidence:** PASS — `python3 -m unittest discover -s tests -q` 383 tests OK (Python 3.12.3); `bash -n spikes/android-runtime/install-debian-rootfs.sh`; `git diff --check`. New tests: `tests/test_media_production.py` (render, QC failure, missing FFmpeg, video trim duration, archive export/verify/tamper, Bridge actions/capabilities) and Android source guards in `tests/test_android_runtime_scripts.py`.
+- **NOT VERIFIED:** Kotlin/Gradle compilation (no local JDK/Android SDK), GitHub Actions runs, device behavior for provisioning, chat, Gallery/Jobs/Media, Content approval, archive Open/Share, and real FFmpeg rendering on the phone.
+- **Remaining:** C1–C3 (device verification, visual acceptance, MCP install safety), D1–D2 (release acceptance, product APK acceptance), E1 (refresh stale status docs).
+- **Next action:** push to `main`, confirm Core tests and both Android workflow builds pass, then install the product APK on the target device and run the C1/D1 scenarios.
+
+## 2026-12-24 — C3, D1 (machine part), D2 (build part), E1 and local verification
+
+- **Task:** finish remaining inventory items C–E and verify as much as possible locally with real tools.
+- **Changes:**
+  - C3: `StudioActivity` adds "Periksa status MCP" (`GET /api/mcp/servers`, marks servers that are not `running`). `spikes/cybara/manage-extensions.sh install-mcp` now verifies the installed server is `running` and exits non-zero with a recovery hint otherwise.
+  - D1: added `tests/test_release_acceptance.py` covering `PRODUCT_ACCEPTANCE.md` scenarios 1–11 at the authenticated Bridge/engine level, including a real FFmpeg `image_scale` + `render.verify` test when FFmpeg is available.
+  - E1: rewrote `docs/STATUS.md` and `docs/READINESS_ASSESSMENT.md` for 24 December; updated `docs/WORK_INVENTORY.md`.
+  - Local verification tools installed outside the repository (in `/tmp/cstools`): JDK 17, Gradle 8.7, Android SDK platform 34 + build-tools 34, static FFmpeg/FFprobe. No secrets or tool paths were written into the repository.
+- **Evidence:** PASS — `python3 -m unittest discover -s tests -q` 389 tests OK (Python 3.12.3, FFmpeg on PATH); `bash -n spikes/cybara/manage-extensions.sh`; `bash -n spikes/android-runtime/install-debian-rootfs.sh`; `git diff --check`.
+  - PASS — diagnostic debug APK built locally: `gradle -p android :app:assembleDebug --no-daemon`, 39,708,328 bytes, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980`; package `app.csnext.diagnostic`, version `0.1.0-diagnostic`, label `CS-next Runtime Probe`, MainActivity enabled, ProductShellActivity disabled.
+  - PASS — product debug APK built locally: `-PproductBuild=true -PproductApplicationId=app.csnext.product -PproductAppLabel="CS-next"`, 39,708,324 bytes, SHA-256 `ed633e17a0013ad2918ecb38c40548b1d86b0dbb0d1b24876ec6c8d963d43aff`; package `app.csnext.product`, version `0.2.0`, label `CS-next`, ProductShellActivity enabled, MainActivity disabled (checked with `aapt2 dump xmltree`).
+  - Fixed during verification: `CsBridgeClient.kt` redundant `toString(Charsets.UTF_8)` compile error found by the local Kotlin compile.
+- **NOT VERIFIED:** GitHub Actions runs for these commits; install/runtime/visual acceptance on the Xiaomi M2012K11AG (no physical device and no `/dev/kvm` in the VM). C1, C2, D1 device/human part and D2 device acceptance remain open.
+- **Commit:** not committed in this session.
+- **Next action:** push to `main`, confirm Core tests and both Android workflow builds, then install the product APK on the target device and run C1/C2/D1/D2.
+
+## 2026-12-24 — Media render UI added; local verification repeated with fresh tools
+
+- **Task:** close the remaining in-repo gap found during review (no product UI for media rendering) and re-run local verification after the temporary toolchain was wiped.
+- **Changes:** `LibraryActivity` Media Project section adds a Render control for `image`/`video` assets: `image_scale` (width/height) and `video_trim` (start/duration, optional width/height) call `render.create`, then `render.verify`, show QC (pass, dimensions, size, duration, checksum verification) and reload the Project media list with the new output asset. `docs/WORK_INVENTORY.md` adds item A8 and updates the count to 18.
+- **Evidence:** PASS — `python3 -m unittest discover -s tests -q` → 389 tests OK, no skips (Python 3.12.3, static FFmpeg `N-130592` on PATH; `test_real_ffmpeg_image_scale_when_available` ran and passed). PASS — `bash -n` on `install-debian-rootfs.sh`, `manage-extensions.sh`, `download-bootstrap.sh`; `git diff --check` clean.
+  - PASS — diagnostic debug APK rebuilt after the UI change: 39,721,496 bytes, SHA-256 `a8a3f0168e7cbe149b098510172e5dfd9d3137ce77f6ac774a3e6c5f8966f894`; `app.csnext.diagnostic`, `0.1.0-diagnostic`, MainActivity enabled, ProductShellActivity disabled.
+  - PASS — product debug APK rebuilt: 39,721,492 bytes, SHA-256 `440325a2776cfce38a0192bdc956c6ff8f9cae830f718921e8a3ac7fc9089b76`; `app.csnext.product`, `0.2.0`, label `CS-next`, ProductShellActivity enabled, MainActivity disabled (`aapt2 dump xmltree`).
+- **NOT VERIFIED:** the new Render controls on a device; GitHub Actions runs; C1, C2, D1 device/human part, D2 install acceptance (no physical device and no `/dev/kvm` in the VM).
+- **Commit:** not committed.
+- **Next action:** push to `main`, confirm Core tests and both Android workflow builds, then install the product APK on the target device and run C1/C2/D1/D2.
+
+## 2026-12-24 — Alternative verification without a device: Robolectric JVM screen tests
+
+- **Task:** since no physical Android device or `/dev/kvm` is available in the VM, verify the product UI and flows through an alternative that runs here.
+- **Changes:**
+  - `android/app/build.gradle.kts`: added unit-test config (`isIncludeAndroidResources`, `isReturnDefaultValues`) and test-only dependencies (JUnit 4, Robolectric 4.13, Compose `ui-test-junit4`, AndroidX test core/ext).
+  - `LibraryActivity.kt` / `ProductShellActivity.kt`: added semantics `testTag`s on the Render and Workspace/DNA/Project fields (no behavior change).
+  - New JVM screen tests under `android/app/src/test/java/app/csnext/diagnostic/`: `LibraryScreenRobolectricTest` (Gallery, Jobs + detail, Media, Render form → `render.create`/`render.verify`), `ProductShellRobolectricTest` (Workspace create, DNA save, Project create/open, brief save, Studio intent), `StudioFlowRobolectricTest` (starter draft workflow, brief update, Content draft → review → approved, text export, ZIP archive download + verify, agent chat, MCP status check).
+  - `.github/workflows/android-build.yml`: runs `:app:testDebugUnitTest` (product manifest flags) in CI before building APKs.
+  - Evidence saved to `docs/evidence/robolectric-ui-2026-12-24/` (3 screenshots, test XML results, `verification.txt`).
+- **Evidence:** PASS — `gradle :app:testDebugUnitTest --no-daemon -PproductBuild=true -PproductApplicationId=app.csnext.product -PproductAppLabel="CS-next"` → 3 tests OK, 0 skipped (Robolectric 4.13, JDK 17, Gradle 8.7, SDK 34). PASS — `python3 -m unittest discover -s tests -q` → 389 tests OK (FFmpeg on PATH). PASS — APKs rebuilt after the change: diagnostic 39,721,784 bytes SHA-256 `011c0656e2f7f997defe83d1b83147ffc05a4123e94dc171cc36e63fe0cecdf3`; product 39,721,780 bytes SHA-256 `6035d857f304e1e1aa01de534bc512026ed046ffcc9c5fd1ee9d23014eb3c14d`. `git diff --check` clean.
+- **NOT VERIFIED:** the Robolectric tests use loopback fake HTTP servers, not the real Bridge, ARM64 Debian/PRoot runtime, Cybara provider inference, SAF picker, Open/Share chooser, or a physical device. GitHub Actions runs were not checked. C1/C2/D1/D2 device parts remain open.
+- **Commit:** not committed.
+- **Next action:** push to `main` and confirm CI (core tests + Android JVM tests + both APK builds); then run device acceptance on the Xiaomi target.

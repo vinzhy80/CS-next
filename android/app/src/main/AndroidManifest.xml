@@ -32,11 +32,22 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ProductShellActivity"
+            android:name=".LibraryActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".ProductShellActivity"
+            android:enabled="${productLauncherEnabled}"
+            android:exported="${productLauncherEnabled}"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".MainActivity"
+            android:enabled="${diagnosticLauncherEnabled}"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

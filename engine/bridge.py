@@ -47,7 +47,11 @@ from engine.content import (
     update_content, update_publication,
 )
 from engine.publication_package import prepare_manual_publication
-from engine.export_package import create_text_export, open_export_file, verify_text_export
+from engine.export_package import (
+    create_archive_export, create_text_export, open_export_file,
+    verify_archive_export, verify_text_export,
+)
+from engine.render import render_media, verify_render
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, save_plan, update_plan,
@@ -96,6 +100,10 @@ CAPABILITIES = {
         "publication.add", "publication.update", "publication.prepare",
         "export.create",
         "export.verify",
+        "export.create_archive",
+        "export.verify_archive",
+        "render.create",
+        "render.verify",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
@@ -142,11 +150,15 @@ CAPABILITIES = {
         "job_worker_scheduler": True,
         "text_export_generation": True,
         "text_export_verification": True,
-    },
-    "not_implemented": {
+        "binary_media_export": True,
+        "binary_media_export_verification": True,
+        "media_rendering_and_editing": True,
+        "media_render_qc": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
-        "media_rendering_and_editing": True,
+        "android_product_agent_chat": True,
+    },
+    "not_implemented": {
         "remote_publishing": True,
         "research_publisher_reputation_assessment": True,
         "research_absolute_truth_verification": True,
@@ -566,6 +578,17 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return create_text_export(w, p, item)
     if action == "export.verify":
         return verify_text_export(w, p, item)
+    if action == "export.create_archive":
+        return create_archive_export(w, p, item)
+    if action == "export.verify_archive":
+        return verify_archive_export(w, p, item)
+    if action == "render.create":
+        return render_media(
+            w, p, data.get("asset_id"),
+            operation=data.get("operation"), options=data.get("options"),
+        )
+    if action == "render.verify":
+        return verify_render(w, p, item)
     if action == "publication.add":
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),
@@ -632,7 +655,7 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                     ):
                         raise ValueError("Parameter download export tidak lengkap atau tidak valid")
                     file_name = query["file"][0]
-                    if file_name not in {"content.md", "manifest.json"}:
+                    if file_name not in {"content.md", "manifest.json", "archive.zip"}:
                         raise ValueError("File export tidak valid")
                     stream, size = open_export_file(
                         query["workspace_id"][0],
@@ -640,7 +663,11 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                         query["export_id"][0],
                         file_name,
                     )
-                    mime_type = "text/markdown" if file_name == "content.md" else "application/json"
+                    mime_type = {
+                        "content.md": "text/markdown",
+                        "manifest.json": "application/json",
+                        "archive.zip": "application/zip",
+                    }[file_name]
                     self.send_response(200)
                     self.send_header("Content-Type", mime_type)
                     self.send_header("Content-Length", str(size))

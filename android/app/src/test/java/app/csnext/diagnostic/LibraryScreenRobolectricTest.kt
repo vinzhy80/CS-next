@@ -1,0 +1,262 @@
+package app.csnext.diagnostic
+
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.Executors
+
+/**
+ * JVM screen test (no device): runs the real LibraryActivity Compose UI
+ * against a loopback HTTP fake of the Bridge protocol, checking the Gallery,
+ * Jobs, Media and Render controls end to end and saving a rendered screenshot.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LibraryScreenRobolectricTest {
+    @get:Rule(order = 0)
+    val compose = createEmptyComposeRule()
+
+    private val token = "0123456789abcdef0123456789abcdef"
+    private lateinit var server: ServerSocket
+    private val workers = Executors.newCachedThreadPool()
+    private var scenario: ActivityScenario<LibraryActivity>? = null
+    private val recordedActions = mutableListOf<Pair<String, JSONObject>>()
+    private var rendered: Boolean = false
+
+    private fun readLine(input: InputStream): String {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val byte = input.read()
+            if (byte < 0 || byte == '\n'.code) break
+            if (byte != '\r'.code) out.write(byte)
+        }
+        return out.toString("UTF-8")
+    }
+
+    private fun respond(output: java.io.OutputStream, status: Int, payload: JSONObject) {
+        val body = payload.toString().toByteArray(Charsets.UTF_8)
+        val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Bad Request"}\r\n" +
+            "Content-Type: application/json; charset=utf-8\r\n" +
+            "Content-Length: ${body.size}\r\n" +
+            "Connection: close\r\n\r\n"
+        output.write(head.toByteArray(Charsets.US_ASCII))
+        output.write(body)
+        output.flush()
+    }
+
+    private fun handle(client: Socket) {
+        client.use { socket ->
+            val input = socket.getInputStream()
+            val requestLine = readLine(input)
+            val headers = mutableMapOf<String, String>()
+            while (true) {
+                val line = readLine(input)
+                if (line.isEmpty()) break
+                val index = line.indexOf(':')
+                if (index > 0) headers[line.substring(0, index).trim().lowercase()] = line.substring(index + 1).trim()
+            }
+            val length = headers["content-length"]?.toIntOrNull() ?: 0
+            val bodyBytes = ByteArray(length)
+            var read = 0
+            while (read < length) {
+                val count = input.read(bodyBytes, read, length - read)
+                if (count < 0) break
+                read += count
+            }
+            val output = socket.getOutputStream()
+            if (!requestLine.startsWith("POST /v1/execute") ||
+                headers["authorization"] != "Bearer $token") {
+                respond(output, 400, JSONObject().put("ok", false).put("error", "auth"))
+                return
+            }
+            try {
+                val request = JSONObject(String(bodyBytes, 0, read, Charsets.UTF_8))
+                val data = handleExecute(request)
+                respond(output, 200, JSONObject().put("ok", true).put("data", data))
+            } catch (e: Exception) {
+                respond(output, 400, JSONObject().put("ok", false)
+                    .put("error", e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    private fun asset(id: String, title: String, type: String): JSONObject = JSONObject()
+        .put("id", id).put("title", title).put("file_name", "$title.$type")
+        .put("asset_type", type).put("size_bytes", 1234).put("source_scope", "project")
+
+    private fun handleExecute(input: JSONObject): JSONObject {
+        val action = input.optString("action")
+        val data = input.optJSONObject("input") ?: JSONObject()
+        recordedActions.add(action to data)
+        return when (action) {
+            "gallery.list" -> JSONObject().put("items", JSONArray()
+                .put(JSONObject().put("resource_type", "content").put("resource_id", "content-1")
+                    .put("title", "Naskah kopi").put("status", "draft"))
+                .put(JSONObject().put("resource_type", "media").put("resource_id", "asset-image-1")
+                    .put("title", "Foto sampel").put("asset_type", "image")))
+            "job.list" -> JSONObject().put("jobs", JSONArray()
+                .put(JSONObject().put("id", "job-1").put("title", "Riset kopi")
+                    .put("type", "research").put("status", "queued")))
+            "job.get" -> JSONObject().put("id", "job-1").put("title", "Riset kopi")
+                .put("type", "research").put("status", "queued")
+                .put("outputs", JSONArray().put(JSONObject().put("asset_id", "asset-image-1")))
+            "media.list" -> {
+                val assets = JSONArray().put(asset("asset-image-1", "Foto sampel", "image"))
+                if (rendered) assets.put(asset("asset-render-1", "Render Foto sampel", "image"))
+                JSONObject().put("assets", assets)
+            }
+            "workspace_media.list" -> JSONObject().put("assets", JSONArray())
+            "render.create" -> {
+                rendered = true
+                JSONObject().put("id", "11111111-1111-1111-1111-111111111111")
+                    .put("operation", data.optString("operation"))
+                    .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
+                        .put("size_bytes", 5000))
+                    .put("output", JSONObject().put("asset_id", "asset-render-1")
+                        .put("title", "Render Foto sampel").put("asset_type", "image"))
+            }
+            "render.verify" -> JSONObject().put("verified", true)
+                .put("output_asset_id", "asset-render-1")
+            else -> throw IllegalArgumentException("Unexpected action $action")
+        }
+    }
+
+    @Before
+    fun setUp() {
+        server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        workers.execute {
+            while (!server.isClosed) {
+                try {
+                    val client = server.accept()
+                    workers.execute { handle(client) }
+                } catch (_: Exception) {
+                    break
+                }
+            }
+        }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE).edit()
+            .putString("bridge_url", "http://127.0.0.1:${server.localPort}")
+            .putString("bridge_token", token)
+            .commit()
+        val intent = Intent(context, LibraryActivity::class.java)
+            .putExtra("workspace_id", "ws-1")
+            .putExtra("project_id", "pr-1")
+        scenario = ActivityScenario.launch(intent)
+        compose.waitForIdle()
+    }
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+        server.close()
+        workers.shutdownNow()
+    }
+
+    private fun idle() {
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun waitForText(text: String, substring: Boolean = false, timeoutMs: Long = 15_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            idle()
+            compose.waitForIdle()
+            val nodes = compose.onAllNodes(hasText(text, substring = substring))
+                .fetchSemanticsNodes()
+            if (nodes.isNotEmpty()) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Text not found within ${timeoutMs}ms: $text")
+    }
+
+    @Test
+    fun galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract() {
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Naskah kopi")
+        waitForText("Foto sampel")
+        waitForText("Riset kopi")
+
+        // Jobs detail is loaded when a Job row is clicked.
+        compose.onNodeWithText("Riset kopi").performClick()
+        waitForText("Detail Job dimuat.")
+
+        // Open the render form for the image asset and request a 320px scale.
+        compose.onNodeWithText("Render").performClick()
+        waitForText("Render gambar (ubah ukuran)")
+        compose.onNodeWithTag("render_width").performTextInput("320")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("QC lulus", substring = true)
+        waitForText("verifikasi OK", substring = true)
+        waitForText("media baru: asset-render-1", substring = true)
+        waitForText("Render Foto sampel", substring = true)
+
+        val renderCall = recordedActions.last { it.first == "render.create" }
+        assertEquals("ws-1", renderCall.second.optString("workspace_id"))
+        assertEquals("pr-1", renderCall.second.optString("project_id"))
+        assertEquals("asset-image-1", renderCall.second.optString("asset_id"))
+        assertEquals("image_scale", renderCall.second.optString("operation"))
+        assertEquals(320, renderCall.second.optJSONObject("options")?.optInt("width"))
+        assertTrue(recordedActions.any { it.first == "render.verify" })
+        val galleryCall = recordedActions.first { it.first == "gallery.list" }.second
+        assertEquals("ws-1", galleryCall.optString("workspace_id"))
+
+        compose.onNodeWithText("Render sekarang").performScrollTo()
+        idle()
+        compose.waitForIdle()
+        var bitmap: android.graphics.Bitmap? = null
+        scenario!!.onActivity { activity ->
+            val view = activity.window.decorView
+            if (view.width <= 0 || view.height <= 0) {
+                view.measure(
+                    android.view.View.MeasureSpec.makeMeasureSpec(1233, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(2673, android.view.View.MeasureSpec.EXACTLY)
+                )
+                view.layout(0, 0, 1233, 2673)
+            }
+            val width = view.width.coerceAtLeast(1)
+            val height = view.height.coerceAtLeast(1)
+            val rendered = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+            view.draw(android.graphics.Canvas(rendered))
+            bitmap = rendered
+        }
+        val output = File("build/reports/robolectric/library-render.png")
+        output.parentFile?.mkdirs()
+        output.outputStream().use { bitmap!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("Screenshot was not written", output.length() > 0)
+        assertTrue("Screenshot is empty", bitmap!!.width > 0 && bitmap!!.height > 0)
+    }
+}

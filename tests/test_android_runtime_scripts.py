@@ -65,6 +65,95 @@ class ProductShellTests(unittest.TestCase):
         self.assertIn("StudioActivity::class.java", source)
 
 
+class ProductWorkflowTests(unittest.TestCase):
+    LIBRARY_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "LibraryActivity.kt"
+    RUNTIME_SETUP = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "RuntimeSetup.kt"
+    BRIDGE_CLIENT = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "CsBridgeClient.kt"
+    BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
+    ANDROID_WORKFLOW = ROOT / ".github" / "workflows" / "android-build.yml"
+
+    def test_studio_creates_and_approves_content(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('execute("content.create"', source)
+        self.assertIn('execute("content.update"', source)
+        self.assertIn("Setujui Content", source)
+        self.assertIn("Ajukan review", source)
+        self.assertIn("contentSpinner", source)
+
+    def test_studio_chats_with_registered_gateway_agent(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("/api/agents", source)
+        self.assertIn("/api/chat", source)
+        self.assertIn("Kirim ke agent", source)
+        self.assertIn('Proxy.NO_PROXY', source)
+
+    def test_studio_exports_and_shares_binary_archive(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('execute("export.create_archive"', source)
+        self.assertIn('execute("export.verify_archive"', source)
+        self.assertIn("downloadToFile(", source)
+        self.assertIn('"archive.zip"', source)
+        self.assertIn('"application/zip"', source)
+        self.assertIn("openArchiveFile(", source)
+        self.assertIn("shareLatestArchive()", source)
+
+    def test_bridge_client_streams_binary_downloads(self):
+        source = self.BRIDGE_CLIENT.read_text(encoding="utf-8")
+        self.assertIn("fun downloadToFile(", source)
+        self.assertIn('"/v1/media/download?"', source)
+        self.assertIn("MAX_BINARY_BYTES", source)
+
+    def test_library_screen_covers_gallery_jobs_and_media(self):
+        source = self.LIBRARY_ACTIVITY.read_text(encoding="utf-8")
+        for action in (
+            '"gallery.list"', '"job.list"', '"job.get"', '"media.list"',
+            '"workspace_media.list"', '"project.media.link"', '"project.media.unlink"',
+        ):
+            self.assertIn(action, source)
+        self.assertIn('"Gallery, Jobs & Media"', PRODUCT_SHELL.read_text(encoding="utf-8"))
+        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
+        self.assertIn('.LibraryActivity"', manifest)
+
+    def test_product_shell_provisions_runtime_from_shared_setup(self):
+        shell = PRODUCT_SHELL.read_text(encoding="utf-8")
+        self.assertIn("RuntimeSetup.provision(this@ProductShellActivity)", shell)
+        self.assertIn("Siapkan runtime", shell)
+        main = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("RuntimeSetup.provision(this, ::appendLog)", main)
+        setup = self.RUNTIME_SETUP.read_text(encoding="utf-8")
+        self.assertIn("object RuntimeSetup", setup)
+        self.assertIn("install-debian-rootfs.sh", setup)
+        self.assertIn("RuntimeProvisioner.ensureCybaraBinary", setup)
+        self.assertIn('Dpkg::Options:: "--force-confold";', setup)
+
+    def test_product_build_selects_product_launcher(self):
+        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
+        self.assertIn('android:enabled="${productLauncherEnabled}"', manifest)
+        self.assertIn('android:enabled="${diagnosticLauncherEnabled}"', manifest)
+        gradle = self.BUILD_GRADLE.read_text(encoding="utf-8")
+        self.assertIn('gradleProperty("productBuild")', gradle)
+        self.assertIn('manifestPlaceholders["productLauncherEnabled"]', gradle)
+        self.assertIn("0.2.0", gradle)
+        workflow = self.ANDROID_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("-PproductBuild=true", workflow)
+        self.assertIn("cs-next-product-debug", workflow)
+
+    def test_mcp_status_check_and_install_verification(self):
+        studio = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('/api/mcp/servers', studio)
+        self.assertIn('Periksa status MCP', studio)
+        self.assertIn('BELUM BERJALAN', studio)
+        script = (ROOT / "spikes" / "cybara" / "manage-extensions.sh").read_text(encoding="utf-8")
+        self.assertIn('PASS: installed MCP server is running', script)
+        self.assertIn('installed MCP server did not start', script)
+        self.assertIn('GET /api/mcp/servers', script)
+
+    def test_debian_rootfs_installs_ffmpeg_for_media_render(self):
+        source = INSTALL_DEBIAN.read_text(encoding="utf-8")
+        self.assertIn("python3 ffmpeg", source)
+        self.assertIn("python3 ffmpeg ffprobe;", source)
+
+
 class PrepareProotScriptTests(unittest.TestCase):
     def test_android_apt_config_uses_relocated_apt_key(self):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
@@ -235,7 +324,7 @@ class PrepareProotScriptTests(unittest.TestCase):
                 '#!/bin/sh\n'
                 'printf "PYTHONHOME=%s\\nARGS=%s\\nSSL_CERT_FILE=%s\\nPD_PROOT_BIN=%s\\n" "$PYTHONHOME" "$*" "$SSL_CERT_FILE" "$PD_PROOT_BIN" >> "$PYTHON_LOG"\n'
                 'if [ "$2" = "install" ]; then\n'
-                '  for tool in bash apt-get curl env grep jq seq od tr mktemp sleep python3; do\n'
+                '  for tool in bash apt-get curl env grep jq seq od tr mktemp sleep python3 ffmpeg ffprobe; do\n'
                 '    mkdir -p "$CS_TEST_ROOTFS/usr/bin"\n'
                 '    printf "#!/bin/sh\\nexit 0\\n" > "$CS_TEST_ROOTFS/usr/bin/$tool"\n'
                 '    chmod +x "$CS_TEST_ROOTFS/usr/bin/$tool"\n'

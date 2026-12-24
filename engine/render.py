@@ -1,0 +1,374 @@
+"""Bounded media rendering and QC for project media assets.
+
+Rendering shells out to FFmpeg/FFprobe with a fixed allowlist of operations.
+Rendered output is imported as a new project Media Asset and the QC result is
+recorded with the input/output checksums. Nothing is rendered silently: a
+missing FFmpeg binary or a failed QC check is reported as a domain error.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+from engine.assets import get_asset, import_asset, open_asset_stream
+from engine.projects import _project_dir, get_project
+from engine.workspaces import WorkspaceError, _now
+
+RENDER_OPERATIONS = ("image_scale", "video_trim")
+MAX_DIMENSION = 4096
+MIN_DIMENSION = 16
+MAX_DURATION_SECONDS = 3600.0
+RENDER_TIMEOUT_SECONDS = 300
+FFMPEG_ENV = "CSNEXT_FFMPEG"
+FFPROBE_ENV = "CSNEXT_FFPROBE"
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def _binary(env_name: str, default: str) -> str:
+    value = os.environ.get(env_name, "").strip()
+    return value or default
+
+
+def _render_root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "renders"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori render tidak aman")
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if not root.exists():
+        return root
+    if not root.is_dir() or root.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi render tidak aman")
+    return root.resolve(strict=True)
+
+
+def _render_id(value: Any) -> str:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", value, re.I
+    ):
+        raise WorkspaceError("ID render tidak valid")
+    return value.lower()
+
+
+def _int_option(options: dict[str, Any], key: str, *, required: bool = False) -> int | None:
+    value = options.get(key)
+    if value is None:
+        if required:
+            raise WorkspaceError(f"Opsi {key} wajib diisi")
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise WorkspaceError(f"Opsi {key} harus berupa bilangan bulat")
+    if value < MIN_DIMENSION or value > MAX_DIMENSION:
+        raise WorkspaceError(f"Opsi {key} harus di antara {MIN_DIMENSION} dan {MAX_DIMENSION}")
+    return value
+
+
+def _float_option(
+    options: dict[str, Any], key: str, *, minimum: float, maximum: float, required: bool = False,
+) -> float | None:
+    value = options.get(key)
+    if value is None:
+        if required:
+            raise WorkspaceError(f"Opsi {key} wajib diisi")
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise WorkspaceError(f"Opsi {key} harus berupa angka")
+    number = float(value)
+    if number != number or number < minimum or number > maximum:
+        raise WorkspaceError(f"Opsi {key} harus di antara {minimum} dan {maximum}")
+    return number
+
+
+def _normalize_options(operation: str, options: Any) -> dict[str, Any]:
+    if options is None:
+        options = {}
+    if not isinstance(options, dict):
+        raise WorkspaceError("Opsi render harus berupa objek")
+    if operation == "image_scale":
+        if set(options) - {"width", "height"}:
+            raise WorkspaceError("Opsi image_scale hanya menerima width dan height")
+        width = _int_option(options, "width")
+        height = _int_option(options, "height")
+        if width is None and height is None:
+            raise WorkspaceError("image_scale membutuhkan width atau height")
+        return {"width": width, "height": height}
+    if operation == "video_trim":
+        if set(options) - {"start_seconds", "duration_seconds", "width", "height"}:
+            raise WorkspaceError("Opsi video_trim tidak dikenal")
+        start = _float_option(options, "start_seconds", minimum=0.0, maximum=MAX_DURATION_SECONDS)
+        duration = _float_option(
+            options, "duration_seconds", minimum=0.1, maximum=MAX_DURATION_SECONDS, required=True
+        )
+        width = _int_option(options, "width")
+        height = _int_option(options, "height")
+        return {
+            "start_seconds": start or 0.0,
+            "duration_seconds": duration,
+            "width": width,
+            "height": height,
+        }
+    raise WorkspaceError(f"Operasi render harus salah satu dari: {', '.join(RENDER_OPERATIONS)}")
+
+
+def _scale_filter(width: int | None, height: int | None) -> str | None:
+    if width is not None and height is not None:
+        return f"scale={width}:{height}:force_original_aspect_ratio=decrease"
+    if width is not None:
+        return f"scale={width}:-2"
+    if height is not None:
+        return f"scale=-2:{height}"
+    return None
+
+
+def _run(command: list[str], *, timeout: int) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            command, capture_output=True, timeout=timeout, check=False, stdin=subprocess.DEVNULL
+        )
+    except FileNotFoundError as exc:
+        raise WorkspaceError("FFmpeg/FFprobe tidak tersedia untuk rendering media") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise WorkspaceError("Proses render media melewati batas waktu") from exc
+    except OSError as exc:
+        raise WorkspaceError("Proses render media tidak dapat dijalankan") from exc
+
+
+def _probe(path: Path) -> dict[str, Any]:
+    result = _run(
+        [
+            _binary(FFPROBE_ENV, "ffprobe"), "-v", "error", "-print_format", "json",
+            "-show_format", "-show_streams", str(path),
+        ],
+        timeout=60,
+    )
+    if result.returncode != 0:
+        raise WorkspaceError("FFprobe gagal membaca hasil render")
+    try:
+        payload = json.loads(result.stdout.decode("utf-8", errors="replace"))
+    except json.JSONDecodeError as exc:
+        raise WorkspaceError("Keluaran FFprobe tidak valid") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("streams"), list):
+        raise WorkspaceError("Keluaran FFprobe tidak memuat stream media")
+    return payload
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _evaluate_qc(
+    path: Path, operation: str, options: dict[str, Any], probe: dict[str, Any],
+) -> dict[str, Any]:
+    size = path.stat().st_size
+    if size <= 0:
+        raise WorkspaceError("QC media gagal: file hasil render kosong")
+    streams = [item for item in probe.get("streams", []) if isinstance(item, dict)]
+    video_streams = [item for item in streams if item.get("codec_type") == "video"]
+    if not video_streams:
+        raise WorkspaceError("QC media gagal: hasil render tidak memuat stream gambar/video")
+    stream = video_streams[0]
+    width = stream.get("width")
+    height = stream.get("height")
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        raise WorkspaceError("QC media gagal: dimensi hasil render tidak valid")
+    requested_width = options.get("width")
+    requested_height = options.get("height")
+    if requested_width is not None and width > requested_width:
+        raise WorkspaceError("QC media gagal: lebar hasil render melebihi batas")
+    if requested_height is not None and height > requested_height:
+        raise WorkspaceError("QC media gagal: tinggi hasil render melebihi batas")
+    fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
+    duration = None
+    raw_duration = fmt.get("duration")
+    if isinstance(raw_duration, str):
+        try:
+            duration = float(raw_duration)
+        except ValueError:
+            duration = None
+    if operation == "video_trim":
+        if duration is None or duration <= 0:
+            raise WorkspaceError("QC media gagal: durasi video hasil render tidak valid")
+        expected = float(options["duration_seconds"])
+        tolerance = max(0.75, expected * 0.05)
+        if abs(duration - expected) > tolerance:
+            raise WorkspaceError("QC media gagal: durasi hasil render tidak sesuai permintaan")
+    return {
+        "passed": True,
+        "size_bytes": size,
+        "sha256": _sha256_file(path),
+        "width": width,
+        "height": height,
+        "duration_seconds": duration,
+        "video_codec": stream.get("codec_name", ""),
+        "format_name": fmt.get("format_name", ""),
+        "stream_count": len(streams),
+    }
+
+
+def render_media(
+    workspace_id: str, project_id: str, asset_id: Any, *, operation: Any, options: Any = None,
+) -> dict[str, Any]:
+    if operation not in RENDER_OPERATIONS:
+        raise WorkspaceError(f"Operasi render harus salah satu dari: {', '.join(RENDER_OPERATIONS)}")
+    normalized = _normalize_options(operation, options)
+    asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
+    asset_type = asset.get("asset_type")
+    if operation == "image_scale" and asset_type != "image":
+        raise WorkspaceError("image_scale membutuhkan Media Asset bertipe image")
+    if operation == "video_trim" and asset_type != "video":
+        raise WorkspaceError("video_trim membutuhkan Media Asset bertipe video")
+
+    root = _render_root(workspace_id, project_id, create=True)
+    render_id = str(uuid.uuid4())
+    with tempfile.TemporaryDirectory(prefix="csnext-render-") as tmp:
+        tmp_dir = Path(tmp)
+        source_stream, _ = open_asset_stream(workspace_id, project_id, asset["id"])
+        input_name = asset.get("file_name", "input")
+        suffix = Path(str(input_name)).suffix.lower()
+        input_path = tmp_dir / f"input{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+        digest = hashlib.sha256()
+        with source_stream, open(input_path, "wb") as output:
+            for chunk in iter(lambda: source_stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+                output.write(chunk)
+        if digest.hexdigest() != asset.get("sha256"):
+            raise WorkspaceError("Checksum Media Asset input tidak cocok sebelum render")
+        if operation == "image_scale":
+            out_suffix = suffix if suffix in IMAGE_SUFFIXES else ".png"
+            output_path = tmp_dir / f"output{out_suffix}"
+            scale = _scale_filter(normalized["width"], normalized["height"])
+            command = [
+                _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", str(input_path), "-vf", scale, "-frames:v", "1", str(output_path),
+            ]
+        else:
+            output_path = tmp_dir / "output.mp4"
+            command = [
+                _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-ss", f"{normalized['start_seconds']}", "-i", str(input_path),
+                "-t", f"{normalized['duration_seconds']}",
+            ]
+            scale = _scale_filter(normalized["width"], normalized["height"])
+            if scale:
+                command.extend(["-vf", scale])
+            command.extend(["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart", str(output_path)])
+        result = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
+        if result.returncode != 0 or not output_path.is_file():
+            raise WorkspaceError("FFmpeg gagal merender media")
+        probe = _probe(output_path)
+        qc = _evaluate_qc(output_path, operation, normalized, probe)
+        output_title = f"Render {asset.get('title', 'media')}"[:240]
+        output_asset = import_asset(
+            workspace_id, project_id, str(output_path), output_title,
+            asset_type="image" if operation == "image_scale" else "video",
+            description=f"Hasil render {operation} dari asset {asset['id']}",
+        )
+    record = {
+        "schema_version": 1,
+        "id": render_id,
+        "kind": "csnext_media_render",
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "operation": operation,
+        "options": normalized,
+        "input": {
+            "asset_id": asset["id"],
+            "title": asset.get("title", ""),
+            "asset_type": asset_type,
+            "sha256": asset.get("sha256", ""),
+        },
+        "output": {
+            "asset_id": output_asset["id"],
+            "title": output_asset["title"],
+            "asset_type": output_asset["asset_type"],
+            "mime_type": output_asset.get("mime_type", ""),
+            "size_bytes": output_asset["size_bytes"],
+            "sha256": output_asset["sha256"],
+        },
+        "qc": qc,
+        "created_at": _now(),
+    }
+    path = root / f"{render_id}.json"
+    fd, temporary = tempfile.mkstemp(prefix=".render-", suffix=".tmp", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(record, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+    return record
+
+
+def _read_render(root: Path, render_id: str) -> tuple[dict[str, Any], Path]:
+    if root.is_symlink() or not root.exists():
+        raise WorkspaceError("Render tidak ditemukan")
+    if not root.is_dir() or root.resolve(strict=True).parent != root.parent:
+        raise WorkspaceError("Lokasi render tidak aman")
+    path = root / f"{render_id}.json"
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root.resolve(strict=True):
+        raise WorkspaceError("Render tidak ditemukan atau tidak aman")
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data render rusak atau tidak dapat dibaca") from exc
+    if not isinstance(record, dict) or record.get("kind") != "csnext_media_render":
+        raise WorkspaceError("Data render tidak valid")
+    return record, path
+
+
+def verify_render(workspace_id: str, project_id: str, render_id: Any) -> dict[str, Any]:
+    normalized_id = _render_id(render_id)
+    root = _render_root(workspace_id, project_id)
+    record, _ = _read_render(root, normalized_id)
+    if (
+        record.get("workspace_id") != workspace_id
+        or record.get("project_id") != project_id
+        or record.get("id") != normalized_id
+    ):
+        raise WorkspaceError("Render tidak cocok dengan Project")
+    output = record.get("output") if isinstance(record.get("output"), dict) else {}
+    asset = get_asset(workspace_id, project_id, output.get("asset_id"), verify_file=True)
+    if asset.get("sha256") != output.get("sha256") or asset.get("size_bytes") != output.get("size_bytes"):
+        raise WorkspaceError("Checksum Media Asset hasil render tidak cocok dengan catatan render")
+    qc = record.get("qc") if isinstance(record.get("qc"), dict) else {}
+    if qc.get("passed") is not True:
+        raise WorkspaceError("Catatan QC render tidak valid")
+    return {
+        "kind": "csnext_media_render_verification",
+        "id": normalized_id,
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "verified": True,
+        "operation": record.get("operation", ""),
+        "output_asset_id": asset["id"],
+        "sha256": asset.get("sha256", ""),
+        "size_bytes": asset.get("size_bytes", 0),
+        "qc": {
+            "passed": True,
+            "width": qc.get("width"),
+            "height": qc.get("height"),
+            "duration_seconds": qc.get("duration_seconds"),
+            "video_codec": qc.get("video_codec", ""),
+            "stream_count": qc.get("stream_count", 0),
+        },
+    }

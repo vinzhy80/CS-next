@@ -37,12 +37,37 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+      - name: Download and verify pinned ARM64 bootstrap
+        run: bash android/scripts/download-bootstrap.sh
       - name: Assemble diagnostic APK
         run: gradle -p android :app:assembleDebug --no-daemon
-      - name: Upload APK
+      - name: Run Android JVM screen tests (Robolectric, product manifest)
+        run: |
+          gradle -p android :app:testDebugUnitTest --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next"
+      - name: Copy diagnostic APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-android-diagnostic-debug.apk"
+      - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
           name: cs-next-android-diagnostic-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: ${{ runner.temp }}/cs-next-android-diagnostic-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Assemble product APK
+        run: |
+          gradle -p android :app:assembleDebug --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next"
+      - name: Copy product APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-product-debug.apk"
+      - name: Upload product APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-next-product-debug
+          path: ${{ runner.temp }}/cs-next-product-debug.apk
           if-no-files-found: error
           retention-days: 14

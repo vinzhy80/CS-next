@@ -3,6 +3,7 @@ package app.csnext.diagnostic
 import android.content.Intent
 import android.os.Bundle
 import android.net.Uri
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -99,6 +101,7 @@ class ProductShellActivity : ComponentActivity() {
         var showWorkspaceForm by remember { mutableStateOf(false) }
         var showProjectForm by remember { mutableStateOf(false) }
         var loading by remember { mutableStateOf(false) }
+        var provisioning by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
         fun client(): CsBridgeClient = CsBridgeClient(url.trim(), token.trim())
@@ -145,6 +148,23 @@ class ProductShellActivity : ComponentActivity() {
                 } catch (e: Exception) {
                     status = "Bridge belum tersedia: ${e.message}"
                 } finally { loading = false }
+            }
+        }
+        fun provisionRuntime() {
+            scope.launch {
+                provisioning = true
+                status = "Menyiapkan runtime lokal (Debian ARM64 + CS engine + Cybara). Proses ini bisa memerlukan beberapa menit…"
+                try {
+                    withContext(Dispatchers.IO) {
+                        RuntimeSetup.provision(this@ProductShellActivity) { line ->
+                            Log.i("CsNextRuntime", line)
+                        }
+                    }
+                    status = "Runtime lokal siap. Menyalakan Bridge…"
+                    startBridgeRuntime()
+                } catch (e: Exception) {
+                    status = "Gagal menyiapkan runtime: ${e.message ?: e.javaClass.simpleName}"
+                } finally { provisioning = false }
             }
         }
         fun setDna(dna: JSONObject?) {
@@ -262,10 +282,13 @@ class ProductShellActivity : ComponentActivity() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Runtime lokal", style = MaterialTheme.typography.titleMedium)
-                    Text("Mulai penyimpanan Bridge, lalu periksa koneksi sebelum membuka data.")
+                    Text("Siapkan runtime lokal sekali, lalu nyalakan Bridge dan periksa koneksi.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { startBridgeRuntime() }, enabled = !loading) { Text("Mulai") }
-                        Button(onClick = { checkBridgeHealth() }, enabled = !loading) { Text("Periksa") }
+                        Button(onClick = { provisionRuntime() }, enabled = !loading && !provisioning) {
+                            Text(if (provisioning) "Menyiapkan…" else "Siapkan runtime")
+                        }
+                        Button(onClick = { startBridgeRuntime() }, enabled = !loading && !provisioning) { Text("Mulai") }
+                        Button(onClick = { checkBridgeHealth() }, enabled = !loading && !provisioning) { Text("Periksa") }
                     }
                 }
             }
@@ -282,8 +305,8 @@ class ProductShellActivity : ComponentActivity() {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Buat Workspace", style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama") }, modifier = Modifier.fillMaxWidth().testTag("workspace_name"), singleLine = true)
+                            OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth().testTag("workspace_description"))
                             Button(onClick = {
                                 scope.launch {
                                     loading = true
@@ -323,11 +346,11 @@ class ProductShellActivity : ComponentActivity() {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("DNA Workspace", style = MaterialTheme.typography.titleMedium)
                             Text("Menjadi arah dan standar kerja agent. Bisa diperbarui kapan saja.")
-                            OutlinedTextField(dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(dnaCharacter, { dnaCharacter = it }, label = { Text("Karakter") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(dnaRules, { dnaRules = it }, label = { Text("Aturan kerja") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                            OutlinedTextField(dnaStandards, { dnaStandards = it }, label = { Text("Standar konten") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            OutlinedTextField(dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") }, modifier = Modifier.fillMaxWidth().testTag("dna_identity"))
+                            OutlinedTextField(dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") }, modifier = Modifier.fillMaxWidth().testTag("dna_direction"))
+                            OutlinedTextField(dnaCharacter, { dnaCharacter = it }, label = { Text("Karakter") }, modifier = Modifier.fillMaxWidth().testTag("dna_character"))
+                            OutlinedTextField(dnaRules, { dnaRules = it }, label = { Text("Aturan kerja") }, modifier = Modifier.fillMaxWidth().testTag("dna_rules"), minLines = 2)
+                            OutlinedTextField(dnaStandards, { dnaStandards = it }, label = { Text("Standar konten") }, modifier = Modifier.fillMaxWidth().testTag("dna_standards"), minLines = 2)
                             Button(onClick = {
                                 scope.launch {
                                     loading = true
@@ -350,8 +373,8 @@ class ProductShellActivity : ComponentActivity() {
                     if (showProjectForm) {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Nama Project") }, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Brief / ide konten") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Nama Project") }, modifier = Modifier.fillMaxWidth().testTag("new_project_title"))
+                                OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Brief / ide konten") }, modifier = Modifier.fillMaxWidth().testTag("new_project_brief"), minLines = 3)
                                 Button(onClick = {
                                     scope.launch {
                                         loading = true
@@ -398,8 +421,15 @@ class ProductShellActivity : ComponentActivity() {
                             .putExtra("workspace_id", ws.id)
                             .putExtra("project_id", pr.id))
                     }) { Text("Research & References") }
-                    OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief konten") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+                    TextButton(onClick = {
+                        val ws = selectedWorkspace!!
+                        val pr = selectedProject!!
+                        startActivity(Intent(this@ProductShellActivity, LibraryActivity::class.java)
+                            .putExtra("workspace_id", ws.id)
+                            .putExtra("project_id", pr.id))
+                    }) { Text("Gallery, Jobs & Media") }
+                    OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth().testTag("project_title"))
+                    OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief konten") }, modifier = Modifier.fillMaxWidth().testTag("project_brief"), minLines = 5)
                     Button(onClick = {
                         scope.launch {
                             loading = true

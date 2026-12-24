@@ -399,39 +399,7 @@ class MainActivity : Activity() {
 
     private fun runDiagnostic() {
         logDeviceSummary()
-        check(android.os.Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }) {
-            "This diagnostic APK supports ARM64 only; device ABIs=${android.os.Build.SUPPORTED_ABIS.joinToString()}"
-        }
-        val prefix = File(filesDir, "usr")
-        val home = File(filesDir, "home")
-        val scripts = File(filesDir, "runtime-scripts")
-        prefix.mkdirs(); home.mkdirs(); scripts.mkdirs()
-
-        if (!File(prefix, "bin/bash").canExecute()) {
-            appendLog("Extracting pinned Termux ARM64 bootstrap…")
-            installBootstrap(prefix)
-        } else {
-            appendLog("Bootstrap already present.")
-        }
-        verifyBootstrap(prefix)
-        configureApt(prefix)
-
-        extractRuntimeScripts()
-
-        val env = mapOf(
-            "PREFIX" to prefix.absolutePath,
-            "TERMUX_PREFIX" to prefix.absolutePath,
-            "CS_RUNTIME_HOME" to home.absolutePath,
-            "PROOT_PREFIX" to prefix.absolutePath,
-            "PROOT_BIN" to File(prefix, "bin/proot").absolutePath,
-            "DEBIAN_ROOTFS" to File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs").absolutePath,
-            "TERMUX_APP__PACKAGE_NAME" to packageName
-        )
-        runScript(File(scripts, "prepare-proot.sh"), env)
-        runScript(File(scripts, "install-debian-rootfs.sh"), env)
-        runScript(File(scripts, "run-debian-proot-probe.sh"), env)
-        RuntimeProvisioner.ensureCsEngine(this, ::appendLog)
-        RuntimeProvisioner.ensureCybaraBinary(this, ::appendLog)
+        RuntimeSetup.provision(this, ::appendLog)
         logDeviceSummary()
         appendLog("\nPASS: 1-tap setup completed (Debian ARM64 + CS engine + Cybara v${RuntimeProvisioner.CYBARA_VERSION}).")
         appendLog("Next: tap 'Open Content Studio shell (Step 2)', 'Run Step 3 self-check', or 'Run Step 4 agent check'.")

@@ -20,6 +20,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URL
 import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.UUID
@@ -69,6 +72,8 @@ class StudioActivity : Activity() {
     private lateinit var registerProviderButton: Button
     private lateinit var applyPolicyButton: Button
     private lateinit var registerMcpButton: Button
+    private lateinit var checkMcpButton: Button
+    private lateinit var mcpStatus: TextView
     private lateinit var evidenceExcerptInput: EditText
     private lateinit var conceptAngleInput: EditText
     private lateinit var draftScriptInput: EditText
@@ -91,9 +96,32 @@ class StudioActivity : Activity() {
     private lateinit var loadPublicationAccountsButton: Button
     private lateinit var preparePublicationButton: Button
     private lateinit var publicationStatus: TextView
+    private lateinit var contentTitleInput: EditText
+    private lateinit var contentTypeInput: EditText
+    private lateinit var contentSummaryInput: EditText
+    private lateinit var contentBodyInput: EditText
+    private lateinit var contentSpinner: Spinner
+    private lateinit var loadContentButton: Button
+    private lateinit var saveContentButton: Button
+    private lateinit var reviewContentButton: Button
+    private lateinit var approveContentButton: Button
+    private lateinit var contentStatus: TextView
+    private lateinit var chatAgentNameInput: EditText
+    private lateinit var chatMessageInput: EditText
+    private lateinit var sendChatButton: Button
+    private lateinit var chatResponse: TextView
+    private lateinit var createArchiveButton: Button
+    private lateinit var openArchiveButton: Button
+    private lateinit var shareArchiveButton: Button
+    private lateinit var archiveStatus: TextView
     private lateinit var output: TextView
     private var latestExportDir: File? = null
+    private var latestArchiveFile: File? = null
+    private var lastChatSessionId = ""
+    private var suppressContentSpinner = false
     private val approvedContentIds = mutableListOf<String>()
+    private val allContentIds = mutableListOf<String>()
+    private val allContentRecords = mutableListOf<JSONObject>()
     private val publicationAccountIds = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -241,6 +269,44 @@ class StudioActivity : Activity() {
                 }
             }
         }
+        checkMcpButton = Button(this).apply {
+            text = "Periksa status MCP"
+            setOnClickListener {
+                isEnabled = false
+                worker.execute {
+                    try {
+                        val url = cybaraUrlInput.text.toString().trim()
+                        check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(url)) {
+                            "URL gateway harus loopback HTTP."
+                        }
+                        val data = gatewayRequest("GET", "$url/api/mcp/servers", ensureCybaraApiKey(), null)
+                        val list = data.optJSONArray("servers") ?: data.optJSONArray("data") ?: data
+                        val lines = mutableListOf<String>()
+                        val servers = if (list is JSONArray) list else JSONArray()
+                        for (index in 0 until servers.length()) {
+                            val item = servers.optJSONObject(index) ?: continue
+                            val name = item.optString("name").ifBlank { item.optString("id") }
+                            val state = item.optString("status").ifBlank { "unknown" }
+                            val tools = item.optInt("toolCount", 0)
+                            val marker = if (state == "running") "OK" else "BELUM BERJALAN"
+                            lines.add("$name: $state ($tools tool) $marker")
+                        }
+                        val summary = if (lines.isEmpty()) "Belum ada MCP server terdaftar." else lines.joinToString("\n")
+                        runOnUiThread { mcpStatus.text = summary }
+                        appendLog("MCP status check: ${lines.size} server")
+                    } catch (e: Exception) {
+                        runOnUiThread { mcpStatus.text = "Gagal memeriksa MCP: ${e.message ?: e.javaClass.simpleName}" }
+                        appendLog("FAIL MCP status: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { checkMcpButton.isEnabled = true }
+                    }
+                }
+            }
+        }
+        mcpStatus = TextView(this).apply {
+            text = "Status MCP server belum diperiksa."
+            textSize = 12f
+        }
         evidenceExcerptInput = textField("Kutipan persis dari sumber", "")
         conceptAngleInput = textField("Sudut pandang naskah", "")
         draftScriptInput = textField("Tulis draf naskah", "")
@@ -341,6 +407,89 @@ class StudioActivity : Activity() {
             textSize = 12f
             setPadding(0, 0, 0, 8)
         }
+        contentTitleInput = textField("Judul Content", "")
+        contentTypeInput = textField("Jenis Content (article, video, ...)", "article")
+        contentSummaryInput = textField("Ringkasan Content", "")
+        contentBodyInput = textField("Isi atau naskah Content", "")
+        contentStatus = TextView(this).apply {
+            text = "Belum ada Content dipilih."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        }
+        contentSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@StudioActivity,
+                android.R.layout.simple_spinner_item,
+                mutableListOf("Belum ada Content")
+            ).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    if (suppressContentSpinner || position !in allContentIds.indices) return
+                    val record = allContentRecords.getOrNull(position) ?: return
+                    val contentId = allContentIds[position]
+                    getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE).edit().putString("content_id", contentId).apply()
+                    contentTitleInput.setText(record.optString("title"))
+                    contentTypeInput.setText(record.optString("content_type").ifBlank { "article" })
+                    contentSummaryInput.setText(record.optString("summary"))
+                    contentBodyInput.setText(record.optString("body"))
+                    exportContentIdInput.setText(contentId)
+                    contentStatus.text = "Content dipilih: ${record.optString("title")} · ${record.optString("status")}"
+                }
+            }
+        }
+        loadContentButton = Button(this).apply {
+            text = "Muat daftar Content"
+            setOnClickListener { loadAllContent() }
+        }
+        saveContentButton = Button(this).apply {
+            text = "Simpan Content draft"
+            setOnClickListener { saveContent() }
+        }
+        reviewContentButton = Button(this).apply {
+            text = "Ajukan review"
+            setOnClickListener { updateSelectedContentStatus("in_review") }
+        }
+        approveContentButton = Button(this).apply {
+            text = "Setujui Content"
+            setOnClickListener { updateSelectedContentStatus("approved") }
+        }
+        chatAgentNameInput = textField(
+            "Nama agent Cybara",
+            "CS-next " + providerPrefs.getString("provider", "kilo") + " agent"
+        )
+        chatMessageInput = textField("Tulis instruksi untuk agent", "")
+        sendChatButton = Button(this).apply {
+            text = "Kirim ke agent"
+            setOnClickListener { sendAgentChat() }
+        }
+        chatResponse = TextView(this).apply {
+            text = "Respons agent akan tampil di sini."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+            setTextIsSelectable(true)
+        }
+        createArchiveButton = Button(this).apply {
+            text = "Buat arsip media (ZIP)"
+            setOnClickListener { createArchiveExport() }
+        }
+        openArchiveButton = Button(this).apply {
+            text = "Buka arsip"
+            isEnabled = false
+            setOnClickListener { latestArchiveFile?.let { openArchiveFile(it) } }
+        }
+        shareArchiveButton = Button(this).apply {
+            text = "Bagikan arsip"
+            isEnabled = false
+            setOnClickListener { shareLatestArchive() }
+        }
+        archiveStatus = TextView(this).apply {
+            text = "Arsip media belum dibuat."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        }
         output = TextView(this).apply {
             textSize = 12f
             setPadding(8, 8, 8, 8)
@@ -374,6 +523,10 @@ class StudioActivity : Activity() {
             addView(startCybaraButton)
             addView(stopCybaraButton)
             addView(cybaraStatus)
+            addView(chatAgentNameInput)
+            addView(chatMessageInput)
+            addView(sendChatButton)
+            addView(chatResponse)
             addView(sectionLabel("Provider AI"))
             addView(providerSpinner)
             addView(modelInput)
@@ -384,6 +537,8 @@ class StudioActivity : Activity() {
             addView(sectionLabel("Tools dan izin agent"))
             addView(allowMcpExtensions)
             addView(registerMcpButton)
+            addView(checkMcpButton)
+            addView(mcpStatus)
             addView(evidenceExcerptInput)
             addView(conceptAngleInput)
             addView(draftScriptInput)
@@ -391,6 +546,17 @@ class StudioActivity : Activity() {
             addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
+            addView(sectionLabel("Content dan persetujuan"))
+            addView(contentTitleInput)
+            addView(contentTypeInput)
+            addView(contentSummaryInput)
+            addView(contentBodyInput)
+            addView(saveContentButton)
+            addView(loadContentButton)
+            addView(contentSpinner)
+            addView(reviewContentButton)
+            addView(approveContentButton)
+            addView(contentStatus)
             addView(sectionLabel("Koneksi lokal"))
             addView(bridgeStatus)
             addView(startBridgeButton)
@@ -407,6 +573,11 @@ class StudioActivity : Activity() {
             addView(createExportButton)
             addView(shareExportButton)
             addView(exportStatus)
+            addView(sectionLabel("Export arsip media"))
+            addView(createArchiveButton)
+            addView(archiveStatus)
+            addView(openArchiveButton)
+            addView(shareArchiveButton)
             addView(sectionLabel("Handoff publikasi manual"))
             addView(publicationPlatformInput)
             addView(publicationFormatInput)
@@ -1047,6 +1218,323 @@ class StudioActivity : Activity() {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(intent, "Bagikan export"))
+    }
+
+    private fun loadAllContent() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            contentStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        loadContentButton.isEnabled = false
+        worker.execute {
+            try {
+                val result = bridgeClient(url).execute("content.list", JSONObject()
+                    .put("workspace_id", workspaceId).put("project_id", projectId))
+                val items = result.optJSONArray("content") ?: JSONArray()
+                val labels = mutableListOf<String>()
+                allContentIds.clear()
+                allContentRecords.clear()
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    if (id.isBlank()) continue
+                    allContentIds.add(id)
+                    allContentRecords.add(item)
+                    labels.add("${item.optString("title").ifBlank { "Content" }} · ${item.optString("status")}")
+                }
+                runOnUiThread {
+                    suppressContentSpinner = true
+                    contentSpinner.adapter = ArrayAdapter(
+                        this@StudioActivity, android.R.layout.simple_spinner_item,
+                        if (labels.isEmpty()) mutableListOf("Belum ada Content") else labels
+                    ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                    if (allContentIds.isNotEmpty()) {
+                        val saved = studioPrefs.getString("content_id", "").orEmpty()
+                        val position = allContentIds.indexOf(saved).coerceAtLeast(0)
+                        val record = allContentRecords[position]
+                        contentTitleInput.setText(record.optString("title"))
+                        contentTypeInput.setText(record.optString("content_type").ifBlank { "article" })
+                        contentSummaryInput.setText(record.optString("summary"))
+                        contentBodyInput.setText(record.optString("body"))
+                        exportContentIdInput.setText(allContentIds[position])
+                        studioPrefs.edit().putString("content_id", allContentIds[position]).apply()
+                        contentSpinner.setSelection(position)
+                        contentStatus.text = "${allContentIds.size} Content tersedia. Pilih untuk mengedit atau menyetujui."
+                    } else {
+                        contentStatus.text = "Belum ada Content di Project ini."
+                    }
+                    suppressContentSpinner = false
+                }
+            } catch (e: Exception) {
+                runOnUiThread { contentStatus.text = "Gagal memuat Content: ${e.message ?: e.javaClass.simpleName}" }
+            } finally {
+                runOnUiThread { loadContentButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun saveContent() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val title = contentTitleInput.text.toString().trim()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            contentStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        if (title.isBlank()) {
+            contentStatus.text = "Judul Content wajib diisi."
+            return
+        }
+        saveContentButton.isEnabled = false
+        worker.execute {
+            try {
+                val record = bridgeClient(url).execute("content.create", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("title", title)
+                    .put("content_type", contentTypeInput.text.toString().trim().ifBlank { "other" })
+                    .put("summary", contentSummaryInput.text.toString().trim())
+                    .put("body", contentBodyInput.text.toString().trim())
+                    .put("status", "draft"))
+                val id = record.optString("id")
+                check(id.isNotBlank()) { "Bridge tidak mengembalikan ID Content" }
+                studioPrefs.edit().putString("content_id", id).apply()
+                runOnUiThread {
+                    exportContentIdInput.setText(id)
+                    contentStatus.text = "Content draft tersimpan: $title"
+                }
+                appendLog("PASS saved Content draft id=$id")
+            } catch (e: Exception) {
+                runOnUiThread { contentStatus.text = "Gagal menyimpan Content: ${e.message ?: e.javaClass.simpleName}" }
+                appendLog("FAIL save Content: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveContentButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun updateSelectedContentStatus(targetStatus: String) {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val contentId = studioPrefs.getString("content_id", "").orEmpty()
+            .ifBlank { exportContentIdInput.text.toString().trim() }
+        if (workspaceId.isBlank() || projectId.isBlank() || contentId.isBlank()) {
+            contentStatus.text = "Muat dan pilih Content terlebih dahulu."
+            return
+        }
+        reviewContentButton.isEnabled = false
+        approveContentButton.isEnabled = false
+        worker.execute {
+            try {
+                val updated = bridgeClient(url).execute("content.update", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", contentId)
+                    .put("status", targetStatus))
+                runOnUiThread {
+                    contentStatus.text = "Status Content sekarang: ${updated.optString("status")}"
+                }
+                appendLog("Content $contentId status=$targetStatus")
+            } catch (e: Exception) {
+                runOnUiThread { contentStatus.text = "Gagal mengubah status: ${e.message ?: e.javaClass.simpleName}" }
+                appendLog("FAIL update Content status: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { reviewContentButton.isEnabled = true; approveContentButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun gatewayRequest(method: String, url: String, key: String, body: JSONObject?): JSONObject {
+        val connection = (URL(url).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 5_000
+            readTimeout = 180_000
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Authorization", "Bearer $key")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            val payload = try {
+                if (text.isBlank()) JSONObject() else JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject().put("text", text.take(4_000))
+            }
+            if (code !in 200..299) {
+                throw IllegalStateException(payload.optString("error", "Gateway HTTP $code"))
+            }
+            return payload
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun collectAgentText(value: Any?, out: MutableList<String>) {
+        when (value) {
+            is JSONObject -> {
+                for (key in value.keys()) {
+                    val item = value.opt(key)
+                    val lower = key.lowercase()
+                    if (lower in setOf("content", "text", "response", "reply", "message", "answer") && item is String && item.isNotBlank()) {
+                        out.add(item)
+                    } else {
+                        collectAgentText(item, out)
+                    }
+                }
+            }
+            is JSONArray -> for (index in 0 until value.length()) collectAgentText(value.opt(index), out)
+        }
+    }
+
+    private fun sendAgentChat() {
+        val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val gatewayUrl = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269").orEmpty().trim().trimEnd('/')
+        val gatewayKey = providerPrefs.getString("gateway_api_key", "").orEmpty().trim()
+        val agentName = chatAgentNameInput.text.toString().trim()
+        val message = chatMessageInput.text.toString().trim()
+        if (!Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) || gatewayKey.isBlank()) {
+            chatResponse.text = "Mulai AI agent dan simpan provider terlebih dahulu."
+            return
+        }
+        if (message.isBlank()) {
+            chatResponse.text = "Tulis instruksi untuk agent."
+            return
+        }
+        sendChatButton.isEnabled = false
+        worker.execute {
+            try {
+                val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
+                val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
+                    ?: agents.optJSONArray("items") ?: JSONArray()
+                var agentId = ""
+                for (index in 0 until list.length()) {
+                    val item = list.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    if (id.isBlank()) continue
+                    if (agentName.isBlank() || item.optString("name") == agentName) { agentId = id; break }
+                }
+                if (agentId.isBlank() && agentName.isNotBlank()) {
+                    throw IllegalStateException("Agent '$agentName' belum terdaftar. Simpan provider ke Cybara terlebih dahulu.")
+                }
+                if (agentId.isBlank()) throw IllegalStateException("Belum ada agent Cybara yang terdaftar.")
+                val payload = JSONObject().put("agentId", agentId).put("message", message)
+                if (lastChatSessionId.isNotBlank()) payload.put("sessionId", lastChatSessionId)
+                val response = gatewayRequest("POST", "$gatewayUrl/api/chat", gatewayKey, payload)
+                val session = response.optString("sessionId")
+                if (session.isNotBlank()) lastChatSessionId = session
+                val parts = mutableListOf<String>()
+                collectAgentText(response, parts)
+                val reply = parts.distinct().joinToString("\n").ifBlank {
+                    response.toString().take(4_000)
+                }
+                runOnUiThread { chatResponse.text = reply }
+                appendLog("Agent chat OK: ${reply.length} karakter, session=${session.ifBlank { "-" }}")
+            } catch (e: Exception) {
+                runOnUiThread { chatResponse.text = "Gagal menghubungi agent: ${e.message ?: e.javaClass.simpleName}" }
+                appendLog("FAIL agent chat: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { sendChatButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun createArchiveExport() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val contentId = exportContentIdInput.text.toString().trim()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            archiveStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        if (!Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(contentId)) {
+            archiveStatus.text = "Pilih Content approved terlebih dahulu."
+            return
+        }
+        createArchiveButton.isEnabled = false
+        openArchiveButton.isEnabled = false
+        shareArchiveButton.isEnabled = false
+        worker.execute {
+            try {
+                val client = bridgeClient(url)
+                val manifest = client.execute("export.create_archive", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", contentId))
+                val exportId = manifest.optString("id")
+                check(exportId.isNotBlank()) { "Bridge tidak mengembalikan ID export arsip" }
+                val directory = File(cacheDir, "exports/$exportId").apply { mkdirs() }
+                val target = File(directory, "archive.zip")
+                fun encoded(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+                val bytes = client.downloadToFile(
+                    "/v1/export/download?" +
+                        "workspace_id=${encoded(workspaceId)}&" +
+                        "project_id=${encoded(projectId)}&" +
+                        "export_id=${encoded(exportId)}&" +
+                        "file=${encoded("archive.zip")}",
+                    target
+                )
+                val verification = client.execute("export.verify_archive", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", exportId))
+                check(verification.optBoolean("verified")) { "Pemeriksaan QC arsip gagal" }
+                latestArchiveFile = target
+                runOnUiThread {
+                    archiveStatus.text = "QC lulus · Arsip siap: $bytes bytes · ${verification.optInt("media_checksum_count")} media terverifikasi."
+                    openArchiveButton.isEnabled = true
+                    shareArchiveButton.isEnabled = true
+                }
+                appendLog("Archive export created id=$exportId bytes=$bytes")
+            } catch (e: Exception) {
+                runOnUiThread { archiveStatus.text = "Gagal membuat arsip: ${e.message ?: e.javaClass.simpleName}" }
+                appendLog("FAIL archive export: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { createArchiveButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun openArchiveFile(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/zip")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, "Buka arsip"))
+    }
+
+    private fun shareLatestArchive() {
+        val file = latestArchiveFile ?: run {
+            archiveStatus.text = "Belum ada arsip yang dapat dibagikan."
+            return
+        }
+        if (!file.isFile) {
+            archiveStatus.text = "File arsip belum tersedia."
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("application/zip")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, "Bagikan arsip"))
     }
 
     private fun saveBrief() {

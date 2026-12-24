@@ -2,6 +2,8 @@ package app.csnext.diagnostic
 
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
@@ -66,6 +68,58 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         }
     }
 
+    /** Stream one authenticated export or media download into a private app file. */
+    fun downloadToFile(path: String, target: File, maxBytes: Long = MAX_BINARY_BYTES): Long {
+        require(path.startsWith("/v1/export/download?") || path.startsWith("/v1/media/download?")) {
+            "Only authenticated Bridge downloads are allowed"
+        }
+        val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "*/*")
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            if (code !in 200..299) {
+                val message = try {
+                    JSONObject(stream.use { it.readBytes() }.toString(Charsets.UTF_8)).optString("error")
+                } catch (_: Exception) { "" }
+                throw IllegalStateException(message.ifBlank { "Download returned HTTP $code" })
+            }
+            target.parentFile?.mkdirs()
+            val temporary = File(target.parentFile, ".${target.name}.part")
+            var total = 0L
+            try {
+                stream.use { input ->
+                    FileOutputStream(temporary).use { output ->
+                        val buffer = ByteArray(1 shl 16)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            check(total <= maxBytes) { "Downloaded file is too large" }
+                            output.write(buffer, 0, count)
+                        }
+                        output.flush()
+                    }
+                }
+                check(temporary.renameTo(target)) { "Cannot activate downloaded file" }
+            } catch (e: Exception) {
+                temporary.delete()
+                target.delete()
+                throw e
+            }
+            return total
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun request(method: String, path: String, body: ByteArray?): JSONObject {
         val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             requestMethod = method
@@ -125,5 +179,6 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         private const val MAX_REQUEST_BYTES = 256 * 1024
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         private const val MAX_EXPORT_BYTES = 2 * 1024 * 1024
+        private const val MAX_BINARY_BYTES = 2L * 1024 * 1024 * 1024
     }
 }

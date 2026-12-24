@@ -1,0 +1,71 @@
+# CS-next Work Inventory
+
+**Snapshot:** 2026-12-24 · **Commit:** `5915075` (`main`)
+**Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md` and `READINESS_ASSESSMENT.md` are dated 2026-12-22 and are historical; this file and `SESSION_STATE.md` describe the current state.
+
+**Local check in this snapshot:** `python3 -m unittest discover -s tests -q` → 389 tests, OK, no skips (Python 3.12.3, FFmpeg/FFprobe on `PATH`; the real FFmpeg `image_scale` acceptance test ran and passed). Android JVM screen tests: `gradle -p android :app:testDebugUnitTest` (with product build flags) → 3 Robolectric tests OK, 0 skipped (Library, ProductShell, Studio screens against loopback fake servers; evidence in `docs/evidence/robolectric-ui-2026-12-24/`). Kotlin compilation verified locally with JDK 17, Gradle 8.7, AGP 8.5.1 and Android SDK 34: diagnostic and product debug APKs built. GitHub Actions runs were not re-checked here.
+
+## Already done — do not count again
+
+- Python domain engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, capture, evidence, review, assessment), Runtime settings.
+- Authenticated loopback Bridge with allowlisted actions, media/export download, capability list.
+- Text export: approved Content → `content.md` + `manifest.json`, checksum QC (`export.create`, `export.verify`).
+- Manual publication handoff (`publication.prepare`) with clipboard copy in Studio.
+- Android Studio: Workspace/Project selection, Bridge start/health, provider + MCP configuration, media picker + staging, approved Content selection, export Open/Share.
+- Runtime proof on Xiaomi device (`.agent4`): Debian ARM64/PRoot, Cybara gateway, provider chat, CS MCP tool call — in the diagnostic package only.
+
+## Remaining work
+
+### A. Android product app — implemented in source (2026-12-24), device verification pending
+
+| # | Item | State in code |
+|---|---|---|
+| A1 | Gallery screen | `LibraryActivity` loads `gallery.list` with search and type filter. |
+| A2 | Jobs screen | `LibraryActivity` lists `job.list` and opens `job.get` detail. |
+| A3 | Media library screen | `LibraryActivity` lists `media.list` and `workspace_media.list`, links and unlinks Project media. |
+| A4 | Content creation and approval UI | Studio has a Content section: `content.create` draft, list, `content.update` to `in_review` and `approved`. |
+| A5 | Agent chat in product UI | Studio sends a message to the registered Cybara agent via `/api/agents` and `/api/chat` (loopback, gateway key) and shows the reply. |
+| A6 | Runtime provisioning in the product app | `RuntimeSetup.provision` (shared with the diagnostic screen) runs Debian/PRoot + engine + Cybara from `ProductShellActivity`. |
+| A7 | Product app package | `-PproductBuild=true` sets `app.csnext` package, product label, version 0.2.0 and the ProductShell launcher; diagnostic launcher is disabled. Workflow builds a product APK artifact. |
+| A8 | Media render UI in the product app | `LibraryActivity` Media Project has a Render control for image/video assets: `render.create` (`image_scale`/`video_trim`), then `render.verify`, shows QC size/dimensions/duration/checksum and reloads the Project media list with the new asset. |
+
+### B. Media production and export — implemented in source (2026-12-24), device verification pending
+
+| # | Item | State in code |
+|---|---|---|
+| B1 | Media editing/rendering engine | `engine/render.py`: `render.create`/`render.verify` with FFmpeg for `image_scale` and `video_trim`; output becomes a new Project media asset. Debian rootfs now installs `ffmpeg`. |
+| B2 | QC for rendered media | Render QC checks size, image/video stream, dimensions against request, duration tolerance for video, and SHA-256; recorded in the render record and re-checked by `render.verify`. |
+| B3 | Binary/media export package | `export.create_archive`/`export.verify_archive` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums and verification. |
+| B4 | Android Open/Share for binary exports | Studio has an archive section: creates the ZIP, streams it with `CsBridgeClient.downloadToFile`, verifies it, then opens/shares it as `application/zip`. |
+
+### C. Device and extension verification
+
+| # | Item | State |
+|---|---|---|
+| C1 | Full product flow on device | **Partially verified on JVM (24 Dec), OPEN on device.** `StudioFlowRobolectricTest` runs the real StudioActivity View UI against loopback fake Bridge/Cybara servers: starter draft workflow, brief update, Content draft → review → approved, text export, ZIP archive download + verify, agent chat, MCP status check. `ProductShellRobolectricTest` covers Workspace/DNA/Project/brief and Studio navigation; `LibraryScreenRobolectricTest` covers Gallery/Jobs/Media/Render. **Still open (needs physical device):** real Bridge + Debian/PRoot ARM64 runtime provisioning, real Cybara provider chat, SAF media import, Open/Share chooser, force-stop/restart persistence on Android. |
+| C2 | Visual acceptance of product UI | **Partial visual evidence on JVM (24 Dec), OPEN on device.** Robolectric-rendered screenshots of Library (incl. Render form), ProductShell (Project detail), Studio (export/archive/output) are in `docs/evidence/robolectric-ui-2026-12-24/`. **Still open:** screenshots and interaction on the real Android device (density, keyboard, chooser sheets). |
+| C3 | Third-party MCP install safety | **Done in source (24 Dec).** `manage-extensions.sh install-mcp` now reads `GET /api/mcp/servers` after install and fails with a recovery hint when the server is not `running`; Studio has a "Periksa status MCP" check that marks non-running servers. Device run of the check is not verified. |
+
+### D. Release acceptance
+
+| # | Item | State |
+|---|---|---|
+| D1 | Run the 11 scenarios in `PRODUCT_ACCEPTANCE.md` on a clean install | **Machine part done (24 Dec):** `tests/test_release_acceptance.py` runs scenarios 1–11 at the authenticated Bridge/engine level (including real FFmpeg image scale, which now runs and passes without a skip). **UI-level part done on JVM (24 Dec):** Robolectric tests drive the text-export/archive/Content-approval/chat/MCP flows through the real activities. **OPEN:** human and physical-device parts on a clean install. |
+| D2 | Product APK acceptance | **Build part done (24 Dec):** product debug APK built locally (`app.csnext.product`, 0.2.0, ProductShell launcher enabled, MainActivity disabled, verified with `aapt2`). **OPEN:** install and acceptance on the target device. |
+
+### E. Documentation bookkeeping
+
+| # | Item | State |
+|---|---|---|
+| E1 | Refresh stale status docs | **Done (24 Dec).** `STATUS.md` and `READINESS_ASSESSMENT.md` updated to the 24 December state. |
+
+## Counting rule
+
+- Total items: 18 (A1–A8, B1–B4, C1–C3, D1–D2, E1).
+- Done in source/local: A1–A8, B1–B4, C3, D1 machine part + JVM UI part, D2 build part, E1.
+- Open: C1 (device part), C2 (device part), D1 device/human part, D2 device part. All four need the physical Android device (or a device farm). Robolectric JVM tests cover the UI flows without a device, but they use fake loopback servers and do not replace Android runtime/device acceptance.
+- A1–A3 are one new screen with three sections; each section is still a separate Bridge domain.
+- A8 is the product UI for B1/B2; it exercises the same `render.create`/`render.verify` actions.
+- B1 is the engine; B2 and B3 depend on it but are separate outputs; B4 depends on B3.
+- C1 covers verification only; it does not duplicate A6 or B4.
+- Done items listed above are excluded from the count.

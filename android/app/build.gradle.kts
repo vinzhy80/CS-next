@@ -9,16 +9,25 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = providers.gradleProperty("diagnosticApplicationId")
-            .getOrElse("app.csnext.diagnostic")
-        manifestPlaceholders["diagnosticLabel"] = providers.gradleProperty("diagnosticAppLabel")
-            .getOrElse("CS-next Runtime Probe")
+        val productBuild = providers.gradleProperty("productBuild").getOrElse("false").toBoolean()
+        applicationId = if (productBuild) {
+            providers.gradleProperty("productApplicationId").getOrElse("app.csnext")
+        } else {
+            providers.gradleProperty("diagnosticApplicationId").getOrElse("app.csnext.diagnostic")
+        }
+        manifestPlaceholders["diagnosticLabel"] = if (productBuild) {
+            providers.gradleProperty("productAppLabel").getOrElse("CS-next")
+        } else {
+            providers.gradleProperty("diagnosticAppLabel").getOrElse("CS-next Runtime Probe")
+        }
+        manifestPlaceholders["diagnosticLauncherEnabled"] = if (productBuild) "false" else "true"
+        manifestPlaceholders["productLauncherEnabled"] = if (productBuild) "true" else "false"
         minSdk = 24
         // Private sideload diagnostic only: needed for app-private executable
         // files on Android 10+. This is not a Play Store distribution setting.
         targetSdk = 28
         versionCode = 1
-        versionName = "0.1.0-diagnostic"
+        versionName = if (productBuild) "0.2.0" else "0.1.0-diagnostic"
     }
 
     compileOptions {
@@ -37,6 +46,12 @@ android {
     packaging {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
     }
 }
 
@@ -63,6 +78,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // JVM UI tests (Robolectric + Compose test) run the Compose screens without a device.
+    testImplementation(composeBom)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
 
 // The diagnostic uses Android framework APIs only; no runtime libraries are required.

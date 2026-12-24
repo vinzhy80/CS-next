@@ -200,6 +200,24 @@ PY
     require_success "$TMP/result.json" "MCP install ($LABEL)"
     echo "PASS: MCP server installed ($LABEL)"
     jq -c '{success, id, name, error}' "$TMP/result.json"
+    SERVER_ID="$(jq -r '.id // .serverId // .server.id // empty' "$TMP/result.json")"
+    SERVER_NAME="$(jq -r '.name // .serverName // .server.name // empty' "$TMP/result.json")"
+    request GET /api/mcp/servers "" "$TMP/servers.json"
+    [[ "$REQUEST_STATUS" =~ ^2 ]] || fail_http "GET /api/mcp/servers" "$TMP/servers.json"
+    INSTALLED_STATUS="$(jq -r --arg id "$SERVER_ID" --arg name "$SERVER_NAME" \
+      '(if type == "array" then . else (.servers // .) end)[]?
+       | select((($id != "") and (.id == $id)) or (($name != "") and (.name == $name)))
+       | .status' "$TMP/servers.json" | head -n 1)"
+    if [[ -z "$INSTALLED_STATUS" || "$INSTALLED_STATUS" == "null" ]]; then
+      echo "FAIL: installed MCP server is missing from GET /api/mcp/servers" >&2
+      exit 1
+    fi
+    if [[ "$INSTALLED_STATUS" != "running" ]]; then
+      echo "FAIL: installed MCP server did not start (status=$INSTALLED_STATUS)" >&2
+      echo "Recovery: inspect the server command in GET /api/mcp/servers. A registry entry using 'bunx --bun' may fail under Bun; repair the command (for example use 'npx') or remove the server, then re-run." >&2
+      exit 1
+    fi
+    echo "PASS: installed MCP server is running"
     ;;
   *)
     echo "Unknown command: $COMMAND" >&2

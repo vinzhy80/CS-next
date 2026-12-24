@@ -1,0 +1,36 @@
+CS-next JVM screen verification (Robolectric, no device)
+Date: 2026-12-24
+Environment: Linux x86_64 sandbox, JDK 17, Gradle 8.7, AGP 8.5.1, Android SDK 34, Robolectric 4.13, Compose BOM 2024.10.01.
+Command:
+  gradle -p android :app:testDebugUnitTest --no-daemon -PproductBuild=true \
+    -PproductApplicationId=app.csnext.product -PproductAppLabel="CS-next"
+Result: 3 tests, 0 failed, 0 skipped (36 s).
+Screenshots are real Compose/View renders captured through Robolectric native graphics.
+
+What the tests prove (UI -> HTTP client -> Bridge protocol, fake loopback servers):
+1. LibraryScreenRobolectricTest (LibraryActivity, Compose)
+   - Gallery loads content + media items; Jobs list and job detail load; Media Project loads.
+   - Render control for an image asset opens image_scale form, sends render.create with
+     workspace_id/project_id/asset_id/operation=image_scale/options.width=320, then calls
+     render.verify, shows "QC lulus ... verifikasi OK ... media baru: asset-render-1" and reloads
+     the media list with the new asset.
+   - Screenshot: library-render.png
+2. ProductShellRobolectricTest (ProductShellActivity, Compose, product manifest)
+   - Create Workspace, save Workspace DNA (identity sent to workspace.update_dna), create Project,
+     open Project and save the brief (sent to project.update), then start StudioActivity intent.
+   - Screenshot: product-shell.png
+3. StudioFlowRobolectricTest (StudioActivity, View UI)
+   - Starter workflow: workspace.create, project.create, reference.create, research.create,
+     research.capture_source, research.evidence.add, planning.save ("PASS saved source-backed draft").
+   - Brief update, Content draft create, list, "Ajukan review" (in_review), "Setujui Content" (approved).
+   - Text export: export.create, content.md + manifest.json download, export.verify.
+   - Archive export: export.create_archive, archive.zip download via downloadToFile, export.verify_archive.
+   - Agent chat: GET /api/agents + POST /api/chat with the gateway key; reply shown.
+   - MCP status check: running server marked OK, stopped server marked BELUM BERJALAN.
+   - Screenshot: studio-export.png
+
+Limits (NOT VERIFIED here):
+- These tests use loopback fake HTTP servers, not the real Bridge process, the ARM64 Debian/PRoot
+  runtime, the real Cybara gateway, or a physical device.
+- Android runtime behavior on a device (SAF picker, Open/Share chooser, force-stop persistence,
+  Debian provisioning, Cybara provider chat) remains unverified on real hardware.

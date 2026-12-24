@@ -191,7 +191,9 @@ class RuntimeSettingsTests(unittest.TestCase):
         self.assertTrue(CAPABILITIES["implemented"]["provider_model_settings"])
         self.assertTrue(CAPABILITIES["implemented"]["job_worker_scheduler"])
         self.assertNotIn("provider_model_settings", CAPABILITIES["not_implemented"])
-        self.assertTrue(CAPABILITIES["not_implemented"]["cybara_agent_execution"])
+        self.assertTrue(CAPABILITIES["implemented"]["cybara_agent_execution"])
+        self.assertTrue(CAPABILITIES["implemented"]["android_product_agent_chat"])
+        self.assertNotIn("cybara_agent_execution", CAPABILITIES["not_implemented"])
         created = dispatch("runtime_settings.create", {
             "workspace_id": ws, "provider": "openrouter",
             "model": "model/name:free", "free_tier_confirmed": True,

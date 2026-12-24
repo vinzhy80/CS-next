@@ -8,10 +8,11 @@ import re
 import stat
 import tempfile
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Any
 
-from engine.assets import get_asset
+from engine.assets import get_asset, open_asset_stream
 from engine.content import get_content
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
@@ -188,7 +189,7 @@ def open_export_file(
         re.I,
     ):
         raise WorkspaceError("ID export tidak valid")
-    if file_name not in {"content.md", "manifest.json"}:
+    if file_name not in {"content.md", "manifest.json", "archive.zip"}:
         raise WorkspaceError("File export tidak valid")
     root = _export_root(workspace_id, project_id)
     directory = root / export_id.lower()
@@ -215,6 +216,255 @@ def open_export_file(
         stream.close()
         raise WorkspaceError("File export harus berupa file reguler")
     return stream, metadata.st_size
+
+
+def _content_markdown(content: dict[str, Any], media: list[dict[str, Any]]) -> bytes:
+    title = content.get("title", "").strip()
+    body = content.get("body", "").strip()
+    summary = content.get("summary", "").strip()
+    variants = content.get("platform_variants", [])
+    lines = [
+        f"# {title or 'Content tanpa judul'}", "",
+        f"Type: {content.get('content_type', 'other')}",
+        f"Language: {content.get('language', 'id')}",
+    ]
+    if summary:
+        lines.extend(["", "## Summary", "", summary])
+    if body:
+        lines.extend(["", "## Copy", "", body])
+    if variants:
+        lines.extend(["", "## Platform variants"])
+        for variant in variants:
+            heading = " / ".join(item for item in (variant.get("platform", ""), variant.get("format", "")) if item)
+            lines.extend(["", f"### {heading or 'Variant'}"])
+            if variant.get("body"):
+                lines.extend(["", variant["body"]])
+            if variant.get("caption"):
+                lines.extend(["", "**Caption:**", "", variant["caption"]])
+    if media:
+        lines.extend(["", "## Media provenance"])
+        for item in media:
+            lines.extend([
+                "", f"- {item['title'] or item['file_name']}",
+                f"  - asset_id: `{item['id']}`",
+                f"  - archive_path: `{item.get('archive_path', '')}`",
+                f"  - sha256: `{item['sha256']}`",
+                f"  - source_scope: `{item['source_scope']}`",
+            ])
+    return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+
+
+def _zip_file(zf: zipfile.ZipFile, name: str, *, data: bytes | None = None, stream=None) -> None:
+    info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o600 << 16
+    with zf.open(info, "w") as output:
+        if data is not None:
+            output.write(data)
+            return
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            output.write(chunk)
+
+
+def create_archive_export(
+    workspace_id: str, project_id: str, content_id: str,
+) -> dict[str, Any]:
+    if not isinstance(content_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        content_id,
+        re.I,
+    ):
+        raise WorkspaceError("ID Content tidak valid")
+    content = get_content(workspace_id, project_id, content_id)
+    if content.get("status") != "approved":
+        raise WorkspaceError("Content harus berstatus approved sebelum diekspor")
+    media = []
+    for asset_id in content.get("media_asset_ids", []):
+        asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
+        suffix = Path(str(asset.get("file_name", ""))).suffix.lower()
+        if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
+            suffix = ".bin"
+        media.append({
+            "id": asset["id"],
+            "title": asset.get("title", ""),
+            "asset_type": asset.get("asset_type", ""),
+            "file_name": asset.get("file_name", ""),
+            "mime_type": asset.get("mime_type", "application/octet-stream"),
+            "size_bytes": asset.get("size_bytes", 0),
+            "sha256": asset.get("sha256", ""),
+            "source_scope": asset.get("source_scope", "project"),
+            "archive_path": f"media/{asset['id']}{suffix}",
+        })
+
+    root = _export_root(workspace_id, project_id, create=True)
+    export_id = str(uuid.uuid4())
+    directory = root / export_id
+    if directory.exists():
+        raise WorkspaceError("ID export sudah digunakan")
+    directory.mkdir(mode=0o700)
+    try:
+        content_data = _content_markdown(content, media)
+        content_sha = _atomic_write(directory, directory / "content.md", content_data)
+        files = [{
+            "name": "content.md", "mime_type": "text/markdown",
+            "size_bytes": len(content_data), "sha256": content_sha,
+        }]
+        for item in media:
+            files.append({
+                "name": item["archive_path"], "mime_type": item["mime_type"],
+                "size_bytes": item["size_bytes"], "sha256": item["sha256"],
+                "asset_id": item["id"],
+            })
+        now = _now()
+        archive_name = "archive.zip"
+        base_manifest = {
+            "schema_version": 1,
+            "kind": "csnext_archive_export",
+            "id": export_id,
+            "workspace_id": workspace_id,
+            "project_id": project_id,
+            "content_id": content["id"],
+            "content_status": content.get("status", ""),
+            "created_at": now,
+            "files": files,
+            "media": media,
+            "qc": {
+                "content_approved": True,
+                "title_present": bool(content.get("title", "").strip()),
+                "copy_present": bool(content.get("body", "").strip() or content.get("summary", "").strip()),
+                "media_checksums_verified": True,
+                "media_file_count": len(media),
+            },
+            "delivery": {
+                "mode": "local_export_archive",
+                "user_approval_required": True,
+                "remote_publish_performed": False,
+            },
+        }
+        inner_manifest = (json.dumps(base_manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        archive_path = directory / archive_name
+        temporary = directory / f".{archive_name}.tmp"
+        digest = hashlib.sha256()
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            _zip_file(zf, "content.md", data=content_data)
+            _zip_file(zf, "manifest.json", data=inner_manifest)
+            for item in media:
+                stream, _ = open_asset_stream(workspace_id, project_id, item["id"])
+                with stream:
+                    _zip_file(zf, item["archive_path"], stream=stream)
+        with open(temporary, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        archive_size = temporary.stat().st_size
+        archive_sha = digest.hexdigest()
+        os.replace(temporary, archive_path)
+        manifest = dict(base_manifest)
+        manifest["archive"] = {
+            "name": archive_name, "size_bytes": archive_size, "sha256": archive_sha,
+        }
+        manifest_data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        _atomic_write(directory, directory / "manifest.json", manifest_data)
+    except Exception:
+        for child in directory.iterdir() if directory.exists() else []:
+            try:
+                child.unlink()
+            except OSError:
+                pass
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+        raise
+    return manifest
+
+
+def verify_archive_export(workspace_id: str, project_id: str, export_id: str) -> dict[str, Any]:
+    if not isinstance(export_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        export_id,
+        re.I,
+    ):
+        raise WorkspaceError("ID export tidak valid")
+    root = _export_root(workspace_id, project_id)
+    directory = root / export_id.lower()
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.resolve(strict=True).parent != root
+    ):
+        raise WorkspaceError("Export tidak ditemukan atau tidak aman")
+    manifest_path = directory / "manifest.json"
+    archive_path = directory / "archive.zip"
+    if manifest_path.is_symlink() or archive_path.is_symlink() or not manifest_path.is_file() or not archive_path.is_file():
+        raise WorkspaceError("Manifest atau arsip export tidak ditemukan")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Export tidak dapat diverifikasi") from exc
+    if not isinstance(manifest, dict) or manifest.get("kind") != "csnext_archive_export":
+        raise WorkspaceError("Manifest arsip export tidak valid")
+    if (
+        manifest.get("workspace_id") != workspace_id
+        or manifest.get("project_id") != project_id
+        or manifest.get("id") != export_id.lower()
+    ):
+        raise WorkspaceError("Manifest export tidak cocok dengan Project")
+    archive = manifest.get("archive")
+    files = manifest.get("files")
+    if not isinstance(archive, dict) or not isinstance(files, list) or not files:
+        raise WorkspaceError("Manifest arsip export tidak lengkap")
+    expected_archive_sha = archive.get("sha256")
+    if not isinstance(expected_archive_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_archive_sha):
+        raise WorkspaceError("Checksum arsip tidak valid")
+    archive_bytes = archive_path.read_bytes()
+    if hashlib.sha256(archive_bytes).hexdigest() != expected_archive_sha:
+        raise WorkspaceError("Checksum arsip export tidak cocok")
+    verified_files = []
+    try:
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            names = zf.namelist()
+            if len(names) != len(set(names)):
+                raise WorkspaceError("Arsip export memuat nama file duplikat")
+            for item in files:
+                if not isinstance(item, dict):
+                    raise WorkspaceError("Entri manifest arsip tidak valid")
+                name = item.get("name")
+                expected = item.get("sha256")
+                if name not in names or not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                    raise WorkspaceError("Entri manifest arsip tidak ditemukan di dalam arsip")
+                actual = hashlib.sha256(zf.read(name)).hexdigest()
+                if actual != expected:
+                    raise WorkspaceError("Checksum file di dalam arsip tidak cocok")
+                verified_files.append({
+                    "name": name, "size_bytes": item.get("size_bytes", 0),
+                    "sha256": actual, "verified": True,
+                })
+    except zipfile.BadZipFile as exc:
+        raise WorkspaceError("Arsip export rusak") from exc
+    media_count = 0
+    for item in manifest.get("media", []):
+        asset_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(asset_id, str):
+            raise WorkspaceError("Referensi media arsip tidak valid")
+        asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
+        if asset.get("sha256") != item.get("sha256"):
+            raise WorkspaceError("Checksum Media Asset berubah setelah ekspor")
+        media_count += 1
+    return {
+        "kind": "csnext_archive_export_verification",
+        "id": export_id.lower(),
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "verified": True,
+        "archive": {
+            "name": archive.get("name", "archive.zip"),
+            "size_bytes": len(archive_bytes),
+            "sha256": expected_archive_sha,
+            "verified": True,
+        },
+        "files": verified_files,
+        "media_checksum_count": media_count,
+    }
 
 
 def verify_text_export(workspace_id: str, project_id: str, export_id: str) -> dict[str, Any]:
