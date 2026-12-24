@@ -171,8 +171,8 @@ def _download_direct(
                     raise SourceCaptureError("Content-Length media tidak valid") from exc
                 if declared_size <= 0 or declared_size > max_bytes:
                     raise SourceCaptureError("Ukuran media melampaui batas atau tidak valid")
-            flags = os.O_WRONLY | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
-            fd = os.open(destination, flags)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(destination, flags, 0o600)
             try:
                 with os.fdopen(fd, "wb") as output:
                     while True:
