@@ -1671,3 +1671,13 @@ Append a dated entry containing:
 - **Commits:** `b3396455` (manifest fingerprint); `b1a13ed4` (revision-bound token); `8d5cbcf5` (regression fixtures/test).
 - **Verification:** implementation and test files were fetched back from GitHub. Core tests workflow run #700 was created and is queued for commit `8d5cbcf5`; result pending.
 - **Next:** inspect the Core workflow result, then cover same-URL inspection mutation if the current test run passes.
+
+
+### 2026-12-25 — CI verification and same-URL media revision guard
+
+- **CI:** Core tests run #700 (commit `8d5cbcf5`) completed successfully. The standard-library test step and Cybara smoke-harness syntax check both passed. This run includes the revision-bound token implementation and changed-URL regression test.
+- **Additional regression:** added `test_multimodal_save_rejects_changed_inspection_with_same_url`. This covers media replacement under an unchanged URL, proving the token is bound to the inspection fingerprint, not only the URL string.
+- **Race hardening:** the inspection fingerprint and source URL are now emitted by `reference_media_content` in the same manifest snapshot as the actual media blocks. The MCP server no longer performs a second independent read to create the token, avoiding a race that could bind old payload blocks to a newer record.
+- **Commits:** `b3396455` (snapshot fingerprint); `b1a13ed4` (token binding); `8d5cbcf5` (first regression coverage); `cc891675` (same-URL revision test).
+- **Current CI:** Core tests run #701 is queued for `cc891675`; final result pending.
+- **Verification boundary:** #700 passed, but it predates the final same-URL regression test. Do not mark the latest test commit as fully verified until #701 completes.
