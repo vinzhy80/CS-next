@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import re
 import sys
 import hmac
 import hashlib
@@ -158,17 +160,50 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             key for key in required
             if not has_substantive_content(analysis[key])
         )
+        def valid_nonnegative_number(candidate: Any) -> bool:
+            return (
+                isinstance(candidate, (int, float))
+                and not isinstance(candidate, bool)
+                and math.isfinite(candidate)
+                and candidate >= 0
+            )
+
+        def valid_timecode(candidate: Any) -> bool:
+            return isinstance(candidate, str) and bool(
+                re.fullmatch(r"\\d{1,2}:[0-5]\\d:[0-5]\\d(?:\\.\\d+)?", candidate.strip())
+            )
+
         def has_original_media_locator(value: Any) -> bool:
-            locator_keys = {
-                "timestamp_seconds", "original_timestamp_seconds", "timestamp",
-                "start_seconds", "end_seconds", "time_range", "timecode",
-                "frame_id", "frame", "image_id", "asset_id", "source_locator", "locator",
-            }
             if isinstance(value, dict):
-                for key in locator_keys:
-                    candidate = value.get(key)
-                    if candidate is not None and candidate is not False and str(candidate).strip():
+                if valid_nonnegative_number(value.get("timestamp_seconds")) or valid_nonnegative_number(
+                    value.get("original_timestamp_seconds")
+                ):
+                    return True
+                timestamp = value.get("timestamp")
+                if valid_nonnegative_number(timestamp) or valid_timecode(timestamp):
+                    return True
+                if valid_timecode(value.get("timecode")):
+                    return True
+                start, end = value.get("start_seconds"), value.get("end_seconds")
+                if valid_nonnegative_number(start) and valid_nonnegative_number(end) and end > start:
+                    return True
+                time_range = value.get("time_range")
+                if isinstance(time_range, str) and time_range.strip():
+                    return True
+                if isinstance(time_range, dict):
+                    range_start = time_range.get("start_seconds", time_range.get("start"))
+                    range_end = time_range.get("end_seconds", time_range.get("end"))
+                    if valid_nonnegative_number(range_start) and valid_nonnegative_number(range_end) and range_end > range_start:
                         return True
+                for key in ("frame_id", "image_id", "asset_id", "source_locator", "locator"):
+                    candidate = value.get(key)
+                    if isinstance(candidate, str) and candidate.strip():
+                        return True
+                frame = value.get("frame")
+                if (isinstance(frame, str) and frame.strip()) or (
+                    isinstance(frame, int) and not isinstance(frame, bool) and frame >= 0
+                ):
+                    return True
                 return any(has_original_media_locator(item) for item in value.values())
             if isinstance(value, list):
                 return any(has_original_media_locator(item) for item in value)
