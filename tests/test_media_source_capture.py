@@ -151,10 +151,11 @@ class MediaSourceCaptureTests(unittest.TestCase):
                      patch("engine.media_source_capture._probe", return_value=fake_probe), \
                      patch("engine.media_source_capture._import", return_value={
                          "id": "asset-source", "sha256": "a" * 64,
+                         "stored_path": "files/private-source.mp4",
                      }), \
                      patch("engine.media_source_capture._extract_video", return_value=(
                          [{"asset_id": "frame-1", "timestamp_seconds": 0.0, "sampling_method": "fixed_coverage"}],
-                         {"id": "audio-1"},
+                         {"id": "audio-1", "stored_path": "files/private-audio.mp3"},
                          {"duration_seconds": 12.0, "visual": {"state": "frames_extracted", "frames": [
                              {"asset_id": "frame-1", "timestamp_seconds": 0.0, "sampling_method": "fixed_coverage"}
                          ]}, "audio": {"state": "extracted", "asset_id": "audio-1", "coverage_seconds": 12.0}},
@@ -165,6 +166,8 @@ class MediaSourceCaptureTests(unittest.TestCase):
                 self.assertEqual(inspection["semantic_analysis_state"], "not_started")
                 self.assertEqual(inspection["rights_state"], "unknown")
                 self.assertEqual(result["semantic_analysis_state"], "not_started")
+                self.assertNotIn("stored_path", result["source_asset"])
+                self.assertNotIn("stored_path", result["audio_asset"])
                 saved = get_reference(workspace["id"], project["id"], reference["id"])
                 self.assertEqual(saved["analysis"]["media_inspection"]["source_asset_id"], "asset-source")
             finally:
