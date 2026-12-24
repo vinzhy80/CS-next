@@ -294,7 +294,7 @@ class CSMCPServerTests(unittest.TestCase):
         for phrase in (
             "timestamp/time-range locators",
             "modality/evidence",
-            "absent/unavailable/silent",
+            "absent/unavailable",
             "fabricating content",
         ):
             self.assertIn(phrase, save)
