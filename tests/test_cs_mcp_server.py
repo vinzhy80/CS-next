@@ -10,7 +10,7 @@ import unittest
 
 from engine.cs_mcp_server import TOOLS, handle_message, parse_args
 from engine.projects import create_project
-from engine.references import create_reference
+from engine.references import create_reference, update_reference
 from engine.workspaces import create_workspace
 
 class CSMCPServerTests(unittest.TestCase):
@@ -169,6 +169,26 @@ class CSMCPServerTests(unittest.TestCase):
             self.workspace_id, self.project_id, "Multimodal clip",
             source_url="https://example.org/clip", source_type="video",
         )
+        update_reference(
+            self.workspace_id, self.project_id, reference["id"],
+            analysis={"media_inspection": {
+                "state": "prepared_for_multimodal_agent",
+                "coverage": {"visual": {"frames": []}, "audio": {"state": "no_audio_stream"}},
+            }},
+        )
+        inspected = handle_message({
+            "jsonrpc": "2.0", "id": 44, "method": "tools/call",
+            "params": {"name": "cs.inspect_reference_media", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"],
+            }},
+        }, self.scopes)
+        self.assertFalse(inspected["result"]["isError"])
+        token_line = next(
+            item["text"] for item in inspected["result"]["content"]
+            if item.get("type") == "text" and item.get("text", "").startswith("inspection_token: ")
+        )
+        inspection_token = token_line.split(": ", 1)[1]
         sections = {
             "coverage_and_limitations": {"visual_seconds": 12, "audio_seconds": 12},
             "visual_observations": [{"timestamp_seconds": 1.0, "label": "observation", "detail": "A person enters frame."}],
@@ -184,7 +204,7 @@ class CSMCPServerTests(unittest.TestCase):
             "jsonrpc": "2.0", "id": 45, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
                 "workspace_id": self.workspace_id, "project_id": self.project_id,
-                "reference_id": reference["id"], "analysis": sections,
+                "reference_id": reference["id"], "inspection_token": inspection_token, "analysis": sections,
             }},
         }, self.scopes)
         self.assertFalse(response["result"]["isError"])
@@ -199,7 +219,7 @@ class CSMCPServerTests(unittest.TestCase):
             "jsonrpc": "2.0", "id": 46, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
                 "workspace_id": self.workspace_id, "project_id": self.project_id,
-                "reference_id": reference["id"], "analysis": {"visual_observations": []},
+                "reference_id": reference["id"], "inspection_token": "unused", "analysis": {"visual_observations": []},
             }},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
