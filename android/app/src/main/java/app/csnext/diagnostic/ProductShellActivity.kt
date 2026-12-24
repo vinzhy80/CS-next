@@ -2,6 +2,7 @@ package app.csnext.diagnostic
 
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.security.SecureRandom
 
 /**
  * First usable Workspace/Project slice on the authenticated local Bridge.
@@ -45,11 +48,22 @@ class ProductShellActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
         val initialUrl = prefs.getString("bridge_url", "http://127.0.0.1:8765") ?: "http://127.0.0.1:8765"
-        val initialToken = prefs.getString("bridge_token", "") ?: ""
+        var initialToken = prefs.getString("bridge_token", "").orEmpty()
+        if (initialToken.length < 32) {
+            val bytes = ByteArray(32)
+            SecureRandom().nextBytes(bytes)
+            initialToken = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            check(prefs.edit().putString("bridge_token", initialToken).commit()) {
+                "Tidak dapat menyimpan token Bridge"
+            }
+        }
+        val studioPrefs = getSharedPreferences("studio-settings", MODE_PRIVATE)
+        val savedWorkspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val savedProjectId = studioPrefs.getString("project_id", "").orEmpty()
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    ProductShell(initialUrl, initialToken)
+                    ProductShell(initialUrl, initialToken, savedWorkspaceId, savedProjectId)
                 }
             }
         }
@@ -58,7 +72,12 @@ class ProductShellActivity : ComponentActivity() {
     private data class NamedId(val id: String, val name: String)
 
     @Composable
-    private fun ProductShell(initialUrl: String, initialToken: String) {
+    private fun ProductShell(
+        initialUrl: String,
+        initialToken: String,
+        savedWorkspaceId: String,
+        savedProjectId: String,
+    ) {
         var url by remember { mutableStateOf(initialUrl) }
         var token by remember { mutableStateOf(initialToken) }
         var status by remember { mutableStateOf("Hubungkan ke runtime CS-next.") }
@@ -83,6 +102,51 @@ class ProductShellActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
 
         fun client(): CsBridgeClient = CsBridgeClient(url.trim(), token.trim())
+        fun saveBridgeSettings() {
+            val normalized = url.trim()
+            val uri = Uri.parse(normalized)
+            check(normalized.matches(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$"))) {
+                "Gunakan URL loopback seperti http://127.0.0.1:8765"
+            }
+            check(uri.port in 1024..65535) { "Port Bridge harus berada di antara 1024 dan 65535" }
+            check(getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE).edit()
+                .putString("bridge_url", normalized)
+                .putString("bridge_token", token.trim())
+                .putInt("bridge_port", uri.port)
+                .commit()) { "Tidak dapat menyimpan pengaturan Bridge" }
+        }
+        fun startBridgeRuntime() {
+            try {
+                saveBridgeSettings()
+                val intent = Intent(this@ProductShellActivity, CsBridgeService::class.java)
+                    .setAction(CsBridgeService.ACTION_START)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+                status = "Runtime Bridge sedang dimulai…"
+            } catch (e: Exception) {
+                status = "Gagal memulai runtime: ${e.message}"
+            }
+        }
+        fun checkBridgeHealth() {
+            scope.launch {
+                loading = true
+                status = "Memeriksa Bridge…"
+                try {
+                    saveBridgeSettings()
+                    val health = withContext(Dispatchers.IO) { client().health() }
+                    status = if (health.optBoolean("bridge_ready")) {
+                        "Bridge siap. Penyimpanan lokal aktif."
+                    } else {
+                        "Bridge aktif, tetapi runtime belum siap."
+                    }
+                } catch (e: Exception) {
+                    status = "Bridge belum tersedia: ${e.message}"
+                } finally { loading = false }
+            }
+        }
         fun setDna(dna: JSONObject?) {
             val value = dna ?: JSONObject()
             dnaIdentity = value.optString("identity")
@@ -123,6 +187,12 @@ class ProductShellActivity : ComponentActivity() {
                 status = "Membuka Workspace…"
                 try {
                     val c = client()
+                    getSharedPreferences("studio-settings", MODE_PRIVATE).edit()
+                        .putString("workspace_id", workspace.id)
+                        .remove("project_id")
+                        .remove("reference_id")
+                        .remove("research_id")
+                        .apply()
                     val detail = withContext(Dispatchers.IO) {
                         c.execute("workspace.get", JSONObject().put("workspace_id", workspace.id))
                     }
@@ -151,6 +221,10 @@ class ProductShellActivity : ComponentActivity() {
                 status = "Memuat Project…"
                 try {
                     val ws = selectedWorkspace ?: return@launch
+                    getSharedPreferences("studio-settings", MODE_PRIVATE).edit()
+                        .putString("workspace_id", ws.id)
+                        .putString("project_id", project.id)
+                        .apply()
                     val data = withContext(Dispatchers.IO) {
                         client().execute("project.get", JSONObject().put("workspace_id", ws.id).put("project_id", project.id))
                     }
@@ -164,6 +238,12 @@ class ProductShellActivity : ComponentActivity() {
             }
         }
 
+        LaunchedEffect(savedWorkspaceId) {
+            if (savedWorkspaceId.isNotBlank()) {
+                loadWorkspaces()
+            }
+        }
+
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -173,8 +253,20 @@ class ProductShellActivity : ComponentActivity() {
                     Text("CONTENT STUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("CS-next", style = MaterialTheme.typography.headlineMedium)
                 }
-                TextButton(onClick = { startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)) }) {
-                    Text("Runtime")
+                TextButton(onClick = {
+                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java))
+                }) {
+                    Text("Studio")
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Runtime lokal", style = MaterialTheme.typography.titleMedium)
+                    Text("Mulai penyimpanan Bridge, lalu periksa koneksi sebelum membuka data.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { startBridgeRuntime() }, enabled = !loading) { Text("Mulai") }
+                        Button(onClick = { checkBridgeHealth() }, enabled = !loading) { Text("Periksa") }
+                    }
                 }
             }
             if (selectedWorkspace == null) {

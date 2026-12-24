@@ -1224,3 +1224,12 @@ Append a dated entry containing:
 - **Source inspection:** the six runtime scripts referenced by the shared configurator are present in MainActivity's packaged runtime-script asset list. Studio's Cybara start path writes the same gateway URL, port and API key preferences consumed by the foreground service.
 - **Not verified:** Android/Kotlin compilation, a newly triggered GitHub Actions APK build, and a fresh on-device run of the newly added Studio controls. The GitHub connector returned no push workflow run for the latest commit; it does not expose a workflow-dispatch action in this session. Do not report this integration as build- or device-verified.
 - **Next action:** obtain a CI run for the current `main` revision and fix any Kotlin/Gradle failures it exposes; then validate provider registration, gateway policy and MCP registration from Studio on device.
+
+## 2026-12-24 — Product shell runtime controls and active selection
+
+- **Task:** continue Android product UI step 2 by making the Compose Workspace/Project shell start and check the authenticated local Bridge, generate/persist a private Bridge token, and preserve the active Workspace/Project selection for the Studio handoff.
+- **Changes:** updated `android/app/src/main/java/app/csnext/diagnostic/ProductShellActivity.kt` with private Bridge token generation, loopback URL/port validation, Bridge service start, authenticated health check, and active Workspace/Project persistence into `studio-settings`. Added `tests/test_android_runtime_scripts.py` ProductShell source guards.
+- **Evidence:** 357 Python tests passed via `python3 -m unittest discover -s tests -q`. Three focused ProductShell tests passed. `git diff --check` passed. **NOT VERIFIED:** Kotlin/Gradle compilation and Android device interaction for the new controls.
+- **Commit:** not committed.
+- **Remaining:** obtain a successful Android CI build for this revision, then continue UI integration and device validation for provider/MCP and the end-to-end project workflow.
+- **Next action:** commit and push these focused source changes to `main`, verify both Android workflows, and move to Step 3 device validation after compilation passes.

@@ -9,6 +9,27 @@ ROOT = Path(__file__).resolve().parents[1]
 PREPARE_PROOT = ROOT / "spikes" / "android-runtime" / "prepare-proot.sh"
 INSTALL_DEBIAN = ROOT / "spikes" / "android-runtime" / "install-debian-rootfs.sh"
 MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "MainActivity.kt"
+PRODUCT_SHELL = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ProductShellActivity.kt"
+
+
+class ProductShellTests(unittest.TestCase):
+    def test_product_shell_generates_and_persists_bridge_token(self):
+        source = PRODUCT_SHELL.read_text(encoding="utf-8")
+        self.assertIn("SecureRandom().nextBytes(bytes)", source)
+        self.assertIn('putString("bridge_token", initialToken)', source)
+        self.assertIn('putInt("bridge_port", uri.port)', source)
+
+    def test_product_shell_can_start_and_check_bridge(self):
+        source = PRODUCT_SHELL.read_text(encoding="utf-8")
+        self.assertIn("CsBridgeService.ACTION_START", source)
+        self.assertIn("client().health()", source)
+        self.assertIn("Bridge siap.", source)
+
+    def test_product_shell_persists_active_project_selection(self):
+        source = PRODUCT_SHELL.read_text(encoding="utf-8")
+        self.assertIn('putString("workspace_id", workspace.id)', source)
+        self.assertIn('putString("project_id", project.id)', source)
+        self.assertIn("StudioActivity::class.java", source)
 
 
 class PrepareProotScriptTests(unittest.TestCase):
