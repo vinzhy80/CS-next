@@ -114,6 +114,7 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
                 "source_reference_type": "website",
                 "source_asset_id": "web-asset",
             }},
+            status="analyzed",
         )
         updated = update_workspace_reference(
             self.workspace["id"], self.reference["id"],
@@ -121,6 +122,9 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
         )
         inspection = updated["analysis"]["media_inspection"]
         self.assertEqual(inspection["state"], "stale_source")
+        self.assertEqual(inspection["semantic_analysis_state"], "stale")
+        self.assertEqual(updated["analysis"]["analysis_state"], "stale_source")
+        self.assertEqual(updated["status"], "inbox")
         self.assertEqual(inspection["source_asset_id"], "web-asset")
         self.assertIn("different modality", inspection["stale_reason"])
 
