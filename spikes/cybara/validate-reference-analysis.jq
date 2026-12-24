@@ -10,7 +10,6 @@ def has_original_locator:
     (.timecode | valid_timecode) or
     ((.start_seconds | valid_nonnegative_number) and
      (.end_seconds | valid_nonnegative_number) and .end_seconds > .start_seconds) or
-    ((.time_range | type) == "string" and (.time_range | length > 0)) or
     ((.time_range | type) == "object" and
       ((.time_range.start_seconds // .time_range.start) | valid_nonnegative_number) and
       ((.time_range.end_seconds // .time_range.end) | valid_nonnegative_number) and
