@@ -19,6 +19,7 @@ set -Eeuo pipefail
 #   PROOT_PREFIX         App-private Bionic prefix with the PRoot loader
 #   CYBARA_GATEWAY_URL   Loopback gateway URL (default http://127.0.0.1:4269)
 #   CYBARA_TEST_PORT     Gateway port when CYBARA_GATEWAY_URL is not set
+#   CS_REFERENCE_ID      Optional prepared reference UUID for the live multimodal acceptance check
 
 PROOT_BIN="${PROOT_BIN:-}"
 PROOT_PREFIX="${PROOT_PREFIX:-}"
@@ -27,6 +28,7 @@ CS_DATA_DIR="${CS_DATA_DIR:-}"
 CYBARA_API_KEY="${CYBARA_API_KEY:-}"
 CYBARA_AGENT_NAME="${CYBARA_AGENT_NAME:-}"
 CS_ALLOW_SCOPE="${CS_ALLOW_SCOPE:-}"
+CS_REFERENCE_ID="${CS_REFERENCE_ID:-}"
 
 for name in PROOT_BIN DEBIAN_ROOTFS CS_DATA_DIR CYBARA_API_KEY CYBARA_AGENT_NAME CS_ALLOW_SCOPE; do
   value="${!name}"
@@ -94,4 +96,5 @@ exec "$PROOT_BIN" \
     CYBARA_API_KEY="$CYBARA_API_KEY" \
     CYBARA_AGENT_NAME="$CYBARA_AGENT_NAME" \
     CS_ALLOW_SCOPE="$CS_ALLOW_SCOPE" \
+    CS_REFERENCE_ID="$CS_REFERENCE_ID" \
     "$GUEST_BASH" /mnt/csdata/run-agent-check.sh
