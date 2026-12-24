@@ -55,3 +55,8 @@ The semantic-save endpoint now structurally requires original-media locators for
 
 
 **Core verification update:** run #727 passed **445 tests** and the Cybara smoke-harness syntax check for commit `c1e6afe4`. This includes original-media locator enforcement and interpretation-evidence validation. Android workflow #124 has passed diagnostic, Robolectric, and product debug stages; product release-variant assembly is still in progress.
+
+
+## 25 December — Release signing hardening
+
+The Android Gradle release variant no longer falls back to the public debug signing key. `packageRelease` tasks depend on `verifyReleaseSigning`, which requires the owner keystore file, store password, alias, and key password. The Android CI workflow now creates/uploads a release APK only when all four owner-controlled GitHub secrets are configured; otherwise it skips release packaging and explicitly tests that `assembleRelease` fails closed. Product debug APK remains available for private testing. Workflow runs #125/#126 are verifying this change; do not mark it CI-verified until the relevant latest run completes.
