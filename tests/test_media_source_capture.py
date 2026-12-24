@@ -189,6 +189,29 @@ class MediaSourceCaptureTests(unittest.TestCase):
                 else:
                     os.environ["CSNEXT_WORKSPACES_DIR"] = previous
 
+    def test_unsafe_host_failure_is_persisted_as_access_blocked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
+            os.environ["CSNEXT_WORKSPACES_DIR"] = directory
+            try:
+                workspace = create_workspace("Unsafe media test")
+                project = create_project(workspace["id"], "Unsafe URL")
+                reference = create_reference(
+                    workspace["id"], project["id"], "Private destination",
+                    source_url="http://127.0.0.1/private.mp4",
+                )
+                with patch("engine.media_source_capture._download_direct",
+                           side_effect=SourceCaptureError("URL sumber mengarah ke host/IP yang tidak diizinkan")):
+                    with self.assertRaises(SourceCaptureError):
+                        capture_reference_media(workspace["id"], project["id"], reference["id"])
+                saved = get_reference(workspace["id"], project["id"], reference["id"])
+                self.assertEqual(saved["analysis"]["media_capture_attempts"][-1]["failure_code"], "ACCESS_BLOCKED")
+            finally:
+                if previous is None:
+                    os.environ.pop("CSNEXT_WORKSPACES_DIR", None)
+                else:
+                    os.environ["CSNEXT_WORKSPACES_DIR"] = previous
+
     def test_capture_persists_media_provenance_and_never_claims_ai_analysis(self):
         with tempfile.TemporaryDirectory() as directory:
             previous = os.environ.get("CSNEXT_WORKSPACES_DIR")
