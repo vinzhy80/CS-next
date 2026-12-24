@@ -330,6 +330,76 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(persisted["analysis"]["media_inspection"]["state"], "stale_source")
         self.assertNotIn("sections", persisted["analysis"])
 
+    def test_multimodal_save_rejects_changed_inspection_with_same_url(self):
+        reference = create_reference(
+            self.workspace_id, self.project_id, "Mutated inspection",
+            source_url="https://example.org/same.mp4", source_type="video",
+        )
+        original = {
+            "state": "prepared_for_multimodal_agent",
+            "semantic_analysis_state": "not_started",
+            "source": {"requested_url": "https://example.org/same.mp4"},
+            "source_asset_id": "original-asset",
+            "coverage": {"visual": {"frames": []}, "audio": {"state": "no_audio_stream"}},
+        }
+        update_reference(
+            self.workspace_id, self.project_id, reference["id"],
+            analysis={"media_inspection": original},
+        )
+        with patch("engine.cs_mcp_server.reference_media_content", return_value=[
+            {"type": "text", "text": json.dumps({
+                "reference_id": reference["id"],
+                "source_url": reference["source_url"],
+                "inspection_fingerprint": _inspection_fingerprint(
+                    self.workspace_id, self.project_id, reference["id"]
+                ),
+                "payload_delivery": {"overall_state": "complete"},
+            })},
+            {"type": "image", "data": "aW1hZ2U=", "mimeType": "image/png"},
+        ]):
+            inspected = handle_message({
+                "jsonrpc": "2.0", "id": 443, "method": "tools/call",
+                "params": {"name": "cs.inspect_reference_media", "arguments": {
+                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "reference_id": reference["id"],
+                }},
+            }, self.scopes)
+        token_line = next(
+            item["text"] for item in inspected["result"]["content"]
+            if item.get("type") == "text" and item.get("text", "").startswith("inspection_token: ")
+        )
+        token = token_line.split(": ", 1)[1]
+        changed = {
+            **original,
+            "source_asset_id": "replacement-asset",
+        }
+        update_reference(
+            self.workspace_id, self.project_id, reference["id"],
+            analysis={"media_inspection": changed},
+        )
+        sections = {
+            "coverage_and_limitations": {"visual": "inspected"},
+            "visual_observations": [{"observation": "A subject is visible."}],
+            "audio_observations": {"availability": "no audio stream"},
+            "timeline_and_av_relationship": {"unknown": "No audio timeline."},
+            "editing_and_pacing": {"observation": "Limited sample."},
+            "story_structure_and_delivery": {"unknown": "Insufficient evidence."},
+            "interpretations_with_evidence": {"unknown": "No supported inference."},
+            "unknowns_and_confidence": {"unknowns": ["Inspection changed."]},
+            "transferable_techniques": {"unknown": "Insufficient evidence."},
+        }
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 444, "method": "tools/call",
+            "params": {"name": "cs.save_reference_media_analysis", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "reference_id": reference["id"], "inspection_token": token, "analysis": sections,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("media inspection changed", response["result"]["content"][0]["text"])
+        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        self.assertNotIn("sections", persisted["analysis"])
+
     def test_multimodal_analysis_save_rejects_empty_required_sections(self):
         reference = create_reference(self.workspace_id, self.project_id, "Empty analysis", source_type="video")
         required = {
