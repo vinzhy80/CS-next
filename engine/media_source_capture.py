@@ -384,15 +384,15 @@ def _extract_video(
         _run([
             _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
             "-i", str(source_path), "-map", "0:a:0", "-vn", "-ac", "1",
-            "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "24k",
+            "-ar", "24000", "-c:a", "libmp3lame", "-b:a", "48k",
             "-t", str(MAX_VIDEO_DURATION_SECONDS), str(audio_path),
         ], timeout=180)
         if not audio_path.is_file() or not 0 < audio_path.stat().st_size <= MAX_AUDIO_BYTES:
-            raise WorkspaceError("Audio proxy tidak tersedia atau melampaui batas 2 MB")
+            raise WorkspaceError("Audio proxy tidak tersedia atau melampaui batas 4 MB")
         audio_asset = _import(
             workspace_id, project_id, audio_path,
             f"Audio referensi {reference_id[:8]}", "audio",
-            description=f"Audio track hasil ekstraksi dari video asset {source_asset['id']}; mono 16 kHz; durasi sumber maksimum {duration:.3f}s.",
+            description=f"Audio track hasil ekstraksi dari video asset {source_asset['id']}; mono 24 kHz; durasi sumber maksimum {duration:.3f}s.",
             tags=["reference-audio", reference_id],
         )
         audio_status = "extracted"
