@@ -1501,8 +1501,9 @@ class StudioActivity : Activity() {
                         .put("project_id", projectId).put("id", referenceId)
                 )
                 val analysis = reference.optJSONObject("analysis")
-                val saved = reference.optString("status") == "analyzed" &&
-                    analysis?.optString("analysis_state") == "completed_by_agent" &&
+                val saved = analysis != null &&
+                    reference.optString("status") == "analyzed" &&
+                    analysis.optString("analysis_state") == "completed_by_agent" &&
                     analysis.optJSONObject("sections") != null
                 runOnUiThread {
                     workflowStatus.text = if (saved) {
