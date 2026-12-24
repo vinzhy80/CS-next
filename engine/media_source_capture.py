@@ -295,7 +295,7 @@ def _extract_video(
             _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
             "-ss", f"{timestamp:.3f}", "-i", str(source_path),
             "-frames:v", "1", "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2",
-            "-q:v", "6", str(frame_path),
+            "-q:v", "8", str(frame_path),
         ], timeout=45)
         if frame_path.is_file() and frame_path.stat().st_size > 0:
             frame_specs.append((timestamp, frame_path, "fixed_coverage"))
