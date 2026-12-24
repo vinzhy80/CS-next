@@ -468,7 +468,7 @@ At the time of this specification:
 
 This is **media acquisition and input preparation**, not semantic AI understanding. It does not prove that Cybara or its selected model receives or interprets MCP image/audio blocks. It does not extract protected social-platform streams or bypass login/DRM. A webpage URL containing an embedded video may still yield only webpage text unless an authorized platform connector or user-uploaded media supplies the actual file.
 
-- Direct-media acquisition, image decoding, frame/audio extraction, and MCP payload delivery are **implemented in source; CI and device verification are pending**.
+- Direct-media acquisition, image decoding, frame/audio extraction, and MCP payload delivery are **implemented in source; 414 Core tests passed (run #597); latest failure-path tests and device verification are pending**.
 - A complete end-to-end multimodal URL inspection pipeline (authorized access for relevant source types, actual AI visual and audio inspection, timestamp-aligned synthesis, persisted structured observations/inferences/unknowns, and user-facing analysis) remains **NOT IMPLEMENTED / NOT VERIFIED** until §20 acceptance tests pass with real media and a multimodal-capable Cybara/provider path.
 - Provider/API access, platform-specific media access, target-device resource use, MCP multimodal compatibility, and legal permissions must be verified independently. Candidate providers and integrations must not be represented as active without evidence.
 
