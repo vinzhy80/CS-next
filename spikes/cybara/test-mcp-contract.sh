@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Disposable Linux gateway contract test for the CS-next read-only MCP server.
+# Disposable Linux gateway contract test for the CS-next scoped MCP server.
 # Proves that Cybara:
 #   - launches engine.cs_mcp_server with one explicit Workspace/Project allowlist;
 #   - discovers all nine scoped cs.* tools, including media inspection and bounded analysis persistence;
@@ -308,4 +308,4 @@ echo "PASS: out-of-scope Project call rejected by allowlist"
 echo "out_of_scope_error=$OUT_OF_SCOPE_TEXT"
 
 stop_gateway
-echo "PASS: CS MCP read-only contract verified on disposable Linux gateway"
+echo "PASS: CS MCP scoped contract verified on disposable Linux gateway"
