@@ -1681,3 +1681,12 @@ Append a dated entry containing:
 - **Commits:** `b3396455` (snapshot fingerprint); `b1a13ed4` (token binding); `8d5cbcf5` (first regression coverage); `cc891675` (same-URL revision test).
 - **Current CI:** Core tests run #701 is queued for `cc891675`; final result pending.
 - **Verification boundary:** #700 passed, but it predates the final same-URL regression test. Do not mark the latest test commit as fully verified until #701 completes.
+
+
+### 2026-12-25 — Close canonical Workspace Reference update bypass
+
+- **Finding:** the Bridge's `workspace_reference.update` action calls `update_workspace_reference` directly, bypassing the Project-level `update_reference` safeguard. A Workspace Library URL edit could therefore leave old prepared media marked current for every linked Project.
+- **Change:** moved the invalidation safeguard into the canonical `update_workspace_reference` write path as well. Any changed URL now invalidates a prior inspection whose provenance does not match, including legacy records without a source URL. This executes inside the canonical serialized update operation and covers Bridge-driven edits.
+- **Regression:** added `test_direct_workspace_reference_url_update_invalidates_media_inspection`.
+- **Commits:** `f76bc52a` (canonical update guard); `9776c261` (regression test).
+- **CI:** Core run #701 passed the standard-library test step and Cybara shell syntax check for commit `cc891675`, including the exact-inspection token tests. The canonical Workspace update fix was committed after that run; its own CI result is still pending.
