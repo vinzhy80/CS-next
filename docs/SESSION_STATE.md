@@ -1486,3 +1486,14 @@ Append a dated entry containing:
 - Android workflow run #79 completed successfully: diagnostic APK assembled/uploaded; Robolectric screen tests passed; product APK assembled/uploaded; product release APK assembled/uploaded. This covers the Studio multimodal action and current nine-tool MCP UI fixture at the run's source commit.
 - Android run #81 is still running against the newer engine metadata-preservation commit. Core tests #641–#644 have passed.
 - Do not claim physical-device installation, live Cybara multimodal model inference, or semantic accuracy as verified; those still require a real Android/provider session.
+
+
+## 2026-12-24 — Add media preparation and Studio handoff to Android Reference workspace
+
+- Extended `ResearchActivity` reference cards with the current media-preparation state, extracted visual frame count, audio extraction state, and semantic-analysis state.
+- Added a per-reference `reference.capture_media` action. After capture, the screen reloads the canonical reference record through `reference.get`; it explicitly distinguishes prepared media from completed semantic AI analysis.
+- Added a handoff from a prepared reference into Studio. The selected Workspace, Project, and Reference IDs are saved to the existing private `studio-settings` preferences before opening Studio, so the existing “Analisis media referensi tersimpan” action targets the exact selected reference.
+- Updated `docs/WORK_INVENTORY.md` to record the initial Reference media-preparation surface.
+- Commits: `817d5844` (media preparation controls); `f83666f7` (handoff to Studio); `b2dc4cfb` (inventory update).
+- Verification: Android diagnostic APK workflows for `817d5844` were still in progress when checked; workflows for `f83666f7` were queued. No compile/test result for the new handoff is claimed yet. Core tests passed on `c45ccde2`; that does not verify the Android changes.
+- Remaining: await Android build/JVM screen-test workflows; verify the capture → Studio → AI analysis flow on a real Android device with a configured Cybara agent/provider. The model must still be shown to semantically inspect actual image/audio payloads; transport and saved structured data alone are not proof of perception.
