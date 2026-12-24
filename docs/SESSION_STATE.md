@@ -1257,6 +1257,15 @@ Append a dated entry containing:
 - **Remaining:** approved Content selection is source/UI-only until a successful Android build and a target-device check prove interaction behavior.
 - **Next action:** commit and push, verify Android and Core CI, then continue to QC/provenance UI or release acceptance if builds pass.
 
+## 2026-12-24 — Export checksum QC
+
+- **Task:** add an explicit export verification action and display QC status in Studio.
+- **Changes:** added `engine.export_package.verify_text_export`, Bridge action `export.verify`, and Studio QC status after download. Verification checks `content.md` SHA-256 against the manifest and verifies every referenced media asset.
+- **Evidence:** 366 Python tests passed; focused export QC/capability/Android guards passed; `py_compile` and `git diff --check` passed. Device Open/Share/QC interaction remains unverified.
+- **Commit:** not committed.
+- **Remaining:** real media rendering/editing, binary QC, and archive/export remain unimplemented. Android on-device behavior remains to be tested.
+- **Next action:** commit and push, verify Android/Core CI, then move to final release acceptance evidence or report the remaining physical-device blocker.
+
 ## 2026-12-24 — Android export Open/Share handoff
 
 - **Task:** connect the existing text export package to the authenticated loopback Bridge and Android Studio UI.

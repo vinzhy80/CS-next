@@ -834,9 +834,14 @@ class StudioActivity : Activity() {
                 val manifestFile = File(directory, "manifest.json")
                 contentFile.writeBytes(contentBytes)
                 manifestFile.writeBytes(manifestBytes)
+                val verification = client.execute("export.verify", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", exportId))
+                check(verification.optBoolean("verified")) { "Pemeriksaan QC export gagal" }
                 latestExportDir = directory
                 runOnUiThread {
-                    exportStatus.text = "Export siap: ${contentBytes.size} bytes + manifest."
+                    exportStatus.text = "QC lulus · Export siap: ${contentBytes.size} bytes + manifest · ${verification.optInt("media_checksum_count")} media terverifikasi."
                     shareExportButton.isEnabled = true
                     openExportFile(contentFile)
                 }

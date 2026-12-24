@@ -215,3 +215,88 @@ def open_export_file(
         stream.close()
         raise WorkspaceError("File export harus berupa file reguler")
     return stream, metadata.st_size
+
+
+def verify_text_export(workspace_id: str, project_id: str, export_id: str) -> dict[str, Any]:
+    if not isinstance(export_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        export_id,
+        re.I,
+    ):
+        raise WorkspaceError("ID export tidak valid")
+    root = _export_root(workspace_id, project_id)
+    directory = root / export_id.lower()
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.resolve(strict=True).parent != root
+    ):
+        raise WorkspaceError("Export tidak ditemukan atau tidak aman")
+    manifest_path = directory / "manifest.json"
+    content_path = directory / "content.md"
+    if (
+        manifest_path.is_symlink()
+        or content_path.is_symlink()
+        or not manifest_path.is_file()
+        or not content_path.is_file()
+    ):
+        raise WorkspaceError("Manifest atau file export tidak ditemukan")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        content = content_path.read_bytes()
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Export tidak dapat diverifikasi") from exc
+    if not isinstance(manifest, dict) or manifest.get("kind") != "csnext_text_export":
+        raise WorkspaceError("Manifest export tidak valid")
+    if (
+        manifest.get("workspace_id") != workspace_id
+        or manifest.get("project_id") != project_id
+        or manifest.get("id") != export_id.lower()
+    ):
+        raise WorkspaceError("Manifest export tidak cocok dengan Project")
+    files = manifest.get("files")
+    if not isinstance(files, list):
+        raise WorkspaceError("Daftar file manifest tidak valid")
+    content_entry = next((item for item in files if item.get("name") == "content.md"), None)
+    if not isinstance(content_entry, dict):
+        raise WorkspaceError("Checksum content.md tidak ada dalam manifest")
+    expected = content_entry.get("sha256")
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise WorkspaceError("Checksum content.md tidak valid")
+    actual = hashlib.sha256(content).hexdigest()
+    if actual != expected:
+        raise WorkspaceError("Checksum content.md tidak cocok")
+
+    media_results = []
+    media_failed = []
+    for item in manifest.get("media", []):
+        asset_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(asset_id, str):
+            media_failed.append({"reason": "invalid_asset_reference"})
+            continue
+        try:
+            asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
+            media_results.append({
+                "id": asset_id,
+                "sha256": asset.get("sha256", ""),
+                "verified": True,
+            })
+        except WorkspaceError:
+            media_failed.append({"id": asset_id, "verified": False})
+    if media_failed:
+        raise WorkspaceError("Satu atau lebih media export gagal pemeriksaan checksum")
+    return {
+        "kind": "csnext_text_export_verification",
+        "id": export_id.lower(),
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "verified": True,
+        "content": {
+            "name": "content.md",
+            "size_bytes": len(content),
+            "sha256": actual,
+            "verified": True,
+        },
+        "media": media_results,
+        "media_checksum_count": len(media_results),
+    }

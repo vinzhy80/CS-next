@@ -18,6 +18,8 @@ class StudioExportTests(unittest.TestCase):
     def test_studio_requests_export_and_downloads_both_files(self):
         source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('execute("export.create"', source)
+        self.assertIn('execute("export.verify"', source)
+        self.assertIn("QC lulus", source)
         self.assertIn('"content.md"', source)
         self.assertIn('"manifest.json"', source)
         self.assertIn("openExportFile(contentFile)", source)

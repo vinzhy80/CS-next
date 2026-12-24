@@ -201,7 +201,9 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["not_implemented"]["research_publisher_reputation_assessment"])
         self.assertTrue(payload["data"]["not_implemented"]["cybara_agent_execution"])
         self.assertTrue(payload["data"]["implemented"]["text_export_generation"])
+        self.assertTrue(payload["data"]["implemented"]["text_export_verification"])
         self.assertIn("export.create", payload["data"]["domain_operations"])
+        self.assertIn("export.verify", payload["data"]["domain_operations"])
         self.assertNotIn("export_generation", payload["data"]["not_implemented"])
 
 

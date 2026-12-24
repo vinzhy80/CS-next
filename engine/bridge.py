@@ -47,7 +47,7 @@ from engine.content import (
     update_content, update_publication,
 )
 from engine.publication_package import prepare_manual_publication
-from engine.export_package import create_text_export, open_export_file
+from engine.export_package import create_text_export, open_export_file, verify_text_export
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, save_plan, update_plan,
@@ -95,6 +95,7 @@ CAPABILITIES = {
         "content.list", "content.create", "content.get", "content.update",
         "publication.add", "publication.update", "publication.prepare",
         "export.create",
+        "export.verify",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
@@ -140,6 +141,7 @@ CAPABILITIES = {
         "provider_model_settings": True,
         "job_worker_scheduler": True,
         "text_export_generation": True,
+        "text_export_verification": True,
     },
     "not_implemented": {
         "cybara_agent_execution": True,
@@ -562,6 +564,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "export.create":
         return create_text_export(w, p, item)
+    if action == "export.verify":
+        return verify_text_export(w, p, item)
     if action == "publication.add":
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from engine.assets import import_asset
 from engine.bridge import dispatch
 from engine.content import create_content
-from engine.export_package import create_text_export, open_export_file
+from engine.export_package import create_text_export, open_export_file, verify_text_export
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -76,6 +76,40 @@ class TextExportPackageTests(unittest.TestCase):
         self.assertTrue(manifest["qc"]["copy_present"])
         self.assertTrue(manifest["qc"]["media_checksums_verified"])
         self.assertFalse(manifest["delivery"]["remote_publish_performed"])
+
+    def test_verifies_export_content_and_media_checksums(self):
+        source = self.base / "qc.txt"
+        source.write_text("qc media", encoding="utf-8")
+        asset = import_asset(
+            self.workspace["id"],
+            self.project["id"],
+            str(source),
+            "QC source",
+            asset_type="document",
+        )
+        content = create_content(
+            self.workspace["id"],
+            self.project["id"],
+            "QC export",
+            content_type="article",
+            body="QC copy",
+            status="approved",
+            media_asset_ids=[asset["id"]],
+        )
+        export = create_text_export(
+            self.workspace["id"],
+            self.project["id"],
+            content["id"],
+        )
+        verification = verify_text_export(
+            self.workspace["id"],
+            self.project["id"],
+            export["id"],
+        )
+        self.assertTrue(verification["verified"])
+        self.assertTrue(verification["content"]["verified"])
+        self.assertEqual(verification["media_checksum_count"], 1)
+        self.assertTrue(verification["media"][0]["verified"])
 
     def test_rejects_draft_content(self):
         content = create_content(
