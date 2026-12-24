@@ -152,9 +152,13 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     workspace_id, project_id = _scope(args, allowed_scopes)
     if name == "cs.inspect_reference_media":
         blocks = reference_media_content(workspace_id, project_id, args["reference_id"])
+        now = time.monotonic()
+        for expired_key, (_expired_token, expiry) in list(_INSPECTION_TOKENS.items()):
+            if expiry < now:
+                _INSPECTION_TOKENS.pop(expired_key, None)
         token = secrets.token_urlsafe(32)
         key = (workspace_id, project_id, args["reference_id"])
-        _INSPECTION_TOKENS[key] = (token, time.monotonic() + _INSPECTION_TOKEN_TTL_SECONDS)
+        _INSPECTION_TOKENS[key] = (token, now + _INSPECTION_TOKEN_TTL_SECONDS)
         blocks.append({"type": "text", "text": "inspection_token: " + token})
         return {"__mcp_content__": blocks}
     if name == "cs.save_reference_media_analysis":
