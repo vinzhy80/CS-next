@@ -751,7 +751,7 @@ class StudioActivity : Activity() {
         val resumeProject = studioPrefs.getBoolean("workflow_in_progress", false)
         if (workspaceName.isEmpty() || projectTitle.isEmpty() || brief.isEmpty()
             || referenceTitle.isEmpty() || referenceUrl.isEmpty() || claim.isEmpty()
-            || evidenceExcerpt.isEmpty() || angle.isEmpty() || draftScript.isEmpty()
+            || angle.isEmpty() || draftScript.isEmpty()
         ) {
             workflowStatus.text = "Lengkapi ide, sumber, klaim, kutipan, sudut pandang, dan draf naskah."
             appendLog("FAIL: all project, source, claim, excerpt, angle, and script fields are required.")
@@ -832,21 +832,49 @@ class StudioActivity : Activity() {
                 val researchId = research.optString("id", existingResearchId)
                 check(researchId.isNotBlank()) { "Bridge did not return a research ID" }
                 saveWorkflowValue("research_id", researchId)
-                val capture = client.execute("research.capture_source", JSONObject()
-                    .put("workspace_id", workspaceId)
-                    .put("project_id", projectId)
-                    .put("id", researchId)
-                    .put("reference_id", referenceId))
-                check(capture.optString("capture_state") == "captured") {
-                    "Source capture did not complete"
+                var mediaPrepared = false
+                var mediaFailure = ""
+                try {
+                    val mediaCapture = client.execute("reference.capture_media", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId)
+                        .put("id", referenceId))
+                    val inspection = mediaCapture.optJSONObject("inspection")
+                    mediaPrepared = inspection?.optString("state") == "prepared_for_multimodal_agent"
+                    if (mediaPrepared) {
+                        val detectedType = inspection?.optString("source_asset_type").orEmpty()
+                        if (detectedType in setOf("image", "video", "audio")) {
+                            client.execute("reference.update", JSONObject()
+                                .put("workspace_id", workspaceId)
+                                .put("project_id", projectId)
+                                .put("id", referenceId)
+                                .put("source_type", detectedType))
+                        }
+                        appendLog("PASS direct media acquired and decoded; semantic multimodal inspection still pending.")
+                    }
+                } catch (mediaError: Exception) {
+                    mediaFailure = mediaError.message ?: mediaError.javaClass.simpleName
+                    appendLog("INFO direct media path unavailable; trying bounded text capture: $mediaFailure")
                 }
-                client.execute("research.evidence.add", JSONObject()
-                    .put("workspace_id", workspaceId)
-                    .put("project_id", projectId)
-                    .put("id", researchId)
-                    .put("reference_id", referenceId)
-                    .put("quote", evidenceExcerpt)
-                    .put("relation", "context"))
+                if (!mediaPrepared) {
+                    val capture = client.execute("research.capture_source", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId)
+                        .put("id", researchId)
+                        .put("reference_id", referenceId))
+                    check(capture.optString("capture_state") == "captured") {
+                        "Text capture did not complete; media path: $mediaFailure"
+                    }
+                    if (evidenceExcerpt.isNotBlank()) {
+                        client.execute("research.evidence.add", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("id", researchId)
+                            .put("reference_id", referenceId)
+                            .put("quote", evidenceExcerpt)
+                            .put("relation", "context"))
+                    }
+                }
                 client.execute("planning.save", JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
@@ -860,7 +888,11 @@ class StudioActivity : Activity() {
                     .putBoolean("workflow_in_progress", false)
                     .commit()) { "Cannot save draft status in private storage" }
                 runOnUiThread {
-                    workflowStatus.text = "Draf tersimpan. Kutipan tertaut sebagai konteks; klaim masih belum diverifikasi."
+                    workflowStatus.text = if (mediaPrepared) {
+                        "Draf tersimpan. File media aktual berhasil diunduh dan frame/audio disiapkan. Analisis AI visual/audio masih menunggu agent multimodal."
+                    } else {
+                        "Draf tersimpan. Halaman teks berhasil ditangkap; visual/audio video belum diperiksa. Klaim tetap belum diverifikasi."
+                    }
                     createStarterButton.text = "Simpan riset dan draf baru"
                 }
                 appendLog("PASS saved source-backed draft: workspace=$workspaceId project=$projectId reference=$referenceId")
