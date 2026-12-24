@@ -1,22 +1,22 @@
 # CS-next Readiness Assessment
 
-**Date:** 2026-12-24
-**Scope:** repository `vinzhy80/CS-next`, working tree after the 24 December product/media changes on top of commit `5915075`.
+**Date:** 2026-12-25
+**Scope:** repository `vinzhy80/CS-next`, including multimodal source-provenance safeguards through commit `c2bfbbc9`.
 **Question:** is CS-next ready for an end-user release or APK build, and what must be completed next?
 
 ## Verdict
 
-**NOT RELEASE READY.** Source implementation is now feature-complete for the scope listed in `WORK_INVENTORY.md` (A, B, C3, D1 machine part, E1) and builds two debug APKs locally. The remaining blocker is physical-device acceptance: the ARM64 runtime, the new product screens, agent chat, media render and archive Open/Share have not run on the target phone, and clean-install release acceptance has not run.
+**NOT RELEASE READY.** Android workflow #123 has successfully assembled and uploaded diagnostic, product debug, and product release APKs. This closes the release-build pipeline check only. The remaining blocker is physical-device acceptance: installation, ARM64 runtime provisioning, product screens, provider/MCP chat, media render, archive Open/Share, persistence, resource use, and clean-install human acceptance have not been verified on the target phone. Real provider-backed audiovisual semantic analysis also remains open.
 
 | Layer | Verdict | Evidence |
 |---|---|---|
-| Python domain engine | **PASS** | 389 tests, `python3 -m unittest discover -s tests -q`, Python 3.12.3 |
+| Python domain engine | **PASS for baseline** | Core run #723 passed 444 tests on `ffe8f2f1`; later locator-validation commits `b14a4cf7` and `c2bfbbc9` await runs #724/#725. |
 | Media render + QC | **PASS (local FFmpeg)** | `render.create`/`render.verify` tested with fake binaries and with real FFmpeg/FFprobe (`tests/test_release_acceptance.py`) |
 | Text and archive export | **PASS** | Text export, archive ZIP export, checksum verification, tamper detection; authenticated download of `archive.zip` |
 | Machine acceptance scenarios | **PARTIAL PASS** | `tests/test_release_acceptance.py` covers scenarios 1–11 at Bridge/engine level. Provider-network and device parts are NOT VERIFIED |
 | Research evidence pipeline | **PARTIAL PASS** | Discovery, capture with SSRF guard, evidence locators, assessment, corroboration, human review exist and are tested; publisher reputation and absolute truth verification are not implemented and are labelled as such |
 | Cybara gateway / MCP | **PASS on device (.agent4) and Linux x86_64** | Diagnostic proof from 2026-12-23; new product chat path and MCP status check are NOT VERIFIED on device |
-| Android Kotlin/Gradle build | **PASS (local)** | Diagnostic and product debug APKs built with Gradle 8.7, AGP 8.5.1, JDK 17; manifest launcher flags checked with `aapt2` |
+| Android Kotlin/Gradle build | **PASS (CI build)** | Workflow #123 passed diagnostic, Robolectric screen tests, product debug APK, and product release APK assembly/upload. Release artifact SHA-256 `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. |
 | Android product app behavior | **NOT VERIFIED** | No device or emulator run for provisioning, chat, Gallery/Jobs/Media, Content approval, archive Open/Share, FFmpeg render in guest |
 | Release acceptance | **NOT VERIFIED** | No clean-install human/device run of `PRODUCT_ACCEPTANCE.md` |
 
@@ -26,7 +26,8 @@
 - Media production: `engine/render.py` with `image_scale` and `video_trim`, output asset import, QC and verification; Debian rootfs installs FFmpeg/FFprobe.
 - Export: `archive.zip` with content, manifest and media files; verification and Android Open/Share.
 - MCP extension safety: `manage-extensions.sh install-mcp` now fails when the installed server is not `running` and prints a recovery hint; Studio has "Periksa status MCP".
-- Documentation: this file, `STATUS.md` and `WORK_INVENTORY.md` are current for 24 December.
+- Documentation: current assessment updated 25 December; `STATUS.md` and `WORK_INVENTORY.md` now record workflow #123 and the latest pending Core runs.
+- Multimodal semantic-save validation: descriptive visual/audio/timeline claims now require original-media locators; interpretation claims require supporting evidence. New Core verification is pending.
 
 ## Remaining work (no overlap with done items)
 
@@ -36,10 +37,15 @@
 | P0 | D2: accept the product APK on device | The product APK is built locally but not installed or used on hardware |
 | P1 | C2: visual acceptance of product screens | No device screenshots or interaction log yet |
 | P1 | D1: clean-install release acceptance run | Human/device scenarios in `PRODUCT_ACCEPTANCE.md`; machine-checkable part already passes |
-| P2 | Verify new commits in GitHub Actions | CI has not run for the 24 December changes; local builds used the same Gradle/AGP/JDK/SDK versions as CI |
+| P1 | Verify new multimodal locator-validation commits | Core runs #724/#725 are pending; keep the change unverified until both complete |
 
 ## Explicit non-goals for this stage
 
 - Remote publishing or scheduling: not implemented by design; manual handoff only.
 - Paid inference fallback: not implemented; free/BYOK configuration only.
 - Play Store distribution: `targetSdk = 28` is a private sideload diagnostic/product setting, not a store-ready configuration.
+
+
+## 25 December verification boundary
+
+Android workflow #123 completed successfully for commit `d01a5006`, including product release APK assembly and artifact upload. This is not a device acceptance result and does not make the application release-ready. Core run #723 passed 444 tests for `ffe8f2f1`; the newer locator-validation commits are awaiting CI. Provider-backed multimodal analysis and physical-device acceptance remain separate release gates.
