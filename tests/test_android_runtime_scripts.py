@@ -167,7 +167,7 @@ class ProductWorkflowTests(unittest.TestCase):
         source = script.read_text(encoding="utf-8")
         self.assertIn("CYBARA_MULTIMODAL_PROVIDER_SMOKE", source)
         self.assertIn("CYBARA_MULTIMODAL_CONFIRMED", source)
-        self.assertIn("tone|beep|hum|sine|pitch", source)
+        self.assertIn("tone|beep|hum|sine|440|buzz|whine", source)
         self.assertIn("payload_delivery.overall_state", source)
         provider_prompt = (ROOT / "spikes" / "cybara" / "register-provider.sh").read_text(encoding="utf-8")
         self.assertIn("payload_delivery counts and omission reasons", provider_prompt)
