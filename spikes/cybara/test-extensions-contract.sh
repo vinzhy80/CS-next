@@ -167,10 +167,10 @@ echo "PASS: CS MCP servers registered"
 
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/servers.json" \
   || fail "GET /api/mcp/servers failed"
-jq -e '([.[] | select(.name == "cs-next-project-readonly" and .status == "running" and .toolCount == 9)] | length == 1) and ([.[] | select(.name == "cs-next-extensions" and .status == "running" and .toolCount == 6)] | length == 1)' \
+jq -e '([.[] | select(.name == "cs-next-project" and .status == "running" and .toolCount == 9)] | length == 1) and ([.[] | select(.name == "cs-next-extensions" and .status == "running" and .toolCount == 6)] | length == 1)' \
   "$ROOT/servers.json" >/dev/null || fail "expected CS server with five tools and extensions server with six tools"
 EXT_ID="$(jq -r '.[] | select(.name == "cs-next-extensions") | .id' "$ROOT/servers.json")"
-CS_ID="$(jq -r '.[] | select(.name == "cs-next-project-readonly") | .id' "$ROOT/servers.json")"
+CS_ID="$(jq -r '.[] | select(.name == "cs-next-project") | .id' "$ROOT/servers.json")"
 echo "PASS: both MCP servers running (cs=$CS_ID extensions=$EXT_ID)"
 
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/tools" >"$ROOT/mcp-tools.json" \
