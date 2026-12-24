@@ -1777,3 +1777,11 @@ Append a dated entry containing:
 - Added offline fixtures in `spikes/cybara/test-analysis-validator.sh` for valid evidence-linked output, missing visual locator, missing audio locator, and missing interpretation evidence. Added this test to Core CI in `.github/workflows/python-tests.yml`.
 - Local jq 1.7 test passed: valid fixture accepted; stripped visual locator rejected. Core #729/#730/#731/#732 are being triggered for the extraction, script integration, fixtures, and CI wiring. Latest queued run #732 is the full verification target.
 - Provider-backed semantic inspection remains unexecuted; this is acceptance-harness coverage only.
+
+### 2026-12-25 — Verification passed; rebuild triggers corrected for bundled scripts
+
+- **Core CI #732** (`51645908864`) passed the complete standard-library test suite, shell syntax checks, and `test-analysis-validator.sh` fixtures. Earlier sequential runs #729–#731 also passed.
+- **Android product CI #128** (`51645582605`) passed diagnostic APK assembly, Robolectric product screen tests, product debug APK build/upload, release-skip behavior, and the negative assertion that unsigned `assembleRelease` fails. Release output was correctly skipped because owner signing secrets are absent.
+- **Android runtime CI #100** (`51645582583`) passed diagnostic APK and side-by-side agent-check retest APK build/upload.
+- **Important packaging trigger fix:** both Android workflows now trigger when `spikes/cybara/**` or `spikes/android-runtime/**` changes. These directories are included as APK assets, so omitting them from path filters previously allowed stale packaged scripts. New product run #129 (`51646075678`) and runtime run #101 (`51646082912`) are queued to build the current script state.
+- Product debug artifact from #128 is verified as a real APK ZIP member (`cs-next-product-debug.apk`, SHA-256 `46e7345c845b33a0c2ede3f07b7ee25e392b02f4fff35146724bf27563e9e19c`), but it predates the extracted evidence-validator script; wait for #129 for the current build artifact.
