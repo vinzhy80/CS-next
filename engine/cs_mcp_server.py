@@ -21,6 +21,7 @@ from engine.artifacts import list_artifacts
 from engine.gallery import list_gallery_items
 from engine.references import get_reference, list_references
 from engine.assets import open_asset_stream
+from engine.mcp_media import reference_media_content
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
 from engine.research_discovery import search_media_sources
 from engine.research import list_research_items
@@ -99,6 +100,8 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("text must contain 1–80000 characters")
         if not isinstance(transcript, bool):
             raise MCPError("transcript_supplied must be boolean")
+    if name == "cs.inspect_reference_media":
+        return {"__mcp_content__": reference_media_content(workspace_id, project_id, args["reference_id"])}
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -190,6 +193,8 @@ def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]
             return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "Invalid tool arguments"}}
         try:
             result = call_tool(name, args, allowed_scopes)
+            if isinstance(result, dict) and isinstance(result.get("__mcp_content__"), list):
+                return {"jsonrpc": "2.0", "id": request_id, "result": {"content": result["__mcp_content__"], "isError": False}}
             encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
             return {"jsonrpc": "2.0", "id": request_id, "result": {"content": [{"type": "text", "text": encoded}], "isError": False}}
         except (MCPError, WorkspaceError, ValueError) as exc:
@@ -233,7 +238,7 @@ def parse_args(argv: list[str] | None = None) -> set[tuple[str, str]]:
 
 def main() -> None:
     allowed_scopes = parse_args()
-    max_message_bytes = 2 * 1024 * 1024
+    max_message_bytes = 10 * 1024 * 1024
     while True:
         line = sys.stdin.buffer.readline(max_message_bytes + 1)
         if not line:
