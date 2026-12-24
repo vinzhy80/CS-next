@@ -4,6 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseStoreFile = providers.environmentVariable("CSNEXT_RELEASE_STORE_FILE").orNull
+
 android {
     namespace = "app.csnext.diagnostic"
     compileSdk = 34
@@ -42,7 +44,6 @@ android {
         buildConfig = true
     }
 
-    val releaseStoreFile = providers.environmentVariable("CSNEXT_RELEASE_STORE_FILE").orNull
     if (releaseStoreFile != null) {
         signingConfigs.create("release") {
             storeFile = file(releaseStoreFile)
