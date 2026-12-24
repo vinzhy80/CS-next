@@ -212,6 +212,32 @@ def update_reference(
 ) -> dict[str, Any]:
     if all(value is None for value in (title, source_url, source_type, creator, notes, tags, status, analysis)):
         raise WorkspaceError("Tidak ada perubahan Referensi yang diminta")
+    if source_url is not None:
+        source_url = _url(source_url)
+        current = get_reference(workspace_id, project_id, reference_id)
+        if source_url != current.get("source_url", ""):
+            candidate_analysis = analysis if analysis is not None else current.get("analysis")
+            if isinstance(candidate_analysis, dict):
+                prior_inspection = candidate_analysis.get("media_inspection")
+                if isinstance(prior_inspection, dict):
+                    prior_source = prior_inspection.get("source")
+                    prior_url = prior_source.get("requested_url") if isinstance(prior_source, dict) else None
+                    if prior_url != source_url:
+                        stale_reason = (
+                            "The reference URL changed; this inspection belongs to a different source."
+                            if prior_url else
+                            "The previous inspection has no source URL provenance; its match to the updated URL cannot be verified."
+                        )
+                        candidate_analysis = {
+                            **candidate_analysis,
+                            "media_inspection": {
+                                **prior_inspection,
+                                "state": "stale_source",
+                                "stale_reason": stale_reason,
+                                "stale_at": _now(),
+                            },
+                        }
+                        analysis = candidate_analysis
     try:
         path = _path(workspace_id, project_id, reference_id)
     except WorkspaceError as legacy_error:
