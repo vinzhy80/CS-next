@@ -105,6 +105,25 @@ class WorkspaceKnowledgeTests(unittest.TestCase):
                 expected_media_fingerprint="stale-inspection-fingerprint",
             )
 
+    def test_direct_workspace_reference_type_update_invalidates_media_inspection(self):
+        update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            analysis={"media_inspection": {
+                "state": "prepared_for_multimodal_agent",
+                "source": {"requested_url": "https://example.org/source"},
+                "source_reference_type": "website",
+                "source_asset_id": "web-asset",
+            }},
+        )
+        updated = update_workspace_reference(
+            self.workspace["id"], self.reference["id"],
+            source_type="video",
+        )
+        inspection = updated["analysis"]["media_inspection"]
+        self.assertEqual(inspection["state"], "stale_source")
+        self.assertEqual(inspection["source_asset_id"], "web-asset")
+        self.assertIn("different modality", inspection["stale_reason"])
+
     def test_knowledge_pins_reference_content_after_source_edit(self):
         knowledge = create_workspace_knowledge(
             self.workspace["id"], "Pinned finding", "A reusable sourced finding.",
