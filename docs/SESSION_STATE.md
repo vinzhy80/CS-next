@@ -1641,3 +1641,13 @@ Append a dated entry containing:
 - **Commits:** `9453a827` (stale-state behavior); `b7335e47` (regression test).
 - **Verification:** both source files were read back from GitHub after the commits. Tests were **not run** in this session; no workflow run was returned for the test commit at the time of this check.
 - **Next:** run the Core test workflow for `b7335e47` and fix any regression before moving to the next Reference/URL gap.
+
+
+### 2026-12-25 — Fail closed for legacy media inspections without URL provenance
+
+- **Finding:** the stale-inspection safeguard still trusted an old inspection when its source record lacked `requested_url`. Legacy records without provenance cannot be proven to match the current Reference URL.
+- **Change:** failed recapture now marks a prior inspection `stale_source` whenever its recorded URL differs **or is missing**. The reason distinguishes a changed URL from unverifiable legacy provenance. Existing evidence remains preserved for audit; it is not silently deleted.
+- **Regression:** added `test_failed_recapture_marks_legacy_inspection_stale_without_source_provenance` alongside the changed-URL test.
+- **Commits:** `2ea2970f` (fail-closed behavior); `117c5680` (legacy regression test).
+- **Verification:** implementation and test were fetched back from GitHub and inspected. Core workflow lookup for the test commit returned no runs; tests remain unexecuted in this session.
+- **Next:** continue checking the Reference/URL inspection lifecycle for stale-result reuse and evidence integrity; run the repository's Core suite as soon as an executable runner is available.
