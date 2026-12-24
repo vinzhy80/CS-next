@@ -175,7 +175,7 @@ echo "PASS: both MCP servers running (cs=$CS_ID extensions=$EXT_ID)"
 
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/tools" >"$ROOT/mcp-tools.json" \
   || fail "GET /api/mcp/tools failed"
-EXPECTED_CS="cs.get_context cs.list_artifacts cs.list_gallery cs.list_references cs.list_research "
+EXPECTED_CS="cs.analyze_reference_text cs.get_context cs.inspect_reference_media cs.list_artifacts cs.list_gallery cs.list_references cs.list_research cs.save_reference_media_analysis cs.search_media "
 EXPECTED_EXT="extensions.install_mcp extensions.install_skill extensions.list_installed extensions.save_skill extensions.search_mcp extensions.search_skills "
 CS_TOOLS="$(jq -r --arg prefix "mcp_${CS_ID:0:8}_" '.[] | select(.name | startswith($prefix)) | .name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
 EXT_TOOLS="$(jq -r --arg prefix "mcp_${EXT_ID:0:8}_" '.[] | select(.name | startswith($prefix)) | .name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
