@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "spikes/cybara/**"
+      - "spikes/android-runtime/**"
       - "engine/**"
       - ".github/workflows/android-build.yml"
   pull_request:
