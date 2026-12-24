@@ -551,6 +551,8 @@ Append a dated entry containing:
   - **PASS — live provider-backed smoke on Linux x86_64 (not ARM64/Android):** `CYBARA_PROVIDER=kilo CYBARA_MODEL=kilo-auto/free bash spikes/cybara/run-smoke.sh` with pinned Cybara v1.0.2628 x64 CLI and no user key passed: provider test, provider-backed chat containing the Workspace DNA marker, built-in todo tool call, persisted session plan, gateway auth/SSE/SQLite, restart and persistence. Anonymous Kilo model list and chat were also checked directly with HTTP 200.
   - **NOT VERIFIED:** Kilo BYOK with a real Kilo API key; ARM64 Debian/PRoot and Android device; Android UI for provider settings.
 - **Commit:** not committed.
+- **Commit:** `b8ef03b84d203bdde8ac3566a1c747e831f7832c`.
+- **Evidence after push:** GitHub Actions run `51481328400` (`Core tests`) passed with 366 tests; run `51481328390` (`Android runtime diagnostic APK`) passed; run `51481328509` (`Android diagnostic APK`) passed and produced artifact `17725577788` (9.39 MB). Runtime artifacts: arm64 `17725061935`, agent4 `17725101836`.
 - **Remaining:** Android UI/wiring for provider selection and Kilo setup; Kilo BYOK live check with a real key; ARM64/Android gateway proof. Kilo anonymous limits and prompt-logging caveat must stay documented for users.
 - **Next action:** Wire the Android/CS settings path to register Kilo as a Cybara `custom` provider (placeholder `anonymous` for keyless, real key for BYOK), then repeat the smoke inside the ARM64 Debian guest on the target device.
 
