@@ -9,7 +9,6 @@ No filesystem, shell, mutation, publication, or credential tools are exposed.
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import os
 import sys
@@ -20,7 +19,6 @@ from engine.agent_context import build_agent_context
 from engine.artifacts import list_artifacts
 from engine.gallery import list_gallery_items
 from engine.references import get_reference, list_references
-from engine.assets import open_asset_stream
 from engine.mcp_media import reference_media_content
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
 from engine.research_discovery import search_media_sources
@@ -101,7 +99,9 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         if not isinstance(transcript, bool):
             raise MCPError("transcript_supplied must be boolean")
     if name == "cs.inspect_reference_media":
-        return {"__mcp_content__": reference_media_content(workspace_id, project_id, args["reference_id"])}
+        reference_id = args.get("reference_id")
+        if not isinstance(reference_id, str) or not reference_id.strip() or len(reference_id) > 128:
+            raise MCPError("reference_id must be a non-empty string of at most 128 characters")
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -121,6 +121,8 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
 def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> Any:
     _validate_arguments(name, args)
     workspace_id, project_id = _scope(args, allowed_scopes)
+    if name == "cs.inspect_reference_media":
+        return {"__mcp_content__": reference_media_content(workspace_id, project_id, args["reference_id"])}
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
