@@ -16,7 +16,7 @@ def has_original_locator:
       ((.time_range.end_seconds // .time_range.end) | valid_nonnegative_number) and
       (.time_range.end_seconds // .time_range.end) > (.time_range.start_seconds // .time_range.start)) or
     (. as $object | ["frame_id","image_id","asset_id","source_locator","locator"] |
-      any(.[] as $key; ($object[$key] | type == "string" and length > 0))) or
+      any(.[]; . as $key | ($object[$key] | type == "string" and length > 0))) or
     ((.frame | type) == "string" and (.frame | length > 0)) or
     ((.frame | valid_nonnegative_number)) or
     any(to_entries[]; .value | has_original_locator)
