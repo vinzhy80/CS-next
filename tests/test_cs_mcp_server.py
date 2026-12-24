@@ -248,7 +248,7 @@ class CSMCPServerTests(unittest.TestCase):
                 "reference_id": reference["id"], "inspection_token": inspection_token, "analysis": sections,
             }},
         }, self.scopes)
-        self.assertFalse(response["result"]["isError"])
+        self.assertFalse(response["result"]["isError"], response["result"])
         saved = json.loads(response["result"]["content"][0]["text"])
         self.assertTrue(saved["saved"])
         self.assertEqual(saved["status"], "analyzed")
@@ -481,7 +481,7 @@ class CSMCPServerTests(unittest.TestCase):
                 "analysis": sections,
             }},
         }, self.scopes)
-        self.assertFalse(response["result"]["isError"])
+        self.assertFalse(response["result"]["isError"], response["result"])
         saved = json.loads(response["result"]["content"][0]["text"])
         self.assertEqual(saved["analysis_state"], "partial_by_agent")
         self.assertEqual(saved["semantic_analysis_state"], "partial")
@@ -553,7 +553,7 @@ class CSMCPServerTests(unittest.TestCase):
                 "analysis": sections,
             }},
         }, self.scopes)
-        self.assertFalse(saved_response["result"]["isError"])
+        self.assertFalse(saved_response["result"]["isError"], saved_response["result"])
         saved = json.loads(saved_response["result"]["content"][0]["text"])
         self.assertEqual(saved["analysis_state"], "partial_by_agent")
         self.assertEqual(saved["semantic_analysis_state"], "partial")
