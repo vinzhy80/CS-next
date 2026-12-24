@@ -539,10 +539,14 @@ def capture_reference_media(
         lower = message.casefold()
         if "http media gagal: 401" in lower or "http media gagal: 403" in lower:
             failure_code = "ACCESS_RESTRICTED"
+        elif "host/ip yang tidak diizinkan" in lower or "pengalihan https ke http" in lower:
+            failure_code = "ACCESS_BLOCKED"
         elif "http media gagal: 404" in lower:
             failure_code = "SOURCE_UNAVAILABLE"
         elif "file media langsung" in lower:
             failure_code = "NOT_DIRECT_MEDIA_URL"
+        elif "url media tidak valid" in lower or "url sumber tidak valid" in lower:
+            failure_code = "URL_INVALID"
         elif "format media" in lower or "mime sumber" in lower:
             failure_code = "UNSUPPORTED_MEDIA_FORMAT"
         elif "melampaui batas" in lower or "batas ukuran" in lower:
