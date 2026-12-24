@@ -412,7 +412,7 @@ class AgentCheckScriptTests(unittest.TestCase):
         self.assertIn(': "${CYBARA_AGENT_NAME:?', source)
         self.assertIn(': "${CS_ALLOW_SCOPE:?', source)
         self.assertIn('request POST /api/chat', source)
-        self.assertIn('cs-next-project-readonly', source)
+        self.assertIn('cs-next-project', source)
         self.assertIn('call_mcp "cs.list_research"', source)
         self.assertIn('call_mcp "cs.get_context"', source)
         self.assertIn("isError == false", source)
@@ -461,7 +461,7 @@ class AgentCheckScriptTests(unittest.TestCase):
                 "    assert 'CSNEXT_ANDROID_AGENT_OK' in body.get('message', '')\n"
                 "    data = {'sessionId': 'sess-1', 'response': 'CSNEXT_ANDROID_AGENT_OK'}\n"
                 "elif url.endswith('/api/mcp/servers'):\n"
-                "    data = {'servers': [{'id': 'srv-1', 'name': 'cs-next-project-readonly', 'status': 'running', 'toolCount': 5}]}\n"
+                "    data = {'servers': [{'id': 'srv-1', 'name': 'cs-next-project', 'status': 'running', 'toolCount': 9}]}\n"
                 "elif url.endswith('/api/mcp/srv-1/call'):\n"
                 "    if body.get('tool') == 'cs.list_research':\n"
                 "        text = json.dumps({'items': [], 'returned': 0, 'truncated': False})\n"
