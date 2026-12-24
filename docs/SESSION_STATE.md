@@ -531,7 +531,8 @@ Append a dated entry containing:
 - **Evidence:**
   - Provider facts checked against official Cybara pages (`cybara.ai/faq`, `cybara.ai/providers`) and upstream docs (`docs/providers.md`, `docs/api.md`); no provider key was used, so provider-backed inference remains NOT VERIFIED.
   - Tests and shell syntax check run in the Freebuff Linux VM after these edits; see the check result in this session output/commit record.
-- **Commit:** not committed.
+- **Commit:** `9bb3a56ebcf00f976cb861231bd56d217128da88`.
+- **Evidence after push:** GitHub Actions run `51477489437` (`Core tests`) passed; run `51477489445` (`Android runtime diagnostic APK`) passed; run `51477489422` (`Android diagnostic APK`) passed and produced artifact `17724605839` (9.38 MB). Runtime artifacts: arm64 `17724230537`, agent4 `17724440877`.
 - **Remaining:** a real free-tier provider key must be configured privately in Cybara and `run-provider-smoke.sh` must be run to verify provider-backed chat and tool calls. Android UI for selecting/configuring a provider is still not implemented. ARM64 Debian/Android gateway proof still open.
 - **Next action:** Owner obtains a free API key (for example Google AI Studio or Groq), stores it in the app-private `provider-key` file, and runs `run-provider-smoke.sh` with the matching provider and exact available model ID.
 
