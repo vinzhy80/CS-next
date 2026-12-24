@@ -1690,3 +1690,13 @@ Append a dated entry containing:
 - **Regression:** added `test_direct_workspace_reference_url_update_invalidates_media_inspection`.
 - **Commits:** `f76bc52a` (canonical update guard); `9776c261` (regression test).
 - **CI:** Core run #701 passed the standard-library test step and Cybara shell syntax check for commit `cc891675`, including the exact-inspection token tests. The canonical Workspace update fix was committed after that run; its own CI result is still pending.
+
+
+### 2026-12-25 — Atomic media-revision compare-and-swap; Core CI restored
+
+- **Concurrency safeguard:** the MCP save path now passes the inspected source URL and inspection fingerprint as expected-revision preconditions to the reference write. Both Project-local and canonical Workspace reference writes check those preconditions inside their serialized update lock, closing the race between the save handler's read and final write.
+- **Regression coverage:** added compare-and-swap tests for changed source URLs and replaced media inspections in both Project-local and canonical Workspace update paths.
+- **CI failure and correction:** Core runs #706, #708, #710 and #711 exposed a misplaced `serialized_update` decorator: it had wrapped the fingerprint helper instead of `update_workspace_reference`, causing `ID Workspace tidak valid` and three multimodal-save failures. Moved the decorator back onto the canonical update function. No test was weakened or removed.
+- **Verified:** Core run #712 passed the full standard-library suite and Cybara smoke-harness syntax check after the decorator correction. This run includes the compare-and-swap tests and the debug assertions that report MCP error payloads if a future regression occurs.
+- **Commits:** `c9496a11` (Project-local CAS); `a07834a9` (Workspace CAS); `2d8a69b5` (MCP save preconditions); `7249bae8` / `73148bf3` (CAS tests); `8d4dbbdc` (restore canonical update lock).
+- **Android:** diagnostic APK workflow #118 is still building at the time of this entry; no APK build result claimed yet.
