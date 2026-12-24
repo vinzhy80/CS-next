@@ -1,6 +1,16 @@
 # CS-next — Contributor Guidance
 
-Build CS-next into a usable Android-first Content Studio. Prefer working product changes over plans, process, and documentation.
+Build CS-next into a usable Android-first Content Studio. Prefer working product changes over plans, process, and documentation-only work.
+
+## Authoritative product goal
+
+Read [Product Goal](docs/PRODUCT_GOAL.md) before making product or architecture decisions. It defines the intended complete product and takes precedence over narrow interpretations of individual implementation tasks. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool.
+
+- Do not ask the owner to choose between completing the product UI and delivering the APK. They are both required parts of the same goal.
+- Do not treat the current UI, architecture, agent framework, or runtime implementation as final merely because it exists. Evaluate and replace weak foundations when justified.
+- Inspect repository state and available evidence before asking questions. Ask only for a genuine unresolved product decision, required authorization, destructive action, or physical-device action that cannot be performed remotely.
+- A compiled APK, implemented screen, endpoint, passing isolated test, or successful runtime startup does not by itself mean the Content Studio is complete.
+- Keep moving on implementable work when a device, test, provider, or another contributor is unavailable. Report the exact verification boundary; do not turn it into a general stop condition.
 
 ## Product
 
