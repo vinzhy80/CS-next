@@ -1624,3 +1624,10 @@ Append a dated entry containing:
 - **Commits:** 5685c545 (continue after unavailable assets); 10fc4a2d (audio branch correction); eeefbdd3 (missing-asset regression); 185bb0b7, 328dabbe, 96ae1753, 37891e92, 17526828, 7df22f4e, f0cc9913 (missing-coverage handling and regression corrections); a72eb032 (stricter live acceptance); e1200880 (matching source assertion); 09c3c758 and 908df8c9 (documentation).
 - **CI:** Core run #51637999856 on f0cc9913 passed after correcting the stale complete-state test fixture and expected visual count. Earlier failures #51637859920, #51637885546, #51637901663, and #51637987111 were on commits before that test correction. Core run #51638109362 for the stricter live-smoke assertions was in progress; #51638127662 was queued for the matching test update. Android diagnostic APK run #51637987157 was still in progress; the earlier Research runtime diagnostic run #51637108303 passed.
 - **Remaining acceptance gate:** run the optional provider-backed audiovisual smoke on a disposable Cybara instance with a model explicitly confirmed to accept both image and audio. That live run is not available from this session; no claim of actual model perception is made.
+
+
+### 2026-12-25 — Verify final smoke assertions
+
+- **CI correction:** Core run #51638109362 failed only because the source-level regression still expected the previous audio regex after the live smoke was tightened to require a positive tone descriptor. Updated the test to match the current expression in commit e1200880.
+- **Verification:** Core run #51638127662 passed on e1200880: 431 tests, 1 skipped; the Cybara smoke shell-syntax step also passed. Core run #51637999856 passed on f0cc9913 for the missing-asset and missing-coverage tests. The Android diagnostic APK run #51637987157 remained in progress at this check.
+- **Next:** confirm the Android diagnostic APK workflow; retain the live audiovisual provider run as the remaining acceptance gate. The provider-backed smoke has not been run here.
