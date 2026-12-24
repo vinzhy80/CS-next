@@ -76,7 +76,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         limit = args.get("limit", 10)
         if not isinstance(query, str) or not query.strip() or len(query) > 500:
             raise MCPError("query must contain 1–500 characters")
-        if media_type not in {"image", "audio"}:
+        if not isinstance(media_type, str) or media_type not in {"image", "audio"}:
             raise MCPError("media_type must be image or audio")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
             raise MCPError("limit must be an integer from 1 to 20")
