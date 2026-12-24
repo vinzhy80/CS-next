@@ -57,7 +57,7 @@
 
 | # | Item | State |
 |---|---|---|
-| E1 | Refresh stale status docs | **Done (24 Dec).** `STATUS.md` and `READINESS_ASSESSMENT.md` updated to the 24 December state. |
+| E1 | Refresh stale status docs | **Done (25 Dec).** `STATUS.md`, `READINESS_ASSESSMENT.md`, `PRODUCT_SPECIFICATION.md`, and `SESSION_STATE.md` reflect the current verified scope and explicit acceptance boundaries. |
 
 ### F. Multimodal URL & Reference Intelligence
 
