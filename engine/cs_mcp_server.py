@@ -164,13 +164,19 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             if isinstance(candidate, bool):
                 return False
             if isinstance(candidate, int):
-                return candidate >= 0
-            return isinstance(candidate, float) and math.isfinite(candidate) and candidate >= 0
+                return 0 <= candidate <= 600
+            return isinstance(candidate, float) and math.isfinite(candidate) and 0 <= candidate <= 600
 
         def valid_timecode(candidate: Any) -> bool:
-            return isinstance(candidate, str) and bool(
-                re.fullmatch(r"\d{1,2}:[0-5]\d:[0-5]\d(?:\.\d+)?", candidate.strip())
-            )
+            if not isinstance(candidate, str):
+                return False
+            match = re.fullmatch(r"\d{1,2}:([0-5]\d):([0-5]\d(?:\.\d+)?)", candidate.strip())
+            if not match:
+                return False
+            hours = int(candidate.strip().split(":", 1)[0])
+            minutes = int(match.group(1))
+            seconds = float(match.group(2))
+            return hours * 3600 + minutes * 60 + seconds <= 600
 
         def has_original_media_locator(value: Any) -> bool:
             if isinstance(value, dict):
