@@ -163,6 +163,8 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             val audio = coverage?.optJSONObject("audio")
             val mediaState = inspection?.optString("state").orEmpty()
             val semanticState = inspection?.optString("semantic_analysis_state").orEmpty()
+            val sections = analysis?.optJSONObject("sections")
+            var showAnalysis by remember(ref.optString("id")) { mutableStateOf(false) }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(ref.optString("title"), style = MaterialTheme.typography.titleMedium)
@@ -180,7 +182,40 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                             Text(if (mediaState == "prepared_for_multimodal_agent") "Siapkan ulang media" else "Siapkan media untuk analisis")
                         }
                     }
-                    if (mediaState == "prepared_for_multimodal_agent") {
+                    if (semanticState == "completed" && sections != null) {
+                        TextButton(onClick = { showAnalysis = !showAnalysis }) {
+                            Text(if (showAnalysis) "Tutup hasil analisis" else "Lihat hasil analisis")
+                        }
+                        if (showAnalysis) {
+                            val sectionLabels = listOf(
+                                "coverage_and_limitations" to "Cakupan dan batasan",
+                                "visual_observations" to "Observasi visual",
+                                "audio_observations" to "Observasi audio",
+                                "timeline_and_av_relationship" to "Timeline dan hubungan audio-visual",
+                                "editing_and_pacing" to "Editing dan pacing",
+                                "story_structure_and_delivery" to "Struktur cerita dan penyampaian",
+                                "interpretations_with_evidence" to "Interpretasi dan bukti",
+                                "unknowns_and_confidence" to "Hal yang belum diketahui dan tingkat keyakinan",
+                                "transferable_techniques" to "Teknik yang dapat diterapkan"
+                            )
+                            sectionLabels.forEach { (key, label) ->
+                                if (sections.has(key)) {
+                                    Text(label, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        sections.opt(key)?.let { value ->
+                                            when (value) {
+                                                is JSONObject -> value.toString(2)
+                                                is org.json.JSONArray -> value.toString(2)
+                                                else -> value.toString()
+                                            }
+                                        }.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (mediaState == "prepared_for_multimodal_agent" && semanticState != "completed") {
                         TextButton(onClick = {
                             val selectedId = ref.optString("id")
                             val saved = context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit()
