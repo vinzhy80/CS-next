@@ -58,6 +58,7 @@ from engine.planning import (
 )
 from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
+from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
 from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
     link_reference_to_project, unlink_reference_from_project, update_workspace_reference,
@@ -80,7 +81,7 @@ CAPABILITIES = {
     "domain_operations": [
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
-        "reference.list", "reference.create", "reference.get", "reference.update",
+        "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
         "project.reference.link", "project.reference.unlink",
         "workspace_knowledge.list", "workspace_knowledge.create", "workspace_knowledge.get", "workspace_knowledge.update",
@@ -136,6 +137,8 @@ CAPABILITIES = {
         "project_social_account_linking": True,
         "partial_metadata_patch": True,
         "research_source_capture": True,
+        "reference_text_signal_analysis": True,
+        "reference_agent_breakdown_prompt": True,
         "research_discovery_candidate_registry": True,
         "research_public_search_wikipedia_crossref": True,
         "research_discovery_candidates_in_agent_context": True,
@@ -332,6 +335,34 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "reference.get":
         return get_reference(w, p, item)
+    if action == "reference.analyze_text":
+        reference = get_reference(w, p, item)
+        supplied_text = data.get("text")
+        transcript_supplied = data.get("transcript_supplied", False)
+        if not isinstance(transcript_supplied, bool):
+            raise WorkspaceError("transcript_supplied harus berupa boolean")
+        profile = analyze_reference_text(
+            supplied_text, title=reference.get("title", ""),
+            source_url=reference.get("source_url", ""),
+            source_type=reference.get("source_type", "unknown"),
+            transcript_supplied=transcript_supplied,
+        )
+        prompt = build_reference_analysis_prompt(
+            title=reference.get("title", ""),
+            source_url=reference.get("source_url", ""),
+            source_type=reference.get("source_type", "unknown"),
+            captured_text=supplied_text, lexical_analysis=profile,
+        )
+        saved = update_reference(w, p, item, analysis={
+            **(reference.get("analysis") or {}),
+            "text_profile": profile,
+            "semantic_analysis": {
+                "state": "awaiting_agent",
+                "prompt_version": 1,
+                "notice": "Belum merupakan hasil analisis semantik AI.",
+            },
+        })
+        return {"reference": saved, "analysis_prompt": prompt}
     if action == "reference.update":
         return update_reference(
             w, p, item, title=data.get("title"), source_url=data.get("source_url"),
