@@ -265,9 +265,11 @@ jq -e '.isError == false and any(.content[]?; .type == "image") and any(.content
     exit 1
   }
 echo "PASS: Cybara MCP call preserved actual image and audio content blocks"
+INSPECTION_TOKEN="$(jq -r '.content[]? | select(.type == "text") | .text | select(startswith("inspection_token: ")) | sub("^inspection_token: "; "")' "$ROOT/inspect-media.json" | head -n 1)"
+[[ -n "$INSPECTION_TOKEN" && "$INSPECTION_TOKEN" != "null" ]] || fail "inspect tool did not issue its one-time save token"
 
-jq -n --arg ws "$WS" --arg pr "$PR" --arg ref "$REF" '{
-  workspace_id:$ws, project_id:$pr, reference_id:$ref,
+jq -n --arg ws "$WS" --arg pr "$PR" --arg ref "$REF" --arg token "$INSPECTION_TOKEN" '{
+  workspace_id:$ws, project_id:$pr, reference_id:$ref, inspection_token:$token,
   analysis:{
     coverage_and_limitations:{visual_seconds:2,audio_seconds:2,source:"synthetic transport fixture; no model inference asserted"},
     visual_observations:[{timestamp_seconds:0.5,label:"observation",detail:"A one-pixel fixture was supplied; no semantic visual claim is made."}],
