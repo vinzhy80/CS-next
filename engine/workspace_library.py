@@ -271,14 +271,20 @@ def update_workspace_reference(
                             )
                         candidate_analysis = {
                             **candidate_analysis,
+                            "analysis_state": "stale_source",
                             "media_inspection": {
                                 **prior_inspection,
                                 "state": "stale_source",
+                                "semantic_analysis_state": "stale",
                                 "stale_reason": stale_reason,
                                 "stale_at": _now(),
                             },
                         }
                         analysis = candidate_analysis
+                        if status == "analyzed":
+                            raise WorkspaceError("Referensi dengan sumber berubah harus diperiksa ulang sebelum berstatus analyzed")
+                        if status is None and record.get("status") == "analyzed":
+                            status = "inbox"
     if source_url is not None:
         record["source_url"] = normalized_url
     if source_type is not None:
