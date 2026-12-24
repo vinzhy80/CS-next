@@ -98,6 +98,7 @@ class MediaSourceCaptureTests(unittest.TestCase):
             target = Path(directory) / "source.bin"
             result = _download_direct(
                 "https://example.org/video.mp4", target,
+                timeout=15.0, max_bytes=96 * 1024 * 1024,
                 resolver=public_resolver, connection_factory=factory,
             )
             self.assertEqual(target.read_bytes(), payload)
@@ -114,6 +115,7 @@ class MediaSourceCaptureTests(unittest.TestCase):
             with self.assertRaisesRegex(SourceCaptureError, "file media langsung"):
                 _download_direct(
                     "https://example.org/watch", target,
+                    timeout=15.0, max_bytes=96 * 1024 * 1024,
                     resolver=public_resolver,
                     connection_factory=lambda *a, **k: connection,
                 )
