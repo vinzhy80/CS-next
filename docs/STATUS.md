@@ -1,6 +1,6 @@
 # CS-next — Current Status
 
-**Snapshot:** 24 December 2026 · **Latest source update:** structured multimodal MCP analysis contract added; semantic inference remains unverified
+**Snapshot:** 24 December 2026 · **Latest source update:** scoped multimodal inspect → structured save path added; provider inference remains unverified
 **Repository:** `vinzhy80/CS-next`
 **Readiness verdict:** **NOT RELEASE READY.** Source work for the product screens and media production is done and verified locally where tools exist. Physical-device acceptance has not run. See [WORK_INVENTORY.md](WORK_INVENTORY.md) for the single deduplicated list of remaining items and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for the assessment.
 
@@ -10,7 +10,7 @@ Older snapshots in this file's history (20–23 December) are replaced by this s
 
 | Area | Result | Evidence |
 |---|---|---|
-| Python test suite | **PASS — 414 tests** on commit `ff15214` (Core tests run #597). Run #599 is checking the newest additional failure-path tests. | GitHub Actions Core tests run #599; 415 passed |
+| Python test suite | **PASS** — Core tests run #604 passed on commit `970c3488`; later integration/script updates are pending CI. | [Core tests run #604](https://github.com/vinzhy80/CS-next/actions/runs/51627283477) |
 | Real FFmpeg render | **PASS** | `tests/test_release_acceptance.py::test_real_ffmpeg_image_scale_when_available` runs a real FFmpeg image scale and `render.verify` |
 | Machine acceptance scenarios | **PASS** (Bridged) | `tests/test_release_acceptance.py`: scenarios 1–11 at the authenticated Bridge/engine level except provider-network and physical-device parts |
 | Diagnostic APK build | **PASS** | Gradle 8.7 + AGP 8.5.1 + JDK 17, `:app:assembleDebug`, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980` (39.7 MB, includes bootstrap asset) |
@@ -35,7 +35,7 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 - Reference media preparation: authorized direct image/video/audio URL acquisition with the pinned SSRF-aware transport; MIME/signature validation; FFprobe metadata; decoded image previews; video scene-change timestamps and extracted frames; bounded audio proxies; source hashes/provenance and persisted capture attempts; Bridge action `reference.capture_media`; read-only MCP tool `cs.inspect_reference_media` returns actual image/audio content blocks.
 - Bridge: authenticated loopback API with allowlisted actions, capabilities, media/export download (including `archive.zip`), `render.create`/`render.verify`, `export.create_archive`/`export.verify_archive`.
 - Android: product Compose shell (`ProductShellActivity`), `StudioActivity` (draft, research, discovery, provider/MCP, chat, Content approval, text export, archive export, publication handoff), `LibraryActivity` (Gallery/Jobs/Media), `ResearchActivity`, shared `RuntimeSetup` provisioning, `CybaraConfiguration`, `CsBridgeClient` with streaming download.
-- Not implemented / not verified: end-to-end semantic multimodal AI inspection, Cybara consumption of MCP image/audio blocks, social-platform media connectors, structured visual/audio analysis persistence, and full Android Reference UI. The source now prepares and exposes actual media inputs and supplies a structured evidence contract for the model response, but does not claim the AI has seen/heard or semantically interpreted them. Remote publishing/upload, scheduling, and automatic paid inference also remain unavailable.
+- Not implemented / not verified: end-to-end semantic multimodal AI inspection, Cybara consumption of MCP image/audio blocks, social-platform media connectors, structured visual/audio analysis persistence, and full Android Reference UI. The source now prepares and exposes actual media inputs, provides a bounded save operation for the nine-section result, and configures the registered agent with the inspect → analyze → save sequence. Synthetic transport tests do not prove that a real model has seen/heard or semantically interpreted media. Remote publishing/upload, scheduling, and automatic paid inference also remain unavailable.
 
 
 - Canonical product requirements are consolidated in `docs/PRODUCT_SPECIFICATION.md`; agents are required to read it. The agent context now explicitly forbids claiming multimodal inspection from transcript/metadata alone.
@@ -43,4 +43,4 @@ Local tools were installed outside the repository for verification: JDK 17, Grad
 
 ## Next action
 
-Verify Core tests run #602, then establish whether the active Cybara/provider actually consumes the MCP image/audio blocks and returns structured semantic observations before implementing persistence and Reference UI.
+Run CI for the latest Cybara integration commits. Then execute `spikes/cybara/run-agent-check.sh` with `CS_REFERENCE_ID` set to a prepared test reference on the target provider/model; review timestamped visual/audio findings against the source media before treating F2 as complete.
