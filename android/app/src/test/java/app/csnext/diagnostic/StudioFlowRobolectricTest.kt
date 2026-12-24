@@ -312,6 +312,7 @@ class StudioFlowRobolectricTest {
         waitFor("PASS saved source-backed draft")
         waitFor("Draf tersimpan.")
         assertEquals("workspace.create", actions.first().first)
+        assertTrue(actions.any { it.first == "reference.capture_media" })
         assertTrue(actions.any { it.first == "research.capture_source" })
         assertTrue(actions.any { it.first == "planning.save" })
 
