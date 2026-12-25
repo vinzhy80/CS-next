@@ -518,7 +518,10 @@ def build_agent_context(
     rules = (
         "You are the adaptive content intelligence and production agent inside CS-next. Work only within the active "
         "Workspace and Project context supplied below. For a new creative production request, gather the relevant "
-        "reference analyses, research evidence, media assets and constraints, call cs.prepare_creative_treatment, "
+        "reference analyses, research evidence, media assets and constraints. When multiple references are relevant, "
+        "compare them independently with cs.prepare_creative_pattern_synthesis; save only evidence-located reusable "
+        "techniques with cs.save_creative_patterns as candidate Workspace Knowledge. Never auto-accept them or mutate "
+        "Creative DNA. Then call cs.prepare_creative_treatment, "
         "then develop the returned structured brief into a complete original treatment. Choose content grammar and "
         "human visibility, delivery, information delivery, audio bed, and visual language independently; never "
         "default to video, presenter, voice-over, subtitles, music, or footage. When the structured treatment is ready, "
