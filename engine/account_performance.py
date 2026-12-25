@@ -13,12 +13,14 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from engine.file_lock import serialized_update
+from engine.content import get_content
 from engine.workspace_accounts import (
     _id,
     _read,
     _root,
     _write,
     get_workspace_account,
+    is_account_linked,
 )
 from engine.workspaces import WorkspaceError, _workspace_dir, _now
 
@@ -87,6 +89,9 @@ def record_account_performance(
     source: str = "manual",
     source_ref: str = "",
     notes: str = "",
+    project_id: str | None = None,
+    content_id: str | None = None,
+    content_variant: str = "",
 ) -> dict[str, Any]:
     account = get_workspace_account(workspace_id, account_id)
     start = _period(period_start, "period_start")
@@ -107,6 +112,15 @@ def record_account_performance(
     if not isinstance(notes, str) or len(notes) > 2000:
         raise WorkspaceError("notes maksimal 2000 karakter")
     clean_metrics = _metrics(metrics)
+    content_fields = (project_id, content_id, content_variant)
+    if any(value is not None and value != "" for value in content_fields):
+        if not all(isinstance(value, str) and value.strip() for value in content_fields):
+            raise WorkspaceError("project_id, content_id, dan content_variant harus diisi bersama")
+        get_content(workspace_id, project_id, content_id)
+        if not is_account_linked(workspace_id, project_id, account["id"]):
+            raise WorkspaceError("Akun harus ditautkan ke Project sebelum metrik Content dicatat")
+        if len(content_variant) > 120:
+            raise WorkspaceError("content_variant maksimal 120 karakter")
     root = _root(workspace_id, "account_performance", create=True)
     record = {
         "schema_version": 1,
@@ -115,6 +129,9 @@ def record_account_performance(
         "account_id": account["id"],
         "account_platform": account["platform"],
         "account_label": account.get("handle") or account["display_name"],
+        "project_id": project_id,
+        "content_id": content_id,
+        "content_variant": content_variant.strip() if isinstance(content_variant, str) else "",
         "period_start": start,
         "period_end": end,
         "metrics": clean_metrics,
