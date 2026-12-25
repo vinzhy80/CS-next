@@ -210,7 +210,7 @@ def validate_adaptive_treatment(value: Any) -> dict[str, Any]:
     result["media_axes"] = normalized_axes
     result["scenes"] = normalized_scenes
     result["planned_duration_seconds"] = total_duration
-    _json_size(result, "Creative treatment", 180_000)
+    _json_size(result, "Creative treatment", 18_000)
     return result
 
 
