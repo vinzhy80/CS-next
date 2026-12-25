@@ -1931,3 +1931,10 @@ Append a dated entry containing:
 - Added two Core tests and Robolectric payload coverage. Core CI run #862 passed 471 tests after correcting the test mock scope for the out-of-bounds video case. PR Android workflow #217 is queued/pending for the updated UI test; runtime diagnostic workflow #125 is also queued. No physical-device test was run or required.
 - PR #2 remains open, draft, and unmerged. Do not merge without explicit owner instruction.
 - Broad remaining priorities: real-media FFmpeg verification; advanced clip assembly, overlays/captions, and audio editing; live provider-backed multimodal semantics; retention normalization and evidence-ranked account-performance recommendations; platform analytics connectors; and device/release acceptance. Keep these as parallel workstreams rather than allowing the Android test to halt unrelated development.
+
+
+### 2026-12-25 — Render form usability follow-up
+
+- Reset all operation-specific render inputs (scale dimensions, trim start/duration, speed, and crop rectangle) when selecting a different media asset. This prevents stale values from one asset/operation being accidentally reused for another.
+- Robolectric crop interaction test was adjusted so the original image-scale assertions still target the first render call, then separately assert the image_crop payload. Current Android product-manifest workflow #217 was triggered before that final assertion correction and is still in progress; it is not evidence for the latest test-file state. A newer Android CI result is still required.
+- Core CI #862 passed 471 tests on the crop engine/test correction commit. PR #2 remains draft/open/unmerged. The current branch is a feature branch; no merge was performed.
