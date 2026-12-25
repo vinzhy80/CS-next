@@ -255,8 +255,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     return
                 }
                 val speed = speedText.toDouble()
-                if (speed < 0.5 || speed > 2.0) {
-                    renderStatus = "Kecepatan harus antara 0.5× dan 2×."
+                if (!speed.isFinite() || speed < 0.5 || speed > 2.0) {
+                    renderStatus = "Kecepatan harus berupa angka finite antara 0.5× dan 2×."
                     return
                 }
                 options.put("speed_factor", speed)
@@ -272,8 +272,18 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     return
                 }
                 val startText = renderStart.trim()
-                if (startText.isNotBlank()) options.put("start_seconds", startText.toDouble())
-                options.put("duration_seconds", durationText.toDouble())
+                val startSeconds = if (startText.isBlank()) 0.0 else startText.toDouble()
+                val durationSeconds = durationText.toDouble()
+                if (!startSeconds.isFinite() || startSeconds < 0.0 || startSeconds > 3600.0) {
+                    renderStatus = "Posisi awal harus berupa angka finite antara 0 dan 3600 detik."
+                    return
+                }
+                if (!durationSeconds.isFinite() || durationSeconds < 0.1 || durationSeconds > 3600.0) {
+                    renderStatus = "Durasi harus berupa angka finite antara 0.1 dan 3600 detik."
+                    return
+                }
+                options.put("start_seconds", startSeconds)
+                options.put("duration_seconds", durationSeconds)
                 val widthText = renderWidth.trim()
                 val heightText = renderHeight.trim()
                 if (widthText.isNotBlank()) options.put("width", widthText.toInt())
