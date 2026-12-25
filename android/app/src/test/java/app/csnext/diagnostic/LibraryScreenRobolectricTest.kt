@@ -175,7 +175,7 @@ class LibraryScreenRobolectricTest {
                     .put("status", "comparable").put("direction", "up").put("delta", 200)))
             "render.create" -> {
                 rendered = true
-                renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
+                renderedAssetType = if (data.optString("operation") in setOf("video_speed", "video_crop")) "video" else "image"
                 JSONObject().put("id", "11111111-1111-1111-1111-111111111111")
                     .put("operation", data.optString("operation"))
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
