@@ -366,3 +366,112 @@ def analyze_account_performance_trend(
             "Provenance setiap observasi tetap mengikuti snapshot sumber.",
         ],
     }
+
+
+def analyze_content_performance_cohorts(
+    workspace_id: str,
+    account_id: str,
+    *,
+    metric: str = "views",
+    limit: int = 100,
+    min_contents: int = 2,
+) -> dict[str, Any]:
+    """Compare content-variant cohorts using one latest snapshot per content.
+
+    This is descriptive analytics, not a causal estimate. Cohort ranking is
+    withheld when snapshot period lengths differ or metric coverage is uneven.
+    """
+    if metric not in METRIC_FIELDS:
+        raise WorkspaceError("Metrik cohort tidak dikenal")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise WorkspaceError("limit cohort harus berupa bilangan bulat antara 1 dan 500")
+    if isinstance(min_contents, bool) or not isinstance(min_contents, int) or not 2 <= min_contents <= 50:
+        raise WorkspaceError("min_contents harus berupa bilangan bulat antara 2 dan 50")
+
+    snapshots = list_account_performance(workspace_id, account_id=account_id, limit=limit)
+    latest_by_content: dict[str, dict[str, Any]] = {}
+    for item in snapshots:
+        content_id = item.get("content_id")
+        variant = item.get("content_variant")
+        if not isinstance(content_id, str) or not content_id or not isinstance(variant, str) or not variant.strip():
+            continue
+        current = latest_by_content.get(content_id)
+        if current is None or (item.get("period_end", ""), item.get("captured_at", "")) > (
+            current.get("period_end", ""), current.get("captured_at", "")
+        ):
+            latest_by_content[content_id] = item
+
+    def period_seconds(item: dict[str, Any]) -> float:
+        def parse(value: str) -> datetime:
+            if len(value) == 10:
+                return datetime.combine(date.fromisoformat(value), datetime.min.time(), tzinfo=timezone.utc)
+            parsed = datetime.fromisoformat(value)
+            if parsed.tzinfo is None:
+                raise WorkspaceError("Snapshot memiliki periode tanpa zona waktu")
+            return parsed.astimezone(timezone.utc)
+        return (parse(item["period_end"]) - parse(item["period_start"])).total_seconds()
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in latest_by_content.values():
+        groups.setdefault(item["content_variant"].strip(), []).append(item)
+
+    eligible: dict[str, list[dict[str, Any]]] = {}
+    for variant, items in groups.items():
+        if len(items) >= min_contents:
+            eligible[variant] = items
+
+    all_items = [item for items in eligible.values() for item in items]
+    complete_coverage = bool(all_items) and all(metric in item.get("metrics", {}) for item in all_items)
+    durations = [period_seconds(item) for item in all_items]
+    equal_periods = bool(durations) and all(
+        math.isclose(value, durations[0], rel_tol=0, abs_tol=1e-9) for value in durations
+    )
+    comparable = complete_coverage and equal_periods
+    cohorts: dict[str, Any] = {}
+    for variant, items in sorted(eligible.items()):
+        values = [item["metrics"][metric] for item in items if metric in item.get("metrics", {})]
+        cohorts[variant] = {
+            "content_count": len(items),
+            "observed_count": len(values),
+            "mean": sum(values) / len(values) if values else None,
+            "median": (
+                (sorted(values)[len(values) // 2 - 1] + sorted(values)[len(values) // 2]) / 2
+                if len(values) and len(values) % 2 == 0
+                else sorted(values)[len(values) // 2] if values else None
+            ),
+            "content_ids": sorted(item["content_id"] for item in items),
+            "sources": sorted({item.get("source", "unknown") for item in items}),
+            "status": "comparable" if comparable else (
+                "incomplete_metric_coverage" if not complete_coverage else "unequal_period_length"
+            ),
+        }
+
+    ranking = (
+        sorted(
+            ({"variant": name, "mean": item["mean"], "content_count": item["content_count"]}
+             for name, item in cohorts.items()),
+            key=lambda item: (-item["mean"], item["variant"]),
+        )
+        if comparable else []
+    )
+    return {
+        "account_id": account_id,
+        "metric": metric,
+        "cohort_count": len(cohorts),
+        "content_count": len(all_items),
+        "comparable": comparable,
+        "period_length_seconds": durations[0] if comparable else None,
+        "cohorts": cohorts,
+        "ranking_by_mean": ranking,
+        "status": "comparable" if comparable else (
+            "insufficient_cohorts" if not eligible else
+            "incomplete_metric_coverage" if not complete_coverage else "unequal_period_length"
+        ),
+        "limitations": [
+            "Satu snapshot terbaru dipakai untuk setiap Content agar pencatatan berulang tidak menggandakan konten.",
+            "Perbandingan cohort hanya diranking jika seluruh konten memiliki metrik dan panjang periode yang sama.",
+            "Rata-rata dan median bersifat deskriptif; hasil tidak membuktikan bahwa format menyebabkan performa.",
+            "Hanya snapshot yang memiliki Content ID dan content_variant yang disertakan.",
+            "Provenance mengikuti snapshot sumber; input manual tidak dianggap terverifikasi platform.",
+        ],
+    }
