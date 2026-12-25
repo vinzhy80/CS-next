@@ -490,7 +490,7 @@ def build_agent_context(
         "social_accounts": _select(social_accounts, (
             "id", "platform", "display_name", "handle", "profile_url", "account_kind",
             "status", "notes", "linked_at", "created_at", "updated_at",
-            "performance_snapshots",
+            "performance_snapshots", "performance_comparison", "performance_comparison_unavailable", "performance_trend",
         ), query_terms),
         "workflow_jobs": selected_jobs,
         "content_deliverables": _select(contents, (
