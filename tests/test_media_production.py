@@ -151,6 +151,50 @@ class MediaProductionTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkspaceError, "bertipe video"):
             render_media(self.ws, self.pr, image["id"], operation="video_trim", options={"duration_seconds": 2})
 
+    def test_video_speed_changes_video_and_audio_timing_and_verifies_duration(self):
+        import subprocess
+        video = self._asset("speed.mp4", b"fake-video-bytes", "video")
+        output_probe = json.dumps({
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360},
+                {"codec_type": "audio", "codec_name": "aac"},
+            ],
+            "format": {"format_name": "mov,mp4", "duration": "2.5"},
+        })
+        commands = []
+
+        def fake_run(command, *, timeout):
+            commands.append(command)
+            if command[0] == os.environ["CSNEXT_FFPROBE"]:
+                payload = VIDEO_PROBE if Path(command[-1]).name == "input.mp4" else output_probe
+                return subprocess.CompletedProcess(command, 0, stdout=payload.encode(), stderr=b"")
+            Path(command[-1]).write_bytes(b"speed-rendered-video")
+            return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+
+        with patch("engine.render._run", side_effect=fake_run):
+            record = render_media(
+                self.ws, self.pr, video["id"], operation="video_speed",
+                options={"speed_factor": 2.0, "width": 640},
+            )
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["qc"]["duration_seconds"], 2.5)
+        self.assertEqual(record["options"]["source_duration_seconds"], 5.0)
+        ffmpeg_command = next(command for command in commands if command[0] == os.environ["CSNEXT_FFMPEG"])
+        self.assertIn("-filter_complex", ffmpeg_command)
+        graph = ffmpeg_command[ffmpeg_command.index("-filter_complex") + 1]
+        self.assertIn("setpts=PTS/2.0", graph)
+        self.assertIn("atempo=2", graph)
+        self.assertIn("-map", ffmpeg_command)
+        self.assertTrue(verify_render(self.ws, self.pr, record["id"])["verified"])
+
+    def test_video_speed_rejects_invalid_factor_and_non_video_assets(self):
+        video = self._asset("speed-invalid.mp4", b"fake-video-bytes", "video")
+        image = self._asset("speed-image.png", b"fake-image-bytes", "image")
+        with self.assertRaisesRegex(WorkspaceError, "speed_factor harus di antara"):
+            render_media(self.ws, self.pr, video["id"], operation="video_speed", options={"speed_factor": 4})
+        with self.assertRaisesRegex(WorkspaceError, "bertipe video"):
+            render_media(self.ws, self.pr, image["id"], operation="video_speed", options={"speed_factor": 1.5})
+
     def test_invalid_render_options_are_rejected(self):
         asset = self._asset("opts.png", b"fake-image-bytes", "image")
         with self.assertRaisesRegex(WorkspaceError, "width atau height"):
