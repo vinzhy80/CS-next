@@ -1,6 +1,6 @@
 # CS-next — Current Status
 
-**Snapshot:** 25 December 2026 · **Latest inspected implementation/test source:** `ccca70e18a64920661aa07bd61138ec18cd96136` · subsequent commits in this status pass are documentation-only.
+**Snapshot:** 25 December 2026 · **Latest inspected implementation/test source:** `fa4bd0ef2cb3c3a77095e1d607b791d484c407d8` · subsequent commits in this status pass are documentation-only.
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
 **Readiness verdict:** **NOT RELEASE READY.** Product APK assembly exists in prior workflows, but current-main test/build verification, physical-device product acceptance, clean-install acceptance, owner release signing, and live provider-backed audiovisual semantic analysis remain open. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for scope and acceptance boundaries.
 
@@ -118,6 +118,6 @@ The current render implementation is a bounded set of operations (image scale/cr
 ## Android screen-test finding and build-order correction — 25 December 2026
 
 - The automatically triggered Android workflow #302 compiled Kotlin app and test sources, then reported **1 failed / 5 passed** Robolectric tests. Failure: `LibraryScreenRobolectricTest.galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract`, at the shared `waitForText` timeout helper (line 231). The old workflow did not upload its XML report, so the exact missing UI text is not yet confirmed.
-- The product APK assembly steps were not reached after the failing Robolectric task. The earlier diagnostic debug assembly step ran before tests under the old workflow ordering; its artifact was not uploaded after failure.
+- The product APK assembly steps were not reached after the failing Robolectric task. A new sequential Android workflow #317 is now running the same screen suite before any APK assembly; result pending. The earlier diagnostic debug assembly step ran before tests under the old workflow ordering; its artifact was not uploaded after failure.
 - Corrected the CI sequence: Core tests → Android JVM/Robolectric tests → diagnostic/product APK assembly. Runtime-diagnostic APK is now chained after successful completion of the Android workflow. Build workflows only use the latest main-branch source snapshot after successful tests; manual dispatch remains an explicit override. Test reports are uploaded if the Android screen suite fails.
 - The next Android run must capture the failure report if the same screen test still fails. Do not mark Android editing UI acceptance complete until the screen suite passes and product behavior is reviewed.
