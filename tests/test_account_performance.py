@@ -60,7 +60,7 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             self.workspace["id"], other["id"], period_start="2026-12-01",
             period_end="2026-12-07", metrics={"views": 20},
         )
-        all_items = list_account_performance(self.workspace["id"])
+        all_items = list_account_performance(self.workspace["id"], account_id=self.account["id"])
         self.assertEqual([item["id"] for item in all_items[:2]], [newer["id"], older["id"]])
         self.assertEqual(len(list_account_performance(
             self.workspace["id"], account_id=self.account["id"]
