@@ -103,6 +103,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var renderHeight by remember { mutableStateOf("") }
     var renderStart by remember { mutableStateOf("") }
     var renderDuration by remember { mutableStateOf("") }
+    var renderMode by remember { mutableStateOf("trim") }
+    var renderSpeed by remember { mutableStateOf("1.5") }
     var renderStatus by remember { mutableStateOf("") }
     var rendering by remember { mutableStateOf(false) }
 
@@ -213,6 +215,23 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 if (widthText.isNotBlank()) options.put("width", widthText.toInt())
                 if (heightText.isNotBlank()) options.put("height", heightText.toInt())
                 payload.put("operation", "image_scale")
+            } else if (renderMode == "speed") {
+                val speedText = renderSpeed.trim()
+                if (speedText.isBlank()) {
+                    renderStatus = "Isi kecepatan video antara 0.5× dan 2×."
+                    return
+                }
+                val speed = speedText.toDouble()
+                if (speed < 0.5 || speed > 2.0) {
+                    renderStatus = "Kecepatan harus antara 0.5× dan 2×."
+                    return
+                }
+                options.put("speed_factor", speed)
+                val widthText = renderWidth.trim()
+                val heightText = renderHeight.trim()
+                if (widthText.isNotBlank()) options.put("width", widthText.toInt())
+                if (heightText.isNotBlank()) options.put("height", heightText.toInt())
+                payload.put("operation", "video_speed")
             } else {
                 val durationText = renderDuration.trim()
                 if (durationText.isBlank()) {
@@ -324,10 +343,15 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         }
                         Row {
                             if (row.kind == "image" || row.kind == "video") {
-                                TextButton(onClick = {
-                                    renderTarget = row
-                                    renderStatus = ""
-                                }, enabled = !loading && !rendering) { Text("Render") }
+                                TextButton(
+                                    onClick = {
+                                        renderTarget = row
+                                        renderMode = "trim"
+                                        renderStatus = ""
+                                    },
+                                    enabled = !loading && !rendering,
+                                    modifier = Modifier.testTag("render_button_${row.id}")
+                                ) { Text("Render") }
                             }
                             TextButton(onClick = { unlinkMedia(row) }, enabled = !loading) { Text("Lepas") }
                         }
@@ -336,14 +360,34 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 renderTarget?.let { asset ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (asset.kind == "video") "Render video (potong durasi)" else "Render gambar (ubah ukuran)",
-                                style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (asset.kind == "video") {
+                                    if (renderMode == "speed") "Render video (ubah kecepatan)" else "Render video (potong durasi)"
+                                } else "Render gambar (ubah ukuran)",
+                                style = MaterialTheme.typography.titleSmall
+                            )
                             Text("Media: ${asset.title}", style = MaterialTheme.typography.bodySmall)
                             if (asset.kind == "video") {
-                                OutlinedTextField(renderStart, { renderStart = it }, label = { Text("Mulai (detik)") },
-                                    modifier = Modifier.fillMaxWidth().testTag("render_start"), singleLine = true)
-                                OutlinedTextField(renderDuration, { renderDuration = it }, label = { Text("Durasi (detik)") },
-                                    modifier = Modifier.fillMaxWidth().testTag("render_duration"), singleLine = true)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(
+                                        onClick = { renderMode = "trim"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_trim")
+                                    ) { Text("Potong") }
+                                    TextButton(
+                                        onClick = { renderMode = "speed"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_speed")
+                                    ) { Text("Kecepatan") }
+                                }
+                                if (renderMode == "speed") {
+                                    OutlinedTextField(renderSpeed, { renderSpeed = it },
+                                        label = { Text("Kecepatan (0.5–2.0×)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_speed"), singleLine = true)
+                                } else {
+                                    OutlinedTextField(renderStart, { renderStart = it }, label = { Text("Mulai (detik)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_start"), singleLine = true)
+                                    OutlinedTextField(renderDuration, { renderDuration = it }, label = { Text("Durasi (detik)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_duration"), singleLine = true)
+                                }
                             }
                             OutlinedTextField(renderWidth, { renderWidth = it }, label = { Text("Lebar (piksel, opsional)") },
                                 modifier = Modifier.fillMaxWidth().testTag("render_width"), singleLine = true)
