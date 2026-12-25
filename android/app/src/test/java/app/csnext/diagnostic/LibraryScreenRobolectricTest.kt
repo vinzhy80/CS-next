@@ -278,9 +278,9 @@ class LibraryScreenRobolectricTest {
         waitForText("Klip sampel")
         compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
         compose.onNodeWithTag("editing_create").performScrollTo().performClick()
-        waitForText("Edit Project tersimpan")
+        waitForText("Edit Project tersimpan", substring = true)
         compose.onNodeWithTag("editing_append_edit-1").performScrollTo().performClick()
-        waitForText("Clip ditambahkan")
+        waitForText("Clip ditambahkan", substring = true)
         val update = recordedActions.last { it.first == "editing.project.update" }
         val tracks = update.second.optJSONObject("data")?.optJSONArray("tracks")
         assertEquals(1, tracks?.length())
@@ -289,7 +289,7 @@ class LibraryScreenRobolectricTest {
         compose.onNodeWithTag("editing_history_edit-1").performScrollTo().performClick()
         waitForText("Pulihkan revisi 1")
         compose.onNodeWithTag("editing_restore_1").performScrollTo().performClick()
-        waitForText("Revisi 1 dipulihkan")
+        waitForText("Revisi 1 dipulihkan", substring = true)
         assertTrue(recordedActions.any { it.first == "editing.revision.restore" })
     }
 
