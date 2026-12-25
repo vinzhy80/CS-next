@@ -9,7 +9,7 @@
 
 ## Verdict
 
-**NOT RELEASE READY.** Android workflow #123 has successfully assembled and uploaded diagnostic, product debug, and product release-variant APKs. The release variant uses the debug signing fallback because no owner release keystore is configured. This closes an assembly check only, not proper release signing or device acceptance. The remaining blocker is physical-device acceptance: installation, ARM64 runtime provisioning, product screens, provider/MCP chat, media render, archive Open/Share, persistence, resource use, and clean-install human acceptance have not been verified on the target phone. Real provider-backed audiovisual semantic analysis also remains open.
+**NOT RELEASE READY.** Product UI source and product debug-APK build evidence exist in historical CI records; a properly owner-signed release APK is not available. Current Gradle release packaging is designed to fail closed unless the owner supplies release-signing secrets, so the older debug-signed release-variant artifact must not be distributed. The diagnostic runtime path (.agent4) passed on the target Xiaomi Android 13 device, including Debian ARM64/PRoot, Cybara, keyless Kilo chat, and scoped read-only CS MCP calls. That diagnostic result does not verify the product APK's complete UI/workflow on device. Integrated editing, real provider-backed audiovisual semantic understanding, clean-install product acceptance, and current-head build/test evidence remain open.
 
 | Layer | Verdict | Evidence |
 |---|---|---|
@@ -18,8 +18,8 @@
 | Text and archive export | **PASS** | Text export, archive ZIP export, checksum verification, tamper detection; authenticated download of `archive.zip` |
 | Machine acceptance scenarios | **PARTIAL PASS** | `tests/test_release_acceptance.py` covers scenarios 1–11 at Bridge/engine level. Provider-network and device parts are NOT VERIFIED |
 | Research evidence pipeline | **PARTIAL PASS** | Discovery, capture with SSRF guard, evidence locators, assessment, corroboration, human review exist and are tested; publisher reputation and absolute truth verification are not implemented and are labelled as such |
-| Cybara gateway / MCP | **PASS on device (.agent4) and Linux x86_64** | Diagnostic proof from 2026-12-23; new product chat path and MCP status check are NOT VERIFIED on device |
-| Android Kotlin/Gradle build | **PASS (CI assembly)** | Workflow #123 passed diagnostic, Robolectric screen tests, product debug APK, and product release-variant APK assembly/upload. Release variant is debug-signed; no owner release keystore was configured. Artifact SHA-256 `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. |
+| Cybara gateway / MCP | **PASS on device (.agent4), diagnostic path** | Debian ARM64/PRoot, authenticated gateway, provider-backed Kilo chat, scoped CS MCP registration and read-only tool calls passed; product-app end-to-end path remains NOT VERIFIED |
+| Android Kotlin/Gradle build | **Historical CI evidence; current head NOT VERIFIED** | Product debug APK assembly and Robolectric evidence exist for named earlier workflow commits. The historical release-variant artifact was debug-signed. Current source removes the debug-signing fallback and requires owner-controlled release secrets; no current-head build is claimed by this assessment. |
 | Android product app behavior | **NOT VERIFIED** | No device or emulator run for provisioning, chat, Gallery/Jobs/Media, Content approval, archive Open/Share, FFmpeg render in guest |
 | Release acceptance | **NOT VERIFIED** | No clean-install human/device run of `PRODUCT_ACCEPTANCE.md` |
 
@@ -40,7 +40,7 @@
 | P0 | D2: accept the product APK on device and configure proper release signing | The release-variant artifact is debug-signed and not installed or used on hardware; owner keystore/secrets are not configured |
 | P1 | C2: visual acceptance of product screens | No device screenshots or interaction log yet |
 | P1 | D1: clean-install release acceptance run | Human/device scenarios in `PRODUCT_ACCEPTANCE.md`; machine-checkable part already passes |
-| P1 | Finish Android #124 product release-variant build | Diagnostic, Robolectric, and product debug stages passed; release-variant assembly remains in progress |
+| P1 | Rebuild and accept current product APK | No build is claimed for the current documentation/source snapshot; owner signing configuration and target-device product acceptance remain open |
 
 ## Explicit non-goals for this stage
 
@@ -54,7 +54,7 @@
 Android workflow #123 completed successfully for commit `d01a5006`, including product release APK assembly and artifact upload. This is not a device acceptance result and does not make the application release-ready. Core run #723 passed 444 tests for `ffe8f2f1`; the newer locator-validation commits are awaiting CI. Provider-backed multimodal analysis and physical-device acceptance remain separate release gates.
 
 
-**Signing clarification:** The current `cs-next-product-release.apk` is a Gradle release-variant build signed with the debug key fallback (`signingConfigs.getByName("debug")`). It is suitable only for private installation/testing and must not be represented as a properly signed release. Owner-controlled release keystore configuration remains open.
+**Signing clarification:** An older release-variant APK used a debug-signing fallback and must not be distributed. Current source was changed to fail closed when owner-controlled release keystore secrets are absent. This assessment does not claim a newly signed release artifact.
 
 
 **Latest Core test note:** Core #725 passed all 444 tests and Cybara smoke-harness syntax. Core #726 failed one newly added test because the test expected the old missing-audio error after supplying the audio timestamp; the implementation correctly advanced to the next validation stage. The test expectation was corrected in commit `c1e6afe4`; Core #727 is queued. Do not mark that follow-up test verified until #727 completes.
