@@ -1912,3 +1912,13 @@ Append a dated entry containing:
 - **Commit:** `753f0429c1708926641069075d6ed0ca128d6c0f` (inventory correction).
 - **Remaining:** diagnose the screen test without changing product behavior speculatively; continue independent product work across media editing, multimodal intelligence, Android creative workspace, and account-performance learning. The cohort implementation is present; retention normalization and evidence-ranked recommendations are still open.
 - **Next action:** inspect the current media-render UI/engine path and implement the next useful editing capability while preserving the broader product roadmap.
+
+
+### 2026-12-25 — B1b crop/framing engine implementation
+
+- Implemented allowlisted image_crop and video_crop operations in engine/render.py, reachable through the existing authenticated render.create Bridge action.
+- Crop rectangles require integer x/y/width/height, non-negative coordinates, dimensions within existing limits, and source-frame bounds validated using FFprobe before FFmpeg runs. QC requires exact requested output dimensions; video crop also checks duration against the probed source duration.
+- Added two focused tests covering image and video crop filter arguments, image/video output asset types, output verification, duration preservation, invalid/missing options, negative coordinates, and out-of-bounds rectangles.
+- Documentation inventory now distinguishes engine/Bridge implementation from still-missing Android crop controls and real-media verification. No physical-device test was required for this source-level work.
+- CI is expected to run from the feature branch after the source/test commits; report pass/fail only after reading the workflow result. PR #2 remains open/draft/unmerged.
+- Project-wide priorities remain: finish useful editing surfaces (crop UI, then clip assembly/overlays/audio), preserve the multimodal live-provider acceptance track, continue account-performance retention/recommendation work, and keep Android runtime/release acceptance visible without making them blockers for independent development.
