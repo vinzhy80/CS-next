@@ -286,7 +286,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, data.get("account_id"), period_start=data.get("period_start"),
             period_end=data.get("period_end"), metrics=data.get("metrics"),
             source=data.get("source", "manual"), source_ref=data.get("source_ref", ""),
-            notes=data.get("notes", ""),
+            notes=data.get("notes", ""), project_id=data.get("project_id"),
+            content_id=data.get("content_id"), content_variant=data.get("content_variant", ""),
         )
     if action == "workspace_account.performance.list":
         return {"snapshots": list_account_performance(
