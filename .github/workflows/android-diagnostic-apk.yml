@@ -1,6 +1,10 @@
 name: Android runtime diagnostic APK
 
 on:
+  workflow_run:
+    workflows: ["Core tests"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       side_by_side:
@@ -8,23 +12,19 @@ on:
         required: false
         type: boolean
         default: false
-  push:
-    paths:
-      - "android/**"
-      - "spikes/cybara/**"
-      - "spikes/android-runtime/**"
-      - "spikes/android-runtime/**"
-      - ".github/workflows/android-diagnostic-apk.yml"
 
 permissions:
   contents: read
 
 jobs:
   build-diagnostic-apk:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,7 +43,7 @@ jobs:
       - name: Download and verify pinned ARM64 bootstrap
         run: bash android/scripts/download-bootstrap.sh
       - name: Build standard diagnostic APK
-        if: github.event_name == 'push' || github.event.inputs.side_by_side != 'true'
+        if: github.event_name == 'workflow_run' || github.event.inputs.side_by_side != 'true'
         run: |
           gradle --no-daemon :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-runtime-diagnostic-arm64.apk"
@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Build side-by-side agent-check retest APK
-        if: github.event_name == 'push' || github.event.inputs.side_by_side == 'true'
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.side_by_side == 'true'
         run: |
           gradle --no-daemon :app:assembleDebug \
             -PdiagnosticApplicationId=app.csnext.diagnostic.agent4 \
