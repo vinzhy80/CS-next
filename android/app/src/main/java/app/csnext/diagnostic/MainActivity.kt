@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     )
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
+    private lateinit var resultStatus: TextView
     private lateinit var openStudioButton: Button
     private lateinit var openProductButton: Button
     private lateinit var runButton: Button
@@ -121,15 +122,21 @@ class MainActivity : Activity() {
             }
         }
         runAllChecksButton = Button(this).apply {
-            text = "UJI SEMUA · Runtime + Bridge + Agent"
+            text = "UJI SEMUA"
             setOnClickListener {
                 isEnabled = false
-                appendLog("\n========== MANUAL TEST SUITE REQUESTED ==========")
+                synchronized(logLock) { logBuffer.setLength(0) }
+                runOnUiThread {
+                    output.text = ""
+                    resultStatus.text = "SEDANG DIUJI…"
+                }
+                appendLog("========== CS-NEXT FULL TEST ==========")
                 worker.execute {
                     try {
                         runAllManualChecks()
                     } catch (e: Exception) {
-                        appendLog("\nSUITE ERROR: ${e.javaClass.simpleName}: ${e.message}")
+                        appendLog("SUITE ERROR: ${e.javaClass.simpleName}: ${e.message}")
+                        runOnUiThread { resultStatus.text = "FAIL — SUITE ERROR" }
                     } finally {
                         runOnUiThread { runAllChecksButton.isEnabled = true }
                     }
@@ -169,11 +176,12 @@ class MainActivity : Activity() {
             }
         }
         copyLogButton = Button(this).apply {
-            text = "Copy log"
+            text = "COPY LOG"
             setOnClickListener {
+                val snapshot = synchronized(logLock) { logBuffer.toString() }
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("CS-next log", output.text))
-                appendLog("\nLog copied to clipboard.")
+                cm.setPrimaryClip(ClipData.newPlainText("CS-next test log", snapshot))
+                android.widget.Toast.makeText(this@MainActivity, "Log disalin", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
         shareLogButton = Button(this).apply {
@@ -303,33 +311,25 @@ class MainActivity : Activity() {
         prefs.getString("mcp_scope", null)?.let { mcpScopeInput.setText(it) }
         allowExtensionsCheck.isChecked = prefs.getBoolean("mcp_allow_extensions", true)
 
+        runAllChecksButton.text = "UJI SEMUA"
+        copyLogButton.text = "COPY LOG"
+        val resultStatus = TextView(this).apply {
+            text = "BELUM DIUJI"
+            textSize = 18f
+            setPadding(12, 14, 12, 14)
+        }
+        val logScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(output)
+        }
+        this.resultStatus = resultStatus
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 16, 16, 16)
-            addView(runButton)
+            setPadding(12, 12, 12, 12)
+            addView(resultStatus)
+            addView(logScroll, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(runAllChecksButton)
-            addView(openStudioButton)
-            addView(openProductButton)
-            addView(selfCheckButton)
-            addView(agentCheckButton)
             addView(copyLogButton)
-            addView(shareLogButton)
-            addView(providerSpinner)
-            addView(modelInput)
-            addView(keyInput)
-            addView(gatewayUrlInput)
-            addView(gatewayKeyInput)
-            addView(confirmFree)
-            addView(mcpScopeInput)
-            addView(allowExtensionsCheck)
-            addView(startGatewayButton)
-            addView(stopGatewayButton)
-            addView(registerButton)
-            addView(policyButton)
-            addView(registerMcpButton)
-            addView(ScrollView(this@MainActivity).apply {
-                addView(output)
-            }, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         setContentView(root)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -406,7 +406,15 @@ class MainActivity : Activity() {
 
     private fun appendLog(line: String) {
         synchronized(logLock) { logBuffer.append(line).append('\n') }
-        runOnUiThread { output.append("\n$line") }
+        runOnUiThread {
+            output.append("\n$line")
+            output.post { (output.parent as? ScrollView)?.fullScroll(ScrollView.FOCUS_DOWN) }
+            when {
+                line.startsWith("OVERALL: PASS") -> resultStatus.text = "PASS — SEMUA UJI LULUS"
+                line.startsWith("OVERALL:") -> resultStatus.text = "FAIL / BLOCKED — PERLU PERBAIKAN"
+                line.startsWith("FAIL") || line.startsWith("SUITE ERROR") -> resultStatus.text = "SEDANG DIUJI — ADA KEGAGALAN"
+            }
+        }
     }
 
     private fun saveManualLog(): File {
@@ -482,9 +490,8 @@ class MainActivity : Activity() {
         results.forEach { (name, status) -> appendLog("$name: $status") }
         appendLog("RESULT: $passed passed · $failed failed · $blocked blocked")
         appendLog("Duration: ${(System.currentTimeMillis() - startedAt) / 1000}s")
-        appendLog(if (failed == 0 && blocked == 0) "OVERALL: PASS" else "OVERALL: NEEDS ATTENTION")
-        val report = saveManualLog()
-        appendLog("Log report ready: ${report.name} (gunakan tombol Simpan + bagikan log lengkap untuk mengirimkannya).")
+        appendLog(if (failed == 0 && blocked == 0) "OVERALL: PASS" else "OVERALL: FAIL / BLOCKED")
+        appendLog("Log selesai. Tekan COPY LOG untuk menyalin seluruh hasil.")
     }
 
     private fun logDeviceSummary() {
