@@ -1,11 +1,11 @@
 # CS-next Work Inventory
 
-**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Source commit:** `7f8d388b620010cd50a20df5930111faea254e0e`
+**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Repository tree inspected at:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73`
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are maintained as evidence records; the canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Branch reconciliation (2026-12-25):** The source paths in the divergent `feat/video-speed-render` branch were compared with `main`. The Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files are identical. The only functional source/test difference found is `LibraryScreenRobolectricTest.kt`: `main` contains the corrected video-crop mock/assertions; the feature branch retains the stale image-crop expectation. The feature branch is 92 commits ahead / 2 behind in Git history, but this audit found no additional unintegrated product implementation in the compared paths. Do not merge it blindly; treat it as stale pending owner-directed cleanup.
 
-**Verification boundary:** Feature-branch Core CI #51693542768 and Android workflow #51693542709 passed on `e27e0e0`; those results do not automatically verify the later canonical `main` head `d69a00e`. The GitHub status lookup for `d69a00e` returned no status records. Current main tests/build are therefore NOT VERIFIED by that branch run. Physical-device and real-media acceptance remain open.
+**Verification boundary:** CI results listed in this inventory are tied to their exact historical commits and workflows; they do not automatically verify the current `main` tree. The documentation reconciliation itself does not run tests, builds, analyzers, or device checks. Physical-device product acceptance, integrated editing, and live semantic audiovisual analysis remain open.
 
 ## Already done — do not count again
 
@@ -82,7 +82,7 @@
 
 | # | Item | State |
 |---|---|---|
-| E1 | Refresh stale status docs | **Done (25 Dec).** `STATUS.md`, `READINESS_ASSESSMENT.md`, `PRODUCT_SPECIFICATION.md`, and `SESSION_STATE.md` reflect the current verified scope and explicit acceptance boundaries. |
+| E1 | Repository-wide Markdown reconciliation | **OPEN during this pass.** Reconcile all 23 Markdown files against current product decisions, source evidence, and each other. Do not mark complete from a partial update or a successful GitHub write alone. |
 
 ### F. Multimodal URL & Reference Intelligence
 
