@@ -237,9 +237,12 @@ class LibraryScreenRobolectricTest {
         }
         val visibleText = compose.onAllNodes(hasText("", substring = true))
             .fetchSemanticsNodes().map { it.config.toString() }.take(100)
+        val diagnostic = "Text not found within ${timeoutMs}ms: $text; " +
+            "Bridge actions=${recordedActions.map { it.first to it.second }}; visible semantics=$visibleText"
+        println("ROBOLECTRIC_DIAGNOSTIC: $diagnostic")
         throw AssertionError(
-            "Text not found within ${timeoutMs}ms: $text; " +
-                "Bridge actions=${recordedActions.map { it.first to it.second }}; visible semantics=$visibleText"
+            diagnostic /*
+                "" */
         )
     }
 
