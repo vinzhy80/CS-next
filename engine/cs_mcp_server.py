@@ -331,23 +331,6 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis must be valid JSON") from exc
         if len(encoded.encode("utf-8")) > 20_000:
             raise MCPError("analysis exceeds the 20 KB persistence limit")
-    if name == "cs.create_edit_project":
-        return create_edit_project(workspace_id, project_id, args["title"], args["data"])
-    if name == "cs.list_edit_projects":
-        records = list_edit_projects(workspace_id, project_id)
-        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
-    if name == "cs.get_edit_project":
-        return get_edit_project(workspace_id, project_id, args["edit_id"])
-    if name == "cs.update_edit_project":
-        return update_edit_project(
-            workspace_id, project_id, args["edit_id"],
-            title=args.get("title"), data=args.get("data"),
-        )
-    if name == "cs.list_edit_revisions":
-        records = list_edit_revisions(workspace_id, project_id, args["edit_id"])
-        return {"items": records, "returned": len(records), "truncated": False}
-    if name == "cs.restore_edit_revision":
-        return restore_edit_revision(workspace_id, project_id, args["edit_id"], args["revision"])
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -540,6 +523,23 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             concept_id=args.get("concept_id"), script_id=args.get("script_id"),
             script_version=args.get("script_version"),
         )
+    if name == "cs.create_edit_project":
+        return create_edit_project(workspace_id, project_id, args["title"], args["data"])
+    if name == "cs.list_edit_projects":
+        records = list_edit_projects(workspace_id, project_id)
+        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
+    if name == "cs.get_edit_project":
+        return get_edit_project(workspace_id, project_id, args["edit_id"])
+    if name == "cs.update_edit_project":
+        return update_edit_project(
+            workspace_id, project_id, args["edit_id"],
+            title=args.get("title"), data=args.get("data"),
+        )
+    if name == "cs.list_edit_revisions":
+        records = list_edit_revisions(workspace_id, project_id, args["edit_id"])
+        return {"items": records, "returned": len(records), "truncated": False}
+    if name == "cs.restore_edit_revision":
+        return restore_edit_revision(workspace_id, project_id, args["edit_id"], args["revision"])
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
