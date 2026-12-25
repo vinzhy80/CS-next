@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-25
 **Repository:** `vinzhy80/CS-next` · branch `main`
-**Latest inspected product source:** `07e91791807f4c596eb35d5c383eff5d88fd3d4e` · later commits add focused Python/Robolectric tests and documentation updates; those tests and the Editing UI source are not yet executed/compiled.
+**Latest inspected implementation/test source:** `ccca70e18a64920661aa07bd61138ec18cd96136` · later commits in this assessment pass are documentation-only.
 **Purpose:** distinguish product-source progress, historical CI/device evidence, and actual release acceptance.
 
 > **Evidence rule:** this assessment is not a live CI query. Workflow results below remain valid only for their named commits and runs. The current documentation pass does not run tests, builds, or device checks. For the current open-work list, use [WORK_INVENTORY.md](WORK_INVENTORY.md); for the current evidence log, use [STATUS.md](STATUS.md).
@@ -13,14 +13,14 @@
 
 | Layer | Verdict | Evidence |
 |---|---|---|
-| Python domain engine | **PASS for baseline** | Core run #723 passed 444 tests on `ffe8f2f1`; locator-validation implementation `b14a4cf7` plus regression tests `c2bfbbc9` passed all 444 tests in Core #725; the follow-up interpretation-evidence regression test passed Core #727 (445 tests and Cybara shell syntax) after correcting the expectation error in #726. |
+| Python domain engine | **PASS for baseline and current scoped editing slice** | Historical Core #723–#727 passed 444–445 tests on their named commits. Core #962 passed 479 tests plus Cybara smoke-harness shell syntax for `ccca70e`; includes `tests/test_editing.py` and the new scoped Editing MCP lifecycle/scope tests. |
 | Media render + QC | **PASS (historical local FFmpeg evidence)** | `render.create`/`render.verify` tested with fake binaries and with real FFmpeg/FFprobe (`tests/test_release_acceptance.py`); evidence is tied to earlier named source revisions |
 | Text and archive export | **PASS** | Text export, archive ZIP export, checksum verification, tamper detection; authenticated download of `archive.zip` |
 | Machine acceptance scenarios | **PARTIAL PASS** | `tests/test_release_acceptance.py` covers scenarios 1–11 at Bridge/engine level. Provider-network and device parts are NOT VERIFIED |
 | Research evidence pipeline | **PARTIAL PASS** | Discovery, capture with SSRF guard, evidence locators, assessment, corroboration, human review exist and are tested; publisher reputation and absolute truth verification are not implemented and are labelled as such |
-| Cybara gateway / MCP | **PASS on device (.agent4), diagnostic path** | Debian ARM64/PRoot, authenticated gateway, provider-backed Kilo chat, scoped CS MCP registration and read-only tool calls passed; product-app end-to-end path remains NOT VERIFIED |
+| Cybara gateway / MCP | **PASS on device (.agent4), diagnostic read-only path; Editing tools source-integrated** | Debian ARM64/PRoot, authenticated gateway, provider-backed Kilo chat, scoped CS MCP registration and read-only tool calls passed. The 24-tool catalog, including new Editing Project operations, passes core source tests but has not been exercised through a live Cybara gateway or device. |
 | Android Kotlin/Gradle build | **Historical CI evidence; current head NOT VERIFIED** | Product debug APK assembly and Robolectric evidence exist for named earlier workflow commits. The historical release-variant artifact was debug-signed. Current source removes the debug-signing fallback and requires owner-controlled release secrets; no current-head build is claimed by this assessment. |
-| Android product app behavior | **NOT VERIFIED** | The .agent4 diagnostic package verified runtime/provider/MCP behavior, not the complete product APK workflow. ProductShell/Studio/Research/Library screens, product-app provisioning/chat, SAF import, Content approval, archive Open/Share, render inside the product guest, and the newly added Editing Project UI still need compile/Robolectric/device acceptance |
+| Android product app behavior | **NOT VERIFIED** | The .agent4 diagnostic package verified runtime/provider/MCP behavior, not the complete product APK workflow. ProductShell/Studio/Research/Library screens, product-app provisioning/chat, SAF import, Content approval, archive Open/Share, render inside the product guest, and the Editing Project UI still need product-app compile/Robolectric/device acceptance |
 | Release acceptance | **NOT VERIFIED** | No clean-install human/device run of `PRODUCT_ACCEPTANCE.md` |
 
 ## Changes since the 22 December assessment
@@ -65,4 +65,4 @@ Historical workflow #123 completed for commit `d01a5006` and uploaded a release-
 
 ## Editing implementation update — 25 December 2026
 
-A revisioned, Project-scoped Editing Project data model and Bridge lifecycle already existed in source. The resumed implementation added focused Python tests (`tests/test_editing.py`) and a basic Android Editing Project surface for creating a one-clip sequence, appending selected media sequentially, listing projects, and restoring revisions. A Robolectric scenario was added for this flow. **Neither the Python nor Robolectric tests have been run; the Kotlin source has not been compiled or built.** This does not establish an integrated editor. Clip split/trim/reorder, track management, timeline preview/render, executed transitions/keyframes, compositing, audio mixing, and full editing QC remain open.
+A revisioned, Project-scoped Editing Project data model and Bridge lifecycle already existed in source. Core #962 passed the focused Python Editing Project tests and the new scoped MCP lifecycle tests as part of 479 tests. The Android surface creates a one-clip sequence, appends selected media sequentially, lists projects, and restores revisions. A Robolectric scenario was added for this flow, but it has not yet been confirmed green on the current source. The Kotlin UI remains uncompiled/unverified in the product app. Six scoped Editing MCP tools are available in source; live Cybara gateway execution is not yet verified. This does not establish an integrated editor. Clip split/trim/reorder, track management, timeline preview/render, executed transitions/keyframes, compositing, audio mixing, and full editing QC remain open.
