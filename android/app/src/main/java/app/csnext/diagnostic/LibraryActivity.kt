@@ -109,6 +109,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var renderSpeed by remember { mutableStateOf("") }
     var renderStatus by remember { mutableStateOf("") }
     var rendering by remember { mutableStateOf(false) }
+    val editProjects = remember { mutableStateListOf<JSONObject>() }
+    val editRevisions = remember { mutableStateListOf<JSONObject>() }
+    var editAsset by remember { mutableStateOf<ListRow?>(null) }
+    var editTitle by remember { mutableStateOf("Edit Project") }
+    var editDuration by remember { mutableStateOf("5") }
+    var selectedEditId by remember { mutableStateOf("") }
+    var editSummary by remember { mutableStateOf("") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -183,6 +190,66 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("assets"))
         "${rows.size} Media tertaut ke Project." to { projectMedia.clear(); projectMedia.addAll(rows) }
     }
+    fun loadEditProjects() = runAsync("Memuat Edit Project…") { c ->
+        val source = c.execute("editing.project.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+        val rows = mutableListOf<JSONObject>()
+        if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+        "${rows.size} Edit Project." to { editProjects.clear(); editProjects.addAll(rows) }
+    }
+    fun createEditProject() {
+        val asset = editAsset
+        val seconds = editDuration.toDoubleOrNull()
+        if (asset == null || asset.kind !in setOf("video", "image", "audio")) {
+            editSummary = "Pilih media video, gambar, atau audio dari Media Project."
+            return
+        }
+        if (seconds == null || !seconds.isFinite() || seconds <= 0.0 || seconds > 86400.0) {
+            editSummary = "Durasi clip harus lebih dari 0 dan maksimal 86.400 detik."
+            return
+        }
+        val type = asset.kind
+        val clip = JSONObject().put("clip_type", type).put("asset_id", asset.id)
+            .put("title", asset.title).put("start_ms", 0).put("duration_ms", (seconds * 1000).toLong())
+            .put("source_in_ms", 0)
+        val track = JSONObject().put("name", "Track 1").put("track_type", type)
+            .put("clips", JSONArray().put(clip))
+        runAsync("Membuat Edit Project…") { c ->
+            val created = c.execute("editing.project.create", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("title", editTitle.trim().ifBlank { "Edit Project" })
+                .put("data", JSONObject().put("deliverable_type", type).put("tracks", JSONArray().put(track))))
+            val source = c.execute("editing.project.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+            val rows = mutableListOf<JSONObject>()
+            if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+            "Edit Project tersimpan. Data timeline belum dirender." to {
+                editProjects.clear(); editProjects.addAll(rows)
+                selectedEditId = created.optString("id")
+                editSummary = "Tersimpan · 1 track · 1 clip · revisi 1. Belum ada preview/render."
+            }
+        }
+    }
+    fun loadEditRevisions(id: String) = runAsync("Memuat riwayat revisi…") { c ->
+        val source = c.execute("editing.revisions.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id)).optJSONArray("revisions")
+        val rows = mutableListOf<JSONObject>()
+        if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+        "Riwayat revisi dimuat." to { selectedEditId = id; editRevisions.clear(); editRevisions.addAll(rows) }
+    }
+    fun restoreEditRevision(id: String, revision: Int) = runAsync("Memulihkan revisi…") { c ->
+        val restored = c.execute("editing.revision.restore", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id).put("revision", revision))
+        val source = c.execute("editing.project.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+        val rows = mutableListOf<JSONObject>()
+        if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+        "Revisi dipulihkan sebagai revisi ${restored.optInt("revision")}." to {
+            editProjects.clear(); editProjects.addAll(rows); editRevisions.clear()
+            editSummary = "Revisi ${revision} dipulihkan."
+        }
+    }
+
     fun loadLibrary() = runAsync("Memuat Media Library Workspace…") { c ->
         val rows = readAssetRows(c.execute("workspace_media.list", JSONObject()
             .put("workspace_id", workspaceId)).optJSONArray("assets"))
@@ -656,6 +723,51 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         TextButton(onClick = { linkMedia(row) }, enabled = !loading) { Text("Tautkan") }
                     }
                 }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Editing Project", style = MaterialTheme.typography.titleMedium)
+                Text("Simpan struktur edit non-destruktif dari satu media. Timeline preview dan render belum terhubung.",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
+                    modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)
+                Text("Pilih media sumber", style = MaterialTheme.typography.labelMedium)
+                projectMedia.filter { it.kind in setOf("video", "image", "audio") }.forEach { row ->
+                    TextButton(onClick = { editAsset = row; editSummary = "" },
+                        modifier = Modifier.fillMaxWidth().testTag("editing_asset_${row.id}")) {
+                        Text(if (editAsset?.id == row.id) "• ${row.title} · ${row.kind}" else "${row.title} · ${row.kind}")
+                    }
+                }
+                OutlinedTextField(editDuration, { editDuration = it }, label = { Text("Durasi clip (detik)") },
+                    modifier = Modifier.fillMaxWidth().testTag("editing_duration"), singleLine = true)
+                Button(onClick = { createEditProject() }, enabled = !loading && editAsset != null,
+                    modifier = Modifier.testTag("editing_create")) { Text("Buat Edit Project") }
+                Button(onClick = { loadEditProjects() }, enabled = !loading,
+                    modifier = Modifier.testTag("editing_load")) { Text("Muat Edit Project") }
+                editProjects.forEach { project ->
+                    val id = project.optString("id")
+                    val tracks = project.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                    val clipCount = (0 until tracks.length()).sumOf { tracks.optJSONObject(it)?.optJSONArray("clips")?.length() ?: 0 }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Text(project.optString("title"), style = MaterialTheme.typography.bodyMedium)
+                        Text("Revisi ${project.optInt("revision")} · ${tracks.length()} track · ${clipCount} clip",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        TextButton(onClick = { loadEditRevisions(id) }, enabled = !loading,
+                            modifier = Modifier.testTag("editing_history_${id}")) { Text("Riwayat revisi") }
+                    }
+                }
+                if (selectedEditId.isNotBlank()) editRevisions.forEach { revision ->
+                    val number = revision.optInt("revision")
+                    TextButton(onClick = { restoreEditRevision(selectedEditId, number) },
+                        enabled = !loading && number > 0,
+                        modifier = Modifier.testTag("editing_restore_${number}")) {
+                        Text("Pulihkan revisi ${number}")
+                    }
+                }
+                if (editSummary.isNotBlank()) Text(editSummary, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_summary"))
             }
         }
     }
