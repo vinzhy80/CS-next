@@ -1,6 +1,6 @@
 # CS-next — Canonical Product Specification
 
-**Status:** Approved product requirements consolidated from the owner's explicit decisions through 24 December 2026.  
+**Status:** Approved product requirements consolidated from the owner's explicit decisions through 25 December 2026. The specification is product-wide; individual examples and reference cases must never be promoted into universal rules.  
 **Applies to:** All product, design, engineering, agent, provider, media, and QA work in this repository.  
 **Authority:** This document defines detailed product behavior. `docs/PRODUCT_GOAL.md` defines the overall product outcome; `docs/DECISIONS.md` records architecture decisions. If wording appears inconsistent, apply the precedence rules in §2 and report unresolved conflicts instead of silently choosing.
 
