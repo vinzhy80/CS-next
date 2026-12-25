@@ -260,7 +260,7 @@ class LibraryScreenRobolectricTest {
         assertEquals(320, cropCall.second.optJSONObject("options")?.optInt("width"))
         assertEquals(180, cropCall.second.optJSONObject("options")?.optInt("height"))
 
-        val renderCall = recordedActions.last { it.first == "render.create" }
+        val renderCall = recordedActions.first { it.first == "render.create" }
         assertEquals("video_speed", renderCall.second.optString("operation"))
         assertEquals(2.0, renderCall.second.optJSONObject("options")?.optDouble("speed_factor") ?: 0.0, 0.001)
         assertTrue(recordedActions.any { it.first == "render.verify" })
