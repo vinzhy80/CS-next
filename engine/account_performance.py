@@ -14,7 +14,6 @@ from typing import Any
 
 from engine.file_lock import serialized_update
 from engine.workspace_accounts import (
-    _account_path,
     _id,
     _read,
     _root,
@@ -71,7 +70,7 @@ def _metrics(value: Any) -> dict[str, int | float]:
 
 def _snapshot_path(workspace_id: str, snapshot_id: str):
     root = _root(workspace_id, "account_performance")
-    path = root / f"{_id(snapshot_id, 'ID Snapshot')}.json"
+    path = root / f"{_id(snapshot_id)}.json"
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root:
         raise WorkspaceError("Snapshot performa tidak ditemukan atau tidak aman")
     return path
