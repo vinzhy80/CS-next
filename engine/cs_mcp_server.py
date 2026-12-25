@@ -27,6 +27,7 @@ from engine.gallery import list_gallery_items
 from engine.references import get_reference, list_references, update_reference
 from engine.mcp_media import reference_media_content
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
+from engine.creative_intelligence import build_adaptive_treatment_prompt, save_adaptive_treatment
 from engine.research_discovery import search_media_sources
 from engine.research import (
     list_research_items, create_research_item, capture_research_source,
@@ -71,6 +72,8 @@ TOOLS = [
     {"name": "cs.list_references", "description": "List Project-visible references, including explicitly linked Workspace Library references. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_artifacts", "description": "List canonical Project concepts, scripts, and scene plans with their current versions and lineage. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "artifact_type": {"type": "string", "enum": ["concept", "script", "scene_plan"]}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name": "cs.list_gallery", "description": "List metadata for Project content and media outputs. Does not expose managed filesystem paths or full media binaries. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "item_type": {"type": "string", "enum": ["content", "media"]}, "search": {"type": "string", "maxLength": 200}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
+    {"name":"cs.prepare_creative_treatment","description":"Prepare an evidence-aware adaptive creative-director prompt from Workspace DNA, Project brief, references, research evidence, assets and constraints. Returns a prompt for the configured model; does not run the model or claim production is complete. Select content grammar and human/audio/visual delivery independently; do not force video, narration, faces, subtitles or music.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"instruction":{"type":"string","maxLength":8000},"references":{"type":"array","items":{"type":"object"},"maxItems":20},"research_evidence":{"type":"array","items":{"type":"object"},"maxItems":100},"available_assets":{"type":"array","items":{"type":"object"},"maxItems":200},"constraints":{"type":"object"}},"required":["workspace_id","project_id","instruction"],"additionalProperties":false}},
+    {"name":"cs.save_creative_treatment","description":"Validate and persist a model-produced adaptive creative treatment as a versioned Project Concept artifact. Requires five independent media axes and at least one scene/beat. Does not approve the concept or change Workspace DNA.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"treatment":{"type":"object"},"concept_id":{"type":"string"}},"required":["workspace_id","project_id","treatment"],"additionalProperties":false}},
 ]
 
 class MCPError(Exception):
@@ -101,6 +104,8 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.list_references": {"workspace_id", "project_id"},
         "cs.list_artifacts": {"workspace_id", "project_id", "artifact_type"},
         "cs.list_gallery": {"workspace_id", "project_id", "item_type", "search"},
+        "cs.prepare_creative_treatment": {"workspace_id", "project_id", "instruction", "references", "research_evidence", "available_assets", "constraints"},
+        "cs.save_creative_treatment": {"workspace_id", "project_id", "treatment", "concept_id"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -310,6 +315,22 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         artifact_type = args["artifact_type"]
         if not isinstance(artifact_type, str) or artifact_type not in {"concept", "script", "scene_plan"}:
             raise MCPError("Unsupported artifact_type")
+    if name == "cs.prepare_creative_treatment":
+        instruction = args.get("instruction")
+        if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 8000:
+            raise MCPError("instruction must contain 1–8000 characters")
+        for key, maximum in (("references", 20), ("research_evidence", 100), ("available_assets", 200)):
+            value = args.get(key, [])
+            if not isinstance(value, list) or len(value) > maximum or any(not isinstance(item, dict) for item in value):
+                raise MCPError(f"{key} must be a list of at most {maximum} objects")
+        if not isinstance(args.get("constraints", {}), dict):
+            raise MCPError("constraints must be an object")
+    if name == "cs.save_creative_treatment":
+        if not isinstance(args.get("treatment"), dict):
+            raise MCPError("treatment must be an object")
+        concept_id = args.get("concept_id")
+        if concept_id is not None and (not isinstance(concept_id, str) or not concept_id.strip() or len(concept_id) > 128):
+            raise MCPError("concept_id must be a non-empty string of at most 128 characters")
     if name == "cs.list_gallery":
         item_type = args.get("item_type")
         if item_type is not None and (not isinstance(item_type, str) or item_type not in {"content", "media"}):
@@ -408,6 +429,14 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
             "payload_delivery_state": delivery_report.get("overall_state", "unknown"),
             "saved": True,
         }
+    if name == "cs.prepare_creative_treatment":
+        return build_adaptive_treatment_prompt(
+            workspace_id, project_id, instruction=args["instruction"],
+            references=args.get("references", []), research_evidence=args.get("research_evidence", []),
+            available_assets=args.get("available_assets", []), constraints=args.get("constraints", {}),
+        )
+    if name == "cs.save_creative_treatment":
+        return save_adaptive_treatment(workspace_id, project_id, args["treatment"], concept_id=args.get("concept_id"))
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
