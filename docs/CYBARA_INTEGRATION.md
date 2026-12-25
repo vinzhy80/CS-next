@@ -13,25 +13,43 @@
 
 ## MCP tools currently exposed
 
+The scoped MCP catalog contains **24 tools**: 14 read/preparation operations and 10 bounded Project-scoped writes.
+
 | Tool | Function |
 |---|---|
-| `cs.get_context` | Bounded Workspace DNA, Project brief, research, references, artifacts, jobs, and safe media/content context |
+| `cs.get_context` | Active Workspace DNA, Project brief, research, references, artifacts, jobs, and safe media/content context |
 | `cs.list_research` | Project research claims and evidence assessments |
-| `cs.analyze_reference_text` | Text/transcript analysis only; explicitly does not claim visual/audio understanding |
+| `cs.analyze_reference_text` | Text/transcript signal analysis only; does not claim visual/audio understanding |
 | `cs.search_media` | Search Openverse image/audio candidates with source/license metadata |
-| `cs.inspect_reference_media` | Returns actual prepared image/audio payload blocks with original timestamps and coverage |
-| `cs.save_reference_media_analysis` | Persists the nine-section structured analysis and marks the selected scoped reference analyzed |
+| `cs.inspect_reference_media` | Return prepared image/audio payload blocks with original timestamps and coverage |
 | `cs.list_references` | Project-visible references, including explicitly linked Workspace Library references |
 | `cs.list_artifacts` | Canonical Concepts, Scripts, and Scene Plans |
 | `cs.list_gallery` | Gallery metadata for Content and Media; no binary file or managed path |
-| `cs.create_research_claim` | Creates a scoped Project Research claim; does not independently verify it |
-| `cs.capture_research_source` | Captures an allowed Research source through the bounded source-capture path |
-| `cs.add_research_evidence` | Adds claim-linked evidence with source locator and relationship |\n| `cs.prepare_creative_treatment` | Builds an evidence-aware creative-director prompt from DNA, brief, references, research, assets and constraints |\n| `cs.save_creative_treatment` | Validates and saves a versioned Project Concept containing the adaptive treatment |\n| `cs.prepare_creative_pattern_synthesis` | Prepares evidence-aware comparison of multiple references, including shared, unique, and incompatible techniques |\n| `cs.save_creative_patterns` | Saves source-linked techniques as candidate Workspace Knowledge pending review |\n| `cs.save_creative_artifact` | Creates a Script or Scene Plan artifact with Concept/Script lineage and pinned Script version |
+| `cs.prepare_creative_treatment` | Build an evidence-aware creative-director prompt from DNA, brief, references, research, assets and constraints |
+| `cs.prepare_creative_pattern_synthesis` | Prepare evidence-aware comparison of multiple references and transferable techniques |
+| `cs.build_scene_media_manifest` | Build a conservative per-scene media/rights readiness view; does not auto-assign assets |
+| `cs.list_edit_projects` | List saved non-destructive edit sequences in the active Project |
+| `cs.get_edit_project` | Read one edit sequence and its current revision |
+| `cs.list_edit_revisions` | Read current and retained historical edit revisions |
+| `cs.create_research_claim` | Create a scoped Project Research claim; does not independently verify it |
+| `cs.capture_research_source` | Capture an allowed Research source through the bounded source-capture path |
+| `cs.add_research_evidence` | Add claim-linked evidence with source locator and relationship |
+| `cs.save_reference_media_analysis` | Persist the nine-section structured analysis for the exact inspected reference |
+| `cs.save_creative_treatment` | Validate and save a versioned Project Concept; does not approve it or alter Core DNA |
+| `cs.save_creative_patterns` | Save source-linked techniques as candidate Workspace Knowledge pending review |
+| `cs.save_creative_artifact` | Create a Script or Scene Plan artifact with Concept/Script lineage and pinned Script version |
+| `cs.create_edit_project` | Create a Project-scoped non-destructive edit sequence |
+| `cs.update_edit_project` | Save a new edit-project revision without changing source media |
+| `cs.restore_edit_revision` | Restore a historical edit revision as a new revision |
 
-The MCP surface is scope-restricted, not globally read-only. It exposes seventeen tools: ten read-only tools and seven narrowly scoped writes (`cs.create_research_claim`, `cs.capture_research_source`, `cs.add_research_evidence`, `cs.save_reference_media_analysis`, `cs.save_creative_treatment`, `cs.save_creative_patterns`, and `cs.save_creative_artifact`). Creative treatment persistence creates or updates only a Project Concept artifact after structural validation; it does not approve the concept, alter Core DNA, publish, write arbitrary files, execute shell commands, expose credentials, or dispatch arbitrary Bridge actions.
+The 10 write operations are limited to research claims/evidence/capture, reference-analysis persistence, creative artifact/treatment/knowledge persistence, and Editing Project create/update/restore. No tool exposes arbitrary filesystem access, shell execution, credentials, unrestricted Bridge dispatch, rendering, export, or publishing.
 
-For creative production, the intended sequence is: read `cs.get_context`; gather the relevant reference, research, and asset evidence; call `cs.prepare_creative_treatment`; reason from its returned prompt and supplied evidence; produce the structured treatment with five independent media axes and purposeful scene/beat plans; then call `cs.save_creative_treatment`. The save returns a draft Concept artifact and does not approve it. For reference analysis, the intended sequence is: read `cs.get_context`; identify the exact reference; call `cs.inspect_reference_media`; inspect the actual returned image/audio blocks (not only the manifest/transcript); retain the one-time `inspection_token` returned with those blocks; produce all nine evidence-grounded sections; pass that token to `cs.save_reference_media_analysis`; confirm the save result. The token is bound to the exact Workspace/Project/Reference, expires after ten minutes, and is consumed on successful save. A missing, wrong, expired, or replayed token is rejected. A missing modality must be reported as unavailable, never inferred. The inspect manifest also records `payload_delivery` for each modality, including expected/delivered asset counts and explicit omission reasons. Empty payloads, unsupported MIME types, missing/corrupt assets, missing expected video frames/audio coverage, and assets exceeding bounded MCP payload sizes are recorded as omitted; other valid assets are still delivered. Legacy audio/x-wav metadata is normalized to audio/wav. Any overall delivery state other than `complete` forces the saved semantic analysis state to `partial`. Legitimate modality absence such as `no_audio_stream` remains `not_applicable` and does not downgrade completion. The provider agent system prompt is configured with this sequence by `spikes/cybara/register-provider.sh`.
+**Editing boundary:** Editing Project tools persist a validated edit-decision model with deliverable settings, typed tracks, clips, source asset references, timing, properties, keyframe metadata, transition metadata, and revision history. They do not render or preview media, execute transitions/keyframes, alter source assets, or prove that a deliverable has been produced. The actual Android editor surface and a renderer that consumes this sequence remain open implementation work.
 
+For creative production, read `cs.get_context`; gather relevant references, research, and asset evidence; call `cs.prepare_creative_treatment`; reason from the returned prompt and evidence; produce the adaptive treatment; then call `cs.save_creative_treatment`. When a Project needs an editable time-based sequence, inspect media readiness and create or retrieve an Edit Project; save changes as revisions and use revision history for recovery. Do not claim render/preview/export completion until a real renderer consumes the sequence and the resulting media is verified. For reference analysis, call `cs.inspect_reference_media`, inspect the actual returned image/audio blocks, preserve original-media locators, distinguish observations/inferences/unknowns, and pass its one-time token to `cs.save_reference_media_analysis`. Any omitted payload keeps semantic analysis partial.
+
+The .agent4 device evidence remains limited to authenticated gateway, keyless Kilo chat, MCP registration, and read-only `cs.list_research` / `cs.get_context` calls. The new Editing Project MCP operations are source-integrated but have not yet been proven through the live Cybara gateway or target product APK.
+ 
 ## Scope enforcement
 
 The MCP process refuses to start without at least one explicit `--allow-scope WORKSPACE_UUID:PROJECT_UUID` argument. Every tool call must supply a Workspace/Project pair in that allowlist. The server then revalidates that the Project belongs to the Workspace before reading data. This is enforced in code, not merely requested in the model prompt.
