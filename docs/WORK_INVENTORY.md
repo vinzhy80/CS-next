@@ -126,3 +126,9 @@ Android workflow #139 built the current product debug APK from `2fe65c47`; diagn
 ### Current-source product APK — 25 December
 
 Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK assembly, Robolectric product screen tests, and product debug APK build/upload. Artifact ID `17793581244`, ZIP SHA-256 `4b5f04f5a22f394d622b1e3ff421f6269892e9153ac6c47682f7f630409c537e`; extracted APK SHA-256 `b30df6fc345e51862ca25c07fc9fd2ef05ef276abe838e0acc4952773e4272b4`. Contains final source timeline bounds and current Cybara acceptance validator. Debug-signed private-test APK only. Device acceptance, provider-backed semantic analysis, and owner release signing remain open. Final negative release assertion in #142 was in progress at last poll; previously passed #128.
+
+### B1a Android test correction — 2026-12-25
+
+- Android workflow #144 (`51691240764`, branch `feat/video-speed-render`, head `04caf44d`) assembled the diagnostic APK successfully, then failed one Robolectric test. The failure was a stale test expectation: the fake Bridge returns and the UI displays `Render sampel`, while the test incorrectly waited for `Render Foto sampel`.
+- Corrected the test expectation only; no production UI behavior was changed. The speed-specific Robolectric test was not the failing test. Core CI #752 passed 447 tests on the same feature head.
+- Re-run Android CI on the correction commit before marking the JVM screen suite passed. Real FFmpeg media and physical-device verification remain open.
