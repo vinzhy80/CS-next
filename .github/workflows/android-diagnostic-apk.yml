@@ -2,7 +2,7 @@ name: Android runtime diagnostic APK
 
 on:
   workflow_run:
-    workflows: ["Core tests"]
+    workflows: ["Android diagnostic APK"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
