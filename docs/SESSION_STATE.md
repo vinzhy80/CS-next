@@ -1,7 +1,7 @@
 # CS-next — Shared Session State
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-25
 
 ## Current authority — read this before the historical log
 
@@ -1971,3 +1971,4 @@ Append a dated entry containing:
 - **Decision:** preserve the distinction between transport PASS, structured-save PASS, and live semantic-perception PASS. Do not collapse these into one agent/runtime status. The real acceptance must include a multi-frame video with an actual audio track, original timestamps, and content-specific assertions that are not disclosed in the prompt.
 - **Verification:** read-only source audit of both scripts and the shared jq validator. No live provider run, media generation, code change, or test execution in this audit.
 - **Next action:** implement a disposable multi-frame video+audio challenge fixture in the Cybara acceptance harness, then run it with an explicitly confirmed free multimodal model; require correct frame-specific visual details, audio characteristics, and timeline locators before reporting semantic PASS.
+\n\n## 2026-12-25 — Adaptive creative treatment implementation\n\n- Added `engine/creative_intelligence.py` for evidence-aware creative treatment preparation, independent media-axis validation, scene/beat validation, and versioned Concept persistence.\n- Added authenticated Bridge actions `creative.treatment.prepare`, `creative.treatment.validate`, and `creative.treatment.save`.\n- Added scoped MCP tools `cs.prepare_creative_treatment` and `cs.save_creative_treatment`; the save operation is limited to a Project Concept artifact and does not approve it or mutate Workspace DNA.\n- Updated `agent_context.py` and `spikes/cybara/register-provider.sh` so creative production requests are routed through the adaptive treatment workflow.\n- Updated the Cybara MCP contract scripts, `PRODUCT_SPECIFICATION.md`, `CYBARA_INTEGRATION.md`, and `WORK_INVENTORY.md`.\n- **Execution constraint:** owner requested no testing. No tests, builds, analyzers, or device checks were run. Do not claim this implementation is verified.\n- **Next implementation:** connect persisted treatment to Script and Scene Plan generation with lineage, then add scene-level asset matching/rights state and content-type-specific QC. Do not divert into documentation-only work.\n
