@@ -137,7 +137,7 @@ def list_account_performance(
     root = _root(workspace_id, "account_performance")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise WorkspaceError("limit harus berupa bilangan bulat antara 1 dan 500")
-    normalized_account = _id(account_id, "ID Akun") if account_id is not None else None
+    normalized_account = _id(account_id) if account_id is not None else None
     if normalized_account is not None:
         get_workspace_account(workspace_id, normalized_account)
     if not root.exists():
