@@ -92,8 +92,13 @@ def record_account_performance(
     account = get_workspace_account(workspace_id, account_id)
     start = _period(period_start, "period_start")
     end = _period(period_end, "period_end")
-    start_value = datetime.fromisoformat(start) if len(start) > 10 else date.fromisoformat(start)
-    end_value = datetime.fromisoformat(end) if len(end) > 10 else date.fromisoformat(end)
+    def comparable(value: str) -> datetime:
+        if len(value) == 10:
+            return datetime.combine(date.fromisoformat(value), datetime.min.time(), tzinfo=timezone.utc)
+        return datetime.fromisoformat(value)
+
+    start_value = comparable(start)
+    end_value = comparable(end)
     if end_value <= start_value:
         raise WorkspaceError("period_end harus lebih besar dari period_start")
     if source not in {"manual", "platform_export"}:
