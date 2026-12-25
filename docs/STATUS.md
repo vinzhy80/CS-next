@@ -6,6 +6,12 @@
 
 Older snapshots in this file's history (20–23 December) are replaced by this section. `SESSION_STATE.md` is the chronological log.
 
+
+**Snapshot:** 25 December 2026 · **Canonical source head:** `d69a00e418ab71bd93bab9bd8036049a4122d948` · latest change is the video-crop Robolectric test correction. The product source includes the account-performance foundation, media crop/speed engine, Android media controls, and multimodal inspect/save safeguards.
+**Readiness verdict:** **NOT RELEASE READY.** Product APK assembly has been achieved in prior workflows, but current-main verification, physical-device product acceptance, clean-install acceptance, owner release signing, and live provider-backed audiovisual semantic analysis remain open. See [WORK_INVENTORY.md](WORK_INVENTORY.md) for the current reconciled inventory and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for detailed boundaries.
+
+**Current-main verification boundary (2026-12-25):** The latest feature-branch Core/Android runs cited in the inventory passed on `e27e0e0`; main contains the corresponding source implementation and a newer correction to `LibraryScreenRobolectricTest.kt`, but those branch runs do not verify main's later commit `d69a00e`. The GitHub status lookup for `d69a00e` returned no status records. Treat current-main tests/build as **NOT VERIFIED** until a run tied to that exact source completes. This documentation update does not run tests or build an APK.
+
 ## Verified in this snapshot (local environment)
 
 | Area | Result | Evidence |
