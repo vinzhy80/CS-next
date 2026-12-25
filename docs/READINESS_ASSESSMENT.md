@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-25
 **Repository:** `vinzhy80/CS-next` · branch `main`
-**Current documentation reconciliation snapshot:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` (the source snapshot inspected before the documentation-only reconciliation commits).
+**Current source snapshot inspected:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` · **Documentation reconciliation commit:** `37624f290e643ee5811b491b0bbae3d3e94b8730` (documentation-only; no source behavior or test result changed).
 **Purpose:** distinguish product-source progress, historical CI/device evidence, and actual release acceptance.
 
 > **Evidence rule:** this assessment is not a live CI query. Workflow results below remain valid only for their named commits and runs. The current documentation pass does not run tests, builds, or device checks. For the current open-work list, use [WORK_INVENTORY.md](WORK_INVENTORY.md); for the current evidence log, use [STATUS.md](STATUS.md).
