@@ -2,7 +2,7 @@
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
 **Last reconciled:** 2026-12-25
-**Current source snapshot inspected:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` · **Documentation reconciliation commit:** `37624f290e643ee5811b491b0bbae3d3e94b8730` (later commits in this pass are documentation-only; no product source code changed).
+**Current source snapshot inspected:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` · subsequent commits in this pass are documentation-only; no product source code changed.
 
 ## Current authority — read this before the historical log
 
