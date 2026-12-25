@@ -2,7 +2,7 @@
 
 > **Superseded task handoff (25 Dec 2026):** The original queued Stage A dependency is obsolete. Research source transport, SSRF/DNS-rebinding safeguards, source discovery/capture, and claim evidence have since received implementation work. Do not execute this task verbatim or assume its old starting state. First inspect current `main`, [WORK_INVENTORY.md](WORK_INVENTORY.md), and [RESEARCH_PIPELINE_AUDIT.md](RESEARCH_PIPELINE_AUDIT.md); create a new narrowly scoped task only for a concrete remaining defect evidenced in current source. The old “wait for Stage A” instruction is not an active project gate.
 
-Status: QUEUED — do not start until the reserved Stage A environment proof passes.
+Status: SUPERSEDED — do not execute verbatim; inspect current source and inventory for any newly evidenced defect.
 Repository: `vinzhy80/CS-next`
 Branch: `main`
 Starting source: `engine/source_capture.py` (inspect current HEAD; do not assume a stale SHA).
