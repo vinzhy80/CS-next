@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.account_performance import (
+    analyze_account_performance_trend,
     compare_account_performance,
     get_account_performance,
     list_account_performance,
@@ -192,6 +193,66 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         })
         self.assertEqual(result["metrics"]["views"]["change_percent"], 25.0)
 
+    def test_trend_requires_three_comparable_periods_and_reports_direction(self):
+        self.record(
+            period_start="2026-10-01", period_end="2026-10-08",
+            metrics={"views": 100, "likes": 5},
+        )
+        self.record(
+            period_start="2026-10-08", period_end="2026-10-15",
+            metrics={"views": 150, "likes": 7},
+        )
+        self.record(
+            period_start="2026-10-15", period_end="2026-10-22",
+            metrics={"views": 220, "likes": 9},
+        )
+        result = analyze_account_performance_trend(
+            self.workspace["id"], self.account["id"]
+        )
+        self.assertEqual(result["observation_count"], 3)
+        self.assertEqual(result["metrics"]["views"]["direction"], "up")
+        self.assertEqual(result["metrics"]["views"]["delta"], 120)
+        self.assertAlmostEqual(result["metrics"]["views"]["change_percent"], 120.0)
+        self.assertEqual(result["metrics"]["likes"]["direction"], "up")
+
+    def test_trend_withholds_direction_for_incomplete_or_unequal_series(self):
+        self.record(
+            period_start="2026-10-01", period_end="2026-10-08",
+            metrics={"views": 100, "likes": 5},
+        )
+        self.record(
+            period_start="2026-10-08", period_end="2026-10-15",
+            metrics={"views": 150},
+        )
+        self.record(
+            period_start="2026-10-15", period_end="2026-10-29",
+            metrics={"views": 220, "likes": 9},
+        )
+        result = analyze_account_performance_trend(
+            self.workspace["id"], self.account["id"]
+        )
+        self.assertEqual(result["metrics"]["views"]["status"], "unequal_period_length")
+        self.assertIsNone(result["metrics"]["views"]["direction"])
+        self.assertEqual(result["metrics"]["likes"]["status"], "incomplete_coverage")
+        with self.assertRaises(WorkspaceError):
+            analyze_account_performance_trend(
+                self.workspace["id"], self.account["id"], limit=2
+            )
+
+    def test_bridge_exposes_multi_period_trend(self):
+        for index, value in enumerate((100, 125, 160)):
+            start_day = 1 + index * 7
+            end_day = start_day + 7
+            self.record(
+                period_start=f"2026-10-{start_day:02d}",
+                period_end=f"2026-10-{end_day:02d}",
+                metrics={"views": value},
+            )
+        result = dispatch("workspace_account.performance.trend", {
+            "workspace_id": self.workspace["id"], "account_id": self.account["id"]
+        })
+        self.assertEqual(result["metrics"]["views"]["direction"], "up")
+
     def test_rejects_unknown_or_empty_metrics(self):
         with self.assertRaises(WorkspaceError):
             self.record(metrics={})
@@ -247,6 +308,10 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             period_start="2026-12-08", period_end="2026-12-15",
             metrics={"views": 10800, "likes": 620},
         )
+        self.record(
+            period_start="2026-12-16", period_end="2026-12-23",
+            metrics={"views": 12960, "likes": 730},
+        )
         unlinked = create_workspace_account(self.workspace["id"], "TikTok", "Unlinked")
         record_account_performance(
             self.workspace["id"], unlinked["id"], period_start="2026-12-01",
@@ -262,6 +327,8 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertEqual(accounts[0]["performance_snapshots"][0]["metrics"]["views"], 9000)
         self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["delta"], 1800)
         self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["change_percent"], 20.0)
+        self.assertEqual(accounts[0]["performance_trend"]["metrics"]["views"]["direction"], "up")
+        self.assertEqual(accounts[0]["performance_trend"]["metrics"]["views"]["delta"], 3960)
 
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
