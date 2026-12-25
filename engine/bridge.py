@@ -57,6 +57,10 @@ from engine.export_package import (
     verify_archive_export, verify_text_export,
 )
 from engine.render import render_media, verify_render
+from engine.editing import (
+    archive_edit_project, create_edit_project, get_edit_project, get_edit_revision,
+    list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
+)
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
     restore_plan_revision, save_plan, update_plan,
@@ -118,6 +122,9 @@ CAPABILITIES = {
         "export.verify_archive",
         "render.create",
         "render.verify",
+        "editing.project.create", "editing.project.list", "editing.project.get",
+        "editing.project.update", "editing.project.archive",
+        "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare", "workspace_account.performance.trend", "workspace_account.performance.cohorts",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
@@ -178,12 +185,14 @@ CAPABILITIES = {
         "binary_media_export": True,
         "binary_media_export_verification": True,
         "media_rendering_and_editing": True,
+        "revisioned_non_destructive_edit_project_model": True,
         "media_render_qc": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
     },
     "not_implemented": {
+        "integrated_timeline_preview_and_render": True,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
@@ -710,6 +719,22 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "render.verify":
         return verify_render(w, p, item)
+    if action == "editing.project.create":
+        return create_edit_project(w, p, data.get("title"), data.get("data", {}), edit_id=data.get("edit_id"))
+    if action == "editing.project.list":
+        return {"edit_projects": list_edit_projects(w, p)}
+    if action == "editing.project.get":
+        return get_edit_project(w, p, item)
+    if action == "editing.project.update":
+        return update_edit_project(w, p, item, title=data.get("title"), data=data.get("data"))
+    if action == "editing.project.archive":
+        return archive_edit_project(w, p, item)
+    if action == "editing.revisions.list":
+        return {"revisions": list_edit_revisions(w, p, item)}
+    if action == "editing.revision.get":
+        return get_edit_revision(w, p, item, data.get("revision"))
+    if action == "editing.revision.restore":
+        return restore_edit_revision(w, p, item, data.get("revision"))
     if action == "publication.add":
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),
