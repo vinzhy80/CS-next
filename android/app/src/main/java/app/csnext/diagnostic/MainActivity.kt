@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     )
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
+    private lateinit var logScrollView: ScrollView
     private lateinit var resultStatus: TextView
     private lateinit var openStudioButton: Button
     private lateinit var openProductButton: Button
@@ -89,7 +90,10 @@ class MainActivity : Activity() {
         output = TextView(this).apply {
             textSize = 12f
             setPadding(16, 16, 16, 16)
-            setTextIsSelectable(true)
+            setTextIsSelectable(false)
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = 11f
+            setLineSpacing(2f, 1f)
             text = "CS-next · Android runtime diagnostic\nARM64 target · 1-Tap setup (no ADB needed)"
         }
         synchronized(logLock) { logBuffer.append(output.text).append('\n') }
@@ -318,8 +322,11 @@ class MainActivity : Activity() {
             textSize = 18f
             setPadding(12, 14, 12, 14)
         }
-        val logScroll = ScrollView(this).apply {
+        logScrollView = ScrollView(this).apply {
             isFillViewport = true
+            isSmoothScrollingEnabled = true
+            isVerticalScrollBarEnabled = true
+            overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(output)
         }
         this.resultStatus = resultStatus
@@ -327,7 +334,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(12, 12, 12, 12)
             addView(resultStatus)
-            addView(logScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(logScrollView, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(runAllChecksButton)
             addView(copyLogButton)
         }
@@ -407,8 +414,15 @@ class MainActivity : Activity() {
     private fun appendLog(line: String) {
         synchronized(logLock) { logBuffer.append(line).append('\n') }
         runOnUiThread {
+            // Follow new output only while the reader is already at the bottom.
+            // If the user scrolls upward to inspect earlier output, keep that position.
+            val density = resources.displayMetrics.density
+            val nearBottom = logScrollView.height == 0 ||
+                logScrollView.scrollY + logScrollView.height >= output.height - (32f * density).toInt()
             output.append("\n$line")
-            output.post { (output.parent as? ScrollView)?.fullScroll(ScrollView.FOCUS_DOWN) }
+            if (nearBottom) {
+                output.post { logScrollView.smoothScrollTo(0, output.height) }
+            }
             when {
                 line.startsWith("OVERALL: PASS") -> resultStatus.text = "PASS — SEMUA UJI LULUS"
                 line.startsWith("OVERALL:") -> resultStatus.text = "FAIL / BLOCKED — PERLU PERBAIKAN"
