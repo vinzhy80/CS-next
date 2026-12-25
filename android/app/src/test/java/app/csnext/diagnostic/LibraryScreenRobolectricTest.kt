@@ -291,6 +291,21 @@ class LibraryScreenRobolectricTest {
         assertTrue(recordedActions.none { it.first == "render.create" })
     }
 
+
+    @Test
+    fun renderRejectsNonFiniteTrimDurationBeforeCallingBridge() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
+        waitForText("Render video (potong durasi)")
+        compose.onNodeWithTag("render_duration").performScrollTo().performTextInput("NaN")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("Durasi harus berupa angka finite antara 0.1 dan 3600 detik.")
+        assertTrue(recordedActions.none { it.first == "render.create" })
+    }
+
     @Test
     fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
         waitForText("Gallery, Jobs & Media")
