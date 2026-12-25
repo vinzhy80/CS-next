@@ -20,7 +20,7 @@
 | Research evidence pipeline | **PARTIAL PASS** | Discovery, capture with SSRF guard, evidence locators, assessment, corroboration, human review exist and are tested; publisher reputation and absolute truth verification are not implemented and are labelled as such |
 | Cybara gateway / MCP | **PASS on device (.agent4), diagnostic path** | Debian ARM64/PRoot, authenticated gateway, provider-backed Kilo chat, scoped CS MCP registration and read-only tool calls passed; product-app end-to-end path remains NOT VERIFIED |
 | Android Kotlin/Gradle build | **Historical CI evidence; current head NOT VERIFIED** | Product debug APK assembly and Robolectric evidence exist for named earlier workflow commits. The historical release-variant artifact was debug-signed. Current source removes the debug-signing fallback and requires owner-controlled release secrets; no current-head build is claimed by this assessment. |
-| Android product app behavior | **NOT VERIFIED** | No device or emulator run for provisioning, chat, Gallery/Jobs/Media, Content approval, archive Open/Share, FFmpeg render in guest |
+| Android product app behavior | **NOT VERIFIED** | The .agent4 diagnostic package verified runtime/provider/MCP behavior, not the complete product APK workflow. ProductShell/Studio/Research/Library screens, product-app provisioning/chat, SAF import, Content approval, archive Open/Share, and render inside the product guest still need end-to-end device acceptance |
 | Release acceptance | **NOT VERIFIED** | No clean-install human/device run of `PRODUCT_ACCEPTANCE.md` |
 
 ## Changes since the 22 December assessment
