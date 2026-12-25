@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.agent_context import build_agent_context
-from engine.artifacts import list_artifacts
+from engine.artifacts import create_artifact, list_artifacts
 from engine.gallery import list_gallery_items
 from engine.references import get_reference, list_references, update_reference
 from engine.mcp_media import reference_media_content
@@ -76,6 +76,7 @@ TOOLS = [
     {"name":"cs.save_creative_treatment","description":"Validate and persist a model-produced adaptive creative treatment as a versioned Project Concept artifact. Requires five independent media axes and at least one scene/beat. Does not approve the concept or change Workspace DNA.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"treatment":{"type":"object"},"concept_id":{"type":"string"}},"required":["workspace_id","project_id","treatment"],"additionalProperties":false}},
     {"name":"cs.prepare_creative_pattern_synthesis","description":"Prepare a cross-reference creative pattern analysis prompt. Analyze each reference independently, distinguish shared/unique/incompatible techniques, and require source IDs plus evidence locators. Returns a prompt only; does not run the model or save knowledge.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"references":{"type":"array","items":{"type":"object"},"minItems":2,"maxItems":20},"objective":{"type":"string","maxLength":2000}},"required":["workspace_id","project_id","references"],"additionalProperties":false}},
     {"name":"cs.save_creative_patterns","description":"Save evidence-linked transferable techniques as candidate Workspace Knowledge. Each technique requires source reference IDs and evidence locators. All records remain candidate_unreviewed; this does not mutate Creative DNA or mark knowledge accepted.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"patterns":{"type":"object"}},"required":["workspace_id","project_id","patterns"],"additionalProperties":false}},
+    {"name":"cs.save_creative_artifact","description":"Create a versioned Project Script or Scene Plan artifact linked to the saved Concept and Script. Use only when the content format needs that artifact. A Scene Plan must reference the exact Script version. This does not approve or publish the work.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"artifact_type":{"type":"string","enum":["script","scene_plan"]},"title":{"type":"string","maxLength":240},"data":{"type":"array"},"concept_id":{"type":"string"},"script_id":{"type":"string"},"script_version":{"type":"integer","minimum":1}},"required":["workspace_id","project_id","artifact_type","title","data"],"additionalProperties":false}},
 ]
 
 class MCPError(Exception):
@@ -110,6 +111,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.save_creative_treatment": {"workspace_id", "project_id", "treatment", "concept_id"},
         "cs.prepare_creative_pattern_synthesis": {"workspace_id", "project_id", "references", "objective"},
         "cs.save_creative_patterns": {"workspace_id", "project_id", "patterns"},
+        "cs.save_creative_artifact": {"workspace_id", "project_id", "artifact_type", "title", "data", "concept_id", "script_id", "script_version"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -336,6 +338,21 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         objective = args.get("objective", "")
         if not isinstance(objective, str) or len(objective) > 2000:
             raise MCPError("objective must be at most 2000 characters")
+    if name == "cs.save_creative_artifact":
+        if args.get("artifact_type") not in {"script", "scene_plan"}:
+            raise MCPError("artifact_type must be script or scene_plan")
+        title = args.get("title")
+        if not isinstance(title, str) or not title.strip() or len(title) > 240:
+            raise MCPError("title must contain 1–240 characters")
+        if not isinstance(args.get("data"), list):
+            raise MCPError("data must be a list")
+        for key in ("concept_id", "script_id"):
+            value = args.get(key)
+            if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 128):
+                raise MCPError(f"{key} must be a non-empty string of at most 128 characters")
+        version = args.get("script_version")
+        if version is not None and (isinstance(version, bool) or not isinstance(version, int) or version < 1):
+            raise MCPError("script_version must be a positive integer")
     if name == "cs.save_creative_patterns":
         if not isinstance(args.get("patterns"), dict):
             raise MCPError("patterns must be an object")
@@ -457,6 +474,12 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         )
     if name == "cs.save_creative_patterns":
         return save_creative_pattern_knowledge(workspace_id, project_id, patterns=args["patterns"])
+    if name == "cs.save_creative_artifact":
+        return create_artifact(
+            workspace_id, project_id, args["artifact_type"], args["title"], args["data"],
+            concept_id=args.get("concept_id"), script_id=args.get("script_id"),
+            script_version=args.get("script_version"),
+        )
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
