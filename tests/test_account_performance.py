@@ -9,7 +9,8 @@ from engine.account_performance import (
     list_account_performance,
     record_account_performance,
 )
-from engine.workspace_accounts import create_workspace_account
+from engine.workspace_accounts import create_workspace_account, link_account_to_project
+from engine.content import create_content
 from engine.bridge import dispatch
 from engine.agent_context import build_agent_context
 from engine.projects import create_project
@@ -68,6 +69,27 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertEqual(len(list_account_performance(
             self.workspace["id"], account_id=self.account["id"]
         )), 2)
+
+    def test_content_variant_attribution_requires_a_linked_account_and_full_scope(self):
+        project = create_project(self.workspace["id"], "Variant performance")
+        content = create_content(
+            self.workspace["id"], project["id"], "Short A", content_type="video"
+        )
+        with self.assertRaises(WorkspaceError):
+            self.record(
+                project_id=project["id"], content_id=content["id"],
+                content_variant="9:16",
+            )
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        item = self.record(
+            project_id=project["id"], content_id=content["id"],
+            content_variant="YouTube Shorts · 9:16",
+        )
+        self.assertEqual(item["project_id"], project["id"])
+        self.assertEqual(item["content_id"], content["id"])
+        self.assertEqual(item["content_variant"], "YouTube Shorts · 9:16")
+        with self.assertRaises(WorkspaceError):
+            self.record(project_id=project["id"], content_id=content["id"])
 
     def test_date_time_periods_require_timezone_and_order(self):
         item = self.record(
