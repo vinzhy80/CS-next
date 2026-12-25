@@ -267,13 +267,22 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
                     self.record(metrics={"views": value})
 
     def test_average_viewed_percentage_uses_positive_video_duration_denominator(self):
+        project = create_project(self.workspace["id"], "Retention comparison")
+        content = create_content(self.workspace["id"], project["id"], "Video", content_type="video")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        attribution = {
+            "project_id": project["id"], "content_id": content["id"],
+            "content_variant": "Video 16:9",
+        }
         previous = self.record(
             period_start="2026-11-01", period_end="2026-11-08",
             metrics={"avg_view_duration_seconds": 30, "video_duration_seconds": 60},
+            **attribution,
         )
         current = self.record(
             period_start="2026-11-08", period_end="2026-11-15",
             metrics={"avg_view_duration_seconds": 45, "video_duration_seconds": 60},
+            **attribution,
         )
         result = compare_account_performance(
             self.workspace["id"], current["id"], previous["id"]
@@ -286,11 +295,19 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             self.record(metrics={"avg_view_duration_seconds": 30, "video_duration_seconds": 0})
 
     def test_retention_trend_requires_complete_duration_and_average_view_coverage(self):
+        project = create_project(self.workspace["id"], "Retention trend")
+        content = create_content(self.workspace["id"], project["id"], "One video", content_type="video")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        attribution = {
+            "project_id": project["id"], "content_id": content["id"],
+            "content_variant": "One video",
+        }
         for index, average in enumerate((20, 30, 40)):
             self.record(
                 period_start=f"2026-10-{1 + index * 7:02d}",
                 period_end=f"2026-10-{8 + index * 7:02d}",
                 metrics={"avg_view_duration_seconds": average, "video_duration_seconds": 80},
+                **attribution,
             )
         result = analyze_account_performance_trend(
             self.workspace["id"], self.account["id"]
