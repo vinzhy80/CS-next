@@ -206,7 +206,7 @@ Use **PASS**, **FAIL**, **NOT VERIFIED**, and **SKIPPED** only for checks that a
  
 ## Android runtime diagnostic
 
-A minimal native diagnostic app lives in `android/`. It is deliberately separate from the future product UI. The app tests the app-private bootstrap → Bionic PRoot → Debian ARM64 path before agent-runtime integration.
+A native diagnostic build variant lives in `android/`, separate from the product-app build variant and normal user experience. It exercises the app-private bootstrap → Bionic PRoot → Debian ARM64 path and selected agent-runtime checks. Product UI source is maintained in the product variant; diagnostic success is not product acceptance.
 
 An Android diagnostic APK workflow is available for development and device investigation. Build test APKs whenever they help inspect progress; release acceptance is separate and must not block ongoing implementation. The bootstrap download and first on-device Debian provisioning require network access and can consume substantial storage and data.
 
