@@ -1,14 +1,14 @@
 # CS-next — Current Status
 
-**Snapshot:** 25 December 2026 · **Canonical source head:** `7f8d388b620010cd50a20df5930111faea254e0e` · adaptive creative treatment preparation, validation, Project Concept persistence, and scoped MCP access added.
+**Snapshot:** 25 December 2026 · **Canonical source head at this documentation pass:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` · current `main` tree inspected; documentation reconciliation in progress.
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
 **Readiness verdict:** **NOT RELEASE READY.** Product APK assembly exists in prior workflows, but current-main test/build verification, physical-device product acceptance, clean-install acceptance, owner release signing, and live provider-backed audiovisual semantic analysis remain open. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for scope and acceptance boundaries.
 
-**Current-main verification boundary:** The owner explicitly instructed that this implementation proceed without any testing. No tests, builds, static analyzers, or device checks were run for the changes after `d69a00e`; current source behavior is therefore **NOT TESTED**. Historical CI results apply only to their exact earlier commits and do not verify the current head.
+**Current-main verification boundary:** The owner explicitly instructed that the preceding implementation/documentation task proceed without testing. No tests, builds, static analyzers, or device checks were run for that work. The current source head is therefore **NOT VERIFIED by this documentation pass**. Historical CI results apply only to their exact earlier commits and do not verify this head.
 
 **Branch reconciliation:** The divergent `feat/video-speed-render` branch is 92 commits ahead / 2 behind in Git history, but comparison of its source files against `main` found the Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files identical. Its Robolectric test retains an outdated image-crop assertion; `main` contains the corrected video-crop assertion. Do not merge the feature branch blindly.
 
-Historical CI/device entries below are evidence for the exact earlier commits and environments named there; they must not be read as verification of the current `main` source head.
+Historical CI/device entries below are evidence only for the exact earlier commits and environments named there; they must not be read as verification of the current `main` source head. For the latest deduplicated open-work list, use `WORK_INVENTORY.md`; for product requirements, use `PRODUCT_SPECIFICATION.md`.
 ## Previously verified capabilities (earlier source snapshots)
 
 | Area | Result | Evidence |
