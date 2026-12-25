@@ -58,7 +58,10 @@ def _metrics(value: Any) -> dict[str, int | float]:
     for key, raw in value.items():
         if isinstance(raw, bool) or not isinstance(raw, (int, float)):
             raise WorkspaceError(f"Metrik {key} harus berupa angka")
-        number = float(raw)
+        try:
+            number = float(raw)
+        except (OverflowError, ValueError) as exc:
+            raise WorkspaceError(f"Metrik {key} berada di luar rentang angka yang didukung") from exc
         if not math.isfinite(number) or number < 0 or number > MAX_METRIC:
             raise WorkspaceError(f"Metrik {key} harus finite dan berada dalam rentang 0–{MAX_METRIC}")
         if key in COUNT_FIELDS:
