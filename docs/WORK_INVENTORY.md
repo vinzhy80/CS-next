@@ -1,6 +1,6 @@
 # CS-next Work Inventory
 
-**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Source commit:** `91d0be8b38f2f616a6c5f9a844e5f9d35988b3af`
+**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Source commit:** `e21d2a154e3405e6759be133754cc10d21929b27`
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are maintained as evidence records; the canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Branch reconciliation (2026-12-25):** The source paths in the divergent `feat/video-speed-render` branch were compared with `main`. The Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files are identical. The only functional source/test difference found is `LibraryScreenRobolectricTest.kt`: `main` contains the corrected video-crop mock/assertions; the feature branch retains the stale image-crop expectation. The feature branch is 92 commits ahead / 2 behind in Git history, but this audit found no additional unintegrated product implementation in the compared paths. Do not merge it blindly; treat it as stale pending owner-directed cleanup.
