@@ -230,6 +230,69 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             }
         }
     }
+    fun appendEditClip(editId: String) {
+        val asset = editAsset
+        val seconds = editDuration.toDoubleOrNull()
+        if (asset == null || asset.kind !in setOf("video", "image", "audio") ||
+            seconds == null || !seconds.isFinite() || seconds <= 0.0 || seconds > 86400.0) {
+            editSummary = "Pilih media yang didukung dan isi durasi clip yang valid."
+            return
+        }
+        runAsync("Menambahkan clip ke timeline…") { c ->
+            val record = c.execute("editing.project.get", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId).put("id", editId))
+            val data = record.optJSONObject("data") ?: throw IllegalStateException("Data timeline tidak ditemukan.")
+            val deliverable = data.optString("deliverable_type", "video")
+            if ((deliverable == "audio" && asset.kind != "audio") ||
+                (deliverable == "image" && asset.kind != "image")) {
+                throw IllegalArgumentException("Jenis media tidak cocok dengan deliverable Edit Project.")
+            }
+            val tracks = data.optJSONArray("tracks") ?: JSONArray()
+            val trackType = if (asset.kind == "audio") "audio" else if (deliverable == "image") "image" else "video"
+            var target: JSONObject? = null
+            var targetIndex = -1
+            var nextStart = 0L
+            for (index in 0 until tracks.length()) {
+                val track = tracks.optJSONObject(index) ?: continue
+                if (track.optString("track_type") == trackType) {
+                    target = track
+                    targetIndex = index
+                    val clips = track.optJSONArray("clips") ?: JSONArray()
+                    for (clipIndex in 0 until clips.length()) {
+                        val clip = clips.optJSONObject(clipIndex) ?: continue
+                        nextStart = maxOf(nextStart, clip.optLong("start_ms") + clip.optLong("duration_ms"))
+                    }
+                    break
+                }
+            }
+            val clip = JSONObject().put("clip_type", asset.kind).put("asset_id", asset.id)
+                .put("title", asset.title).put("start_ms", nextStart)
+                .put("duration_ms", (seconds * 1000.0).toLong()).put("source_in_ms", 0)
+            if (target == null) {
+                val track = JSONObject().put("name", if (trackType == "audio") "Audio" else "Visual")
+                    .put("track_type", trackType).put("order", tracks.length())
+                    .put("clips", JSONArray().put(clip))
+                tracks.put(track)
+            } else {
+                target.put("clips", (target.optJSONArray("clips") ?: JSONArray()).put(clip))
+                tracks.put(targetIndex, target)
+            }
+            data.put("tracks", tracks)
+            val updated = c.execute("editing.project.update", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("id", editId).put("data", data))
+            val source = c.execute("editing.project.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+            val rows = mutableListOf<JSONObject>()
+            if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+            "Clip ditambahkan sebagai revisi ${updated.optInt("revision")}." to {
+                editProjects.clear(); editProjects.addAll(rows)
+                editSummary = "Clip ditambahkan pada posisi ${nextStart} ms. Tersimpan sebagai revisi ${updated.optInt("revision")}; belum dirender."
+                editRevisions.clear()
+            }
+        }
+    }
+
     fun loadEditRevisions(id: String) = runAsync("Memuat riwayat revisi…") { c ->
         val source = c.execute("editing.revisions.list", JSONObject()
             .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id)).optJSONArray("revisions")
@@ -756,6 +819,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         TextButton(onClick = { loadEditRevisions(id) }, enabled = !loading,
                             modifier = Modifier.testTag("editing_history_${id}")) { Text("Riwayat revisi") }
+                        TextButton(onClick = { appendEditClip(id) }, enabled = !loading && editAsset != null,
+                            modifier = Modifier.testTag("editing_append_${id}")) { Text("Tambah clip terpilih") }
                     }
                 }
                 if (selectedEditId.isNotBlank()) editRevisions.forEach { revision ->
