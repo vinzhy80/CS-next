@@ -2,7 +2,7 @@
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
 **Last reconciled:** 2026-12-25
-**Current source snapshot inspected:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` · subsequent commits in this pass are documentation-only; no product source code changed.
+**Current source snapshot inspected:** `07e91791807f4c596eb35d5c383eff5d88fd3d4e` · later commits add focused Python/Robolectric tests and documentation updates; the Editing UI source is not yet compiled or runtime-verified.
 
 ## Current authority — read this before the historical log
 
@@ -25,7 +25,7 @@
 - Research assessment is evidence-aware but must not be described as absolute truth verification. A verdict label alone is not proof.
 - Integrated editing remains OPEN: the available image/video render operations are not a complete non-destructive multi-track editor. See PRODUCT_SPECIFICATION §11, PRODUCT_ACCEPTANCE §5, and WORK_INVENTORY B5.
 - Live provider-backed semantic audiovisual inspection and full physical-device product acceptance must be stated according to the latest evidence; synthetic payload/transport tests are not proof of semantic perception.
-- No tests, builds, static analysis, or device checks were run for the immediately preceding task because the owner explicitly instructed that task to proceed without testing. Do not infer verification from documentation edits.
+- The previous documentation-reconciliation task had no tests/builds. The resumed Editing task added focused Python and Robolectric tests but has not executed them; the Android UI has not been compiled, built, or device-verified. Small focused tests are permitted during implementation under the owner's 25 Dec correction.
 
 ## Active work
 
