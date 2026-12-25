@@ -30,11 +30,11 @@ Android workflow #123 also passed diagnostic APK assembly, Robolectric product-m
 - Gallery/Jobs/Media screens, Content approval flow, archive Open/Share, real FFmpeg rendering inside the Debian guest.
 - Visual acceptance of Workspace/Project/Studio/Research/Library screens.
 - Release acceptance on a clean install (`PRODUCT_ACCEPTANCE.md` scenarios that need a person and the device).
-- Core runs #724/#725 for the new locator-validation commits are pending at the time of this snapshot.
+- Core #727 later passed the locator/interpretation validation regression set; that historical result remains tied to commit `c1e6afe4`.
 
 ## Implemented capabilities (source)
 
-- Engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, text capture, evidence, review, assessment), Runtime settings, text export, archive (ZIP) export, media render (`image_scale`, `video_trim`) with QC, manual publication handoff.
+- Engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, text capture, evidence, review, assessment), Runtime settings, text export, archive (ZIP) export, media render (`image_scale`, `image_crop`, `video_trim`, `video_speed`, `video_crop`) with operation-specific QC, manual publication handoff.
 - Reference media preparation: authorized direct image/video/audio URL acquisition with the pinned SSRF-aware transport; MIME/signature validation; FFprobe metadata; decoded image previews; video scene-change timestamps and extracted frames; bounded audio proxies; source hashes/provenance and persisted capture attempts; Bridge action `reference.capture_media`; MCP tool `cs.inspect_reference_media` returns actual image/audio content blocks and a ten-minute single-use inspection token; the scoped `cs.save_reference_media_analysis` tool requires that token and persists the completed result.
 - Bridge: authenticated loopback API with allowlisted actions, capabilities, media/export download (including `archive.zip`), `render.create`/`render.verify`, `export.create_archive`/`export.verify_archive`.
 - Android: product Compose shell (`ProductShellActivity`), `StudioActivity` (draft, research, discovery, provider/MCP, chat, explicit saved-reference multimodal analysis action with canonical Bridge save verification, Content approval, text export, archive export, publication handoff), `LibraryActivity` (Gallery/Jobs/Media), `ResearchActivity`, shared `RuntimeSetup` provisioning, `CybaraConfiguration`, `CsBridgeClient` with streaming download.
@@ -42,7 +42,7 @@ Android workflow #123 also passed diagnostic APK assembly, Robolectric product-m
 
 
 - Canonical product requirements are consolidated in `docs/PRODUCT_SPECIFICATION.md`; agents are required to read it. The agent context now explicitly forbids claiming multimodal inspection from transcript/metadata alone.
-- **PARTIALLY IMPLEMENTED IN SOURCE / NOT VERIFIED END-TO-END:** direct media URL acquisition, file validation, actual image decode, video frame/audio extraction, timestamp/provenance persistence, and MCP image/audio payload delivery. Semantic model inspection, platform-page connectors, proof of real Cybara/provider compatibility, and device UI remain open. Structured analysis persistence is implemented in source but its live agent invocation is not yet verified. See `docs/WORK_INVENTORY.md` items F1–F2.
+- **PARTIALLY IMPLEMENTED IN SOURCE / NOT VERIFIED END-TO-END:** direct media URL acquisition, file validation, actual image decode, video frame/audio extraction, timestamp/provenance persistence, and MCP image/audio payload delivery. Semantic model inspection, platform-page connectors, product-app end-to-end integration, live semantic model interpretation, and device UI acceptance remain open. The diagnostic Cybara/provider path itself passed on-device in .agent4. Structured analysis persistence is implemented in source but its live agent invocation is not yet verified. See `docs/WORK_INVENTORY.md` items F1–F2.
 
 ## Next action
 
@@ -51,13 +51,13 @@ Core test runs #637–#644 passed, including inspection-token enforcement and me
 
 ## 25 December implementation update
 
-The semantic-save endpoint now structurally requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretation claims. This reduces untraceable output but does not prove model perception or claim truth. Core #725 passed all 444 tests and shell syntax after the test fixtures were corrected. Android workflow #124 for the locator-validation code is still running. Product release APK build/upload is confirmed in Android workflow #123; device acceptance remains NOT VERIFIED.
+The semantic-save endpoint now structurally requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretation claims. This reduces untraceable output but does not prove model perception or claim truth. Core #725 passed all 444 tests and shell syntax after the test fixtures were corrected. The cited Core/Android workflow statuses are historical and apply only to their named commits. The later .agent4 diagnostic runtime proof does not establish product-app acceptance.
 
 
 **Release-signing status:** a release-variant APK exists, but it is signed with the debug key under the current Gradle fallback. A properly signed owner release build requires a dedicated release keystore and credentials supplied through secure build secrets; none are configured in this workflow. Do not distribute the current artifact as an official release.
 
 
-**Core verification update:** run #727 passed **445 tests** and the Cybara smoke-harness syntax check for commit `c1e6afe4`. This includes original-media locator enforcement and interpretation-evidence validation. Android workflow #124 has passed diagnostic, Robolectric, and product debug stages; product release-variant assembly is still in progress.
+**Core verification update:** run #727 passed **445 tests** and the Cybara smoke-harness syntax check for commit `c1e6afe4`. This includes original-media locator enforcement and interpretation-evidence validation. Later Android workflows and release-signing source changes supersede this intermediate #124 status; see the current evidence summary at the top of this file and READINESS_ASSESSMENT.md.
 
 
 ## 25 December — Release signing hardening
