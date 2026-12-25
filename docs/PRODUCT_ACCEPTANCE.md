@@ -79,7 +79,28 @@ A release candidate must pass all applicable scenarios as a continuous workflow,
 10. Prepare publication variants → user reviews and approves → publishing is performed only through an explicitly configured supported integration; otherwise prepare a manual handoff with platform copy, selected account, and verified media references. Do not claim the handoff is a downloadable ZIP or that anything was uploaded.
 11. Force-stop or interrupt an active task → reopen → verify completed work is intact and interrupted work has a truthful recoverable state.
 
-## 5. Current implementation boundary
+## 5. Editing and production acceptance
+
+These scenarios are required before claiming the corresponding editing capability is complete. A control existing in the UI or a render request being accepted is not sufficient evidence.
+
+1. **Non-destructive source handling:** import a source asset, perform a trim/crop/transform, and verify the original bytes and checksum remain unchanged while the derivative has its own ID, checksum, provenance, and revision.
+2. **Multi-clip timeline:** assemble at least two video clips with a still image and a separate audio track; verify order, in/out points, gaps/overlaps, duration, and audio/video synchronization in both preview and rendered output.
+3. **Timeline edit semantics:** exercise split, trim, ripple trim, reorder, move between tracks, mute/disable, and undo/redo. Verify unaffected clips retain their intended positions and linked audio behavior is predictable.
+4. **Composition and overlays:** layer image/graphic/text over video, adjust position/scale/opacity, and verify output dimensions, layer order, safe framing, and absence of unintended black frames.
+5. **Time-varying edits:** where keyframing is exposed, animate at least one supported property and verify interpolation, timing, and final rendered values against the edit specification.
+6. **Transitions:** apply a transition between clips and verify duration, frame continuity, no missing/duplicated frames, no unintended audio gap, and correct total sequence duration.
+7. **Captions/subtitles:** create or import editable timed captions, revise text and timing, and verify synchronization, line segmentation, safe placement, and exported caption behavior.
+8. **Audio mix:** combine dialogue/original audio, music, ambience, or SFX as applicable; verify trim/fades/gain, synchronization, clipping/peak limits, channel layout, and that optional music is not inserted when the treatment calls for silence.
+9. **Preview/render parity:** compare preview decisions with final render for clip order, transforms, text, effects, transitions, timing, and audio. Disclose proxy-quality differences rather than silently changing the edit.
+10. **Render failure and recovery:** interrupt or fail a render; verify the prior valid output and editable project remain intact, state is truthful, temporary files are cleaned safely, and retry does not duplicate or corrupt assets.
+11. **Revision lineage:** save a revision, make a scoped correction, compare/restore revisions, and verify dependent platform variants are marked stale only when affected. Other variants and source assets remain unchanged.
+12. **Adaptive edit choice:** provide different briefs/reference styles and verify the system chooses appropriate editing grammar rather than applying the same transitions, pacing, narration, music, or overlay pattern universally.
+13. **Non-video deliverables:** edit an image, carousel, text/document, or audio deliverable using a suitable surface and verify output-specific QC. Do not require a video timeline for these tasks.
+14. **Resource constraints:** perform a representative edit within bounded memory/storage/concurrency on the target Android environment; verify proxy/cache cleanup and recoverability after low-storage or process interruption.
+
+A scenario is PASS only when the named output is actually produced and inspected in the stated environment. If the implementation or execution environment is unavailable, record NOT IMPLEMENTED or NOT VERIFIED; do not infer success from source declarations or UI controls.
+
+## 6. Current implementation boundary
 
 The Python domain engine and cross-module persistence test cover only part of the data workflow. The authenticated loopback Bridge is an initial app-integration layer for existing domain operations. Neither proves that the Android UI, Debian runtime, Cybara agent, provider inference, media processing, export, or publishing path is complete.
 
