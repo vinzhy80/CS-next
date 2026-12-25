@@ -1993,3 +1993,10 @@ Append a dated entry containing:
 - Added persistence of individual transferable techniques as candidate Workspace Knowledge with source Reference IDs, evidence locators, confidence, use conditions, adaptation rules and anti-patterns. Candidate records are not auto-accepted and do not change Creative DNA.
 - Exposed Bridge actions `creative.patterns.prepare/save` and scoped MCP tools `cs.prepare_creative_pattern_synthesis` / `cs.save_creative_patterns`. Cybara agent instructions and MCP catalog contract expectations were updated to 16 tools.
 - No tests/builds/device checks were run, per explicit owner instruction.
+
+
+## 2026-12-25 — Scene-level production planning links
+
+- Extended `engine/planning.py` Scene Plan records with Project-resolved media `asset_ids`, structured `media_requirements`, visual/audio criteria, intended use, rights constraints, search query, audio direction, editing direction and transitions.
+- Extended adaptive treatment scenes to retain asset IDs and media requirements, and updated agent instructions to map those into Scene Plans. The scoped Script/Scene Plan artifact tool pins Scene Plans to the exact Script version.
+- No tests, builds, or device checks were run, per explicit instruction. Media discovery/acquisition, rights verification, timeline composition, and final QC remain open.
