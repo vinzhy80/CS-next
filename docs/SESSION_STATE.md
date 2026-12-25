@@ -1902,3 +1902,13 @@ Append a dated entry containing:
 - Core CI #51695597398 passed **465 tests** on commit `573b6cc2` after G2 and G3 implementation changes.
 - Android diagnostic workflow #51695597163 on `573b6cc2` remains in progress at diagnostic APK assembly; Robolectric screen tests and product APK stages are not yet verified. Android runtime diagnostic #51695421457 passed on earlier commit `2aeb85c`, before the final UI test assertions.
 - Work inventory is current on the active feature branch; latest documentation-only checkpoint is `7998b3a4`. PR #2 remains open/draft and is not merged. Re-check branch head and CI before the next code write.
+
+
+### 2026-12-25 — Reconcile performance scope and current Android CI evidence
+
+- **Task:** continue CS-next implementation without allowing one screen-test failure to displace the product-wide roadmap; reconcile stale performance inventory claims against the actual source.
+- **Changes:** no production-source changes in this entry. Confirmed `analyze_content_performance_cohorts` exists in `engine/account_performance.py`, with Bridge exposure, Agent-context integration, and tests for latest-snapshot-per-content, cohort means/ranking, incomparable periods, and Bridge/context delivery. Updated `docs/WORK_INVENTORY.md` so cohort analysis is counted as implemented, not open; clarified that retention normalization and evidence-ranked recommendations remain open. Updated latest Android CI evidence: workflow #51695754924 built the diagnostic APK, then failed one Robolectric screen test; product APK steps were skipped. Core CI #51695597398 passed 465 tests on `573b6cc2`.
+- **Evidence:** inspected the current feature-branch source for the cohort engine and tests; inspected the full failing Android job log. The log confirms one timeout in `galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` at the shared `waitForText` helper but does not expose which label timed out. No physical-device test was run or required for this work.
+- **Commit:** `753f0429c1708926641069075d6ed0ca128d6c0f` (inventory correction).
+- **Remaining:** diagnose the screen test without changing product behavior speculatively; continue independent product work across media editing, multimodal intelligence, Android creative workspace, and account-performance learning. The cohort implementation is present; retention normalization and evidence-ranked recommendations are still open.
+- **Next action:** inspect the current media-render UI/engine path and implement the next useful editing capability while preserving the broader product roadmap.
