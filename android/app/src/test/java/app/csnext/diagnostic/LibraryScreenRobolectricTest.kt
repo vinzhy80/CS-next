@@ -373,6 +373,9 @@ class LibraryScreenRobolectricTest {
         assertTrue(recordedActions.any { it.first == "render.verify" })
         val galleryCall = recordedActions.first { it.first == "gallery.list" }.second
         assertEquals("ws-1", galleryCall.optString("workspace_id"))
+        assertEquals(1, recordedActions.count { it.first == "gallery.list" })
+        assertEquals(1, recordedActions.count { it.first == "job.list" })
+        assertEquals(1, recordedActions.count { it.first == "media.list" })
 
         compose.onNodeWithText("Render sekarang").performScrollTo()
         idle()
