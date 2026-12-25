@@ -330,6 +330,56 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertEqual(accounts[0]["performance_trend"]["metrics"]["views"]["direction"], "up")
         self.assertEqual(accounts[0]["performance_trend"]["metrics"]["views"]["delta"], 3960)
 
+
+    def test_content_cohorts_compare_variant_means_using_latest_snapshot_per_content(self):
+        project = create_project(self.workspace["id"], "Cohort analysis")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        content_a = create_content(self.workspace["id"], project["id"], "Short A", content_type="video")
+        content_b = create_content(self.workspace["id"], project["id"], "Short B", content_type="video")
+        content_c = create_content(self.workspace["id"], project["id"], "Long A", content_type="video")
+        content_d = create_content(self.workspace["id"], project["id"], "Long B", content_type="video")
+        for content, variant, views in (
+            (content_a, "Short 9:16", 1000), (content_b, "Short 9:16", 1600),
+            (content_c, "Long 16:9", 5000), (content_d, "Long 16:9", 7000),
+        ):
+            self.record(
+                period_start="2026-12-01", period_end="2026-12-08",
+                metrics={"views": views}, project_id=project["id"],
+                content_id=content["id"], content_variant=variant,
+            )
+        # A later correction snapshot for the same content replaces, rather than duplicates, its earlier value.
+        self.record(
+            period_start="2026-12-08", period_end="2026-12-15",
+            metrics={"views": 1800}, project_id=project["id"],
+            content_id=content_b["id"], content_variant="Short 9:16",
+        )
+        result = analyze_content_performance_cohorts(self.workspace["id"], self.account["id"])
+        self.assertTrue(result["comparable"])
+        self.assertEqual(result["content_count"], 4)
+        self.assertEqual(result["cohorts"]["Short 9:16"]["content_count"], 2)
+        self.assertEqual(result["cohorts"]["Short 9:16"]["mean"], 1400)
+        self.assertEqual(result["ranking_by_mean"][0]["variant"], "Long 16:9")
+
+    def test_content_cohort_ranking_is_withheld_for_unequal_periods_or_missing_metric(self):
+        project = create_project(self.workspace["id"], "Cohort limits")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        items = [
+            create_content(self.workspace["id"], project["id"], f"Clip {i}", content_type="video")
+            for i in range(4)
+        ]
+        for index, content in enumerate(items):
+            self.record(
+                period_start="2026-12-01",
+                period_end="2026-12-08" if index != 3 else "2026-12-15",
+                metrics={"views": 100 + index},
+                project_id=project["id"], content_id=content["id"],
+                content_variant="Short 9:16" if index < 2 else "Long 16:9",
+            )
+        result = analyze_content_performance_cohorts(self.workspace["id"], self.account["id"])
+        self.assertFalse(result["comparable"])
+        self.assertEqual(result["ranking_by_mean"], [])
+        self.assertEqual(result["status"], "unequal_period_length")
+
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
             list_account_performance(self.workspace["id"], limit=0)
