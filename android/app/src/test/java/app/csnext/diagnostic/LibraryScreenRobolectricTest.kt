@@ -375,7 +375,7 @@ class LibraryScreenRobolectricTest {
         assertEquals("ws-1", galleryCall.optString("workspace_id"))
         assertEquals(1, recordedActions.count { it.first == "gallery.list" })
         assertEquals(1, recordedActions.count { it.first == "job.list" })
-        assertEquals(1, recordedActions.count { it.first == "media.list" })
+        assertEquals(2, recordedActions.count { it.first == "media.list" }) // initial load + post-render refresh
 
         compose.onNodeWithText("Render sekarang").performScrollTo()
         idle()
