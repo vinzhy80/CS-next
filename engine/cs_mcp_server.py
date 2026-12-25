@@ -1,10 +1,10 @@
-"""Scoped Model Context Protocol server exposing CS-next data and bounded reference-analysis persistence to Cybara.
+"""Scoped Model Context Protocol server exposing CS-next data, research capture, and bounded persistence to Cybara.
 
 Run as a Cybara stdio MCP server with one or more explicit --allow-scope values:
   python -m engine.cs_mcp_server --allow-scope WORKSPACE_UUID:PROJECT_UUID
 
 The allowlist is mandatory and is enforced independently of model instructions.
-No filesystem, shell, publication, or credential tools are exposed. The only write is saving validated analysis for an explicitly scoped reference.
+No filesystem, shell, publication, or credential tools are exposed. Writes are limited to scoped research claims/evidence and validated analysis for explicitly scoped records.
 """
 from __future__ import annotations
 
@@ -507,7 +507,7 @@ def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}}
 
 def parse_args(argv: list[str] | None = None) -> set[tuple[str, str]]:
-    parser = argparse.ArgumentParser(description="CS-next read-only MCP server")
+    parser = argparse.ArgumentParser(description="CS-next scoped MCP server")
     parser.add_argument("--allow-scope", action="append", default=[], metavar="WORKSPACE_UUID:PROJECT_UUID")
     parser.add_argument(
         "--workspaces-dir",
