@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private lateinit var openStudioButton: Button
     private lateinit var openProductButton: Button
     private lateinit var runButton: Button
+    private lateinit var runAllChecksButton: Button
     private lateinit var providerSpinner: Spinner
     private lateinit var modelInput: EditText
     private lateinit var keyInput: EditText
@@ -78,6 +79,9 @@ class MainActivity : Activity() {
     private lateinit var selfCheckButton: Button
     private lateinit var agentCheckButton: Button
     private lateinit var copyLogButton: Button
+    private lateinit var shareLogButton: Button
+    private val logLock = Any()
+    private val logBuffer = StringBuilder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +91,7 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
             text = "CS-next · Android runtime diagnostic\nARM64 target · 1-Tap setup (no ADB needed)"
         }
+        synchronized(logLock) { logBuffer.append(output.text).append('\n') }
         openStudioButton = Button(this).apply {
             text = "Open Content Studio shell (Step 2)"
             setOnClickListener {
@@ -111,6 +116,22 @@ class MainActivity : Activity() {
                         appendLog("\nFAIL: ${e.javaClass.simpleName}: ${e.message}")
                     } finally {
                         runOnUiThread { runButton.isEnabled = true }
+                    }
+                }
+            }
+        }
+        runAllChecksButton = Button(this).apply {
+            text = "UJI SEMUA · Runtime + Bridge + Agent"
+            setOnClickListener {
+                isEnabled = false
+                appendLog("\n========== MANUAL TEST SUITE REQUESTED ==========")
+                worker.execute {
+                    try {
+                        runAllManualChecks()
+                    } catch (e: Exception) {
+                        appendLog("\nSUITE ERROR: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        runOnUiThread { runAllChecksButton.isEnabled = true }
                     }
                 }
             }
@@ -154,6 +175,10 @@ class MainActivity : Activity() {
                 cm.setPrimaryClip(ClipData.newPlainText("CS-next log", output.text))
                 appendLog("\nLog copied to clipboard.")
             }
+        }
+        shareLogButton = Button(this).apply {
+            text = "Simpan + bagikan log lengkap"
+            setOnClickListener { shareManualLog() }
         }
         providerSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
@@ -282,11 +307,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 16, 16, 16)
             addView(runButton)
+            addView(runAllChecksButton)
             addView(openStudioButton)
             addView(openProductButton)
             addView(selfCheckButton)
             addView(agentCheckButton)
             addView(copyLogButton)
+            addView(shareLogButton)
             addView(providerSpinner)
             addView(modelInput)
             addView(keyInput)
@@ -378,7 +405,86 @@ class MainActivity : Activity() {
     }
 
     private fun appendLog(line: String) {
+        synchronized(logLock) { logBuffer.append(line).append('\n') }
         runOnUiThread { output.append("\n$line") }
+    }
+
+    private fun saveManualLog(): File {
+        val logDir = File(filesDir, "logs").apply { mkdirs() }
+        val report = File(logDir, "cs-next-manual-test-${System.currentTimeMillis()}.log")
+        val snapshot = synchronized(logLock) { logBuffer.toString() }
+        report.writeText(snapshot, Charsets.UTF_8)
+        appendLog("Log tersimpan: ${report.absolutePath}")
+        return report
+    }
+
+    private fun shareManualLog() {
+        val report = saveManualLog()
+        val snapshot = synchronized(logLock) { logBuffer.toString() }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "CS-next Android manual test log")
+            putExtra(Intent.EXTRA_TEXT, snapshot + "\n\nFile lokal: ${report.absolutePath}")
+        }
+        startActivity(Intent.createChooser(intent, "Bagikan log pengujian CS-next"))
+    }
+
+    private fun runAllManualChecks() {
+        val startedAt = System.currentTimeMillis()
+        val results = linkedMapOf("Runtime setup" to "NOT RUN", "Bridge + Cybara" to "NOT RUN", "Provider agent" to "NOT RUN")
+        appendLog("\n========== CS-NEXT MANUAL TEST SUITE ==========")
+        logDeviceSummary()
+
+        try {
+            val prefix = File(filesDir, "usr")
+            val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
+            val prootBin = File(prefix, "bin/proot")
+            if (!prootBin.canExecute() || !rootfs.isDirectory) {
+                appendLog("Runtime belum tersedia; menjalankan setup Debian + Engine + Cybara.")
+                runDiagnostic()
+            } else {
+                appendLog("Runtime Debian sudah tersedia; setup dilewati agar tidak mengunduh ulang.")
+            }
+            check(prootBin.canExecute() && rootfs.isDirectory) { "Runtime Debian belum siap setelah setup." }
+            results["Runtime setup"] = "PASS"
+        } catch (e: Exception) {
+            results["Runtime setup"] = "FAIL: ${e.message}"
+            appendLog("FAIL [Runtime setup]: ${e.javaClass.simpleName}: ${e.message}")
+        }
+
+        if (results["Runtime setup"] == "PASS") {
+            try {
+                appendLog("\n--- TEST 2/3: Bridge + Cybara + POSIX flock ---")
+                runStep3SelfCheck()
+                results["Bridge + Cybara"] = "PASS"
+            } catch (e: Exception) {
+                results["Bridge + Cybara"] = "FAIL: ${e.message}"
+                appendLog("FAIL [Bridge + Cybara]: ${e.javaClass.simpleName}: ${e.message}")
+            }
+
+            try {
+                appendLog("\n--- TEST 3/3: Provider-backed agent + CS tool ---")
+                runStep4AgentCheck()
+                results["Provider agent"] = "PASS"
+            } catch (e: Exception) {
+                results["Provider agent"] = "FAIL: ${e.message}"
+                appendLog("FAIL [Provider agent]: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        } else {
+            results["Bridge + Cybara"] = "BLOCKED: runtime setup failed"
+            results["Provider agent"] = "BLOCKED: runtime setup failed"
+        }
+
+        val passed = results.values.count { it == "PASS" }
+        val failed = results.values.count { it.startsWith("FAIL") }
+        val blocked = results.values.count { it.startsWith("BLOCKED") }
+        appendLog("\n========== MANUAL TEST SUMMARY ==========")
+        results.forEach { (name, status) -> appendLog("$name: $status") }
+        appendLog("RESULT: $passed passed · $failed failed · $blocked blocked")
+        appendLog("Duration: ${(System.currentTimeMillis() - startedAt) / 1000}s")
+        appendLog(if (failed == 0 && blocked == 0) "OVERALL: PASS" else "OVERALL: NEEDS ATTENTION")
+        val report = saveManualLog()
+        appendLog("Log report ready: ${report.name} (gunakan tombol Simpan + bagikan log lengkap untuk mengirimkannya).")
     }
 
     private fun logDeviceSummary() {
