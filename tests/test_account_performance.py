@@ -325,7 +325,7 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertEqual(len(accounts), 1)
         self.assertEqual(accounts[0]["id"], self.account["id"])
         self.assertEqual(accounts[0]["performance_snapshots"][0]["metrics"]["views"], 12960)
-        self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["delta"], 1800)
+        self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["delta"], 2160)
         self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["change_percent"], 20.0)
         self.assertEqual(accounts[0]["performance_trend"]["metrics"]["views"]["direction"], "up")
         self.assertEqual(accounts[0]["performance_trend"]["metrics"]["views"]["delta"], 3960)
