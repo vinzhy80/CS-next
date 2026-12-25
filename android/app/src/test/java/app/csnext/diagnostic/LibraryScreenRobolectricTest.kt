@@ -355,9 +355,9 @@ class LibraryScreenRobolectricTest {
         waitForText("Detail Job dimuat.")
 
         // Open the render form for the image asset and request a 320px scale.
-        compose.onNodeWithTag("render_button_asset-image-1").performClick()
+        compose.onNodeWithTag("render_button_asset-image-1").performScrollTo().performClick()
         waitForText("Render gambar (ubah ukuran)")
-        compose.onNodeWithTag("render_width").performTextInput("320")
+        compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         waitForText("verifikasi OK", substring = true)
