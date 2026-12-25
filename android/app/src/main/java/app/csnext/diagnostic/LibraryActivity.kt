@@ -188,6 +188,29 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("assets"))
         "${rows.size} Media tertaut ke Project." to { projectMedia.clear(); projectMedia.addAll(rows) }
     }
+    fun loadAll() = runAsync("Memuat Gallery, Jobs & Media…") { c ->
+        val gallery = readGalleryItems(c.execute("gallery.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)
+            .put("search", galleryQuery.trim()).apply {
+                if (galleryFilter != "all") put("item_type", galleryFilter)
+            }).optJSONArray("items"))
+        val jobsJson = c.execute("job.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("jobs")
+        val jobs = mutableListOf<ListRow>()
+        if (jobsJson != null) for (i in 0 until jobsJson.length()) {
+            val item = jobsJson.optJSONObject(i) ?: continue
+            jobs.add(ListRow(item.optString("id"),
+                item.optString("title").ifBlank { item.optString("type") },
+                "${item.optString("type")} · ${item.optString("status")}"))
+        }
+        val media = readAssetRows(c.execute("media.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("assets"))
+        "Gallery ${gallery.size} · Jobs ${jobs.size} · Media ${media.size} berhasil dimuat." to {
+            galleryItems.clear(); galleryItems.addAll(gallery)
+            jobItems.clear(); jobItems.addAll(jobs); jobDetail = ""
+            projectMedia.clear(); projectMedia.addAll(media)
+        }
+    }
     fun loadLibrary() = runAsync("Memuat Media Library Workspace…") { c ->
         val rows = readAssetRows(c.execute("workspace_media.list", JSONObject()
             .put("workspace_id", workspaceId)).optJSONArray("assets"))
@@ -523,7 +546,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 Text("CONTENT STUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text("Gallery, Jobs & Media", style = MaterialTheme.typography.headlineSmall)
             }
-            TextButton(onClick = { loadGallery(); loadJobs(); loadMedia() }, enabled = !loading) { Text("Muat semua") }
+            TextButton(onClick = { loadAll() }, enabled = !loading) { Text("Muat semua") }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
 
