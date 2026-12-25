@@ -34,6 +34,10 @@ from engine.research import (
     add_claim_evidence,
 )
 from engine.projects import get_project
+from engine.editing import (
+    archive_edit_project, create_edit_project, get_edit_project,
+    list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
+)
 from engine.workspaces import WorkspaceError, get_workspace
 
 def _coverage_state_is_incomplete(modality: Any) -> bool:
@@ -78,6 +82,12 @@ TOOLS = [
     {"name":"cs.save_creative_patterns","description":"Save evidence-linked transferable techniques as candidate Workspace Knowledge. Each technique requires source reference IDs and evidence locators. All records remain candidate_unreviewed; this does not mutate Creative DNA or mark knowledge accepted.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"patterns":{"type":"object"}},"required":["workspace_id","project_id","patterns"],"additionalProperties":false}},
     {"name":"cs.build_scene_media_manifest","description":"Build a scene-by-scene asset readiness manifest from a saved Concept treatment. Matches Project-visible media conservatively, reports missing assets and rights review, and never auto-assigns assets.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"concept_id":{"type":"string","maxLength":128}},"required":["workspace_id","project_id","concept_id"],"additionalProperties":false}},
     {"name":"cs.save_creative_artifact","description":"Create a versioned Project Script or Scene Plan artifact linked to the saved Concept and Script. Use only when the content format needs that artifact. A Scene Plan must reference the exact Script version. This does not approve or publish the work.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"artifact_type":{"type":"string","enum":["script","scene_plan"]},"title":{"type":"string","maxLength":240},"data":{"type":"array"},"concept_id":{"type":"string"},"script_id":{"type":"string"},"script_version":{"type":"integer","minimum":1}},"required":["workspace_id","project_id","artifact_type","title","data"],"additionalProperties":false}},
+    {"name":"cs.create_edit_project","description":"Create a Project-scoped, non-destructive edit sequence for a supported deliverable. Store source asset references and edit decisions only; this does not render or modify source media.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"title":{"type":"string","maxLength":240},"data":{"type":"object"}},"required":["workspace_id","project_id","title","data"],"additionalProperties":false}},
+    {"name":"cs.list_edit_projects","description":"List saved edit projects for the active Project. Read-only.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"}},"required":["workspace_id","project_id"],"additionalProperties":false}},
+    {"name":"cs.get_edit_project","description":"Read one saved edit project and its current sequence. Project-scoped and read-only.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128}},"required":["workspace_id","project_id","edit_id"],"additionalProperties":false}},
+    {"name":"cs.update_edit_project","description":"Save a non-destructive edit-project revision. Provide title and/or the complete normalized sequence data. This stores edit decisions; it does not render media or overwrite source assets.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128},"title":{"type":"string","maxLength":240},"data":{"type":"object"}},"required":["workspace_id","project_id","edit_id"],"additionalProperties":false}},
+    {"name":"cs.list_edit_revisions","description":"List the current and retained historical revisions of one Project edit sequence. Read-only.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128}},"required":["workspace_id","project_id","edit_id"],"additionalProperties":false}},
+    {"name":"cs.restore_edit_revision","description":"Restore a prior edit-project revision as a new revision. This changes the saved edit sequence only; it does not render or publish media.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128},"revision":{"type":"integer","minimum":1}},"required":["workspace_id","project_id","edit_id","revision"],"additionalProperties":false}},
 ]
 
 class MCPError(Exception):
@@ -114,6 +124,12 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.save_creative_patterns": {"workspace_id", "project_id", "patterns"},
         "cs.save_creative_artifact": {"workspace_id", "project_id", "artifact_type", "title", "data", "concept_id", "script_id", "script_version"},
         "cs.build_scene_media_manifest": {"workspace_id", "project_id", "concept_id"},
+        "cs.create_edit_project": {"workspace_id", "project_id", "title", "data"},
+        "cs.list_edit_projects": {"workspace_id", "project_id"},
+        "cs.get_edit_project": {"workspace_id", "project_id", "edit_id"},
+        "cs.update_edit_project": {"workspace_id", "project_id", "edit_id", "title", "data"},
+        "cs.list_edit_revisions": {"workspace_id", "project_id", "edit_id"},
+        "cs.restore_edit_revision": {"workspace_id", "project_id", "edit_id", "revision"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -315,6 +331,23 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis must be valid JSON") from exc
         if len(encoded.encode("utf-8")) > 20_000:
             raise MCPError("analysis exceeds the 20 KB persistence limit")
+    if name == "cs.create_edit_project":
+        return create_edit_project(workspace_id, project_id, args["title"], args["data"])
+    if name == "cs.list_edit_projects":
+        records = list_edit_projects(workspace_id, project_id)
+        return {"items": records[:30], "returned": min(len(records), 30), "truncated": len(records) > 30}
+    if name == "cs.get_edit_project":
+        return get_edit_project(workspace_id, project_id, args["edit_id"])
+    if name == "cs.update_edit_project":
+        return update_edit_project(
+            workspace_id, project_id, args["edit_id"],
+            title=args.get("title"), data=args.get("data"),
+        )
+    if name == "cs.list_edit_revisions":
+        records = list_edit_revisions(workspace_id, project_id, args["edit_id"])
+        return {"items": records, "returned": len(records), "truncated": False}
+    if name == "cs.restore_edit_revision":
+        return restore_edit_revision(workspace_id, project_id, args["edit_id"], args["revision"])
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -368,6 +401,25 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         concept_id = args.get("concept_id")
         if concept_id is not None and (not isinstance(concept_id, str) or not concept_id.strip() or len(concept_id) > 128):
             raise MCPError("concept_id must be a non-empty string of at most 128 characters")
+    if name in {"cs.get_edit_project", "cs.update_edit_project", "cs.list_edit_revisions", "cs.restore_edit_revision"}:
+        edit_id = args.get("edit_id")
+        if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128:
+            raise MCPError("edit_id must be a non-empty string of at most 128 characters")
+    if name in {"cs.create_edit_project", "cs.update_edit_project"}:
+        title = args.get("title")
+        if title is not None and (not isinstance(title, str) or not title.strip() or len(title) > 240):
+            raise MCPError("title must contain 1–240 characters")
+        data = args.get("data")
+        if data is not None and not isinstance(data, dict):
+            raise MCPError("data must be an object")
+        if name == "cs.create_edit_project" and (title is None or data is None):
+            raise MCPError("title and data are required")
+        if name == "cs.update_edit_project" and title is None and data is None:
+            raise MCPError("at least one of title or data is required")
+    if name == "cs.restore_edit_revision":
+        revision = args.get("revision")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise MCPError("revision must be a positive integer")
     if name == "cs.list_gallery":
         item_type = args.get("item_type")
         if item_type is not None and (not isinstance(item_type, str) or item_type not in {"content", "media"}):
