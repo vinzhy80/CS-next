@@ -185,7 +185,7 @@ def validate_adaptive_treatment(value: Any) -> dict[str, Any]:
     normalized_axes = {}
     for axis, allowed in MEDIA_AXES.items():
         selected = axes.get(axis)
-        if selected not in allowed:
+        if not isinstance(selected, str) or selected not in allowed:
             raise WorkspaceError(f"Nilai {axis} tidak didukung")
         normalized_axes[axis] = selected
     scenes = value.get("scenes")
