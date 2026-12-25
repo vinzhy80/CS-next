@@ -104,7 +104,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var renderStart by remember { mutableStateOf("") }
     var renderDuration by remember { mutableStateOf("") }
     var renderMode by remember { mutableStateOf("trim") }
-    var renderSpeed by remember { mutableStateOf("1.5") }
+    var renderSpeed by remember { mutableStateOf("") }
     var renderStatus by remember { mutableStateOf("") }
     var rendering by remember { mutableStateOf(false) }
 
