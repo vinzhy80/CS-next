@@ -4,6 +4,8 @@ Date: 2026-12-20
 Repository: `vinzhy80/CS-next` · branch: `main`
 Purpose: turn the existing source foundations into a usable Content Studio through bounded tasks that match the actual capabilities of each available AI developer.
 
+> **Historical planning document — 25 Dec 2026:** This plan records the 20 Dec task allocation and staged queue. It is not the active execution authority. Its Stage A reservation, strict stage sequencing, and “do not proceed until” language must not block independent product implementation or imply that Codex/another agent owns all work. Use [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) for current priorities, [WORK_INVENTORY.md](WORK_INVENTORY.md) for deduplicated remaining work, and [STATUS.md](STATUS.md) for evidence. Keep ownership assignments only when they still match actual available tools and explicit user direction.
+
 ## Operating model
 
 This plan separates repository editing from execution. A GitHub connector can inspect and edit text files, but cannot prove that Python imports, tests pass, an APK builds, or the app runs. Never describe a repository write as runtime verification.
