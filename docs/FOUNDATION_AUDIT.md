@@ -4,6 +4,8 @@
 **Scope:** Current `main` source and product decisions. This is a source-level architecture/product audit, not a runtime test.  
 **Perspectives:** human user, machine/agent, and developer/device.
 
+> **Historical snapshot notice (25 Dec 2026):** This audit records the 20 December foundation state. Its tables and statements such as “finished UI missing”, “no workflow/job system”, “no source capture”, and “no editing/rendering/export” are historical findings, not current status. Subsequent source work added product UI surfaces, Jobs/worker primitives, Research discovery/capture/evidence/review, creative artifacts and treatment, scoped Cybara/MCP integration, export foundations, and bounded image/video render operations. Those additions do not imply complete product acceptance. Use WORK_INVENTORY.md and STATUS.md for current evidence, and PRODUCT_SPECIFICATION.md for target behavior.
+
 ## Executive conclusion
 
 The current domain modules form a substantial persistence foundation, but they do not yet form a usable Content Studio workflow. Workspace and Project are both necessary and must have distinct ownership: Workspace owns DNA, reusable Reference/Knowledge/Media libraries, social-account identities, and the Gallery index; each Project owns its brief, working Research ledger, creative artifacts/plans, Jobs, deliverables, publication records, and approvals. Projects link reusable Workspace resources instead of duplicating canonical records. Earlier audit notes below describe the state at that time; later implementation updates supersede them where explicitly stated.
