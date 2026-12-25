@@ -49,11 +49,11 @@
 - `engine/bridge.py` imports and dispatches the complete Editing Project lifecycle: create/list/get/update/archive and list/get/restore revisions.
 - The model is non-destructive at the project-data level: edits update the Edit Project record and retain revision snapshots; source Media Assets remain separately stored.
 - A focused `tests/test_editing.py` suite was added in commit `c7f49411` to cover persistence, multi-track data, revision restore, project scoping, validation, archive behavior, and Bridge dispatch. **Tests: NOT RUN** in this session; test-file creation is not a passing result.
-- Android `LibraryActivity` contains no Editing Project or timeline integration at the inspected source revision. It exposes only the separate bounded render controls.
+- Android `LibraryActivity` now has an initial Editing Project surface (commit `fa089552`): select one linked video/image/audio asset, create a one-track/one-clip revisioned Edit Project, list saved projects, inspect revision snapshots, and restore a selected revision. This is a basic persistence workflow, not an interactive multi-clip timeline; preview and timeline rendering are not connected.
 - `engine/render.py` exposes image_scale, image_crop, video_trim, video_speed, and video_crop. Render records verify selected technical properties and checksums; this is not equivalent to consuming an Edit Project timeline or full creative QC.
 
 **Remaining editing work:**
-- Android UI to create/open/edit Edit Projects, manage tracks/clips, and inspect revision history.
+- Extend the initial Android Editing Project surface to open and modify projects, add/remove/reorder multiple clips and tracks, and manage track/clip properties. Current UI only creates a single-clip project and restores revisions.
 - Timeline operations and interaction semantics: split, trim/ripple trim, reorder, move between tracks, snapping, playhead navigation, linked audio behavior, and reliable undo/redo interaction.
 - A renderer that consumes a validated Edit Project/sequence and produces actual media, with preview/render parity and safe cancellation/retry. Current render operations are isolated single-asset transforms.
 - Visual composition execution: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling. The model stores some keyframe/transition metadata; it does not yet execute these effects.
@@ -62,7 +62,7 @@
 - Output-specific QC and export for video, audio, still images, animation, carousel, and text/document deliverables.
 - Adaptive edit planning from the brief, approved treatment, reference evidence, Scene Plan, source media properties, rights, and target platform; no universal editing preset.
 
-**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model and Bridge lifecycle exist in source; focused tests have been added but are NOT RUN. The integrated editing workflow remains OPEN / NOT IMPLEMENTED. Do not claim timeline preview/render, executed transitions/keyframes, compositing, audio mixing, or full editing UI until actual outputs and relevant acceptance scenarios are verified.
+**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model, Bridge lifecycle, and initial Android create/list/revision-restore UI exist in source. Focused tests have been added but are NOT RUN; the Android UI change has not been compiled or exercised. The integrated editing workflow remains OPEN / NOT IMPLEMENTED. Do not claim timeline preview/render, executed transitions/keyframes, compositing, audio mixing, or full editing UI until actual outputs and relevant acceptance scenarios are verified.
 
 ### C. Device and extension verification
 
