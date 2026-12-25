@@ -1980,3 +1980,13 @@ Append a dated entry containing:
 - **Tests/build:** **NOT RUN**. No Kotlin compilation, Robolectric test, full suite, APK build, or device test was run. The new UI source therefore remains unverified for compilation and runtime behavior.
 - **Remaining:** extend UI to append/manage multiple clips and tracks; add timeline editing operations and actual preview/render consumption; inspect and execute focused tests in an available environment. The newly added `tests/test_editing.py` also remains NOT RUN.
 - **Next action:** inspect and implement a safe append-clip operation in the Android Editing Project UI, preserving existing clip order and revision history.
+
+
+### 2026-12-25 — Sequential clip append and focused UI coverage
+
+- **Task:** make the initial Android Editing Project surface useful beyond creating an empty/single-clip record.
+- **Changes:** `LibraryActivity.kt` can now append a selected video/image/audio asset to an existing Edit Project. It reuses the compatible track or creates one, positions the new clip after the current end of that track, and saves through `editing.project.update`, which creates a new revision. Commit: `07e91791807f4c596eb35d5c383eff5d88fd3d4e`. Added a Robolectric scenario to create a project, append a second clip, inspect the revision list, and restore a prior revision; commit `08cccab7ecdc49a5ca67bfc5b29858a36ddbb96d`, with assertion wording corrected in `b82f0b47eb13d47dd87f0d306cb9f062737bbfd0`. WORK_INVENTORY updated in `13783cd0205a051e525a57dc8684172c3c836b67`.
+- **Evidence:** GitHub read/write acknowledgement and source diff inspection. Append logic calculates the next start from the maximum end time in the selected track; the Editing Project update persists as a new revision.
+- **Tests/build:** Robolectric test added but **NOT RUN**. Python Editing tests remain **NOT RUN**. No Kotlin compile, full suite, APK build, or physical-device check.
+- **Remaining:** interactive clip position editing (split/trim/reorder/ripple), track management, preview/render integration, audio mixing, and full editing QC remain open. The current UI supports sequential append only and explicitly discloses that no timeline preview/render exists.
+- **Next action:** review and harden timeline append semantics (track ordering, maximum duration, media-type compatibility) with focused tests before expanding editing controls.
