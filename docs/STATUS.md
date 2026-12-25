@@ -1,6 +1,6 @@
 # CS-next — Current Status
 
-**Snapshot:** 25 December 2026 · **Canonical source head:** `713cd11ccce57ba69c508c7672de36695cc4525e` · adaptive creative treatment preparation, validation, Project Concept persistence, and scoped MCP access added.
+**Snapshot:** 25 December 2026 · **Canonical source head:** `7f8d388b620010cd50a20df5930111faea254e0e` · adaptive creative treatment preparation, validation, Project Concept persistence, and scoped MCP access added.
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
 **Readiness verdict:** **NOT RELEASE READY.** Product APK assembly exists in prior workflows, but current-main test/build verification, physical-device product acceptance, clean-install acceptance, owner release signing, and live provider-backed audiovisual semantic analysis remain open. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for scope and acceptance boundaries.
 
@@ -87,3 +87,5 @@ The Android Gradle release variant no longer falls back to the public debug sign
 - **Not tested:** no tests/builds/device checks were run, by explicit instruction. This does not complete script/storyboard lineage, asset-to-scene production, editing, multimodal timing, final QC, or performance learning.
 
 - Reference pattern learning: cross-reference synthesis prompt and candidate Workspace Knowledge persistence are implemented in source. Techniques retain source IDs, evidence locators, confidence, use conditions, adaptation rules and anti-patterns; they remain candidates until review. MCP catalog now contains 16 scoped tools. Not tested by explicit instruction.
+
+- Script and Scene Plan persistence: scoped `cs.save_creative_artifact` creates Script/Scene Plan artifacts; Scene Plans pin Script ID/version. Scene Plans now accept linked media asset IDs, structured media requirements, rights constraints, audio/editing direction, and transitions. Adaptive treatment scenes carry asset requirements into this schema. Not tested by explicit instruction; media discovery/acquisition, license verification and editing remain open.
