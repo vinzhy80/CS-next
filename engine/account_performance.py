@@ -28,7 +28,7 @@ COUNT_FIELDS = frozenset({
     "views", "reach", "impressions", "likes", "comments", "shares", "saves",
     "followers_gained", "followers_lost", "posts_published",
 })
-DURATION_FIELDS = frozenset({"watch_time_seconds", "avg_view_duration_seconds"})
+DURATION_FIELDS = frozenset({"watch_time_seconds", "avg_view_duration_seconds", "video_duration_seconds"})
 METRIC_FIELDS = COUNT_FIELDS | DURATION_FIELDS
 MAX_METRIC = 10**12
 
@@ -64,6 +64,8 @@ def _metrics(value: Any) -> dict[str, int | float]:
             raise WorkspaceError(f"Metrik {key} berada di luar rentang angka yang didukung") from exc
         if not math.isfinite(number) or number < 0 or number > MAX_METRIC:
             raise WorkspaceError(f"Metrik {key} harus finite dan berada dalam rentang 0–{MAX_METRIC}")
+        if key == "video_duration_seconds" and number <= 0:
+            raise WorkspaceError("Metrik video_duration_seconds harus lebih besar dari nol")
         if key in COUNT_FIELDS:
             if not number.is_integer():
                 raise WorkspaceError(f"Metrik {key} harus berupa bilangan bulat")
@@ -71,6 +73,25 @@ def _metrics(value: Any) -> dict[str, int | float]:
         else:
             result[key] = number
     return result
+
+
+def _retention_percent(snapshot: dict[str, Any]) -> float | None:
+    """Average viewed percentage for one attributed Content with a positive duration denominator."""
+    if not isinstance(snapshot.get("content_id"), str) or not snapshot.get("content_id"):
+        return None
+    metrics = snapshot.get("metrics", {})
+    if not isinstance(metrics, dict):
+        return None
+    average = metrics.get("avg_view_duration_seconds")
+    duration = metrics.get("video_duration_seconds")
+    if (
+        isinstance(average, bool) or not isinstance(average, (int, float))
+        or isinstance(duration, bool) or not isinstance(duration, (int, float))
+        or not math.isfinite(float(average)) or not math.isfinite(float(duration))
+        or average < 0 or duration <= 0
+    ):
+        return None
+    return float(average) / float(duration) * 100
 
 
 def _snapshot_path(workspace_id: str, snapshot_id: str):
@@ -116,7 +137,10 @@ def record_account_performance(
         raise WorkspaceError("notes maksimal 2000 karakter")
     clean_metrics = _metrics(metrics)
     content_fields = (project_id, content_id, content_variant)
-    if any(value is not None and value != "" for value in content_fields):
+    has_content_attribution = any(value is not None and value != "" for value in content_fields)
+    if "video_duration_seconds" in clean_metrics and not has_content_attribution:
+        raise WorkspaceError("video_duration_seconds hanya valid untuk snapshot Content yang teratribusi")
+    if has_content_attribution:
         if not all(isinstance(value, str) and value.strip() for value in content_fields):
             raise WorkspaceError("project_id, content_id, dan content_variant harus diisi bersama")
         get_content(workspace_id, project_id, content_id)
@@ -231,6 +255,17 @@ def compare_account_performance(
         }
 
     derived: dict[str, Any] = {}
+    previous_retention = _retention_percent(previous)
+    current_retention = _retention_percent(current)
+    same_content = bool(current.get("content_id")) and current.get("content_id") == previous.get("content_id")
+    if same_content and previous_retention is not None and current_retention is not None:
+        derived["average_viewed_percentage"] = {
+            "previous": previous_retention,
+            "current": current_retention,
+            "delta_percentage_points": current_retention - previous_retention,
+            "formula": "avg_view_duration_seconds / video_duration_seconds * 100",
+            "status": "comparable" if equal_periods else "unequal_period_length",
+        }
     interaction_fields = ("likes", "comments", "shares", "saves")
     if (
         equal_periods
@@ -310,19 +345,31 @@ def analyze_account_performance_trend(
         spans.append((start, end, (end - start).total_seconds()))
     equal_lengths = all(math.isclose(span[2], spans[0][2], rel_tol=0, abs_tol=1e-9) for span in spans)
     non_overlapping = all(spans[index][0] >= spans[index - 1][1] for index in range(1, len(spans)))
-    metric_names = sorted(set().union(*(set(item.get("metrics", {})) for item in snapshots)))
+    metric_names = sorted(set().union(*(set(item.get("metrics", {})) for item in snapshots)) | {"average_viewed_percentage"})
     results: dict[str, Any] = {}
     for name in metric_names:
-        observations = [
-            {
-                "snapshot_id": item["id"],
-                "period_start": item["period_start"],
-                "period_end": item["period_end"],
-                "value": item["metrics"][name],
-            }
-            for item in snapshots if name in item.get("metrics", {})
-        ]
-        if len(observations) != len(snapshots):
+        observations = []
+        for item in snapshots:
+            value = (
+                _retention_percent(item)
+                if name == "average_viewed_percentage"
+                else item.get("metrics", {}).get(name)
+            )
+            if value is not None:
+                observations.append({
+                    "snapshot_id": item["id"],
+                    "period_start": item["period_start"],
+                    "period_end": item["period_end"],
+                    "value": value,
+                })
+        retention_content_ids = {
+            item.get("content_id") for item in snapshots
+            if name == "average_viewed_percentage" and _retention_percent(item) is not None
+        }
+        if name == "average_viewed_percentage" and len(retention_content_ids) > 1:
+            status = "mixed_content_scope"
+            direction = None
+        elif len(observations) != len(snapshots):
             status = "incomplete_coverage"
             direction = None
         elif not equal_lengths:
@@ -381,7 +428,7 @@ def analyze_content_performance_cohorts(
     This is descriptive analytics, not a causal estimate. Cohort ranking is
     withheld when snapshot period lengths differ or metric coverage is uneven.
     """
-    if metric not in METRIC_FIELDS:
+    if metric not in METRIC_FIELDS and metric != "average_viewed_percentage":
         raise WorkspaceError("Metrik cohort tidak dikenal")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise WorkspaceError("limit cohort harus berupa bilangan bulat antara 1 dan 500")
@@ -421,7 +468,12 @@ def analyze_content_performance_cohorts(
             eligible[variant] = items
 
     all_items = [item for items in eligible.values() for item in items]
-    complete_coverage = bool(all_items) and all(metric in item.get("metrics", {}) for item in all_items)
+    def metric_value(item: dict[str, Any]) -> float | int | None:
+        if metric == "average_viewed_percentage":
+            return _retention_percent(item)
+        return item.get("metrics", {}).get(metric)
+
+    complete_coverage = bool(all_items) and all(metric_value(item) is not None for item in all_items)
     durations = [period_seconds(item) for item in all_items]
     equal_periods = bool(durations) and all(
         math.isclose(value, durations[0], rel_tol=0, abs_tol=1e-9) for value in durations
@@ -429,7 +481,7 @@ def analyze_content_performance_cohorts(
     comparable = complete_coverage and equal_periods
     cohorts: dict[str, Any] = {}
     for variant, items in sorted(eligible.items()):
-        values = [item["metrics"][metric] for item in items if metric in item.get("metrics", {})]
+        values = [value for item in items if (value := metric_value(item)) is not None]
         cohorts[variant] = {
             "content_count": len(items),
             "observed_count": len(values),

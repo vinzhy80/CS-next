@@ -147,3 +147,14 @@ dependencies {
 
 // The diagnostic uses Android framework APIs only; no runtime libraries are required.
 // Product shell adds Compose for the Workspace/Project screens.
+
+
+// Keep Robolectric failure diagnostics visible in CI. The screen tests emit
+// structured state/action context when a semantic wait times out.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
+}

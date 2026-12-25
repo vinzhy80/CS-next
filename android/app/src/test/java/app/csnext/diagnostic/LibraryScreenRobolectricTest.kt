@@ -147,6 +147,10 @@ class LibraryScreenRobolectricTest {
                     .put("id", "account-1").put("display_name", "Channel utama")
                     .put("platform", "YouTube").put("handle", "@utama").put("status", "active"))
             ))
+            "content.list" -> JSONObject().put("content", JSONArray().put(
+                JSONObject().put("id", "content-1").put("title", "Video retensi")
+                    .put("content_type", "short_video").put("status", "approved")
+            ))
             "workspace_account.performance.record" -> {
                 val snapshot = JSONObject()
                     .put("id", "snapshot-${performanceSnapshots.size + 1}")
@@ -154,6 +158,9 @@ class LibraryScreenRobolectricTest {
                     .put("period_start", data.optString("period_start"))
                     .put("period_end", data.optString("period_end"))
                     .put("source", data.optString("source"))
+                    .put("project_id", data.optString("project_id"))
+                    .put("content_id", data.optString("content_id"))
+                    .put("content_variant", data.optString("content_variant"))
                     .put("metrics", data.optJSONObject("metrics") ?: JSONObject())
                 performanceSnapshots.add(snapshot)
                 snapshot
@@ -168,7 +175,7 @@ class LibraryScreenRobolectricTest {
                     .put("status", "comparable").put("direction", "up").put("delta", 200)))
             "render.create" -> {
                 rendered = true
-                renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
+                renderedAssetType = if (data.optString("operation") in setOf("video_speed", "video_crop")) "video" else "image"
                 JSONObject().put("id", "11111111-1111-1111-1111-111111111111")
                     .put("operation", data.optString("operation"))
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
@@ -228,7 +235,12 @@ class LibraryScreenRobolectricTest {
             if (nodes.isNotEmpty()) return
             Thread.sleep(50)
         }
-        throw AssertionError("Text not found within ${timeoutMs}ms: $text")
+        val visibleText = compose.onAllNodes(hasText("", substring = true))
+            .fetchSemanticsNodes().map { it.config.toString() }.take(100)
+        val diagnostic = "Text not found within ${timeoutMs}ms: $text; " +
+            "Bridge actions=${recordedActions.map { it.first to it.second }}; visible semantics=$visibleText"
+        println("ROBOLECTRIC_DIAGNOSTIC: $diagnostic")
+        throw AssertionError(diagnostic)
     }
 
     @Test
@@ -247,14 +259,15 @@ class LibraryScreenRobolectricTest {
         waitForText("verifikasi OK", substring = true)
         // Switch to crop and verify the Android form sends an explicit crop rectangle.
         compose.onNodeWithTag("render_mode_crop").performScrollTo().performClick()
-        waitForText("Render gambar (crop/framing)")
+        waitForText("Render video (crop/framing)")
         compose.onNodeWithTag("render_crop_x").performScrollTo().performTextInput("20")
         compose.onNodeWithTag("render_crop_y").performScrollTo().performTextInput("10")
+        compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
         compose.onNodeWithTag("render_height").performScrollTo().performTextInput("180")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         val cropCall = recordedActions.last { it.first == "render.create" }
-        assertEquals("image_crop", cropCall.second.optString("operation"))
+        assertEquals("video_crop", cropCall.second.optString("operation"))
         assertEquals(20, cropCall.second.optJSONObject("options")?.optInt("x"))
         assertEquals(10, cropCall.second.optJSONObject("options")?.optInt("y"))
         assertEquals(320, cropCall.second.optJSONObject("options")?.optInt("width"))
@@ -267,14 +280,51 @@ class LibraryScreenRobolectricTest {
         waitForText("Render sampel", substring = true)
     }
 
+
+    @Test
+    fun renderRejectsNonFiniteSpeedBeforeCallingBridge() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
+        waitForText("Render video (potong durasi)")
+        compose.onNodeWithTag("render_mode_speed").performScrollTo().performClick()
+        compose.onNodeWithTag("render_speed").performScrollTo().performTextInput("NaN")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("Kecepatan harus berupa angka finite antara 0.5× dan 2×.")
+        assertTrue(recordedActions.none { it.first == "render.create" })
+    }
+
+
+    @Test
+    fun renderRejectsNonFiniteTrimDurationBeforeCallingBridge() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
+        waitForText("Render video (potong durasi)")
+        compose.onNodeWithTag("render_duration").performScrollTo().performTextInput("NaN")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("Durasi harus berupa angka finite antara 0.1 dan 3600 detik.")
+        assertTrue(recordedActions.none { it.first == "render.create" })
+    }
+
     @Test
     fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
         waitForText("Gallery, Jobs & Media")
         compose.onNodeWithText("Muat akun tertaut").performScrollTo().performClick()
         waitForText("Channel utama", substring = true)
+        compose.onNodeWithTag("performance_load_contents").performScrollTo().performClick()
+        waitForText("Video retensi", substring = true)
+        compose.onNodeWithTag("performance_content_content-1").performScrollTo().performClick()
+        compose.onNodeWithTag("performance_content_variant").performScrollTo().performTextInput("Shorts 9:16")
         compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
         compose.onNodeWithTag("performance_period_end").performScrollTo().performTextInput("2026-12-08")
         compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
+        compose.onNodeWithTag("performance_avg_view_duration").performScrollTo().performTextInput("24.5")
+        compose.onNodeWithTag("performance_video_duration").performScrollTo().performTextInput("30")
         compose.onNodeWithTag("performance_save").performScrollTo().performClick()
         waitForText("Snapshot performa tersimpan.")
         waitForText("Snapshot tersimpan: 1", substring = true)
@@ -283,7 +333,12 @@ class LibraryScreenRobolectricTest {
         assertEquals("account-1", record.second.optString("account_id"))
         assertEquals("2026-12-01", record.second.optString("period_start"))
         assertEquals(1200, record.second.optJSONObject("metrics")?.optInt("views"))
+        assertEquals(24.5, record.second.optJSONObject("metrics")?.optDouble("avg_view_duration_seconds") ?: 0.0, 0.001)
+        assertEquals(30.0, record.second.optJSONObject("metrics")?.optDouble("video_duration_seconds") ?: 0.0, 0.001)
         assertEquals("manual", record.second.optString("source"))
+        assertEquals("pr-1", record.second.optString("project_id"))
+        assertEquals("content-1", record.second.optString("content_id"))
+        assertEquals("Shorts 9:16", record.second.optString("content_variant"))
         assertTrue(recordedActions.any { it.first == "workspace_account.performance.trend" })
     }
 
@@ -300,9 +355,9 @@ class LibraryScreenRobolectricTest {
         waitForText("Detail Job dimuat.")
 
         // Open the render form for the image asset and request a 320px scale.
-        compose.onNodeWithTag("render_button_asset-image-1").performClick()
+        compose.onNodeWithTag("render_button_asset-image-1").performScrollTo().performClick()
         waitForText("Render gambar (ubah ukuran)")
-        compose.onNodeWithTag("render_width").performTextInput("320")
+        compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         waitForText("verifikasi OK", substring = true)
@@ -318,6 +373,9 @@ class LibraryScreenRobolectricTest {
         assertTrue(recordedActions.any { it.first == "render.verify" })
         val galleryCall = recordedActions.first { it.first == "gallery.list" }.second
         assertEquals("ws-1", galleryCall.optString("workspace_id"))
+        assertEquals(1, recordedActions.count { it.first == "gallery.list" })
+        assertEquals(1, recordedActions.count { it.first == "job.list" })
+        assertEquals(1, recordedActions.count { it.first == "media.list" })
 
         compose.onNodeWithText("Render sekarang").performScrollTo()
         idle()

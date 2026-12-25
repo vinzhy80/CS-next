@@ -1,6 +1,6 @@
 # CS-next — Shared Session State
 
-**Repository:** `vinzhy80/CS-next` · **Branch:** `main`
+**Repository:** `vinzhy80/CS-next` · **Branch:** `feat/media-text-overlay`
 **Last updated:** 2026-12-23
 
 ## Current authority — read this before the historical log
@@ -1938,3 +1938,27 @@ Append a dated entry containing:
 - Reset all operation-specific render inputs (scale dimensions, trim start/duration, speed, and crop rectangle) when selecting a different media asset. This prevents stale values from one asset/operation being accidentally reused for another.
 - Robolectric crop interaction test was adjusted so the original image-scale assertions still target the first render call, then separately assert the image_crop payload. Current Android product-manifest workflow #217 was triggered before that final assertion correction and is still in progress; it is not evidence for the latest test-file state. A newer Android CI result is still required.
 - Core CI #862 passed 471 tests on the crop engine/test correction commit. PR #2 remains draft/open/unmerged. The current branch is a feature branch; no merge was performed.
+
+
+### 2026-12-25 — Merge and G2/G3 retention normalization
+
+- User explicitly instructed merge. PR #2 was marked ready and squash-merged into `main`; GitHub confirmed `merged=true`, merge commit `c785ed1245bf67680ed59707165782bc0b26c05a`. It is not left as a draft. Work continued on a new branch `feat/media-text-overlay` (branch name retained, but current change is account-retention normalization, not overlay rendering).
+- Added a valid-denominator average-viewed percentage derived from average view duration divided by positive video duration. Integrated into snapshot comparison, trend series, and content/format cohort analysis. Missing/invalid denominator means no derived retention value; retention percentages may exceed 100% for replay-heavy content and are not clamped.
+- Android manual performance snapshot form now accepts average view duration and video duration seconds. Added Robolectric payload assertions. Core tests cover comparison, zero denominator rejection, trend coverage, and cohort ranking.
+- Core CI run #51699167743 was queued on an earlier engine-only commit. The latest full source/test/UI commit is `84023941773a50e5a60f5a7aaad2f757aeee891f`; its workflows were not yet associated with a push event at handoff. A PR is needed to trigger the repository's PR workflows. Report CI only after checking actual run results.
+- Project-wide map remains: A Android core surfaces implemented; B media scale/trim/speed/crop engine and crop UI implemented, real-media verification and clip assembly/overlays/audio remain open; C MCP safety exists, device-specific acceptance remains open; D APK build paths exist, signing/release owner acceptance remain open; E handoff docs maintained; F source/media preparation exists, live provider-backed multimodal semantics remain open; G1 snapshots and G2 comparison/trend/cohorts/retention normalization implemented in source, G3 manual Android analytics now includes retention inputs, G4 platform analytics connectors not implemented. Keep these streams active; do not make one CI failure the entire project.
+
+
+### 2026-12-25 — Retention metric scope hardening
+
+- Tightened the G2 retention model after reviewing the denominator semantics: average view duration divided by video duration is meaningful only for one explicitly attributed Content, not an account-wide aggregate across multiple videos. `video_duration_seconds` now requires Project + Content + variant attribution.
+- Comparison derives retention only when both snapshots reference the same Content. Trend direction is withheld with `mixed_content_scope` if the series spans different Content IDs. Cohort analysis computes each content's percentage first, then aggregates by variant.
+- Added regression tests for rejecting un-attributed video duration, same-content comparison, repeated same-content trend, mixed-content trend suppression, and retention cohort ranking. Core/Android CI must be rechecked against the latest branch head after these follow-up commits.
+- PR #2 merged into main at `c785ed1245bf67680ed59707165782bc0b26c05a`. PR #3 remains open, ready (not draft), for G2/G3 retention normalization; merge only after the latest checks are inspected.
+
+
+### 2026-12-25 — G3 retention attribution and Robolectric diagnostics
+
+- Added Content loading/selection and variant input to the Android account-performance surface. Retention snapshots now include Project, Content, and variant attribution, and the UI blocks denominator entry without complete attribution.
+- Expanded the Robolectric fake Bridge to return a Content record and assert the attribution payload. Corrected the video crop interaction test to exercise `video_crop` for the selected video asset with an explicit width and height.
+- Improved `waitForText` timeout output with Bridge action history and the Compose semantics tree. Latest Android CI has not yet been observed for these commits; the source is not claimed verified until that workflow is run and inspected.

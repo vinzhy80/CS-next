@@ -348,5 +348,64 @@ class ReleaseAcceptanceTests(unittest.TestCase):
             self.assertEqual(output["asset_type"], "image")
 
 
+    def test_real_ffmpeg_image_and_video_crop_when_available(self):
+        import shutil
+        import subprocess
+
+        ffmpeg = os.environ.get("CSNEXT_FFMPEG") or shutil.which("ffmpeg")
+        ffprobe = os.environ.get("CSNEXT_FFPROBE") or shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg/FFprobe not available in this environment")
+
+        image_path = self.base / "crop-source.png"
+        subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+             "-i", "testsrc=size=640x360:rate=1", "-frames:v", "1", str(image_path)],
+            check=True, timeout=60,
+        )
+        video_path = self.base / "crop-source.mp4"
+        subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", "testsrc=size=640x360:rate=24",
+             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+             "-t", "2", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+             "-c:a", "aac", str(video_path)],
+            check=True, timeout=90,
+        )
+
+        from engine.assets import import_asset
+        image = import_asset(self.ws, self.pr, str(image_path), "Crop source image", asset_type="image")
+        video = import_asset(self.ws, self.pr, str(video_path), "Crop source video", asset_type="video")
+        with patch.dict(os.environ, {"CSNEXT_FFMPEG": ffmpeg, "CSNEXT_FFPROBE": ffprobe}):
+            image_render = self.post("render.create", {
+                "workspace_id": self.ws, "project_id": self.pr, "asset_id": image["id"],
+                "operation": "image_crop",
+                "options": {"x": 20, "y": 10, "width": 320, "height": 180},
+            })
+            self.assertTrue(image_render["qc"]["passed"])
+            self.assertEqual((image_render["qc"]["width"], image_render["qc"]["height"]), (320, 180))
+            self.assertTrue(self.post("render.verify", {
+                "workspace_id": self.ws, "project_id": self.pr, "id": image_render["id"],
+            })["verified"])
+
+            video_render = self.post("render.create", {
+                "workspace_id": self.ws, "project_id": self.pr, "asset_id": video["id"],
+                "operation": "video_crop",
+                "options": {"x": 16, "y": 8, "width": 320, "height": 180},
+            })
+            self.assertTrue(video_render["qc"]["passed"])
+            self.assertEqual((video_render["qc"]["width"], video_render["qc"]["height"]), (320, 180))
+            self.assertGreater(video_render["qc"]["duration_seconds"], 1.5)
+            output = self.post("media.get", {
+                "workspace_id": self.ws, "project_id": self.pr,
+                "id": video_render["output"]["asset_id"], "verify_file": True,
+            })
+            self.assertEqual(output["asset_type"], "video")
+            verification = self.post("render.verify", {
+                "workspace_id": self.ws, "project_id": self.pr, "id": video_render["id"],
+            })
+            self.assertTrue(verification["verified"])
+
+
 if __name__ == "__main__":
     unittest.main()
