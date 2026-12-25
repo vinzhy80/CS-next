@@ -147,6 +147,10 @@ class LibraryScreenRobolectricTest {
                     .put("id", "account-1").put("display_name", "Channel utama")
                     .put("platform", "YouTube").put("handle", "@utama").put("status", "active"))
             ))
+            "content.list" -> JSONObject().put("content", JSONArray().put(
+                JSONObject().put("id", "content-1").put("title", "Video retensi")
+                    .put("content_type", "short_video").put("status", "approved")
+            ))
             "workspace_account.performance.record" -> {
                 val snapshot = JSONObject()
                     .put("id", "snapshot-${performanceSnapshots.size + 1}")
@@ -154,6 +158,9 @@ class LibraryScreenRobolectricTest {
                     .put("period_start", data.optString("period_start"))
                     .put("period_end", data.optString("period_end"))
                     .put("source", data.optString("source"))
+                    .put("project_id", data.optString("project_id"))
+                    .put("content_id", data.optString("content_id"))
+                    .put("content_variant", data.optString("content_variant"))
                     .put("metrics", data.optJSONObject("metrics") ?: JSONObject())
                 performanceSnapshots.add(snapshot)
                 snapshot
@@ -273,6 +280,10 @@ class LibraryScreenRobolectricTest {
         waitForText("Gallery, Jobs & Media")
         compose.onNodeWithText("Muat akun tertaut").performScrollTo().performClick()
         waitForText("Channel utama", substring = true)
+        compose.onNodeWithTag("performance_load_contents").performScrollTo().performClick()
+        waitForText("Video retensi", substring = true)
+        compose.onNodeWithTag("performance_content_content-1").performScrollTo().performClick()
+        compose.onNodeWithTag("performance_content_variant").performScrollTo().performTextInput("Shorts 9:16")
         compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
         compose.onNodeWithTag("performance_period_end").performScrollTo().performTextInput("2026-12-08")
         compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
@@ -289,6 +300,9 @@ class LibraryScreenRobolectricTest {
         assertEquals(24.5, record.second.optJSONObject("metrics")?.optDouble("avg_view_duration_seconds") ?: 0.0, 0.001)
         assertEquals(30.0, record.second.optJSONObject("metrics")?.optDouble("video_duration_seconds") ?: 0.0, 0.001)
         assertEquals("manual", record.second.optString("source"))
+        assertEquals("pr-1", record.second.optString("project_id"))
+        assertEquals("content-1", record.second.optString("content_id"))
+        assertEquals("Shorts 9:16", record.second.optString("content_variant"))
         assertTrue(recordedActions.any { it.first == "workspace_account.performance.trend" })
     }
 
