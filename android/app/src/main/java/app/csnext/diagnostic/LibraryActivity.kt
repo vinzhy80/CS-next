@@ -103,6 +103,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var renderHeight by remember { mutableStateOf("") }
     var renderStart by remember { mutableStateOf("") }
     var renderDuration by remember { mutableStateOf("") }
+    var renderX by remember { mutableStateOf("") }
+    var renderY by remember { mutableStateOf("") }
     var renderMode by remember { mutableStateOf("trim") }
     var renderSpeed by remember { mutableStateOf("") }
     var renderStatus by remember { mutableStateOf("") }
@@ -217,7 +219,21 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("asset_id", asset.id)
         val options = JSONObject()
         try {
-            if (isImage) {
+            if (renderMode == "crop") {
+                val xText = renderX.trim()
+                val yText = renderY.trim()
+                val widthText = renderWidth.trim()
+                val heightText = renderHeight.trim()
+                if (xText.isBlank() || yText.isBlank() || widthText.isBlank() || heightText.isBlank()) {
+                    renderStatus = "Isi posisi X/Y dan lebar/tinggi area crop."
+                    return
+                }
+                options.put("x", xText.toInt())
+                options.put("y", yText.toInt())
+                options.put("width", widthText.toInt())
+                options.put("height", heightText.toInt())
+                payload.put("operation", if (isImage) "image_crop" else "video_crop")
+            } else if (isImage) {
                 val widthText = renderWidth.trim()
                 val heightText = renderHeight.trim()
                 if (widthText.isBlank() && heightText.isBlank()) {
@@ -537,7 +553,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                 TextButton(
                                     onClick = {
                                         renderTarget = row
-                                        renderMode = "trim"
+                                        renderMode = if (row.kind == "image") "scale" else "trim"
                                         renderStatus = ""
                                     },
                                     enabled = !loading && !rendering,
@@ -552,13 +568,22 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                if (asset.kind == "video") {
+                                if (renderMode == "crop") {
+                                    if (asset.kind == "video") "Render video (crop/framing)" else "Render gambar (crop/framing)"
+                                } else if (asset.kind == "video") {
                                     if (renderMode == "speed") "Render video (ubah kecepatan)" else "Render video (potong durasi)"
                                 } else "Render gambar (ubah ukuran)",
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text("Media: ${asset.title}", style = MaterialTheme.typography.bodySmall)
-                            if (asset.kind == "video") {
+                            if (asset.kind == "image") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { renderMode = "scale"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_scale")) { Text("Ukuran") }
+                                    TextButton(onClick = { renderMode = "crop"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_crop")) { Text("Crop") }
+                                }
+                            } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(
                                         onClick = { renderMode = "trim"; renderStatus = "" },
@@ -568,8 +593,17 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                         onClick = { renderMode = "speed"; renderStatus = "" },
                                         modifier = Modifier.testTag("render_mode_speed")
                                     ) { Text("Kecepatan") }
+                                    TextButton(
+                                        onClick = { renderMode = "crop"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_crop")
+                                    ) { Text("Crop") }
                                 }
-                                if (renderMode == "speed") {
+                                if (renderMode == "crop") {
+                                    OutlinedTextField(renderX, { renderX = it }, label = { Text("Posisi X (piksel)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_crop_x"), singleLine = true)
+                                    OutlinedTextField(renderY, { renderY = it }, label = { Text("Posisi Y (piksel)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_crop_y"), singleLine = true)
+                                } else if (renderMode == "speed") {
                                     OutlinedTextField(renderSpeed, { renderSpeed = it },
                                         label = { Text("Kecepatan (0.5–2.0×)") },
                                         modifier = Modifier.fillMaxWidth().testTag("render_speed"), singleLine = true)
@@ -580,9 +614,17 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                         modifier = Modifier.fillMaxWidth().testTag("render_duration"), singleLine = true)
                                 }
                             }
-                            OutlinedTextField(renderWidth, { renderWidth = it }, label = { Text("Lebar (piksel, opsional)") },
+                            if (renderMode == "crop" && asset.kind == "image") {
+                                OutlinedTextField(renderX, { renderX = it }, label = { Text("Posisi X (piksel)") },
+                                    modifier = Modifier.fillMaxWidth().testTag("render_crop_x"), singleLine = true)
+                                OutlinedTextField(renderY, { renderY = it }, label = { Text("Posisi Y (piksel)") },
+                                    modifier = Modifier.fillMaxWidth().testTag("render_crop_y"), singleLine = true)
+                            }
+                            OutlinedTextField(renderWidth, { renderWidth = it },
+                                label = { Text(if (renderMode == "crop") "Lebar crop (piksel)" else "Lebar (piksel, opsional)") },
                                 modifier = Modifier.fillMaxWidth().testTag("render_width"), singleLine = true)
-                            OutlinedTextField(renderHeight, { renderHeight = it }, label = { Text("Tinggi (piksel, opsional)") },
+                            OutlinedTextField(renderHeight, { renderHeight = it },
+                                label = { Text(if (renderMode == "crop") "Tinggi crop (piksel)" else "Tinggi (piksel, opsional)") },
                                 modifier = Modifier.fillMaxWidth().testTag("render_height"), singleLine = true)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { renderSelected() }, enabled = !loading && !rendering) {
