@@ -74,8 +74,8 @@ The MCP inspection manifest now reports per-modality payload delivery (expected_
 ## Counting rule
 
 - Total items: 24 (A1–A8, B1–B4, C1–C3, D1–D2, E1, F1–F2, G1–G4).
-- Done in source/local: A1–A8, B1–B4, C3, D1 machine part + JVM UI part, D2 build part, E1, G1.
-- Open: C1 (device part), C2 (device part), D1 device/human part, D2 device part, F2 live semantic/provider acceptance, G2 performance trend/learning loop, G3 Android performance workspace, G4 authorized platform analytics connectors. Device acceptance still requires the physical Android device (or a device farm); Robolectric uses fake loopback servers and does not replace Android runtime/device acceptance.
+- Done in source/local: A1–A8, B1–B4 (B1a speed path added; real-media/device proof open), C3, D1 machine part + JVM UI part, D2 APK build part, E1, G1 snapshot foundation, G2 deterministic comparison + bounded trend foundation, G3 initial manual performance workspace.
+- Open/partial: C1 physical-device flow, C2 visual/device acceptance, D1 clean-install human/device acceptance, D2 owner-signed release + install acceptance, F2 live provider-backed multimodal semantics, G2 content/format cohorts + retention normalization + evidence-ranked recommendations, G3 richer visual comparison/content drill-down/platform-export import + device acceptance, G4 authorized platform analytics connectors. Robolectric uses fake loopback servers and does not replace Android runtime/device acceptance.
 - A1–A3 are one new screen with three sections; each section is still a separate Bridge domain.
 - A8 is the product UI for B1/B2; it exercises the same `render.create`/`render.verify` actions.
 - B1 is the engine; B2 and B3 depend on it but are separate outputs; B4 depends on B3.
@@ -151,7 +151,7 @@ The snapshot foundation is not yet a complete account-performance loop. Current 
 - Provenance and limitations travel with the result. The system explicitly avoids causal claims and does not upgrade manual imports into platform-verified data.
 - Relevant agent context now includes the latest two-snapshot comparison for accounts linked to the active Project when the instruction is performance-related. If periods are incompatible, the context carries an explicit unavailability reason.
 - Added tests for equal/unequal periods, zero baseline, cross-account rejection, overlap rejection, Bridge action, and agent-context delivery. Latest G2 CI result pending.
-- G2 remains partial: no multi-period trend/cohort analysis, robust retention analysis, or evidence-ranked recommendations yet. G3 Android UI and G4 platform connectors remain not implemented.
+- G2 remains partial: bounded multi-period trend summaries are implemented, while content/format cohort analysis, robust retention analysis, and evidence-ranked recommendations remain open. G3 initial Android UI is now implemented in source; richer visual analysis and device acceptance remain open. G4 platform connectors remain not implemented.
 
 ### G2 expansion — multi-period trend summary (2026-12-25)
 
