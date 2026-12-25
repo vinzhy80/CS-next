@@ -101,7 +101,7 @@ Hermes documents a local Chromium browser path and explicitly notes that on Andr
 
 | Candidate | Ready-made agent runtime | GUI | Android embedded path | Current assessment |
 |---|---|---|---|---|
-| Cybara | Yes | Web/Tauri, desktop, mobile companion | Bun gateway on Debian ARM64 is plausible, not verified | First integration spike |
+| Cybara | Yes | Web/Tauri, desktop, mobile companion | Linux ARM64 gateway executed in Debian/PRoot on target Android device (.agent4); product-app acceptance remains open | Selected runtime; continue product integration |
 | Hermes Agent | Yes | CLI/TUI plus web/mobile/desktop surfaces | Python runtime may be adaptable; browser depends on Chromium availability | Historical comparison only — not selected; no parallel benchmark |
 | Pydantic AI | No; framework | No built-in product GUI | Python dependency path likely easier to isolate, but agent product must be built | Fallback if runtime platforms do not fit |
 | Dify / Langflow | Agent/workflow builders | Yes, visual GUI | Server stack likely heavier and overlaps CS UI/workflow | Use only for a specific capability gap |
@@ -128,7 +128,7 @@ At the 20 December 2026 review:
 
 This is a recency observation only, not a quality or stability verdict. Hermes has more recent visible releases; Cybara still offers a promising Debian/Linux ARM64 gateway path.
 
-## Next executable spike
+## Historical next executable spike — superseded by .agent4 device proof
 
 Do not vendor the full platform or copy its UI yet. First create a disposable, reproducible integration test outside the production app:
 
@@ -145,8 +145,8 @@ Do not vendor the full platform or copy its UI yet. First create a disposable, r
 
 - PASS (source inspection only): Cybara documents REST APIs, SSE/WebSocket, bearer-token authentication, configurable data directory, Linux ARM64 artifacts, and a remote-first mobile companion.
 - PASS (source inspection only): Bun documents Linux ARM64 distributions; it does not document Android/Bionic as a supported platform.
-- NOT VERIFIED: Bun/Cybara startup inside CS-next's embedded Debian userspace on the target Android phone.
-- NOT VERIFIED: Cybara memory footprint, Android lifecycle behavior, tool sandboxing, and end-to-end CS Workspace integration.
+- PASS for diagnostic scope: Cybara ARM64 startup inside the app-private Debian/PRoot userspace on the target Android phone (.agent4).
+- NOT VERIFIED: full memory/resource profile, all Android lifecycle edge cases, interactive approval behavior, and end-to-end product-app CS Workspace integration.
 - PASS (source inspection only): Hermes publishes an Android aarch64/Bionic Termux package containing its core runtime dependencies and gateway entrypoint.
 - NOT VERIFIED: Hermes package relocation into CS app-private storage, because the upstream package assumes the standard Termux prefix.
 - NOT VERIFIED: Hermes stable Android operation; upstream currently labels Termux broken, provides only a canary package, and classifies Android support as Tier 2 best-effort.
