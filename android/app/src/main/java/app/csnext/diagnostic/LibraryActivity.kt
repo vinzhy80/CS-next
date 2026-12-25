@@ -602,6 +602,9 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         OutlinedTextField(performanceContentVariant, { performanceContentVariant = it },
                             label = { Text("Varian konten (mis. Shorts 9:16)") },
                             modifier = Modifier.fillMaxWidth().testTag("performance_content_variant"), singleLine = true)
+                        OutlinedTextField(performanceVideoDuration, { performanceVideoDuration = it },
+                            label = { Text("Durasi video (detik)") },
+                            modifier = Modifier.fillMaxWidth().testTag("performance_video_duration"), singleLine = true)
                     }
                     Text("Persentase rata-rata ditonton hanya dihitung untuk snapshot yang teratribusi ke satu Content dan varian, dengan durasi konten lebih dari nol.",
                         style = MaterialTheme.typography.bodySmall)
