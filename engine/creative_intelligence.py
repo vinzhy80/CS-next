@@ -394,3 +394,103 @@ def save_creative_pattern_knowledge(
         "knowledge": created,
         "notice": "Semua teknik disimpan sebagai candidate; belum menjadi Creative DNA dan perlu ditinjau sebelum diterima.",
     }
+
+
+def build_scene_media_manifest(
+    workspace_id: str, project_id: str, concept_id: str,
+) -> dict[str, Any]:
+    """Resolve a saved creative treatment into a scene-by-scene asset readiness manifest.
+
+    Existing media is matched conservatively. A text match is only a suggestion;
+    it never attaches an asset or clears its rights status.
+    """
+    from engine.artifacts import get_artifact
+    from engine.assets import list_assets
+
+    artifact = get_artifact(workspace_id, project_id, concept_id)
+    if artifact.get("artifact_type") != "concept":
+        raise WorkspaceError("Media manifest hanya dapat dibuat dari Concept")
+    data = artifact.get("data", {})
+    custom = data.get("custom_fields", {}) if isinstance(data, dict) else {}
+    treatment = custom.get("creative_treatment") if isinstance(custom, dict) else None
+    if not isinstance(treatment, dict):
+        raise WorkspaceError("Concept belum memiliki adaptive creative treatment")
+    scenes = treatment.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise WorkspaceError("Creative treatment belum memiliki scene")
+    assets = list_assets(workspace_id, project_id)
+    by_id = {item.get("id"): item for item in assets if isinstance(item, dict) and item.get("id")}
+    manifest_scenes = []
+    totals = {"requirements": 0, "matched": 0, "missing": 0, "rights_review": 0}
+    for scene_index, scene in enumerate(scenes):
+        if not isinstance(scene, dict):
+            continue
+        explicit_ids = scene.get("asset_ids", [])
+        explicit_ids = explicit_ids if isinstance(explicit_ids, list) else []
+        requirements = scene.get("media_requirements", [])
+        requirements = requirements if isinstance(requirements, list) else []
+        rows = []
+        for req_index, req in enumerate(requirements):
+            if not isinstance(req, dict):
+                continue
+            media_type = req.get("media_type", "other")
+            if media_type not in {"video", "image", "audio", "graphic", "animation", "text", "other"}:
+                media_type = "other"
+            query = _text(req.get("search_query", ""), "Media search query", 500)
+            description = _text(req.get("description", ""), "Media description", 1200)
+            required_ids = [value for value in explicit_ids if isinstance(value, str) and value in by_id]
+            candidates = []
+            for asset in assets:
+                asset_type = asset.get("asset_type")
+                compatible = (
+                    media_type in {"graphic", "animation", "other"} or
+                    media_type == asset_type or
+                    (media_type == "graphic" and asset_type == "image")
+                )
+                if not compatible:
+                    continue
+                if asset.get("id") in required_ids:
+                    candidates.insert(0, asset)
+                    continue
+                haystack = " ".join([
+                    str(asset.get("title", "")), str(asset.get("description", "")),
+                    " ".join(str(tag) for tag in asset.get("tags", [])),
+                ]).casefold()
+                terms = [term.casefold() for term in (query or description).split() if len(term) > 2]
+                if terms and sum(term in haystack for term in terms) >= max(1, min(2, len(terms))):
+                    candidates.append(asset)
+            candidate_rows = [{
+                "asset_id": item.get("id"), "title": item.get("title"),
+                "asset_type": item.get("asset_type"), "mime_type": item.get("mime_type"),
+                "rights_state": item.get("rights_state", "unknown"),
+                "match_basis": "explicit_scene_assignment" if item.get("id") in required_ids else "metadata_suggestion",
+            } for item in candidates[:10]]
+            rights_pending = any(item.get("rights_state", "unknown") not in {"approved", "public_domain"} for item in candidates)
+            state = "ready_for_review" if candidate_rows and not rights_pending else (
+                "rights_review_required" if candidate_rows else "asset_needed"
+            )
+            totals["requirements"] += 1
+            totals["matched"] += bool(candidate_rows)
+            totals["missing"] += not bool(candidate_rows)
+            totals["rights_review"] += bool(candidate_rows) and rights_pending
+            rows.append({
+                "requirement_id": f"scene-{scene_index + 1}-media-{req_index + 1}",
+                "media_type": media_type, "description": description,
+                "search_query": query, "intended_use": _text(req.get("intended_use", ""), "Intended use", 600),
+                "visual_criteria": _text(req.get("visual_criteria", ""), "Visual criteria", 1200),
+                "audio_criteria": _text(req.get("audio_criteria", ""), "Audio criteria", 1200),
+                "rights_constraints": _text(req.get("rights_constraints", ""), "Rights constraints", 800),
+                "state": state, "candidates": candidate_rows,
+                "automatic_assignment": False,
+            })
+        manifest_scenes.append({
+            "scene_index": scene_index, "scene_title": scene.get("title", ""),
+            "duration_seconds": scene.get("duration_seconds", 0),
+            "requirements": rows,
+        })
+    return {
+        "workspace_id": workspace_id, "project_id": project_id,
+        "concept_id": concept_id, "concept_version": artifact.get("version"),
+        "scenes": manifest_scenes, "totals": totals,
+        "notice": "Pencocokan metadata hanya kandidat. Tidak ada aset yang otomatis dipasang ke scene; lisensi/hak penggunaan tetap perlu ditinjau.",
+    }
