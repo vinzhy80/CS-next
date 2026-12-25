@@ -86,7 +86,7 @@ Prioritize by user-visible product value and dependency, not by whichever subsys
 - Run checks that are available and relevant to the change. A missing tool, unavailable device, or manual-only check is not a reason to stop unrelated implementation.
 - Tie every result to the exact source snapshot, command, environment, and output. State PASS, FAIL, NOT VERIFIED, or SKIPPED accurately.
 - Tests are a means of finding defects, not permission gates for unrelated work. Do not expand a task into exhaustive regression testing unless the change or risk requires it.
-- Android diagnostic/product APK workflows must run only after the matching Core tests workflow completes successfully. Manual build dispatch is an explicit override; do not treat a build as a substitute for failed or skipped tests.
+- Android product APK workflow must run only after the matching Core tests workflow succeeds; it must run Android JVM/Robolectric screen tests before assembling diagnostic/product APKs. The separate runtime-diagnostic APK follows successful completion of that Android workflow. Manual build dispatch is an explicit override; do not treat a build as a substitute for failed or skipped tests.
 - Never report a feature as complete based only on a file, screen, endpoint, record, or test definition. Describe the behavior actually exercised and its known limits.
 
 ## Repository and safety
