@@ -1896,3 +1896,9 @@ Append a dated entry containing:
 - G2 comparison + bounded trend engine, Bridge actions, and agent-context tests passed Core CI #51695427609: **465 tests** on commit `2aeb85c`.
 - G3 Android performance surface now has manual snapshot entry, linked-account selection, recent history display, and trend summary. An Android compile failure from a stale `performanceLoading` reference was corrected in `e0c9e2f`. The screen test fake Bridge now persists a snapshot in-memory and verifies that its history is rendered. A follow-up test matcher correction in `e8748b8` addresses substring matching in combined labels and multiline summaries. Android/Robolectric and Core workflows for the latest correction are queued; do not claim G3 CI passed yet.
 - Current branch head later received documentation-only commit `8935024c` after the latest test source correction; check actual branch head before further writes. PR #2 remains draft/open and must not be merged without owner instruction.
+
+### Latest checkpoint — 2026-12-25
+
+- Core CI #51695597398 passed **465 tests** on commit `573b6cc2` after G2 and G3 implementation changes.
+- Android diagnostic workflow #51695597163 on `573b6cc2` remains in progress at diagnostic APK assembly; Robolectric screen tests and product APK stages are not yet verified. Android runtime diagnostic #51695421457 passed on earlier commit `2aeb85c`, before the final UI test assertions.
+- Work inventory is current on the active feature branch; latest documentation-only checkpoint is `7998b3a4`. PR #2 remains open/draft and is not merged. Re-check branch head and CI before the next code write.
