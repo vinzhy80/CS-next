@@ -219,3 +219,23 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 ### H4 — Scene-level asset and media requirement links
 
 **Implemented in source; NOT TESTED by explicit instruction.** Extended Scene Plan validation to carry Project-linked `asset_ids`, typed `media_requirements` (video/image/audio/graphic/animation/text/other), visual/audio criteria, intended use, rights constraints, search query, audio direction, editing direction, and transitions. Every attached asset ID is resolved against the active Project or its linked Workspace Media Library. Adaptive treatment scene schema now carries asset IDs and media requirements; agent guidance maps them into Scene Plans. This makes scene plans production-addressable but does not implement multi-provider discovery, acquisition, license verification, or timeline editing.
+
+
+## 2026-12-25 — Scene media readiness workflow
+
+### Sudah
+- Added `build_scene_media_manifest` in `engine/creative_intelligence.py`.
+- A saved Concept treatment can now be resolved into per-scene media requirements, candidate Project-visible assets, search queries, visual/audio criteria, intended use, and rights constraints.
+- Candidate matching is conservative: explicit scene IDs are distinguished from metadata suggestions; no asset is auto-assigned.
+- Requirements without a candidate are marked `asset_needed`; candidates without an explicit rights clearance remain `rights_review_required`.
+- Exposed the manifest through authenticated Bridge action `creative.media_manifest` and scoped MCP tool `cs.build_scene_media_manifest`.
+- Updated agent context instructions to call the manifest after saving a Concept, search Openverse only for supported image/audio candidates, preserve license/attribution metadata, and report unsupported video acquisition as a dependency.
+- Commits: `04a2e2c`, `ff37dc1`, `d2e1ca1`, `ec2b523`.
+
+### Belum
+- No dedicated UI for reviewing the scene media manifest in Android Studio.
+- No rights-review/approval workflow to turn candidate metadata into an explicitly cleared asset.
+- No automated import/download of discovery candidates; source access, license checks, attribution and user approval remain manual.
+- No video-footage discovery adapter is currently exposed by the Openverse search path.
+- No end-to-end production timeline, compositing, caption/overlay, transition, audio mixing or export orchestration is completed by this slice.
+- No tests, builds or device checks were run for this change, per instruction.
