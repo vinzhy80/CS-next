@@ -4,7 +4,7 @@ Build CS-next into a usable Android-first Content Studio. Prefer working product
 
 ## Authoritative product goal
 
-Read [Product Goal](docs/PRODUCT_GOAL.md), [Canonical Product Specification](docs/PRODUCT_SPECIFICATION.md), and [Execution Guidance](docs/EXECUTION_CONTROL.md) before product or architecture work. Check [Work Inventory](docs/WORK_INVENTORY.md) and [Current Status](docs/STATUS.md) before selecting work or making implementation claims. The Product Specification defines detailed approved behavior and acceptance criteria; Product Goal defines the overall outcome; DECISIONS records architecture decisions. Apply the precedence rules in the specification. Do not substitute vague interpretations for its observable requirements. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool. Historical audits, task handoffs, and dated session logs are evidence archives, not active work orders when superseded by the current authority documents.
+Read [Product Goal](docs/PRODUCT_GOAL.md), [Canonical Product Specification](docs/PRODUCT_SPECIFICATION.md), [Execution Guidance](docs/EXECUTION_CONTROL.md), and the mandatory [Focused Execution Workflow](docs/WORKFLOW.md) before product or architecture work. Check [Work Inventory](docs/WORK_INVENTORY.md) and [Current Status](docs/STATUS.md) before selecting work or making implementation claims. The Product Specification defines detailed approved behavior and acceptance criteria; Product Goal defines the overall outcome; DECISIONS records architecture decisions. Apply the precedence rules in the specification. Do not substitute vague interpretations for its observable requirements. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool. Historical audits, task handoffs, and dated session logs are evidence archives, not active work orders when superseded by the current authority documents.
 
 - Do not ask the owner to choose between completing the product UI and delivering the APK. They are both required parts of the same goal.
 - Do not treat the current UI, architecture, agent framework, or runtime implementation as final merely because it exists. Evaluate and replace weak foundations when justified.
@@ -21,6 +21,10 @@ Read [Product Goal](docs/PRODUCT_GOAL.md), [Canonical Product Specification](doc
 - Support flexible niches, styles, formats, content types, and workflows. Do not impose a fixed taxonomy.
 - Prefer free access and BYOK. Never silently incur paid inference or infrastructure costs.
 - Android UI: mobile-first, compact, native-feeling, neutral. No orange by default.
+
+## Mandatory execution workflow
+
+Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) in order. Keep one clear task in focus, implement useful unblocked work, and use **SKIP** for major blockers that are difficult or disproportionate to remove now. Record the blocker and revisit condition, then continue with independent work. Use only small, task-focused checks during development. Reserve comprehensive testing for the final verification stage after implementation is complete; build the APK/artifact only after that final test stage. Every progress report must contain **Sudah** and **Belum**, with concrete changes/commits and explicit unfinished, unverified, and SKIP items.
 
 ## Engineering
 
