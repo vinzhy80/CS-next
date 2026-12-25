@@ -56,6 +56,7 @@ class LibraryScreenRobolectricTest {
     private var rendered: Boolean = false
     private var includeVideo: Boolean = false
     private var renderedAssetType: String = "image"
+    private val performanceSnapshots = mutableListOf<JSONObject>()
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -146,12 +147,22 @@ class LibraryScreenRobolectricTest {
                     .put("id", "account-1").put("display_name", "Channel utama")
                     .put("platform", "YouTube").put("handle", "@utama").put("status", "active"))
             ))
-            "workspace_account.performance.record" -> JSONObject()
-                .put("id", "snapshot-1").put("account_id", data.optString("account_id"))
-                .put("period_start", data.optString("period_start"))
-                .put("period_end", data.optString("period_end"))
-                .put("metrics", data.optJSONObject("metrics") ?: JSONObject())
-            "workspace_account.performance.list" -> JSONObject().put("snapshots", JSONArray())
+            "workspace_account.performance.record" -> {
+                val snapshot = JSONObject()
+                    .put("id", "snapshot-${performanceSnapshots.size + 1}")
+                    .put("account_id", data.optString("account_id"))
+                    .put("period_start", data.optString("period_start"))
+                    .put("period_end", data.optString("period_end"))
+                    .put("source", data.optString("source"))
+                    .put("metrics", data.optJSONObject("metrics") ?: JSONObject())
+                performanceSnapshots.add(snapshot)
+                snapshot
+            }
+            "workspace_account.performance.list" -> {
+                val snapshots = JSONArray()
+                performanceSnapshots.forEach { snapshots.put(it) }
+                JSONObject().put("snapshots", snapshots)
+            }
             "workspace_account.performance.trend" -> JSONObject()
                 .put("metrics", JSONObject().put("views", JSONObject()
                     .put("direction", "up").put("delta", 200)))
@@ -251,7 +262,8 @@ class LibraryScreenRobolectricTest {
         compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
         compose.onNodeWithTag("performance_save").performScrollTo().performClick()
         waitForText("Snapshot performa tersimpan.")
-        waitForText("Snapshot tersimpan: 0")
+        waitForText("Snapshot tersimpan: 1")
+        waitForText("views=1200")
         val record = recordedActions.last { it.first == "workspace_account.performance.record" }
         assertEquals("account-1", record.second.optString("account_id"))
         assertEquals("2026-12-01", record.second.optString("period_start"))
