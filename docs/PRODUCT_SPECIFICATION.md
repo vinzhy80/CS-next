@@ -195,6 +195,8 @@ Keep these artifacts distinct:
 
 A plan may omit artifacts that do not apply to the requested content type.
 
+Scene Plans MUST support direct links to Project-visible media assets and structured media requirements for assets not yet acquired. Each requirement may specify media type, description, visual/audio criteria, intended use, rights constraints, and a search query. Scene Plans also retain audio direction, editing direction, and transitions. Every linked asset ID MUST resolve inside the active Project or its explicitly linked Workspace Media Library. A media requirement is not an acquired asset, and an asset link is not proof of publication rights.
+
 ### 8.3 Adaptive Creative Treatment
 
 A creative treatment is the Project-scoped decision record that translates the user's intended outcome into a production approach. It MUST be prepared from the active Workspace DNA, Project brief and overrides, relevant reference analyses, research evidence, available assets, and explicit constraints.
