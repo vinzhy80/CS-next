@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-25
 **Repository:** `vinzhy80/CS-next` · branch `main`
-**Latest inspected implementation/test source:** `ccca70e18a64920661aa07bd61138ec18cd96136` · later commits in this assessment pass are documentation-only.
+**Latest inspected implementation/test source:** `fa4bd0ef2cb3c3a77095e1d607b791d484c407d8` · later commits in this assessment pass are documentation-only.
 **Purpose:** distinguish product-source progress, historical CI/device evidence, and actual release acceptance.
 
 > **Evidence rule:** this assessment is not a live CI query. Workflow results below remain valid only for their named commits and runs. The current documentation pass does not run tests, builds, or device checks. For the current open-work list, use [WORK_INVENTORY.md](WORK_INVENTORY.md); for the current evidence log, use [STATUS.md](STATUS.md).
@@ -13,7 +13,7 @@
 
 | Layer | Verdict | Evidence |
 |---|---|---|
-| Python domain engine | **PASS for baseline and current scoped editing slice** | Historical Core #723–#727 passed 444–445 tests on their named commits. Core #962 passed 479 tests plus Cybara smoke-harness shell syntax for `ccca70e`; includes `tests/test_editing.py` and the new scoped Editing MCP lifecycle/scope tests. |
+| Python domain engine | **PASS for baseline and current scoped editing slice** | Historical Core #723–#727 passed 444–445 tests on their named commits. Core #974 passed 479 tests plus Cybara smoke-harness shell syntax for `fa4bd0e`; includes `tests/test_editing.py`, scoped Editing MCP lifecycle/scope tests, and the expanded Cybara Editing contract script syntax. |
 | Media render + QC | **PASS (historical local FFmpeg evidence)** | `render.create`/`render.verify` tested with fake binaries and with real FFmpeg/FFprobe (`tests/test_release_acceptance.py`); evidence is tied to earlier named source revisions |
 | Text and archive export | **PASS** | Text export, archive ZIP export, checksum verification, tamper detection; authenticated download of `archive.zip` |
 | Machine acceptance scenarios | **PARTIAL PASS** | `tests/test_release_acceptance.py` covers scenarios 1–11 at Bridge/engine level. Provider-network and device parts are NOT VERIFIED |
