@@ -172,3 +172,9 @@ The snapshot foundation is not yet a complete account-performance loop. Current 
 - Core CI #51695427609 passed **465 tests** on `2aeb85c`, covering the G2 comparison/trend engine, Bridge, and agent-context delivery.
 - Android workflow #51695427710 is still running on `2aeb85c`; an earlier Android runtime build exposed a stale `performanceLoading` reference, which was removed in `e0c9e2f`. A follow-up Robolectric test correction in `e8748b8` now matches the account/snapshot summary by substring; its Android and Core workflows are queued.
 - Do not mark G3 Android acceptance complete until the latest Robolectric suite and product APK build pass. Physical-device acceptance remains open regardless of CI.
+
+### Final verification checkpoint — 2026-12-25
+
+- Core CI #51695597398 passed **465 tests** on `573b6cc2`, covering the current G1/G2 engine, Bridge, and agent-context changes.
+- Android diagnostic APK workflow #51695597163 is still running on `573b6cc2`; diagnostic APK assembly is in progress and Robolectric/product APK steps have not yet completed. The Android runtime diagnostic workflow #51695421457 passed on `2aeb85c`; that run predates the final UI-test text matcher and snapshot-history assertions.
+- Current source head should be rechecked before additional edits. PR #2 remains draft/open; no merge has been performed.
