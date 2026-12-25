@@ -119,7 +119,6 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var performanceShares by remember { mutableStateOf("") }
     var performanceSaves by remember { mutableStateOf("") }
     var performanceSummary by remember { mutableStateOf("") }
-    var performanceLoading by remember { mutableStateOf(false) }
 
     fun client(): CsBridgeClient = CsBridgeClient(url, token)
     fun runAsync(
@@ -313,7 +312,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         "${rows.size} akun tertaut tersedia untuk pencatatan performa." to {
             performanceAccounts.clear()
             performanceAccounts.addAll(rows)
-            if (selectedPerformanceAccount?.id !in rows.map { it.id }) {
+            if (selectedPerformanceAccount == null || rows.none { it.id == selectedPerformanceAccount?.id }) {
                 selectedPerformanceAccount = rows.firstOrNull()
                 performanceSummary = ""
             }
