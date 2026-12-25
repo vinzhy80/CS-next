@@ -33,7 +33,7 @@
 
 | # | Item | State in code |
 |---|---|---|
-| B1 | Media editing/rendering engine | `engine/render.py`: `render.create`/`render.verify` with FFmpeg for `image_scale`, `video_trim`, and engine-level `video_speed` (0.5×–2×, audio tempo synchronization, and duration QC). Output becomes a new Project media asset. The speed operation is exposed in the Android render form with a Robolectric interaction test; physical-device and real-media FFmpeg output verification remain pending. Debian rootfs installs `ffmpeg`. |
+| B1 | Media editing/rendering engine | engine/render.py: render.create/render.verify with FFmpeg for image_scale, image_crop, video_trim, video_speed (0.5×–2×, audio tempo synchronization), and video_crop. Crop validates non-negative coordinates and source-frame bounds, enforces exact output dimensions, and preserves video duration; outputs become new Project media assets. video_speed is exposed in the Android render form with a Robolectric interaction test. Crop is currently engine/Bridge-level; Android crop controls and real-media FFmpeg output verification remain open. Debian rootfs installs ffmpeg. |
 | B2 | QC for rendered media | Render QC checks size, image/video stream, dimensions against request, duration tolerance for video, and SHA-256; recorded in the render record and re-checked by `render.verify`. |
 | B3 | Binary/media export package | `export.create_archive`/`export.verify_archive` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums and verification. |
 | B4 | Android Open/Share for binary exports | Studio has an archive section: creates the ZIP, streams it with `CsBridgeClient.downloadToFile`, verifies it, then opens/shares it as `application/zip`. |
@@ -178,3 +178,11 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Core CI #51695597398 passed **465 tests** on `573b6cc2`, covering the current G1/G2 engine, Bridge, and agent-context changes.
 - Android workflow #51695754924 on `573b6cc2`: diagnostic APK assembly **PASS**; Robolectric **FAIL** in `galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` (one `waitForText` timeout; Gradle summary omits the awaited label); product APK steps were skipped. The Core workflow #51695597398 passed 465 tests. The failure is isolated to this screen test and does not invalidate the already-passing Core performance engine tests.
 - Current source head should be rechecked before additional edits. PR #2 remains draft/open; no merge has been performed.
+
+
+### 2026-12-25 — B1b bounded crop/framing engine
+
+- Added image_crop and video_crop to the allowlisted render.create operations. Both accept an explicit crop rectangle (x/y/width/height), reject malformed or negative coordinates, probe source dimensions and reject rectangles outside the source frame, and require QC dimensions to match the requested crop exactly.
+- Video crop re-encodes video/audio into the existing MP4 output path and verifies that output duration remains within the source-duration tolerance. Original media remains unchanged; successful output is imported as a new Project media asset with the existing checksum/QC/verification record.
+- Added regression tests for image/video filter construction, output asset types, exact dimensions, duration preservation, invalid options, negative coordinates, out-of-frame crops, and render verification.
+- This is engine/Bridge capability only at this checkpoint. Android crop controls, real FFmpeg crop samples, and device acceptance remain open. Do not describe it as a completed end-user UI flow.
