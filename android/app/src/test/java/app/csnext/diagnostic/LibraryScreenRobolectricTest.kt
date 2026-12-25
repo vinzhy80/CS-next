@@ -275,6 +275,8 @@ class LibraryScreenRobolectricTest {
         compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
         compose.onNodeWithTag("performance_period_end").performScrollTo().performTextInput("2026-12-08")
         compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
+        compose.onNodeWithTag("performance_avg_view_duration").performScrollTo().performTextInput("24.5")
+        compose.onNodeWithTag("performance_video_duration").performScrollTo().performTextInput("30")
         compose.onNodeWithTag("performance_save").performScrollTo().performClick()
         waitForText("Snapshot performa tersimpan.")
         waitForText("Snapshot tersimpan: 1", substring = true)
@@ -283,6 +285,8 @@ class LibraryScreenRobolectricTest {
         assertEquals("account-1", record.second.optString("account_id"))
         assertEquals("2026-12-01", record.second.optString("period_start"))
         assertEquals(1200, record.second.optJSONObject("metrics")?.optInt("views"))
+        assertEquals(24.5, record.second.optJSONObject("metrics")?.optDouble("avg_view_duration_seconds") ?: 0.0, 0.001)
+        assertEquals(30.0, record.second.optJSONObject("metrics")?.optDouble("video_duration_seconds") ?: 0.0, 0.001)
         assertEquals("manual", record.second.optString("source"))
         assertTrue(recordedActions.any { it.first == "workspace_account.performance.trend" })
     }
