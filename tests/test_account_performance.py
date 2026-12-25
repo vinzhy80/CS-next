@@ -1,0 +1,114 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.account_performance import (
+    get_account_performance,
+    list_account_performance,
+    record_account_performance,
+)
+from engine.workspace_accounts import create_workspace_account
+from engine.workspaces import WorkspaceError, create_workspace
+
+
+class AccountPerformanceSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {
+            "CSNEXT_WORKSPACES_DIR": str(Path(self.temp.name) / "workspaces")
+        })
+        self.env.start()
+        self.workspace = create_workspace("Performance")
+        self.account = create_workspace_account(
+            self.workspace["id"], "YouTube", "Main Channel", handle="@main"
+        )
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def record(self, **changes):
+        values = {
+            "period_start": "2026-12-01",
+            "period_end": "2026-12-07",
+            "metrics": {"views": 1200, "likes": 84, "watch_time_seconds": 3600.5},
+        }
+        values.update(changes)
+        return record_account_performance(
+            self.workspace["id"], self.account["id"], **values
+        )
+
+    def test_snapshot_preserves_raw_metrics_and_provenance(self):
+        item = self.record(source="platform_export", source_ref="export-2026-12-07")
+        self.assertEqual(item["account_id"], self.account["id"])
+        self.assertEqual(item["account_platform"], "YouTube")
+        self.assertEqual(item["account_label"], "@main")
+        self.assertEqual(item["metrics"]["views"], 1200)
+        self.assertEqual(item["metrics"]["watch_time_seconds"], 3600.5)
+        self.assertEqual(item["source"], "platform_export")
+        self.assertEqual(item["source_ref"], "export-2026-12-07")
+        self.assertEqual(get_account_performance(self.workspace["id"], item["id"]), item)
+
+    def test_list_filters_by_account_and_sorts_newest_period_first(self):
+        older = self.record(period_start="2026-11-01", period_end="2026-11-07")
+        newer = self.record(period_start="2026-12-01", period_end="2026-12-07")
+        other = create_workspace_account(self.workspace["id"], "TikTok", "Shorts")
+        record_account_performance(
+            self.workspace["id"], other["id"], period_start="2026-12-01",
+            period_end="2026-12-07", metrics={"views": 20},
+        )
+        all_items = list_account_performance(self.workspace["id"])
+        self.assertEqual([item["id"] for item in all_items[:2]], [newer["id"], older["id"]])
+        self.assertEqual(len(list_account_performance(
+            self.workspace["id"], account_id=self.account["id"]
+        )), 2)
+
+    def test_date_time_periods_require_timezone_and_order(self):
+        item = self.record(
+            period_start="2026-12-01T00:00:00+07:00",
+            period_end="2026-12-02T00:00:00+07:00",
+        )
+        self.assertTrue(item["period_start"].endswith("+00:00"))
+        with self.assertRaises(WorkspaceError):
+            self.record(
+                period_start="2026-12-01T00:00:00",
+                period_end="2026-12-02T00:00:00+00:00",
+            )
+        with self.assertRaises(WorkspaceError):
+            self.record(period_start="2026-12-07", period_end="2026-12-01")
+
+    def test_rejects_unknown_or_empty_metrics(self):
+        with self.assertRaises(WorkspaceError):
+            self.record(metrics={})
+        with self.assertRaises(WorkspaceError):
+            self.record(metrics={"engagement_magic": 99})
+
+    def test_rejects_negative_nonfinite_boolean_and_fractional_counts(self):
+        for value in (-1, float("nan"), float("inf"), True, 1.5):
+            with self.subTest(value=value):
+                with self.assertRaises(WorkspaceError):
+                    self.record(metrics={"views": value})
+
+    def test_duration_metrics_accept_finite_nonnegative_numbers(self):
+        item = self.record(metrics={"avg_view_duration_seconds": 12.75})
+        self.assertEqual(item["metrics"]["avg_view_duration_seconds"], 12.75)
+
+    def test_rejects_unsupported_sources_and_oversized_fields(self):
+        with self.assertRaises(WorkspaceError):
+            self.record(source="api")
+        with self.assertRaises(WorkspaceError):
+            self.record(source_ref="x" * 2049)
+        with self.assertRaises(WorkspaceError):
+            self.record(notes="x" * 2001)
+
+    def test_limit_is_bounded(self):
+        with self.assertRaises(WorkspaceError):
+            list_account_performance(self.workspace["id"], limit=0)
+        with self.assertRaises(WorkspaceError):
+            list_account_performance(self.workspace["id"], limit=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
