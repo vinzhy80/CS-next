@@ -54,6 +54,8 @@ class LibraryScreenRobolectricTest {
     private var scenario: ActivityScenario<LibraryActivity>? = null
     private val recordedActions = mutableListOf<Pair<String, JSONObject>>()
     private var rendered: Boolean = false
+    private var includeVideo: Boolean = false
+    private var renderedAssetType: String = "image"
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -134,18 +136,20 @@ class LibraryScreenRobolectricTest {
                 .put("outputs", JSONArray().put(JSONObject().put("asset_id", "asset-image-1")))
             "media.list" -> {
                 val assets = JSONArray().put(asset("asset-image-1", "Foto sampel", "image"))
-                if (rendered) assets.put(asset("asset-render-1", "Render Foto sampel", "image"))
+                if (includeVideo) assets.put(asset("asset-video-1", "Klip sampel", "video"))
+                if (rendered) assets.put(asset("asset-render-1", "Render sampel", renderedAssetType))
                 JSONObject().put("assets", assets)
             }
             "workspace_media.list" -> JSONObject().put("assets", JSONArray())
             "render.create" -> {
                 rendered = true
+                renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
                 JSONObject().put("id", "11111111-1111-1111-1111-111111111111")
                     .put("operation", data.optString("operation"))
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
-                        .put("size_bytes", 5000))
+                        .put("size_bytes", 5000).put("duration_seconds", 2.5))
                     .put("output", JSONObject().put("asset_id", "asset-render-1")
-                        .put("title", "Render Foto sampel").put("asset_type", "image"))
+                        .put("title", "Render sampel").put("asset_type", renderedAssetType))
             }
             "render.verify" -> JSONObject().put("verified", true)
                 .put("output_asset_id", "asset-render-1")
@@ -203,6 +207,27 @@ class LibraryScreenRobolectricTest {
     }
 
     @Test
+    fun videoSpeedControlCallsTheBridgeWithValidatedSpeedAndRefreshesMedia() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
+        waitForText("Render video (potong durasi)")
+        compose.onNodeWithTag("render_mode_speed").performScrollTo().performClick()
+        waitForText("Render video (ubah kecepatan)")
+        compose.onNodeWithTag("render_speed").performTextInput("2.0")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("QC lulus", substring = true)
+        waitForText("verifikasi OK", substring = true)
+        val renderCall = recordedActions.last { it.first == "render.create" }
+        assertEquals("video_speed", renderCall.second.optString("operation"))
+        assertEquals(2.0, renderCall.second.optJSONObject("options")?.optDouble("speed_factor") ?: 0.0, 0.001)
+        assertTrue(recordedActions.any { it.first == "render.verify" })
+        waitForText("Render sampel", substring = true)
+    }
+
+    @Test
     fun galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract() {
         waitForText("Gallery, Jobs & Media")
         compose.onNodeWithText("Muat semua").performClick()
@@ -215,7 +240,7 @@ class LibraryScreenRobolectricTest {
         waitForText("Detail Job dimuat.")
 
         // Open the render form for the image asset and request a 320px scale.
-        compose.onNodeWithText("Render").performClick()
+        compose.onNodeWithTag("render_button_asset-image-1").performClick()
         waitForText("Render gambar (ubah ukuran)")
         compose.onNodeWithTag("render_width").performTextInput("320")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
