@@ -1860,3 +1860,9 @@ Append a dated entry containing:
 - Added tests for linked-account scoping in agent context, content-variant attribution, and malformed source types. CI exposed two implementation/test issues: the shared account ID validator accepts one argument, and the all-account ordering test needed to filter the selected account before comparing its periods. Both were corrected; the source-type guard also rejects non-string values safely.
 - Core CI #51693249662 passed on commit `8abcfd62` (456 tests; includes content attribution test). Core #51693231268 passed on `9d0cc51a`. Latest source/test commits still require their own CI confirmation; runs #51693281038 and #51693287112 were pending/in progress at the last poll.
 - B1a Android verification is independently complete at the CI/JVM level: Android workflow #51692596501 passed, including Robolectric, product debug APK assembly/upload, and the fail-closed unsigned-release assertion. Owner-signed release output was correctly skipped because signing secrets are not configured. Real FFmpeg speed rendering and physical-device testing remain open.
+
+### 2026-12-25 — Account performance Core verification update
+
+- Core CI #51693287112 and #51693301179 passed **458 tests** on commits `85301272` and `2997315a`, respectively. This covers the initial account snapshot, Bridge, Project/Content attribution, and relevant agent-context inclusion.
+- Follow-up hardening added explicit numeric-overflow handling and a regression case for extremely large integer metrics. Core run #51693445586 for commit `29b71aaf` is in progress; do not claim that final hardening test passed until it completes.
+- Android diagnostic workflow #51692596501 passed all stages including Robolectric and the unsigned-release fail-closed assertion. Newer Android build runs for the analytics additions are still running; no physical-device test is claimed.
