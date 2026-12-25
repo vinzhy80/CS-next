@@ -14,8 +14,11 @@ on:
   pull_request:
     paths:
       - "engine/**"
+      - "android/**"
       - "tests/**"
       - ".github/workflows/python-tests.yml"
+      - ".github/workflows/android-build.yml"
+      - ".github/workflows/android-diagnostic-apk.yml"
       - "spikes/**"
 
 permissions:
