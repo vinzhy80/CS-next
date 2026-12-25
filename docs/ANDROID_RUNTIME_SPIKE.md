@@ -1,7 +1,9 @@
 # Android Agent Runtime Spike — Evidence Update
 
 **Snapshot:** 20 December 2026  
-**Scope:** Cybara is selected as the agent platform. This document records source-level feasibility and the current execution harness; Android device execution remains pending.
+**Scope:** Cybara is selected as the agent platform. This document preserves the original source-level feasibility analysis and runtime harness; it is not the current product status.
+
+> **Evidence update (25 Dec 2026):** The diagnostic runtime path was subsequently exercised on the target Xiaomi Android 13 device (.agent4): Debian ARM64/PRoot provisioning, Cybara ARM64 gateway, authenticated loopback health, keyless Kilo provider-backed chat, scoped CS MCP registration, and real read-only CS tool calls passed in the diagnostic package. Therefore the old blanket statement that Android device execution is pending is superseded for that diagnostic path. Product APK workflow, normal product UI, media production/editing, and end-to-end product acceptance remain separate and are not proven by .agent4. Consult STATUS.md and WORK_INVENTORY.md for current boundaries.
 
 ## Decision status
 
