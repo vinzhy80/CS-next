@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from engine.account_performance import (
     analyze_account_performance_trend,
+    analyze_content_performance_cohorts,
     compare_account_performance,
     get_account_performance,
     list_account_performance,
@@ -379,6 +380,26 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertFalse(result["comparable"])
         self.assertEqual(result["ranking_by_mean"], [])
         self.assertEqual(result["status"], "unequal_period_length")
+
+    def test_bridge_exposes_content_performance_cohorts(self):
+        project = create_project(self.workspace["id"], "Bridge cohort")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        for index, views in enumerate((100, 200, 300, 400)):
+            content = create_content(
+                self.workspace["id"], project["id"], f"Video {index}", content_type="video"
+            )
+            self.record(
+                period_start="2026-12-01", period_end="2026-12-08",
+                metrics={"views": views}, project_id=project["id"],
+                content_id=content["id"],
+                content_variant="Vertical" if index < 2 else "Horizontal",
+            )
+        result = dispatch("workspace_account.performance.cohorts", {
+            "workspace_id": self.workspace["id"], "account_id": self.account["id"],
+            "metric": "views",
+        })
+        self.assertTrue(result["comparable"])
+        self.assertEqual(result["ranking_by_mean"][0]["variant"], "Horizontal")
 
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
