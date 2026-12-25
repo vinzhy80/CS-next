@@ -58,6 +58,64 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual({item["name"] for item in listed["result"]["tools"]}, {item["name"] for item in TOOLS})
 
 
+    def test_scoped_editing_tools_create_update_list_and_restore_revisions(self):
+        def call(name, arguments, request_id):
+            return handle_message({
+                "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                "params": {"name": name, "arguments": {
+                    "workspace_id": self.workspace_id,
+                    "project_id": self.project_id,
+                    **arguments,
+                }},
+            }, self.scopes)
+
+        created = call("cs.create_edit_project", {
+            "title": "Agent cut", "data": {"deliverable_type": "custom", "tracks": []},
+        }, 80)
+        self.assertFalse(created["result"]["isError"])
+        record = json.loads(created["result"]["content"][0]["text"])
+        edit_id = record["id"]
+        self.assertEqual(record["revision"], 1)
+
+        listed = call("cs.list_edit_projects", {}, 81)
+        self.assertFalse(listed["result"]["isError"])
+        listing = json.loads(listed["result"]["content"][0]["text"])
+        self.assertEqual([item["id"] for item in listing["items"]], [edit_id])
+
+        updated = call("cs.update_edit_project", {
+            "edit_id": edit_id, "title": "Agent cut revised",
+        }, 82)
+        self.assertFalse(updated["result"]["isError"])
+        self.assertEqual(json.loads(updated["result"]["content"][0]["text"])["revision"], 2)
+
+        revisions = call("cs.list_edit_revisions", {"edit_id": edit_id}, 83)
+        self.assertFalse(revisions["result"]["isError"])
+        history = json.loads(revisions["result"]["content"][0]["text"])
+        self.assertEqual([item["revision"] for item in history["items"]], [2, 1])
+
+        restored = call("cs.restore_edit_revision", {
+            "edit_id": edit_id, "revision": 1,
+        }, 84)
+        self.assertFalse(restored["result"]["isError"])
+        restored_record = json.loads(restored["result"]["content"][0]["text"])
+        self.assertEqual(restored_record["revision"], 3)
+        self.assertEqual(restored_record["title"], "Agent cut")
+
+        fetched = call("cs.get_edit_project", {"edit_id": edit_id}, 85)
+        self.assertFalse(fetched["result"]["isError"])
+        self.assertEqual(json.loads(fetched["result"]["content"][0]["text"])["revision"], 3)
+
+    def test_editing_tools_reject_unapproved_project_scope(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 86, "method": "tools/call",
+            "params": {"name": "cs.list_edit_projects", "arguments": {
+                "workspace_id": self.workspace_id,
+                "project_id": "00000000-0000-4000-8000-000000000000",
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("outside this MCP server allowlist", response["result"]["content"][0]["text"])
+
     def test_notifications_never_receive_responses(self):
         response = handle_message({
             "jsonrpc": "2.0", "method": "notifications/initialized",
