@@ -1,6 +1,12 @@
 # Research Pipeline Audit
 
-Date: 2026-12-20  
+Date: 2026-12-20 (historical source audit; not current implementation status)
+Repository: `vinzhy80/CS-next`, branch `main`
+Scope: source-level audit from source discovery through fact verification.
+
+> **Supersession notice (25 Dec 2026):** The executive finding and implementation gaps below describe the source snapshot inspected on 20 December. Subsequent work added provider-neutral source discovery, bounded capture/transport hardening, claim-level evidence locators, source assessments/corroboration, review state, evidence snapshots, and Agent/Bridge exposure. Do not repeat the old statement that no fetcher/discovery adapter exists as a current fact. Use [WORK_INVENTORY.md](WORK_INVENTORY.md), [STATUS.md](STATUS.md), and the current source for present capability boundaries. The later implementation still does not establish absolute truth verification or publisher authenticity; live source coverage and end-to-end acceptance remain evidence-dependent.
+
+  
 Repository: `vinzhy80/CS-next`, branch `main`  
 Scope: source-level audit from source discovery through fact verification.
 
