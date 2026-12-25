@@ -1,10 +1,10 @@
 # CS-next — Current Status
 
-**Snapshot:** 25 December 2026 · **Latest inspected product source:** `07e91791807f4c596eb35d5c383eff5d88fd3d4e` · later commits add focused tests and documentation updates · repository-wide Markdown reconciliation completed.
+**Snapshot:** 25 December 2026 · **Latest inspected implementation/test source:** `ccca70e18a64920661aa07bd61138ec18cd96136` · subsequent commits in this status pass are documentation-only.
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
 **Readiness verdict:** **NOT RELEASE READY.** Product APK assembly exists in prior workflows, but current-main test/build verification, physical-device product acceptance, clean-install acceptance, owner release signing, and live provider-backed audiovisual semantic analysis remain open. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for scope and acceptance boundaries.
 
-**Current-main verification boundary:** The resumed Editing work added focused Python and Robolectric tests, but neither has been run. The new Android Editing Project UI has not been compiled or exercised. No current-head build, full suite, or device check is claimed. Historical CI results apply only to their exact earlier commits and do not verify this head.
+**Current-main verification boundary:** Core workflow #962 passed 479 Python tests and the Cybara smoke-harness syntax check for commit `ccca70e18a64920661aa07bd61138ec18cd96136`, including the new scoped Editing MCP lifecycle and Project-scope rejection tests. This is source-level/core verification only. It does not compile or exercise the Android Editing UI, verify live Cybara tool execution, render an Edit Project timeline, or establish product-app/device acceptance. The automatically triggered Android diagnostic APK workflow is separate from the product APK and is not a release build.
 
 **Branch reconciliation:** The divergent `feat/video-speed-render` branch is 92 commits ahead / 2 behind in Git history, but comparison of its source files against `main` found the Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files identical. Its Robolectric test retains an outdated image-crop assertion; `main` contains the corrected video-crop assertion. Do not merge the feature branch blindly.
 
@@ -103,3 +103,13 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Added initial Android `LibraryActivity` Editing Project UI (commits `fa089552`, `07e91791`): create a one-clip Edit Project from linked video/image/audio media, append selected media sequentially to a compatible track, list projects, inspect revisions, and restore a revision.
 - Added a Robolectric test for create → append → revision history → restore (commits `08cccab7`, `b82f0b47`). **NOT RUN.** No Kotlin compile or APK build has been performed for these changes.
 - This is a partial editing workflow. Interactive clip manipulation, timeline preview/render, transitions/keyframes execution, compositing, audio mixing, output-specific QC, and device acceptance remain open.
+
+
+## 25 December — Scoped Editing MCP integration and focused verification
+
+- Added six Project-allowlisted MCP operations for Edit Project create/list/get/update, revision listing, and revision restore. The Cybara agent prompt now explains how to persist edit decisions and explicitly prohibits claiming that sequence persistence equals preview, render, or export.
+- Updated the Cybara MCP contract to expect all 24 scoped tools and added tests for the editing lifecycle and out-of-scope Project rejection.
+- Fixed the Python schema booleans and corrected dispatch placement after the first CI run exposed import/runtime failures. Updated the safety test to allow explicitly scoped domain writes while still forbidding shell/filesystem tools.
+- **Core #962: PASS — 479 tests, 1 skipped; Cybara smoke-harness shell syntax PASS** for commit `ccca70e18a64920661aa07bd61138ec18cd96136`.
+- The MCP contract script was updated but has not yet been run against a live Cybara gateway. Editing MCP operations are source-integrated, not yet device-verified.
+- The Android Editing UI still supports only create, sequential clip append, project listing, and revision restore. Full clip manipulation, timeline preview/render, audio mixing, compositing, and output-specific QC/export remain OPEN.
