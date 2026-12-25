@@ -310,7 +310,7 @@ def analyze_account_performance_trend(
         spans.append((start, end, (end - start).total_seconds()))
     equal_lengths = all(math.isclose(span[2], spans[0][2], rel_tol=0, abs_tol=1e-9) for span in spans)
     non_overlapping = all(spans[index][0] >= spans[index - 1][1] for index in range(1, len(spans)))
-    metric_names = sorted(set().union(*(set(item.get("metrics", {})) for item in snapshots))
+    metric_names = sorted(set().union(*(set(item.get("metrics", {})) for item in snapshots)))
     results: dict[str, Any] = {}
     for name in metric_names:
         observations = [
