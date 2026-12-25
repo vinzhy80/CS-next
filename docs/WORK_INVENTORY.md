@@ -9,7 +9,7 @@
 
 ## Already done — do not count again
 
-- Python domain engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, capture, evidence, review, assessment), Runtime settings.
+- Python domain engine: Workspace/DNA, Project, Workspace reference/media/Knowledge libraries, Project links, Gallery index, Content, Publication records, Jobs/worker, Planning/Artifacts, Research (discovery, capture, evidence, review, assessment), Runtime settings, and a revisioned non-destructive Editing Project model.
 - Authenticated loopback Bridge with allowlisted actions, media/export download, capability list.
 - Text export: approved Content → `content.md` + `manifest.json`, checksum QC (`export.create`, `export.verify`).
 - Manual publication handoff (`publication.prepare`) with clipboard copy in Studio.
@@ -44,24 +44,25 @@
 
 **Product requirement:** Editing is broader than the currently exposed image scale/crop and video trim/speed/crop operations. The approved target is a non-destructive, revisioned editing workflow with suitable surfaces for different deliverable types, and a multi-track timeline for time-based work. See `PRODUCT_SPECIFICATION.md` §11 and `PRODUCT_ACCEPTANCE.md` §5.
 
-**Existing source evidence (do not overstate):**
-- `engine/render.py` currently exposes image_scale, image_crop, video_trim, video_speed, and video_crop through the render Bridge path.
-- Android `LibraryActivity` exposes render controls for supported image/video operations.
-- Render records verify selected technical properties and checksums; this is not equivalent to full creative QC or a full non-linear editor.
-- Earlier inventory notes report Core/Android CI evidence for specific crop controls. Those historical results do not verify the expanded editing requirements below.
+**Existing source evidence (verified by source inspection on 2026-12-25):**
+- `engine/editing.py` implements Project-scoped Edit Projects with durable JSON persistence, multiple typed tracks, clips with source ranges and properties, keyframes, transition metadata, bounded revision history, revision lookup/restore, and archive state.
+- `engine/bridge.py` imports and dispatches the complete Editing Project lifecycle: create/list/get/update/archive and list/get/restore revisions.
+- The model is non-destructive at the project-data level: edits update the Edit Project record and retain revision snapshots; source Media Assets remain separately stored.
+- A focused `tests/test_editing.py` suite was added in commit `c7f49411` to cover persistence, multi-track data, revision restore, project scoping, validation, archive behavior, and Bridge dispatch. **Tests: NOT RUN** in this session; test-file creation is not a passing result.
+- Android `LibraryActivity` contains no Editing Project or timeline integration at the inspected source revision. It exposes only the separate bounded render controls.
+- `engine/render.py` exposes image_scale, image_crop, video_trim, video_speed, and video_crop. Render records verify selected technical properties and checksums; this is not equivalent to consuming an Edit Project timeline or full creative QC.
 
 **Remaining editing work:**
-- Editable project/sequence model with durable track, clip, source-range, transform, parameter, dependency, and revision data.
-- Multi-track clip assembly and arrangement: split, ripple trim, reorder, track/layer operations, linked audio, snapping, playhead and timeline navigation.
-- Non-destructive edits, autosave/recovery, undo/redo, revision comparison/restore, and source-to-derivative lineage.
-- Visual composition: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling.
-- Audio editing: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
-- Playback/preview, proxy and waveform handling, preview/render parity, resource-bounded rendering and safe cancellation/retry.
+- Android UI to create/open/edit Edit Projects, manage tracks/clips, and inspect revision history.
+- Timeline operations and interaction semantics: split, trim/ripple trim, reorder, move between tracks, snapping, playhead navigation, linked audio behavior, and reliable undo/redo interaction.
+- A renderer that consumes a validated Edit Project/sequence and produces actual media, with preview/render parity and safe cancellation/retry. Current render operations are isolated single-asset transforms.
+- Visual composition execution: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling. The model stores some keyframe/transition metadata; it does not yet execute these effects.
+- Audio editing execution: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
+- Autosave/recovery behavior in the editing UI, revision comparison, and source-to-derivative lineage through rendered outputs.
 - Output-specific QC and export for video, audio, still images, animation, carousel, and text/document deliverables.
 - Adaptive edit planning from the brief, approved treatment, reference evidence, Scene Plan, source media properties, rights, and target platform; no universal editing preset.
-- UI workflow for the above capabilities, beyond isolated parameter forms.
 
-**Status:** OPEN / NOT IMPLEMENTED as an integrated editing workflow. Do not mark B1 complete because individual render operations exist. Do not claim a full timeline editor, compositing suite, audio workstation, keyframe system, or advanced effects until each has implementation evidence and the relevant acceptance scenario passes. No tests/builds/device checks are initiated by this documentation update.
+**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model and Bridge lifecycle exist in source; focused tests have been added but are NOT RUN. The integrated editing workflow remains OPEN / NOT IMPLEMENTED. Do not claim timeline preview/render, executed transitions/keyframes, compositing, audio mixing, or full editing UI until actual outputs and relevant acceptance scenarios are verified.
 
 ### C. Device and extension verification
 
