@@ -1,0 +1,426 @@
+"""Project-scoped, non-destructive edit projects and timeline revisions.
+
+This module stores an editable sequence model. It does not claim to render media;
+rendering remains a separate operation that consumes an explicitly approved plan.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+from engine.assets import get_asset
+from engine.file_lock import serialized_update
+from engine.projects import _project_dir, get_project
+from engine.workspaces import WorkspaceError, _now
+
+EDITABLE_DELIVERABLES = frozenset({
+    "video", "audio", "image", "animation", "carousel", "document", "custom",
+})
+TRACK_TYPES = frozenset({"video", "audio", "image", "text", "graphics", "captions"})
+CLIP_TYPES = frozenset({"video", "audio", "image", "text", "graphic"})
+MAX_TRACKS = 32
+MAX_CLIPS_PER_TRACK = 500
+MAX_REVISIONS = 50
+MAX_TIMELINE_MS = 24 * 60 * 60 * 1000
+
+
+def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
+    get_project(workspace_id, project_id)
+    project = _project_dir(workspace_id, project_id)
+    root = project / "editing"
+    if root.is_symlink():
+        raise WorkspaceError("Direktori Editing tidak aman")
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if not root.exists():
+        return root
+    if not root.is_dir() or root.resolve(strict=True).parent != project:
+        raise WorkspaceError("Lokasi Editing tidak aman")
+    return root.resolve(strict=True)
+
+
+def _uuid(value: Any, field: str, *, generate: bool = False) -> str:
+    if value is None and generate:
+        return str(uuid.uuid4())
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", value, re.I
+    ):
+        raise WorkspaceError(f"{field} tidak valid")
+    return value.lower()
+
+
+def _text(value: Any, field: str, limit: int, *, required: bool = False) -> str:
+    if not isinstance(value, str):
+        raise WorkspaceError(f"{field} harus berupa teks")
+    value = value.strip()
+    if required and not value:
+        raise WorkspaceError(f"{field} wajib diisi")
+    if len(value) > limit or any(ord(c) < 32 and c not in "\n\t" for c in value):
+        raise WorkspaceError(f"{field} tidak valid atau terlalu panjang")
+    return value
+
+
+def _integer(value: Any, field: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise WorkspaceError(f"{field} harus berupa bilangan bulat {minimum}–{maximum}")
+    return value
+
+
+def _json_object(value: Any, field: str, limit: int = 32_000) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise WorkspaceError(f"{field} harus berupa objek JSON")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise WorkspaceError(f"{field} harus berisi JSON yang valid") from exc
+    if len(encoded.encode("utf-8")) > limit:
+        raise WorkspaceError(f"{field} melebihi batas {limit} byte")
+    return json.loads(encoded)
+
+
+def _normalize_settings(value: Any) -> dict[str, Any]:
+    settings = _json_object(value or {}, "Pengaturan edit", 12_000)
+    allowed = {"width", "height", "frame_rate", "sample_rate", "channels", "aspect_ratio", "background"}
+    if set(settings) - allowed:
+        raise WorkspaceError("Pengaturan edit berisi field yang tidak dikenal")
+    for key in ("width", "height"):
+        if key in settings:
+            settings[key] = _integer(settings[key], key, 1, 8192)
+    if "frame_rate" in settings:
+        rate = settings["frame_rate"]
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 1 <= rate <= 240:
+            raise WorkspaceError("frame_rate harus berada pada rentang 1–240")
+        settings["frame_rate"] = float(rate)
+    if "sample_rate" in settings:
+        settings["sample_rate"] = _integer(settings["sample_rate"], "sample_rate", 8000, 192000)
+    if "channels" in settings:
+        settings["channels"] = _integer(settings["channels"], "channels", 1, 8)
+    for key in ("aspect_ratio", "background"):
+        if key in settings:
+            settings[key] = _text(settings[key], key, 80)
+    return settings
+
+
+def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[list[dict[str, Any]], int]:
+    if not isinstance(value, list) or len(value) > MAX_TRACKS:
+        raise WorkspaceError(f"Timeline harus memiliki maksimal {MAX_TRACKS} track")
+    result: list[dict[str, Any]] = []
+    track_ids: set[str] = set()
+    clip_ids: set[str] = set()
+    max_end = 0
+    for track_index, raw_track in enumerate(value):
+        if not isinstance(raw_track, dict) or set(raw_track) - {
+            "id", "name", "track_type", "enabled", "muted", "locked", "order", "clips",
+        }:
+            raise WorkspaceError(f"Track ke-{track_index + 1} tidak valid")
+        track_id = _uuid(raw_track.get("id"), "ID Track", generate=True)
+        if track_id in track_ids:
+            raise WorkspaceError("ID Track tidak boleh duplikat")
+        track_ids.add(track_id)
+        track_type = raw_track.get("track_type", "video")
+        if track_type not in TRACK_TYPES:
+            raise WorkspaceError("Jenis track tidak didukung")
+        enabled = raw_track.get("enabled", True)
+        muted = raw_track.get("muted", False)
+        locked = raw_track.get("locked", False)
+        if any(not isinstance(flag, bool) for flag in (enabled, muted, locked)):
+            raise WorkspaceError("enabled, muted, dan locked harus boolean")
+        order = _integer(raw_track.get("order", track_index), "Urutan track", 0, MAX_TRACKS - 1)
+        clips = raw_track.get("clips", [])
+        if not isinstance(clips, list) or len(clips) > MAX_CLIPS_PER_TRACK:
+            raise WorkspaceError(f"Track maksimal memiliki {MAX_CLIPS_PER_TRACK} clip")
+        normalized_clips = []
+        for clip_index, raw_clip in enumerate(clips):
+            if not isinstance(raw_clip, dict) or set(raw_clip) - {
+                "id", "clip_type", "asset_id", "title", "start_ms", "duration_ms",
+                "source_in_ms", "source_out_ms", "properties", "keyframes",
+                "transition_in", "transition_out", "notes",
+            }:
+                raise WorkspaceError(f"Clip {clip_index + 1} pada track {track_index + 1} tidak valid")
+            clip_id = _uuid(raw_clip.get("id"), "ID Clip", generate=True)
+            if clip_id in clip_ids:
+                raise WorkspaceError("ID Clip tidak boleh duplikat")
+            clip_ids.add(clip_id)
+            clip_type = raw_clip.get("clip_type")
+            if clip_type not in CLIP_TYPES:
+                raise WorkspaceError("Jenis clip tidak didukung")
+            compatible = {
+                "video": {"video", "image", "graphic"},
+                "audio": {"audio"},
+                "image": {"image", "graphic"},
+                "text": {"text"},
+                "graphics": {"graphic", "image", "text"},
+                "captions": {"text"},
+            }[track_type]
+            if clip_type not in compatible:
+                raise WorkspaceError(f"Clip {clip_type} tidak cocok dengan track {track_type}")
+            asset_id = raw_clip.get("asset_id")
+            if clip_type in {"video", "audio", "image"}:
+                if asset_id is None:
+                    raise WorkspaceError(f"Clip {clip_type} wajib terhubung ke Media Asset")
+                asset = get_asset(workspace_id, project_id, _uuid(asset_id, "Asset ID"))
+                expected = {"video": "video", "audio": "audio", "image": "image"}[clip_type]
+                if asset.get("asset_type") != expected:
+                    raise WorkspaceError(f"Asset Clip harus bertipe {expected}")
+                asset_id = asset["id"]
+            elif asset_id is not None:
+                asset_id = _uuid(asset_id, "Asset ID")
+                get_asset(workspace_id, project_id, asset_id)
+            start = _integer(raw_clip.get("start_ms"), "start_ms", 0, MAX_TIMELINE_MS)
+            duration = _integer(raw_clip.get("duration_ms"), "duration_ms", 1, MAX_TIMELINE_MS)
+            end = start + duration
+            if end > MAX_TIMELINE_MS:
+                raise WorkspaceError("Clip melewati batas durasi timeline 24 jam")
+            source_in = _integer(raw_clip.get("source_in_ms", 0), "source_in_ms", 0, MAX_TIMELINE_MS)
+            source_out = raw_clip.get("source_out_ms")
+            if source_out is not None:
+                source_out = _integer(source_out, "source_out_ms", source_in + 1, MAX_TIMELINE_MS)
+                if source_out - source_in < 1:
+                    raise WorkspaceError("Rentang sumber clip tidak valid")
+            properties = _json_object(raw_clip.get("properties", {}), "Properti Clip", 24_000)
+            keyframes = raw_clip.get("keyframes", [])
+            if not isinstance(keyframes, list) or len(keyframes) > 200:
+                raise WorkspaceError("Setiap Clip maksimal memiliki 200 keyframe")
+            normalized_keyframes = []
+            for frame in keyframes:
+                if not isinstance(frame, dict) or set(frame) - {"property", "time_ms", "value", "interpolation"}:
+                    raise WorkspaceError("Keyframe tidak valid")
+                property_name = _text(frame.get("property"), "Properti Keyframe", 80, required=True)
+                time_ms = _integer(frame.get("time_ms"), "Waktu Keyframe", 0, duration)
+                interpolation = frame.get("interpolation", "linear")
+                if interpolation not in {"hold", "linear", "ease_in", "ease_out", "ease_in_out"}:
+                    raise WorkspaceError("Interpolasi Keyframe tidak didukung")
+                try:
+                    json.dumps(frame.get("value"), ensure_ascii=False, allow_nan=False)
+                except (TypeError, ValueError, RecursionError) as exc:
+                    raise WorkspaceError("Nilai Keyframe harus JSON valid") from exc
+                normalized_keyframes.append({
+                    "property": property_name, "time_ms": time_ms,
+                    "value": frame.get("value"), "interpolation": interpolation,
+                })
+            transitions = {}
+            for key in ("transition_in", "transition_out"):
+                transition = raw_clip.get(key)
+                if transition is not None:
+                    if not isinstance(transition, dict) or set(transition) - {"type", "duration_ms", "properties"}:
+                        raise WorkspaceError(f"{key} tidak valid")
+                    transition_type = _text(transition.get("type"), "Jenis transisi", 80, required=True)
+                    transition_duration = _integer(transition.get("duration_ms"), "Durasi transisi", 1, duration)
+                    transitions[key] = {
+                        "type": transition_type, "duration_ms": transition_duration,
+                        "properties": _json_object(transition.get("properties", {}), "Properti transisi", 8_000),
+                    }
+                else:
+                    transitions[key] = None
+            normalized_clips.append({
+                "id": clip_id, "clip_type": clip_type, "asset_id": asset_id,
+                "title": _text(raw_clip.get("title", ""), "Judul Clip", 240),
+                "start_ms": start, "duration_ms": duration,
+                "source_in_ms": source_in, "source_out_ms": source_out,
+                "properties": properties, "keyframes": normalized_keyframes,
+                "transition_in": transitions["transition_in"],
+                "transition_out": transitions["transition_out"],
+                "notes": _text(raw_clip.get("notes", ""), "Catatan Clip", 2_000),
+            })
+            max_end = max(max_end, end)
+        result.append({
+            "id": track_id, "name": _text(raw_track.get("name", f"Track {track_index + 1}"), "Nama Track", 120, required=True),
+            "track_type": track_type, "enabled": enabled, "muted": muted,
+            "locked": locked, "order": order, "clips": normalized_clips,
+        })
+    if len({track["order"] for track in result}) != len(result):
+        raise WorkspaceError("Urutan track tidak boleh duplikat")
+    return sorted(result, key=lambda track: track["order"]), max_end
+
+
+def _normalize_payload(workspace_id: str, project_id: str, value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) - {"deliverable_type", "settings", "tracks", "notes"}:
+        raise WorkspaceError("Data Edit Project tidak valid")
+    deliverable = value.get("deliverable_type", "video")
+    if deliverable not in EDITABLE_DELIVERABLES:
+        raise WorkspaceError("Jenis deliverable tidak didukung")
+    tracks, duration = _normalize_tracks(workspace_id, project_id, value.get("tracks", []))
+    return {
+        "deliverable_type": deliverable,
+        "settings": _normalize_settings(value.get("settings", {})),
+        "tracks": tracks,
+        "duration_ms": duration,
+        "notes": _text(value.get("notes", ""), "Catatan Edit Project", 8_000),
+    }
+
+
+def _path(workspace_id: str, project_id: str, edit_id: Any) -> Path:
+    normalized = _uuid(edit_id, "ID Edit Project")
+    root = _root(workspace_id, project_id)
+    path = root / f"{normalized}.json"
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != root:
+        raise WorkspaceError("Edit Project tidak ditemukan atau tidak aman")
+    return path
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            value = json.load(stream)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Data Edit Project rusak atau tidak dapat dibaca") from exc
+    if not isinstance(value, dict) or value.get("schema_version") != 1 or value.get("kind") != "csnext_edit_project":
+        raise WorkspaceError("Format Edit Project tidak didukung")
+    return value
+
+
+def _snapshot(record: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "revision": record["revision"], "saved_at": record["updated_at"],
+        "title": record["title"], "data": record["data"],
+    }
+
+
+def _write(root: Path, path: Path, record: dict[str, Any]) -> None:
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".editing-", suffix=".tmp", dir=root)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(record, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except (OSError, TypeError, ValueError, RecursionError) as exc:
+        raise WorkspaceError("Gagal menyimpan Edit Project") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def create_edit_project(
+    workspace_id: str, project_id: str, title: str, data: Any, *, edit_id: str | None = None,
+) -> dict[str, Any]:
+    root = _root(workspace_id, project_id, create=True)
+    record_id = _uuid(edit_id, "ID Edit Project") if edit_id is not None else str(uuid.uuid4())
+    path = root / f"{record_id}.json"
+    if path.exists() or path.is_symlink():
+        raise WorkspaceError("ID Edit Project sudah digunakan")
+    record = {
+        "schema_version": 1, "kind": "csnext_edit_project", "id": record_id,
+        "workspace_id": workspace_id, "project_id": project_id,
+        "title": _text(title, "Judul Edit Project", 240, required=True),
+        "status": "draft", "revision": 1, "history": [],
+        "data": _normalize_payload(workspace_id, project_id, data),
+        "created_at": _now(), "updated_at": _now(),
+    }
+    _write(root, path, record)
+    return record
+
+
+def get_edit_project(workspace_id: str, project_id: str, edit_id: Any) -> dict[str, Any]:
+    record = _read(_path(workspace_id, project_id, edit_id))
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id or record.get("id") != str(edit_id).lower():
+        raise WorkspaceError("Edit Project tidak cocok dengan Project")
+    return record
+
+
+def list_edit_projects(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
+    root = _root(workspace_id, project_id)
+    if not root.exists():
+        return []
+    result = []
+    for path in root.glob("*.json"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            record = _read(path)
+            if record.get("workspace_id") == workspace_id and record.get("project_id") == project_id and record.get("id") == path.stem:
+                result.append(record)
+        except (OSError, WorkspaceError):
+            continue
+    return sorted(result, key=lambda item: item.get("updated_at", ""), reverse=True)
+
+
+def list_edit_revisions(workspace_id: str, project_id: str, edit_id: Any) -> list[dict[str, Any]]:
+    record = get_edit_project(workspace_id, project_id, edit_id)
+    return [_snapshot(record), *reversed(record.get("history", []))]
+
+
+def get_edit_revision(workspace_id: str, project_id: str, edit_id: Any, revision: Any) -> dict[str, Any]:
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+        raise WorkspaceError("Nomor revisi Edit Project tidak valid")
+    record = get_edit_project(workspace_id, project_id, edit_id)
+    if record["revision"] == revision:
+        return _snapshot(record)
+    for item in record.get("history", []):
+        if item.get("revision") == revision:
+            return item
+    raise WorkspaceError("Revisi Edit Project tidak ditemukan")
+
+
+def _commit_revision(record: dict[str, Any], title: str, data: dict[str, Any]) -> None:
+    history = list(record.get("history", []))
+    history.append(_snapshot(record))
+    record["history"] = history[-MAX_REVISIONS:]
+    record["revision"] += 1
+    record["title"] = title
+    record["data"] = data
+    record["updated_at"] = _now()
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def update_edit_project(
+    workspace_id: str, project_id: str, edit_id: Any, *,
+    title: str | None = None, data: Any = None,
+) -> dict[str, Any]:
+    if title is None and data is None:
+        raise WorkspaceError("Tidak ada perubahan Edit Project yang diminta")
+    path = _path(workspace_id, project_id, edit_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
+        raise WorkspaceError("Edit Project tidak cocok dengan Project")
+    if record.get("status") == "archived":
+        raise WorkspaceError("Edit Project yang diarsipkan tidak dapat diubah")
+    next_title = record["title"] if title is None else _text(title, "Judul Edit Project", 240, required=True)
+    next_data = record["data"] if data is None else _normalize_payload(workspace_id, project_id, data)
+    _commit_revision(record, next_title, next_data)
+    _write(path.parent, path, record)
+    return record
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def restore_edit_revision(workspace_id: str, project_id: str, edit_id: Any, revision: Any) -> dict[str, Any]:
+    path = _path(workspace_id, project_id, edit_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
+        raise WorkspaceError("Edit Project tidak cocok dengan Project")
+    if record.get("status") == "archived":
+        raise WorkspaceError("Edit Project yang diarsipkan tidak dapat dipulihkan")
+    snapshot = get_edit_revision(workspace_id, project_id, edit_id, revision)
+    _commit_revision(record, snapshot["title"], snapshot["data"])
+    _write(path.parent, path, record)
+    return record
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def archive_edit_project(workspace_id: str, project_id: str, edit_id: Any) -> dict[str, Any]:
+    path = _path(workspace_id, project_id, edit_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
+        raise WorkspaceError("Edit Project tidak cocok dengan Project")
+    if record.get("status") != "draft":
+        raise WorkspaceError("Hanya Edit Project draft yang dapat diarsipkan")
+    record["status"] = "archived"
+    record["updated_at"] = _now()
+    _write(path.parent, path, record)
+    return record
