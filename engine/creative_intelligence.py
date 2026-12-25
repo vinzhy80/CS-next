@@ -238,11 +238,11 @@ def save_adaptive_treatment(
         },
     }
     if concept_id:
-        from engine.artifacts import update_artifact
-        existing = update_artifact(workspace_id, project_id, concept_id, data=concept)
+        from engine.artifacts import get_artifact, update_artifact
+        existing = get_artifact(workspace_id, project_id, concept_id)
         if existing.get("artifact_type") != "concept":
             raise WorkspaceError("Treatment hanya dapat memperbarui Concept artifact")
-        return existing
+        return update_artifact(workspace_id, project_id, concept_id, data=concept)
     return create_artifact(
         workspace_id, project_id, "concept", normalized["title"], concept,
     )
