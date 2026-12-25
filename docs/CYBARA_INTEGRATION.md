@@ -1,6 +1,8 @@
 # Cybara ↔ CS-next Integration Contract
 
-**Status:** Source implementation added; runtime integration NOT VERIFIED.
+**Status (25 Dec 2026):** Scoped CS MCP server, Cybara gateway/provider registration, and provider-backed read-only tool execution are verified on the target device in the diagnostic runtime (.agent4). The production product-app workflow and full write/approval integration remain separate acceptance items; see STATUS.md and WORK_INVENTORY.md.
+
+> **Verification boundary:** The .agent4 result proves the diagnostic path only: authenticated gateway, keyless Kilo chat, MCP registration, and read-only `cs.list_research` / `cs.get_context` calls. It does not prove product-APK end-to-end behavior, live audiovisual semantic interpretation, unrestricted/write tools, or full production workflow. Historical “NOT VERIFIED” statements below refer to their named environment/snapshot and must be read with this distinction.
 
 ## Ownership boundary
 
