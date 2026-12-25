@@ -266,6 +266,63 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
                 with self.assertRaises(WorkspaceError):
                     self.record(metrics={"views": value})
 
+    def test_average_viewed_percentage_uses_positive_video_duration_denominator(self):
+        previous = self.record(
+            period_start="2026-11-01", period_end="2026-11-08",
+            metrics={"avg_view_duration_seconds": 30, "video_duration_seconds": 60},
+        )
+        current = self.record(
+            period_start="2026-11-08", period_end="2026-11-15",
+            metrics={"avg_view_duration_seconds": 45, "video_duration_seconds": 60},
+        )
+        result = compare_account_performance(
+            self.workspace["id"], current["id"], previous["id"]
+        )
+        retention = result["derived_metrics"]["average_viewed_percentage"]
+        self.assertEqual(retention["previous"], 50.0)
+        self.assertEqual(retention["current"], 75.0)
+        self.assertEqual(retention["delta_percentage_points"], 25.0)
+        with self.assertRaisesRegex(WorkspaceError, "lebih besar dari nol"):
+            self.record(metrics={"avg_view_duration_seconds": 30, "video_duration_seconds": 0})
+
+    def test_retention_trend_requires_complete_duration_and_average_view_coverage(self):
+        for index, average in enumerate((20, 30, 40)):
+            self.record(
+                period_start=f"2026-10-{1 + index * 7:02d}",
+                period_end=f"2026-10-{8 + index * 7:02d}",
+                metrics={"avg_view_duration_seconds": average, "video_duration_seconds": 80},
+            )
+        result = analyze_account_performance_trend(
+            self.workspace["id"], self.account["id"]
+        )
+        retention = result["metrics"]["average_viewed_percentage"]
+        self.assertEqual([item["value"] for item in retention["observations"]], [25.0, 37.5, 50.0])
+        self.assertEqual(retention["direction"], "up")
+        self.assertEqual(retention["delta"], 25.0)
+
+    def test_retention_cohort_ranking_uses_per_content_duration_denominator(self):
+        project = create_project(self.workspace["id"], "Retention cohorts")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        for index, (variant, average, duration) in enumerate((
+            ("Short", 20, 40), ("Short", 30, 60),
+            ("Long", 40, 120), ("Long", 60, 120),
+        )):
+            content = create_content(
+                self.workspace["id"], project["id"], f"Video {index}", content_type="video"
+            )
+            self.record(
+                period_start="2026-12-01", period_end="2026-12-08",
+                metrics={"avg_view_duration_seconds": average, "video_duration_seconds": duration},
+                project_id=project["id"], content_id=content["id"], content_variant=variant,
+            )
+        result = analyze_content_performance_cohorts(
+            self.workspace["id"], self.account["id"], metric="average_viewed_percentage"
+        )
+        self.assertTrue(result["comparable"])
+        self.assertEqual(result["cohorts"]["Short"]["mean"], 50.0)
+        self.assertEqual(result["cohorts"]["Long"]["mean"], 41.666666666666664)
+        self.assertEqual(result["ranking_by_mean"][0]["variant"], "Short")
+
     def test_duration_metrics_accept_finite_nonnegative_numbers(self):
         item = self.record(metrics={"avg_view_duration_seconds": 12.75})
         self.assertEqual(item["metrics"]["avg_view_duration_seconds"], 12.75)
