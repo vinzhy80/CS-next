@@ -51,13 +51,13 @@
 
 ## 25 December verification boundary
 
-Android workflow #123 completed successfully for commit `d01a5006`, including product release APK assembly and artifact upload. This is not a device acceptance result and does not make the application release-ready. Core run #723 passed 444 tests for `ffe8f2f1`; the newer locator-validation commits are awaiting CI. Provider-backed multimodal analysis and physical-device acceptance remain separate release gates.
+Historical workflow #123 completed for commit `d01a5006` and uploaded a release-variant APK using the then-configured debug-signing fallback. Later source changes removed that fallback and made release packaging fail closed without owner credentials. This historical artifact is not a valid signed release and is not current-head verification. Core #727 and later Core evidence are tied to their exact revisions; the documentation pass itself did not rerun them. The .agent4 diagnostic device proof is separate from product-app acceptance. Live provider-backed audiovisual semantic analysis and physical-device product acceptance remain open.
 
 
 **Signing clarification:** An older release-variant APK used a debug-signing fallback and must not be distributed. Current source was changed to fail closed when owner-controlled release keystore secrets are absent. This assessment does not claim a newly signed release artifact.
 
 
-**Latest Core test note:** Core #725 passed all 444 tests and Cybara smoke-harness syntax. Core #726 failed one newly added test because the test expected the old missing-audio error after supplying the audio timestamp; the implementation correctly advanced to the next validation stage. The test expectation was corrected in commit `c1e6afe4`; Core #727 is queued. Do not mark that follow-up test verified until #727 completes.
+**Historical Core test note:** Core #727 subsequently passed 445 tests and Cybara smoke-harness syntax on commit `c1e6afe4`; the earlier “queued” wording is obsolete. Later test results must be read only against their named commits, not generalized to the current source head.
 
 
-**Latest CI update:** Core #727 passed 445 tests and Cybara smoke-harness syntax on `c1e6afe4`. Android workflow #124 has passed diagnostic APK, Robolectric product-manifest tests, and product debug build/upload; release-variant assembly is still in progress. The workflow #123 release-variant APK remains debug-signed; proper owner signing and device acceptance remain open.
+**Historical CI update:** Core #727 passed 445 tests on `c1e6afe4`. Android workflow #124's intermediate state is superseded by later Android workflows and release-signing changes. No current-head build is claimed here; proper owner signing and product-app device acceptance remain open.
