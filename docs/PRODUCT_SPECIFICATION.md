@@ -210,7 +210,9 @@ The system MUST:
 - keep Core DNA unchanged unless the user approves a foundational change.
 
 The system MUST NOT require a presenter, voice-over, subtitles, music, footage, or even a video output when those elements do not serve the task. A generated treatment remains a draft Concept until the user approves it. Preparing a prompt is not model execution; saving a treatment is not production completion.
-\nReference learning MUST analyze supplied references independently before cross-reference synthesis. Shared patterns, unique techniques, incompatibilities, and synthesis opportunities remain distinct. A transferable technique may be saved to Workspace Knowledge only with source Reference IDs and evidence locators; it MUST remain `candidate` until reviewed. Candidate techniques do not automatically modify Creative DNA. Learning must retain when-to-use guidance, adaptation rules, anti-patterns, confidence, and source limitations.\n
+
+Reference learning MUST analyze supplied references independently before cross-reference synthesis. Shared patterns, unique techniques, incompatibilities, and synthesis opportunities remain distinct. A transferable technique may be saved to Workspace Knowledge only with source Reference IDs and evidence locators; it MUST remain `candidate` until reviewed. Candidate techniques do not automatically modify Creative DNA. Learning must retain when-to-use guidance, adaptation rules, anti-patterns, confidence, and source limitations.
+
 ## 9. Universal Media Discovery & Acquisition
 
 Media discovery and acquisition is a core product system. It covers video/footage, images, GIF/animation, music/audio, SFX/ambience, graphics/illustrations/icons, text/articles/documents/transcripts, research material, user uploads, and generated media.
