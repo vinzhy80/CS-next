@@ -73,9 +73,9 @@ The MCP inspection manifest now reports per-modality payload delivery (expected_
 
 ## Counting rule
 
-- Total items: 20 (A1–A8, B1–B4, C1–C3, D1–D2, E1, F1–F2).
-- Done in source/local: A1–A8, B1–B4, C3, D1 machine part + JVM UI part, D2 build part, E1.
-- Open: C1 (device part), C2 (device part), D1 device/human part, D2 device part. All four need the physical Android device (or a device farm). Robolectric JVM tests cover the UI flows without a device, but they use fake loopback servers and do not replace Android runtime/device acceptance.
+- Total items: 24 (A1–A8, B1–B4, C1–C3, D1–D2, E1, F1–F2, G1–G4).
+- Done in source/local: A1–A8, B1–B4, C3, D1 machine part + JVM UI part, D2 build part, E1, G1.
+- Open: C1 (device part), C2 (device part), D1 device/human part, D2 device part, F2 live semantic/provider acceptance, G2 performance trend/learning loop, G3 Android performance workspace, G4 authorized platform analytics connectors. Device acceptance still requires the physical Android device (or a device farm); Robolectric uses fake loopback servers and does not replace Android runtime/device acceptance.
 - A1–A3 are one new screen with three sections; each section is still a separate Bridge domain.
 - A8 is the product UI for B1/B2; it exercises the same `render.create`/`render.verify` actions.
 - B1 is the engine; B2 and B3 depend on it but are separate outputs; B4 depends on B3.
