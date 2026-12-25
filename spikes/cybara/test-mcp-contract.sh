@@ -4,7 +4,7 @@ set -Eeuo pipefail
 # Disposable Linux gateway contract test for the CS-next scoped MCP server.
 # Proves that Cybara:
 #   - launches engine.cs_mcp_server with one explicit Workspace/Project allowlist;
-#   - discovers all nine scoped cs.* tools, including media inspection and bounded analysis persistence;
+#   - discovers all fourteen scoped cs.* tools, including media inspection and bounded analysis persistence;
 #   - returns synthetic Project data through a real cs.list_research call;
 #   - returns Workspace DNA and the Project claim through cs.get_context;
 #   - rejects a different Project outside the allowlist.
@@ -221,15 +221,15 @@ for _ in $(seq 1 40); do
   curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/mcp-servers.json" \
     || fail "GET /api/mcp/servers failed"
   if jq -e --arg id "$SERVER_ID" \
-    '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id and .status == "running" and .toolCount == 9)' \
+    '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id and .status == "running" and .toolCount == 14)' \
     "$ROOT/mcp-servers.json" >/dev/null; then
     READY=1
     break
   fi
   sleep 0.25
 done
-[[ "$READY" == "1" ]] || fail "MCP server did not reach status=running with toolCount=9"
-echo "PASS: MCP server running with toolCount=9"
+[[ "$READY" == "1" ]] || fail "MCP server did not reach status=running with toolCount=14"
+echo "PASS: MCP server running with toolCount=14"
 jq -c --arg id "$SERVER_ID" \
   '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id) | {id,name,status,toolCount,transport}' \
   "$ROOT/mcp-servers.json"
@@ -237,11 +237,11 @@ jq -c --arg id "$SERVER_ID" \
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/tools" >"$ROOT/mcp-tools.json" \
   || fail "GET /api/mcp/tools failed"
 TOOL_SURFIXES="$(jq -r '.[].name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
-EXPECTED="cs.analyze_reference_text cs.get_context cs.inspect_reference_media cs.list_artifacts cs.list_gallery cs.list_references cs.list_research cs.save_reference_media_analysis cs.search_media "
+EXPECTED="cs.add_research_evidence cs.analyze_reference_text cs.capture_research_source cs.create_research_claim cs.get_context cs.inspect_reference_media cs.list_artifacts cs.list_gallery cs.list_references cs.list_research cs.prepare_creative_treatment cs.save_creative_treatment cs.save_reference_media_analysis cs.search_media "
 [[ "$TOOL_SURFIXES" == "$EXPECTED" ]] \
   || fail "unexpected MCP tool set: $TOOL_SURFIXES"
-[[ "$(jq 'length' "$ROOT/mcp-tools.json")" == "9" ]] || fail "expected exactly nine MCP tools"
-echo "PASS: MCP discovery exposes all nine scoped cs.* tools"
+[[ "$(jq 'length' "$ROOT/mcp-tools.json")" == "14" ]] || fail "expected exactly fourteen MCP tools"
+echo "PASS: MCP discovery exposes all fourteen scoped cs.* tools"
 jq -r '.[].name' "$ROOT/mcp-tools.json"
 
 call_mcp() {
