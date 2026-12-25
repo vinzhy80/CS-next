@@ -38,14 +38,14 @@ Implemented in source:
 Not implemented or not verified:
 - A native DNA editor and schema/version migration UX.
 - DNA inheritance/override resolution between Workspace, Project, and individual deliverables.
-- Agent context assembly that consistently injects DNA and brief across every stage.
+- Complete stage-aware agent context assembly that injects DNA, brief, evidence, and deliverable state consistently across every stage.
 - User-defined workflow templates, stage skipping/reordering, and repeatable branches.
-- A general deliverable/asset graph with typed relationships and revision lineage.
+- A fully integrated general deliverable/asset graph across every supported content type with complete revision lineage.
 - Per-format technical specifications and validation profiles.
-- Automatic reference analysis, style extraction, and research orchestration.
-- Real editing/rendering/transcoding, media preview, and QC pipelines.
+- Full automated multimodal reference analysis and end-to-end research orchestration across all supported source types; current source has partial text/media preparation, evidence, and scoped save paths.
+- A complete integrated editing/rendering system. Bounded image/video render operations exist, but a non-destructive revisioned editor, multi-track timeline, full composition/audio editing, preview/render parity, and output-specific QC remain open.
 - Platform/account connection, upload, scheduling, and analytics integrations.
-- Tests have been added/updated for extensible labels and concept fields, but execution remains NOT VERIFIED until the repository test suite actually runs.
+- Test definitions and historical runs exist for selected extensibility and domain behavior; do not infer current-head verification. See STATUS.md for exact revision-bound evidence.
 
 ## Change policy
 
