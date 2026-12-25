@@ -11,6 +11,9 @@ from engine.account_performance import (
 )
 from engine.workspace_accounts import create_workspace_account
 from engine.bridge import dispatch
+from engine.agent_context import build_agent_context
+from engine.projects import create_project
+from engine.workspace_accounts import link_account_to_project
 from engine.workspaces import WorkspaceError, create_workspace
 
 
@@ -124,6 +127,24 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         })
         self.assertEqual(listed["snapshots"][0]["id"], created["id"])
         self.assertEqual(fetched["metrics"], {"views": 4500, "shares": 42})
+
+    def test_relevant_agent_context_receives_only_linked_account_performance(self):
+        project = create_project(self.workspace["id"], "Performance review")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        self.record(metrics={"views": 9000, "likes": 510})
+        unlinked = create_workspace_account(self.workspace["id"], "TikTok", "Unlinked")
+        record_account_performance(
+            self.workspace["id"], unlinked["id"], period_start="2026-12-01",
+            period_end="2026-12-07", metrics={"views": 999999},
+        )
+        result = build_agent_context(
+            self.workspace["id"], project["id"],
+            current_instruction="Analisis performa akun dan metrik views",
+        )
+        accounts = result["context"]["social_accounts"]
+        self.assertEqual(len(accounts), 1)
+        self.assertEqual(accounts[0]["id"], self.account["id"])
+        self.assertEqual(accounts[0]["performance_snapshots"][0]["metrics"]["views"], 9000)
 
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
