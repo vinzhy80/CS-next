@@ -1,6 +1,6 @@
 # CS-next — Shared Session State
 
-**Repository:** `vinzhy80/CS-next` · **Branch:** `main`
+**Repository:** `vinzhy80/CS-next` · **Branch:** `feat/media-text-overlay`
 **Last updated:** 2026-12-23
 
 ## Current authority — read this before the historical log
