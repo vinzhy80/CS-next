@@ -111,7 +111,10 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var rendering by remember { mutableStateOf(false) }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
+    val performanceContents = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
+    var selectedPerformanceContent by remember { mutableStateOf<ListRow?>(null) }
+    var performanceContentVariant by remember { mutableStateOf("") }
     var performanceStart by remember { mutableStateOf("") }
     var performanceEnd by remember { mutableStateOf("") }
     var performanceViews by remember { mutableStateOf("") }
@@ -337,6 +340,26 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
+    fun loadPerformanceContents() = runAsync("Memuat Content Project…") { c ->
+        val source = c.execute("content.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("content")
+        val rows = mutableListOf<ListRow>()
+        if (source != null) for (i in 0 until source.length()) {
+            val item = source.optJSONObject(i) ?: continue
+            if (item.optString("status") in setOf("rejected", "archived")) continue
+            rows.add(ListRow(item.optString("id"), item.optString("title").ifBlank { "Tanpa judul" },
+                "${item.optString("content_type")} · ${item.optString("status")}"))
+        }
+        "${rows.size} Content tersedia untuk atribusi performa." to {
+            performanceContents.clear()
+            performanceContents.addAll(rows)
+            if (selectedPerformanceContent == null || rows.none { it.id == selectedPerformanceContent?.id }) {
+                selectedPerformanceContent = null
+                performanceContentVariant = ""
+            }
+        }
+    }
+
     fun loadPerformanceData() {
         val account = selectedPerformanceAccount ?: return
         runAsync("Memuat histori performa…") { c ->
@@ -389,6 +412,16 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             status = "Isi tanggal awal dan akhir periode (YYYY-MM-DD)."
             return
         }
+        val selectedContent = selectedPerformanceContent
+        val contentVariant = performanceContentVariant.trim()
+        if (performanceVideoDuration.isNotBlank() && (selectedContent == null || contentVariant.isBlank())) {
+            status = "Untuk menghitung retention, pilih Content Project dan isi varian kontennya."
+            return
+        }
+        if ((selectedContent != null) != contentVariant.isNotBlank()) {
+            status = "Atribusi Content dan varian harus diisi bersama."
+            return
+        }
         val metrics = JSONObject()
         val inputs = listOf(
             "views" to performanceViews, "reach" to performanceReach,
@@ -423,10 +456,16 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             return
         }
         runAsync("Menyimpan snapshot performa…") { c ->
-            c.execute("workspace_account.performance.record", JSONObject()
+            val recordPayload = JSONObject()
                 .put("workspace_id", workspaceId).put("account_id", account.id)
                 .put("period_start", start).put("period_end", end)
-                .put("metrics", metrics).put("source", "manual"))
+                .put("metrics", metrics).put("source", "manual")
+            if (selectedContent != null) {
+                recordPayload.put("project_id", projectId)
+                    .put("content_id", selectedContent.id)
+                    .put("content_variant", contentVariant)
+            }
+            c.execute("workspace_account.performance.record", recordPayload)
             val payload = JSONObject().put("workspace_id", workspaceId)
                 .put("account_id", account.id).put("limit", 12)
             val snapshots = c.execute("workspace_account.performance.list", payload)
@@ -540,9 +579,21 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     OutlinedTextField(performanceSaves, { performanceSaves = it }, label = { Text("Saves") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(performanceAverageViewDuration, { performanceAverageViewDuration = it },
                         label = { Text("Rata-rata durasi ditonton (detik)") }, modifier = Modifier.fillMaxWidth().testTag("performance_avg_view_duration"), singleLine = true)
-                    OutlinedTextField(performanceVideoDuration, { performanceVideoDuration = it },
-                        label = { Text("Durasi konten video (detik)") }, modifier = Modifier.fillMaxWidth().testTag("performance_video_duration"), singleLine = true)
-                    Text("Persentase rata-rata ditonton dihitung hanya jika kedua durasi tersedia dan durasi konten lebih dari nol.",
+                    Button(onClick = { loadPerformanceContents() }, enabled = !loading,
+                        modifier = Modifier.testTag("performance_load_contents")) { Text("Muat Content Project untuk atribusi") }
+                    performanceContents.forEach { content ->
+                        TextButton(onClick = { selectedPerformanceContent = content },
+                            modifier = Modifier.fillMaxWidth().testTag("performance_content_${content.id}")) {
+                            Text(if (selectedPerformanceContent?.id == content.id) "• ${content.title} · ${content.subtitle}" else "${content.title} · ${content.subtitle}")
+                        }
+                    }
+                    if (selectedPerformanceContent != null) {
+                        Text("Content dipilih: ${selectedPerformanceContent?.title}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(performanceContentVariant, { performanceContentVariant = it },
+                            label = { Text("Varian konten (mis. Shorts 9:16)") },
+                            modifier = Modifier.fillMaxWidth().testTag("performance_content_variant"), singleLine = true)
+                    }
+                    Text("Persentase rata-rata ditonton hanya dihitung untuk snapshot yang teratribusi ke satu Content dan varian, dengan durasi konten lebih dari nol.",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { savePerformanceSnapshot() }, enabled = !loading,
