@@ -247,7 +247,7 @@ class LibraryScreenRobolectricTest {
         waitForText("QC lulus", substring = true)
         waitForText("verifikasi OK", substring = true)
         waitForText("media baru: asset-render-1", substring = true)
-        waitForText("Render Foto sampel", substring = true)
+        waitForText("Render sampel", substring = true)
 
         val renderCall = recordedActions.last { it.first == "render.create" }
         assertEquals("ws-1", renderCall.second.optString("workspace_id"))
