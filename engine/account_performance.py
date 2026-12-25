@@ -171,3 +171,105 @@ def list_account_performance(
             records.append(item)
     records.sort(key=lambda item: (item.get("period_end", ""), item.get("captured_at", "")), reverse=True)
     return records[:limit]
+
+
+def compare_account_performance(
+    workspace_id: str,
+    current_snapshot_id: str,
+    previous_snapshot_id: str,
+) -> dict[str, Any]:
+    """Compare two snapshots for one account without inventing missing metrics.
+
+    Percentage changes and derived engagement rates are emitted only when
+    period lengths are equal. Raw deltas remain visible when lengths differ,
+    but are explicitly marked non-comparable.
+    """
+    current = get_account_performance(workspace_id, current_snapshot_id)
+    previous = get_account_performance(workspace_id, previous_snapshot_id)
+    if current.get("account_id") != previous.get("account_id"):
+        raise WorkspaceError("Snapshot harus berasal dari akun yang sama")
+
+    def as_datetime(value: str) -> datetime:
+        if len(value) == 10:
+            return datetime.combine(date.fromisoformat(value), datetime.min.time(), tzinfo=timezone.utc)
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            raise WorkspaceError("Snapshot memiliki periode tanpa zona waktu")
+        return parsed.astimezone(timezone.utc)
+
+    current_start = as_datetime(current["period_start"])
+    current_end = as_datetime(current["period_end"])
+    previous_start = as_datetime(previous["period_start"])
+    previous_end = as_datetime(previous["period_end"])
+    if current_start < previous_end:
+        raise WorkspaceError("Periode snapshot terbaru tidak boleh mendahului/bertumpang tindih dengan periode pembanding")
+    current_days = (current_end - current_start).total_seconds() / 86400
+    previous_days = (previous_end - previous_start).total_seconds() / 86400
+    equal_periods = math.isclose(current_days, previous_days, rel_tol=0, abs_tol=1e-9)
+
+    current_metrics = current.get("metrics", {})
+    previous_metrics = previous.get("metrics", {})
+    common = sorted(set(current_metrics) & set(previous_metrics))
+    metrics: dict[str, Any] = {}
+    for key in common:
+        before = previous_metrics[key]
+        now = current_metrics[key]
+        delta = now - before
+        metrics[key] = {
+            "previous": before,
+            "current": now,
+            "delta": delta,
+            "change_percent": (
+                (delta / before) * 100
+                if equal_periods and before != 0 else None
+            ),
+            "status": (
+                "comparable" if equal_periods and before != 0
+                else "zero_baseline" if equal_periods
+                else "unequal_period_length"
+            ),
+        }
+
+    derived: dict[str, Any] = {}
+    interaction_fields = ("likes", "comments", "shares", "saves")
+    if (
+        equal_periods
+        and "reach" in current_metrics and "reach" in previous_metrics
+        and current_metrics["reach"] > 0 and previous_metrics["reach"] > 0
+        and all(key in current_metrics and key in previous_metrics for key in interaction_fields)
+    ):
+        previous_interactions = sum(previous_metrics[key] for key in interaction_fields)
+        current_interactions = sum(current_metrics[key] for key in interaction_fields)
+        previous_rate = previous_interactions / previous_metrics["reach"] * 100
+        current_rate = current_interactions / current_metrics["reach"] * 100
+        derived["engagement_rate_by_reach_percent"] = {
+            "previous": previous_rate,
+            "current": current_rate,
+            "delta_percentage_points": current_rate - previous_rate,
+            "formula": "(likes + comments + shares + saves) / reach * 100",
+        }
+
+    return {
+        "account_id": current["account_id"],
+        "account_platform": current.get("account_platform"),
+        "account_label": current.get("account_label"),
+        "current_snapshot_id": current["id"],
+        "previous_snapshot_id": previous["id"],
+        "current_period": {"start": current["period_start"], "end": current["period_end"]},
+        "previous_period": {"start": previous["period_start"], "end": previous["period_end"]},
+        "period_lengths_equal": equal_periods,
+        "comparability": "equal_period_length" if equal_periods else "unequal_period_length",
+        "metrics": metrics,
+        "derived_metrics": derived,
+        "limitations": [
+            "Perbandingan hanya memakai metrik yang tersedia pada kedua snapshot.",
+            "Persentase perubahan tidak dihitung jika baseline nol atau panjang periode berbeda.",
+            "Rasio engagement hanya dihitung jika semua komponen interaksi dan reach tersedia pada kedua periode.",
+            "Perubahan metrik tidak membuktikan hubungan sebab-akibat.",
+            "Provenance tetap mengikuti snapshot sumber; data manual tidak dianggap terverifikasi platform.",
+        ],
+        "sources": {
+            "current": {"source": current.get("source"), "source_ref": current.get("source_ref", "")},
+            "previous": {"source": previous.get("source"), "source_ref": previous.get("source_ref", "")},
+        },
+    }
