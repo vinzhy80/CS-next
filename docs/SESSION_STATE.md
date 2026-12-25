@@ -1970,3 +1970,13 @@ Append a dated entry containing:
 - **Commit:** `c7f494111823027669adce7da49a9ffb539eebe4` (tests); `6b96cb7853e34fbb9a4b7e7f19c7efc3ec43cd88` (inventory correction).
 - **Remaining:** review the new test file for compatibility and run it in an available Python environment; implement Android Editing Project UI and timeline interactions; connect Edit Project data to an actual renderer/preview; complete editing acceptance scenarios. Live multimodal semantic acceptance and performance learning work also remain open.
 - **Next action:** inspect the Android product UI/Bridge client patterns and add a minimal functional Editing Project surface that can list, create, update, and restore revisions without pretending timeline rendering exists.
+
+
+### 2026-12-25 — Initial Android Editing Project surface
+
+- **Task:** connect the existing revisioned Editing Project model to the Android product UI with a small, honest first vertical slice.
+- **Changes:** `LibraryActivity.kt` now has an Editing Project section. It can select a linked video/image/audio asset, create a one-track/one-clip Edit Project with an explicit duration, list saved Edit Projects, load revision history, and restore a selected revision. The UI explicitly states that timeline preview/render is not connected. Commit: `fa08955286e3dfefbfd8aa25b156709094eaf0c8`. Updated WORK_INVENTORY B5 to record this bounded UI capability and remaining gaps; commit `5a8ee6a9aa063f98cdadfbf0ea062881ff3f15a6`.
+- **Evidence:** GitHub commit diff/read-back confirms 112 added Kotlin lines and the inventory correction. The source change uses existing authenticated Bridge actions; no new API or provider dependency.
+- **Tests/build:** **NOT RUN**. No Kotlin compilation, Robolectric test, full suite, APK build, or device test was run. The new UI source therefore remains unverified for compilation and runtime behavior.
+- **Remaining:** extend UI to append/manage multiple clips and tracks; add timeline editing operations and actual preview/render consumption; inspect and execute focused tests in an available environment. The newly added `tests/test_editing.py` also remains NOT RUN.
+- **Next action:** inspect and implement a safe append-clip operation in the Android Editing Project UI, preserving existing clip order and revision history.
