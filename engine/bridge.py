@@ -34,7 +34,8 @@ from engine.workspace_accounts import (
     list_project_account_links,
 )
 from engine.account_performance import (
-    compare_account_performance, get_account_performance, list_account_performance,
+    analyze_account_performance_trend, compare_account_performance,
+    get_account_performance, list_account_performance,
     record_account_performance,
 )
 from engine.workspace_assets import (
@@ -111,7 +112,7 @@ CAPABILITIES = {
         "render.create",
         "render.verify",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
-        "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare",
+        "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare", "workspace_account.performance.trend",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
         "job.claim", "job.heartbeat", "job.worker_finish", "job.recover_expired",
@@ -143,6 +144,7 @@ CAPABILITIES = {
         "project_social_account_linking": True,
         "workspace_account_performance_snapshots": True,
         "workspace_account_performance_comparison": True,
+        "workspace_account_performance_trends": True,
         "partial_metadata_patch": True,
         "research_source_capture": True,
         "reference_text_signal_analysis": True,
@@ -300,6 +302,10 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "workspace_account.performance.compare":
         return compare_account_performance(
             w, data.get("current_snapshot_id"), data.get("previous_snapshot_id")
+        )
+    if action == "workspace_account.performance.trend":
+        return analyze_account_performance_trend(
+            w, data.get("account_id"), limit=data.get("limit", 12)
         )
     if action == "project.account.list":
         return {"accounts": list_project_account_links(w, p)}
