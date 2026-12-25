@@ -21,7 +21,7 @@ from engine.assets import get_asset, import_asset, open_asset_stream
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
 
-RENDER_OPERATIONS = ("image_scale", "video_trim")
+RENDER_OPERATIONS = ("image_scale", "video_trim", "video_speed")
 MAX_DIMENSION = 4096
 MIN_DIMENSION = 16
 MAX_DURATION_SECONDS = 3600.0
@@ -116,6 +116,13 @@ def _normalize_options(operation: str, options: Any) -> dict[str, Any]:
             "width": width,
             "height": height,
         }
+    if operation == "video_speed":
+        if set(options) - {"speed_factor", "width", "height"}:
+            raise WorkspaceError("Opsi video_speed hanya menerima speed_factor, width, dan height")
+        speed = _float_option(options, "speed_factor", minimum=0.5, maximum=2.0, required=True)
+        width = _int_option(options, "width")
+        height = _int_option(options, "height")
+        return {"speed_factor": speed, "width": width, "height": height}
     raise WorkspaceError(f"Operasi render harus salah satu dari: {', '.join(RENDER_OPERATIONS)}")
 
 
@@ -198,11 +205,15 @@ def _evaluate_qc(
             duration = float(raw_duration)
         except ValueError:
             duration = None
-    if operation == "video_trim":
+    if operation in {"video_trim", "video_speed"}:
         if duration is None or duration <= 0:
             raise WorkspaceError("QC media gagal: durasi video hasil render tidak valid")
-        expected = float(options["duration_seconds"])
-        tolerance = max(0.75, expected * 0.05)
+        if operation == "video_trim":
+            expected = float(options["duration_seconds"])
+            tolerance = max(0.75, expected * 0.05)
+        else:
+            expected = float(options["source_duration_seconds"]) / float(options["speed_factor"])
+            tolerance = max(1.0, expected * 0.08)
         if abs(duration - expected) > tolerance:
             raise WorkspaceError("QC media gagal: durasi hasil render tidak sesuai permintaan")
     return {
@@ -228,8 +239,8 @@ def render_media(
     asset_type = asset.get("asset_type")
     if operation == "image_scale" and asset_type != "image":
         raise WorkspaceError("image_scale membutuhkan Media Asset bertipe image")
-    if operation == "video_trim" and asset_type != "video":
-        raise WorkspaceError("video_trim membutuhkan Media Asset bertipe video")
+    if operation in {"video_trim", "video_speed"} and asset_type != "video":
+        raise WorkspaceError(f"{operation} membutuhkan Media Asset bertipe video")
 
     root = _render_root(workspace_id, project_id, create=True)
     render_id = str(uuid.uuid4())
@@ -254,7 +265,7 @@ def render_media(
                 _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                 "-i", str(input_path), "-vf", scale, "-frames:v", "1", str(output_path),
             ]
-        else:
+        elif operation == "video_trim":
             output_path = tmp_dir / "output.mp4"
             command = [
                 _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
@@ -265,6 +276,48 @@ def render_media(
             if scale:
                 command.extend(["-vf", scale])
             command.extend(["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart", str(output_path)])
+        else:
+            input_probe = _probe(input_path)
+            input_format = input_probe.get("format") if isinstance(input_probe.get("format"), dict) else {}
+            try:
+                source_duration = float(input_format.get("duration"))
+            except (TypeError, ValueError):
+                source_duration = 0.0
+            if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                raise WorkspaceError("Durasi sumber video tidak valid atau melebihi batas render")
+            normalized["source_duration_seconds"] = source_duration
+            input_streams = [item for item in input_probe.get("streams", []) if isinstance(item, dict)]
+            has_audio = any(item.get("codec_type") == "audio" for item in input_streams)
+            speed = float(normalized["speed_factor"])
+            output_path = tmp_dir / "output.mp4"
+            command = [
+                _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", str(input_path),
+            ]
+            scale = _scale_filter(normalized["width"], normalized["height"])
+            video_filter = f"setpts=PTS/{speed}"
+            if scale:
+                video_filter += f",{scale}"
+            if has_audio:
+                tempo_parts = []
+                remaining = speed
+                while remaining < 0.5:
+                    tempo_parts.append("atempo=0.5")
+                    remaining /= 0.5
+                while remaining > 2.0:
+                    tempo_parts.append("atempo=2.0")
+                    remaining /= 2.0
+                tempo_parts.append(f"atempo={remaining:.8g}")
+                command.extend([
+                    "-filter_complex", f"[0:v]{video_filter}[v];[0:a]{','.join(tempo_parts)}[a]",
+                    "-map", "[v]", "-map", "[a]",
+                ])
+            else:
+                command.extend(["-vf", video_filter, "-an"])
+            command.extend([
+                "-c:v", "libx264", "-preset", "veryfast",
+                "-c:a", "aac", "-movflags", "+faststart", str(output_path),
+            ])
         result = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
         if result.returncode != 0 or not output_path.is_file():
             raise WorkspaceError("FFmpeg gagal merender media")
