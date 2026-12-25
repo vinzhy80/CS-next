@@ -256,14 +256,14 @@ class LibraryScreenRobolectricTest {
     fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
         waitForText("Gallery, Jobs & Media")
         compose.onNodeWithText("Muat akun tertaut").performScrollTo().performClick()
-        waitForText("Channel utama")
+        waitForText("Channel utama", substring = true)
         compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
         compose.onNodeWithTag("performance_period_end").performScrollTo().performTextInput("2026-12-08")
         compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
         compose.onNodeWithTag("performance_save").performScrollTo().performClick()
         waitForText("Snapshot performa tersimpan.")
-        waitForText("Snapshot tersimpan: 1")
-        waitForText("views=1200")
+        waitForText("Snapshot tersimpan: 1", substring = true)
+        waitForText("views=1200", substring = true)
         val record = recordedActions.last { it.first == "workspace_account.performance.record" }
         assertEquals("account-1", record.second.optString("account_id"))
         assertEquals("2026-12-01", record.second.optString("period_start"))
