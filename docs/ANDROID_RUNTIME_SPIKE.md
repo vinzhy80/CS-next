@@ -73,8 +73,8 @@ Keep the first test deliberately small. Do not bring up every Cybara capability 
 | Hermes upstream Termux package is currently a stable supported install | FAIL — upstream docs warn it is broken and only canary is published |
 | Cybara provides a Linux ARM64 standalone build path | PASS — source inspection |
 | Cybara standalone artifact contains every optional runtime dependency | NOT VERIFIED |
-| Cybara starts inside CS's embedded Debian ARM64 userspace | NOT VERIFIED |
-| Cybara gateway, SQLite, authentication, streaming, and CS tool integration work on Android | NOT VERIFIED |
+| Cybara starts inside CS's embedded Debian ARM64 userspace | PASS — diagnostic .agent4 device run |
+| Cybara gateway, SQLite, authentication, streaming, and CS tool integration work on Android | PARTIAL PASS — .agent4 verified authenticated gateway, provider-backed chat, and scoped read-only CS MCP calls; do not infer every persistence/streaming/lifecycle case |
 | Any candidate meets the practical 4 GB RAM target | NOT VERIFIED |
 
 ## Source files inspected
@@ -263,4 +263,4 @@ PRoot-Distro references:
 - Added `spikes/cybara/download-linux-arm64.sh` to download the pinned artifact into an app-private package directory, verify SHA-256, check available storage, and report the binary version.
 - Added `spikes/cybara/run-provider-smoke.sh` to configure/test a Groq or OpenRouter provider, create a disposable research agent, and verify a provider-backed chat response. It accepts a model ID explicitly; it does not assume a model is free or available.
 - Wired the optional provider test into the existing Debian/PRoot smoke harness and added jq to Debian guest prerequisites. Provider credentials are never printed by the harness.
-- These files are committed source artifacts only. The binary has not been downloaded into the target device, and no Cybara gateway/provider call has been executed in the intended Android runtime. Download, checksum on device, provider-backed chat, tool call, Workspace/DNA injection, process lifecycle, and resource use remain **NOT VERIFIED**.
+- Historical note superseded by .agent4: the pinned ARM64 Cybara runtime was downloaded/checksummed and executed in the target device's Debian/PRoot diagnostic path; authenticated provider-backed chat and scoped read-only CS MCP calls passed. Do not generalize this to full product-app acceptance, complete resource profiling, every lifecycle case, or real audiovisual semantic interpretation.
