@@ -137,7 +137,7 @@ Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK a
 
 | # | Item | State |
 |---|---|---|
-| G1 | Workspace account performance snapshots | **Implemented in source; Core CI pending.** `engine/account_performance.py` stores per-account period snapshots with typed metrics, period validation, source provenance (`manual` or `platform_export`), and bounded listing. Bridge actions: `workspace_account.performance.record/list/get`. Raw values are preserved; no metrics are invented or silently inferred. |
+| G1 | Workspace account performance snapshots | **Implemented in source; Core CI pending.** `engine/account_performance.py` stores per-account period snapshots with typed metrics, period validation, source provenance (`manual` or `platform_export`), optional Project/Content/variant attribution, and bounded listing. Bridge actions: `workspace_account.performance.record/list/get`. Relevant agent tasks receive the latest snapshots only for accounts linked to the active Project. Raw values are preserved; no metrics are invented or silently inferred. |
 | G2 | Performance trend analysis and learning loop | **NOT IMPLEMENTED.** Compare periods, normalize rates where denominators exist, identify format/topic/retention patterns, and produce evidence-linked recommendations without treating correlation as causation. |
 | G3 | Android performance workspace | **NOT IMPLEMENTED.** Account-level snapshot entry/import, metric history, comparison, and actionable insights in the mobile Creative Workspace. |
 | G4 | Platform analytics connectors | **NOT IMPLEMENTED.** No platform API scraping or automatic account data access is claimed. Any future connector must be explicitly authorized and respect platform access limits. |
