@@ -1839,3 +1839,9 @@ Append a dated entry containing:
 - Updated `docs/WORK_INVENTORY.md` to distinguish source/UI implementation from physical-device and real-media verification.
 - Android product-manifest Robolectric run is pending a pull request because the workflow only runs for main pushes or pull requests. Core run #750 passed before these Android-only changes; PR CI must verify the combined branch.
 - Next action: inspect PR CI, fix any UI/test failures, then verify actual FFmpeg output and target-device interaction.
+
+### 2026-12-25 — B1a Android CI diagnosis and correction
+
+- Android workflow #144 (`51691240764`) built the diagnostic APK successfully; Robolectric failed one Gallery/Jobs/Media test at its wait-for-text helper. Inspection showed the test expected `Render Foto sampel`, but the fake Bridge and rendered Media row title are `Render sampel`. This is a stale test expectation, not a production rendering defect and not a failure of the new speed-control scenario.
+- Corrected the assertion to match the actual Media row title. Android CI must rerun against this correction commit. Core CI #752 passed 447 tests on feature head `04caf44d`.
+- B1a remains partially verified: engine/Core CI pass; Android APK assembly pass; Robolectric rerun pending; actual FFmpeg output and physical-device interaction open. PR #2 remains draft/open and unmerged.
