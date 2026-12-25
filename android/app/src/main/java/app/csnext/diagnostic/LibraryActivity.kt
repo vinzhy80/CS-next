@@ -346,8 +346,12 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 while (names.hasNext()) {
                     val name = names.next()
                     val item = metrics.optJSONObject(name) ?: continue
-                    append("$name: ${item.optString("direction", "belum dapat dibandingkan")} · ")
-                    append("perubahan ${item.optString("delta", "—")}\n")
+                    if (item.optString("status") == "comparable") {
+                        append("$name: arah ${item.optString("direction")} · ")
+                        append("perubahan ${item.optString("delta", "—")}\n")
+                    } else {
+                        append("$name: arah tren ditahan (${item.optString("status")})\n")
+                    }
                 }
                 if (snapshots.length() < 3) append("Minimal 3 periode dibutuhkan untuk membaca tren.\n")
                 append("Ringkasan deskriptif; bukan prediksi atau bukti sebab-akibat.")
@@ -418,8 +422,12 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 while (names.hasNext()) {
                     val name = names.next()
                     val item = trendMetrics.optJSONObject(name) ?: continue
-                    append("$name: ${item.optString("direction", "belum dapat dibandingkan")} · ")
-                    append("perubahan ${item.optString("delta", "—")}\n")
+                    if (item.optString("status") == "comparable") {
+                        append("$name: arah ${item.optString("direction")} · ")
+                        append("perubahan ${item.optString("delta", "—")}\n")
+                    } else {
+                        append("$name: arah tren ditahan (${item.optString("status")})\n")
+                    }
                 }
                 if (snapshots.length() < 3) append("Minimal 3 periode dibutuhkan untuk membaca tren.\n")
                 append("Sumber: input manual; belum diverifikasi otomatis oleh platform.")
