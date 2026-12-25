@@ -151,12 +151,128 @@ class MediaProductionTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkspaceError, "bertipe video"):
             render_media(self.ws, self.pr, image["id"], operation="video_trim", options={"duration_seconds": 2})
 
+    def test_image_crop_uses_requested_frame_and_checks_exact_dimensions(self):
+        import subprocess
+        image = self._asset("crop.png", b"fake-image-bytes", "image")
+        output_probe = json.dumps({
+            "streams": [{"codec_type": "video", "codec_name": "png", "width": 320, "height": 180}],
+            "format": {"format_name": "png_pipe", "duration": "0"},
+        })
+        commands = []
+        def fake_run(command, *, timeout):
+            commands.append(command)
+            if command[0] == os.environ["CSNEXT_FFPROBE"]:
+                payload = IMAGE_PROBE if Path(command[-1]).name == "input.png" else output_probe
+                return subprocess.CompletedProcess(command, 0, stdout=payload.encode(), stderr=b"")
+            Path(command[-1]).write_bytes(b"cropped-image")
+            return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+        with patch("engine.render._run", side_effect=fake_run):
+            record = render_media(
+                self.ws, self.pr, image["id"], operation="image_crop",
+                options={"x": 20, "y": 10, "width": 320, "height": 180},
+            )
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["output"]["asset_type"], "image")
+        ffmpeg = next(command for command in commands if command[0] == os.environ["CSNEXT_FFMPEG"])
+        self.assertIn("crop=320:180:20:10", ffmpeg)
+        self.assertTrue(verify_render(self.ws, self.pr, record["id"])["verified"])
+        with self.assertRaisesRegex(WorkspaceError, "Area crop berada"):
+            render_media(
+                self.ws, self.pr, image["id"], operation="image_crop",
+                options={"x": 400, "y": 200, "width": 320, "height": 180},
+            )
+
+    def test_video_crop_preserves_duration_and_rejects_invalid_options(self):
+        import subprocess
+        video = self._asset("crop.mp4", b"fake-video-bytes", "video")
+        output_probe = json.dumps({
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 320, "height": 180},
+                {"codec_type": "audio", "codec_name": "aac"},
+            ],
+            "format": {"format_name": "mov,mp4", "duration": "5.0"},
+        })
+        commands = []
+        def fake_run(command, *, timeout):
+            commands.append(command)
+            if command[0] == os.environ["CSNEXT_FFPROBE"]:
+                payload = VIDEO_PROBE if Path(command[-1]).name == "input.mp4" else output_probe
+                return subprocess.CompletedProcess(command, 0, stdout=payload.encode(), stderr=b"")
+            Path(command[-1]).write_bytes(b"cropped-video")
+            return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+        with patch("engine.render._run", side_effect=fake_run):
+            record = render_media(
+                self.ws, self.pr, video["id"], operation="video_crop",
+                options={"x": 16, "y": 8, "width": 320, "height": 180},
+            )
+        self.assertEqual(record["qc"]["duration_seconds"], 5.0)
+        self.assertEqual(record["options"]["source_duration_seconds"], 5.0)
+        ffmpeg = next(command for command in commands if command[0] == os.environ["CSNEXT_FFMPEG"])
+        self.assertIn("crop=320:180:16:8", ffmpeg)
+        self.assertTrue(verify_render(self.ws, self.pr, record["id"])["verified"])
+        with self.assertRaisesRegex(WorkspaceError, "wajib berisi"):
+            render_media(self.ws, self.pr, video["id"], operation="video_crop", options={"width": 320})
+        with self.assertRaisesRegex(WorkspaceError, "koordinat bulat"):
+            render_media(self.ws, self.pr, video["id"], operation="video_crop", options={"x": -1, "y": 0, "width": 320, "height": 180})
+        with patch("engine.render._run", side_effect=fake_run):
+            with self.assertRaisesRegex(WorkspaceError, "Area crop berada"):
+                render_media(
+                    self.ws, self.pr, video["id"], operation="video_crop",
+                    options={"x": 400, "y": 200, "width": 320, "height": 180},
+                )
+
+    def test_video_speed_changes_video_and_audio_timing_and_verifies_duration(self):
+        import subprocess
+        video = self._asset("speed.mp4", b"fake-video-bytes", "video")
+        output_probe = json.dumps({
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360},
+                {"codec_type": "audio", "codec_name": "aac"},
+            ],
+            "format": {"format_name": "mov,mp4", "duration": "2.5"},
+        })
+        commands = []
+
+        def fake_run(command, *, timeout):
+            commands.append(command)
+            if command[0] == os.environ["CSNEXT_FFPROBE"]:
+                payload = VIDEO_PROBE if Path(command[-1]).name == "input.mp4" else output_probe
+                return subprocess.CompletedProcess(command, 0, stdout=payload.encode(), stderr=b"")
+            Path(command[-1]).write_bytes(b"speed-rendered-video")
+            return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+
+        with patch("engine.render._run", side_effect=fake_run):
+            record = render_media(
+                self.ws, self.pr, video["id"], operation="video_speed",
+                options={"speed_factor": 2.0, "width": 640},
+            )
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["qc"]["duration_seconds"], 2.5)
+        self.assertEqual(record["options"]["source_duration_seconds"], 5.0)
+        ffmpeg_command = next(command for command in commands if command[0] == os.environ["CSNEXT_FFMPEG"])
+        self.assertIn("-filter_complex", ffmpeg_command)
+        graph = ffmpeg_command[ffmpeg_command.index("-filter_complex") + 1]
+        self.assertIn("setpts=PTS/2.0", graph)
+        self.assertIn("atempo=2", graph)
+        self.assertIn("-map", ffmpeg_command)
+        self.assertTrue(verify_render(self.ws, self.pr, record["id"])["verified"])
+
+    def test_video_speed_rejects_invalid_factor_and_non_video_assets(self):
+        video = self._asset("speed-invalid.mp4", b"fake-video-bytes", "video")
+        image = self._asset("speed-image.png", b"fake-image-bytes", "image")
+        with self.assertRaisesRegex(WorkspaceError, "speed_factor harus di antara"):
+            render_media(self.ws, self.pr, video["id"], operation="video_speed", options={"speed_factor": 4})
+        with self.assertRaisesRegex(WorkspaceError, "bertipe video"):
+            render_media(self.ws, self.pr, image["id"], operation="video_speed", options={"speed_factor": 1.5})
+
     def test_invalid_render_options_are_rejected(self):
         asset = self._asset("opts.png", b"fake-image-bytes", "image")
         with self.assertRaisesRegex(WorkspaceError, "width atau height"):
             render_media(self.ws, self.pr, asset["id"], operation="image_scale", options={})
         with self.assertRaisesRegex(WorkspaceError, "Operasi render"):
             render_media(self.ws, self.pr, asset["id"], operation="delete_everything", options={})
+        with self.assertRaisesRegex(WorkspaceError, "wajib berisi"):
+            render_media(self.ws, self.pr, asset["id"], operation="image_crop", options={"x": 2, "y": 2})
         with self.assertRaisesRegex(WorkspaceError, "width dan height"):
             render_media(self.ws, self.pr, asset["id"], operation="image_scale", options={"width": 400, "scale": 2})
         with self.assertRaisesRegex(WorkspaceError, "bilangan bulat"):

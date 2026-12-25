@@ -54,6 +54,9 @@ class LibraryScreenRobolectricTest {
     private var scenario: ActivityScenario<LibraryActivity>? = null
     private val recordedActions = mutableListOf<Pair<String, JSONObject>>()
     private var rendered: Boolean = false
+    private var includeVideo: Boolean = false
+    private var renderedAssetType: String = "image"
+    private val performanceSnapshots = mutableListOf<JSONObject>()
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -134,18 +137,44 @@ class LibraryScreenRobolectricTest {
                 .put("outputs", JSONArray().put(JSONObject().put("asset_id", "asset-image-1")))
             "media.list" -> {
                 val assets = JSONArray().put(asset("asset-image-1", "Foto sampel", "image"))
-                if (rendered) assets.put(asset("asset-render-1", "Render Foto sampel", "image"))
+                if (includeVideo) assets.put(asset("asset-video-1", "Klip sampel", "video"))
+                if (rendered) assets.put(asset("asset-render-1", "Render sampel", renderedAssetType))
                 JSONObject().put("assets", assets)
             }
             "workspace_media.list" -> JSONObject().put("assets", JSONArray())
+            "project.account.list" -> JSONObject().put("accounts", JSONArray().put(
+                JSONObject().put("account", JSONObject()
+                    .put("id", "account-1").put("display_name", "Channel utama")
+                    .put("platform", "YouTube").put("handle", "@utama").put("status", "active"))
+            ))
+            "workspace_account.performance.record" -> {
+                val snapshot = JSONObject()
+                    .put("id", "snapshot-${performanceSnapshots.size + 1}")
+                    .put("account_id", data.optString("account_id"))
+                    .put("period_start", data.optString("period_start"))
+                    .put("period_end", data.optString("period_end"))
+                    .put("source", data.optString("source"))
+                    .put("metrics", data.optJSONObject("metrics") ?: JSONObject())
+                performanceSnapshots.add(snapshot)
+                snapshot
+            }
+            "workspace_account.performance.list" -> {
+                val snapshots = JSONArray()
+                performanceSnapshots.forEach { snapshots.put(it) }
+                JSONObject().put("snapshots", snapshots)
+            }
+            "workspace_account.performance.trend" -> JSONObject()
+                .put("metrics", JSONObject().put("views", JSONObject()
+                    .put("status", "comparable").put("direction", "up").put("delta", 200)))
             "render.create" -> {
                 rendered = true
+                renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
                 JSONObject().put("id", "11111111-1111-1111-1111-111111111111")
                     .put("operation", data.optString("operation"))
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
-                        .put("size_bytes", 5000))
+                        .put("size_bytes", 5000).put("duration_seconds", 2.5))
                     .put("output", JSONObject().put("asset_id", "asset-render-1")
-                        .put("title", "Render Foto sampel").put("asset_type", "image"))
+                        .put("title", "Render sampel").put("asset_type", renderedAssetType))
             }
             "render.verify" -> JSONObject().put("verified", true)
                 .put("output_asset_id", "asset-render-1")
@@ -203,6 +232,62 @@ class LibraryScreenRobolectricTest {
     }
 
     @Test
+    fun videoSpeedControlCallsTheBridgeWithValidatedSpeedAndRefreshesMedia() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
+        waitForText("Render video (potong durasi)")
+        compose.onNodeWithTag("render_mode_speed").performScrollTo().performClick()
+        waitForText("Render video (ubah kecepatan)")
+        compose.onNodeWithTag("render_speed").performTextInput("2.0")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("QC lulus", substring = true)
+        waitForText("verifikasi OK", substring = true)
+        // Switch to crop and verify the Android form sends an explicit crop rectangle.
+        compose.onNodeWithTag("render_mode_crop").performScrollTo().performClick()
+        waitForText("Render gambar (crop/framing)")
+        compose.onNodeWithTag("render_crop_x").performScrollTo().performTextInput("20")
+        compose.onNodeWithTag("render_crop_y").performScrollTo().performTextInput("10")
+        compose.onNodeWithTag("render_height").performScrollTo().performTextInput("180")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("QC lulus", substring = true)
+        val cropCall = recordedActions.last { it.first == "render.create" }
+        assertEquals("image_crop", cropCall.second.optString("operation"))
+        assertEquals(20, cropCall.second.optJSONObject("options")?.optInt("x"))
+        assertEquals(10, cropCall.second.optJSONObject("options")?.optInt("y"))
+        assertEquals(320, cropCall.second.optJSONObject("options")?.optInt("width"))
+        assertEquals(180, cropCall.second.optJSONObject("options")?.optInt("height"))
+
+        val renderCall = recordedActions.first { it.first == "render.create" }
+        assertEquals("video_speed", renderCall.second.optString("operation"))
+        assertEquals(2.0, renderCall.second.optJSONObject("options")?.optDouble("speed_factor") ?: 0.0, 0.001)
+        assertTrue(recordedActions.any { it.first == "render.verify" })
+        waitForText("Render sampel", substring = true)
+    }
+
+    @Test
+    fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat akun tertaut").performScrollTo().performClick()
+        waitForText("Channel utama", substring = true)
+        compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
+        compose.onNodeWithTag("performance_period_end").performScrollTo().performTextInput("2026-12-08")
+        compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
+        compose.onNodeWithTag("performance_save").performScrollTo().performClick()
+        waitForText("Snapshot performa tersimpan.")
+        waitForText("Snapshot tersimpan: 1", substring = true)
+        waitForText("views=1200", substring = true)
+        val record = recordedActions.last { it.first == "workspace_account.performance.record" }
+        assertEquals("account-1", record.second.optString("account_id"))
+        assertEquals("2026-12-01", record.second.optString("period_start"))
+        assertEquals(1200, record.second.optJSONObject("metrics")?.optInt("views"))
+        assertEquals("manual", record.second.optString("source"))
+        assertTrue(recordedActions.any { it.first == "workspace_account.performance.trend" })
+    }
+
+    @Test
     fun galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract() {
         waitForText("Gallery, Jobs & Media")
         compose.onNodeWithText("Muat semua").performClick()
@@ -215,14 +300,14 @@ class LibraryScreenRobolectricTest {
         waitForText("Detail Job dimuat.")
 
         // Open the render form for the image asset and request a 320px scale.
-        compose.onNodeWithText("Render").performClick()
+        compose.onNodeWithTag("render_button_asset-image-1").performClick()
         waitForText("Render gambar (ubah ukuran)")
         compose.onNodeWithTag("render_width").performTextInput("320")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         waitForText("verifikasi OK", substring = true)
         waitForText("media baru: asset-render-1", substring = true)
-        waitForText("Render Foto sampel", substring = true)
+        waitForText("Render sampel", substring = true)
 
         val renderCall = recordedActions.last { it.first == "render.create" }
         assertEquals("ws-1", renderCall.second.optString("workspace_id"))

@@ -33,6 +33,11 @@ from engine.workspace_accounts import (
     update_workspace_account, link_account_to_project, unlink_account_from_project,
     list_project_account_links,
 )
+from engine.account_performance import (
+    analyze_account_performance_trend, analyze_content_performance_cohorts, compare_account_performance,
+    get_account_performance, list_account_performance,
+    record_account_performance,
+)
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, list_workspace_assets,
     link_asset_to_project, unlink_asset_from_project,
@@ -107,6 +112,7 @@ CAPABILITIES = {
         "render.create",
         "render.verify",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
+        "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare", "workspace_account.performance.trend", "workspace_account.performance.cohorts",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
         "job.create", "job.list", "job.get", "job.transition", "job.complete_with_outputs",
         "job.claim", "job.heartbeat", "job.worker_finish", "job.recover_expired",
@@ -136,6 +142,10 @@ CAPABILITIES = {
         "legacy_planning_migration": True,
         "workspace_social_account_registry": True,
         "project_social_account_linking": True,
+        "workspace_account_performance_snapshots": True,
+        "workspace_account_performance_comparison": True,
+        "workspace_account_performance_trends": True,
+        "workspace_account_performance_cohorts": True,
         "partial_metadata_patch": True,
         "research_source_capture": True,
         "reference_text_signal_analysis": True,
@@ -276,6 +286,33 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "workspace_account.update":
         changes = {key: data[key] for key in ("platform", "display_name", "handle", "profile_url", "account_kind", "status", "notes") if key in data}
         return update_workspace_account(w, item, **changes)
+    if action == "workspace_account.performance.record":
+        return record_account_performance(
+            w, data.get("account_id"), period_start=data.get("period_start"),
+            period_end=data.get("period_end"), metrics=data.get("metrics"),
+            source=data.get("source", "manual"), source_ref=data.get("source_ref", ""),
+            notes=data.get("notes", ""), project_id=data.get("project_id"),
+            content_id=data.get("content_id"), content_variant=data.get("content_variant", ""),
+        )
+    if action == "workspace_account.performance.list":
+        return {"snapshots": list_account_performance(
+            w, account_id=data.get("account_id"), limit=data.get("limit", 100)
+        )}
+    if action == "workspace_account.performance.get":
+        return get_account_performance(w, item)
+    if action == "workspace_account.performance.compare":
+        return compare_account_performance(
+            w, data.get("current_snapshot_id"), data.get("previous_snapshot_id")
+        )
+    if action == "workspace_account.performance.trend":
+        return analyze_account_performance_trend(
+            w, data.get("account_id"), limit=data.get("limit", 12)
+        )
+    if action == "workspace_account.performance.cohorts":
+        return analyze_content_performance_cohorts(
+            w, data.get("account_id"), metric=data.get("metric", "views"),
+            limit=data.get("limit", 100), min_contents=data.get("min_contents", 2),
+        )
     if action == "project.account.list":
         return {"accounts": list_project_account_links(w, p)}
     if action == "project.account.link":

@@ -1821,3 +1821,120 @@ Append a dated entry containing:
 - Downloaded current-source product artifact ID `17793581244`; ZIP SHA-256 verified against GitHub: `4b5f04f5a22f394d622b1e3ff421f6269892e9153ac6c47682f7f630409c537e`. Extracted APK `/mnt/data/cs-next-product-debug-validated.apk`, 39,429,842 bytes, SHA-256 `b30df6fc345e51862ca25c07fc9fd2ef05ef276abe838e0acc4952773e4272b4`.
 - This APK includes the 0–600 second MCP locator bound, matching jq validator, live agent acceptance checks, and fail-closed release signing source. It is a debug-signed private-test APK, not an official release.
 - Device install/launch, embedded Debian runtime startup, real provider-backed multimodal semantic inspection, and owner-signed release remain unverified/open.
+
+
+### 2026-12-25 — B1a: bounded video speed rendering
+
+- Added `video_speed` to `engine/render.py`, supporting 0.5×–2× playback speed, synchronized audio tempo when an audio stream exists, optional output scaling, and output-duration QC against the probed source duration.
+- Added regression tests for synchronized video/audio filter construction, duration verification, invalid speed factors, and non-video input rejection.
+- Updated `docs/WORK_INVENTORY.md`. This is an engine-level subtask of B1; the Android render form does not expose the speed control yet, and real FFmpeg/device output remains unverified.
+- Core CI run #750 (`51690887910`, commit `590e7449811e76255308f3f6921c5f821d84c9e6`) passed the full standard-library test suite and Cybara shell/validator checks.
+- Branch: `feat/video-speed-render`. Next action: expose B1a in the Android render form and add a Robolectric interaction test before treating it as product-complete.
+
+
+### 2026-12-25 — B1a: Android speed control connected
+
+- Added a video render mode switch in `LibraryActivity`: existing trim mode remains available; speed mode accepts 0.5×–2× and sends `render.create` with `operation=video_speed` and `speed_factor`.
+- Added stable UI test tags and a Robolectric scenario that selects a video asset, switches to speed mode, submits 2.0×, checks the Bridge payload, verifies the render, and reloads the new media row.
+- Updated `docs/WORK_INVENTORY.md` to distinguish source/UI implementation from physical-device and real-media verification.
+- Android product-manifest Robolectric run is pending a pull request because the workflow only runs for main pushes or pull requests. Core run #750 passed before these Android-only changes; PR CI must verify the combined branch.
+- Next action: inspect PR CI, fix any UI/test failures, then verify actual FFmpeg output and target-device interaction.
+
+### 2026-12-25 — B1a Android CI diagnosis and correction
+
+- Android workflow #144 (`51691240764`) built the diagnostic APK successfully; Robolectric failed one Gallery/Jobs/Media test at its wait-for-text helper. Inspection showed the test expected `Render Foto sampel`, but the fake Bridge and rendered Media row title are `Render sampel`. This is a stale test expectation, not a production rendering defect and not a failure of the new speed-control scenario.
+- Corrected the assertion to match the actual Media row title. Android CI must rerun against this correction commit. Core CI #752 passed 447 tests on feature head `04caf44d`.
+- B1a remains partially verified: engine/Core CI pass; Android APK assembly pass; Robolectric rerun pending; actual FFmpeg output and physical-device interaction open. PR #2 remains draft/open and unmerged.
+
+### 2026-12-25 — G1 account performance snapshot foundation
+
+- Added `engine/account_performance.py` for Workspace-owned per-account performance snapshots. Records validate account ownership, period ordering and timezone-aware timestamps, metric names/types/ranges, and explicit provenance (`manual` or `platform_export`). Supports get/list with account filtering and bounded result limits.
+- Exposed authenticated Bridge actions `workspace_account.performance.record`, `.list`, and `.get`; capability metadata now advertises the snapshot foundation. Added tests for raw metric preservation, provenance, filtering/order, invalid metrics and periods, limits, and Bridge round-trip.
+- Updated `docs/WORK_INVENTORY.md` to include G1–G4. G1 is the source-level snapshot foundation; G2 trend/learning analysis, G3 Android performance workspace, and G4 authorized platform analytics connectors remain open. This is not yet a complete performance loop and does not claim automatic platform access.
+- CI for the latest commits is pending. B1a remains independent: test expectation corrected, Android Robolectric rerun pending, real media/device checks open.
+
+### 2026-12-25 — G1 account performance scope and validation follow-up
+
+- Extended performance snapshots with optional Project/Content/variant attribution. Attribution is accepted only when all three fields are present, the Content belongs to that Project, and the account is linked to the Project. Bridge recording accepts the attribution fields.
+- `agent_context.py` now includes up to five latest performance snapshots for each active account linked to the current Project when the user instruction is performance-related. Unlinked accounts are excluded. Agent instructions explicitly prohibit invented metrics, invalid period comparisons, unsupported causal claims, and presenting manual imports as platform-verified.
+- Added tests for linked-account scoping in agent context, content-variant attribution, and malformed source types. CI exposed two implementation/test issues: the shared account ID validator accepts one argument, and the all-account ordering test needed to filter the selected account before comparing its periods. Both were corrected; the source-type guard also rejects non-string values safely.
+- Core CI #51693249662 passed on commit `8abcfd62` (456 tests; includes content attribution test). Core #51693231268 passed on `9d0cc51a`. Latest source/test commits still require their own CI confirmation; runs #51693281038 and #51693287112 were pending/in progress at the last poll.
+- B1a Android verification is independently complete at the CI/JVM level: Android workflow #51692596501 passed, including Robolectric, product debug APK assembly/upload, and the fail-closed unsigned-release assertion. Owner-signed release output was correctly skipped because signing secrets are not configured. Real FFmpeg speed rendering and physical-device testing remain open.
+
+### 2026-12-25 — Account performance Core verification update
+
+- Core CI #51693287112 and #51693301179 passed **458 tests** on commits `85301272` and `2997315a`, respectively. This covers the initial account snapshot, Bridge, Project/Content attribution, and relevant agent-context inclusion.
+- Follow-up hardening added explicit numeric-overflow handling and a regression case for extremely large integer metrics. Core run #51693445586 for commit `29b71aaf` is in progress; do not claim that final hardening test passed until it completes.
+- Android diagnostic workflow #51692596501 passed all stages including Robolectric and the unsigned-release fail-closed assertion. Newer Android build runs for the analytics additions are still running; no physical-device test is claimed.
+
+### 2026-12-25 — G2 performance comparison implementation
+
+- Work item: **G2 — deterministic account performance comparison**. Added `compare_account_performance` to `engine/account_performance.py` and exposed Bridge action `workspace_account.performance.compare`.
+- The comparison validates same-account snapshots and chronological non-overlapping periods. It calculates raw deltas for shared metrics, percentage changes only when period lengths match and baseline is non-zero, and engagement rate by reach only when reach plus likes/comments/shares/saves exist in both snapshots. Provenance and explicit limitations are returned; no causal inference or source trust upgrade occurs.
+- `engine/agent_context.py` now attaches the latest two-snapshot comparison for linked Project accounts when the instruction is performance-related. Incompatible periods produce an explicit unavailability reason.
+- Added tests for equal/unequal period lengths, zero baseline, account mismatch, overlapping periods, Bridge exposure, and agent-context delivery. CI pending for this new G2 commit.
+- Project-wide progress map remains: A1–A8 product surfaces implemented in source; B1a speed rendering implemented and Android CI passed but physical-device/real-media verification open; B2–B4 render QC and export package flows implemented in source with device acceptance open; C1–C2 device and visual acceptance open; C3 extension safety implemented; D1–D2 machine/JVM and APK build gates largely passed but clean-device/human acceptance and owner signing remain open; E1 documentation refresh done; F1 media preparation implemented but device/model delivery unverified; F2 semantic multimodal understanding partially implemented but live provider-backed end-to-end understanding remains open; G1 account snapshots/attribution/agent context implemented and Core+Android CI passed; G2 deterministic two-period comparison implemented, multi-period trend/learning loop remains open; G3 Android performance workspace and G4 authorized platform analytics connectors not implemented.
+- Do not treat this session's G2 comparison as completion of the full performance intelligence loop. Next broad priorities should include G2 multi-period and content-cohort analysis, then G3 Android UI, while keeping B1a device/real-media and F2 live semantic acceptance visible as independent acceptance tracks. Never let one subtask block progress in all other areas.
+
+### 2026-12-25 — G2 expanded to multi-period trend summaries
+
+- Added `analyze_account_performance_trend` and Bridge action `workspace_account.performance.trend`. It evaluates 3–24 recent snapshots. A direction is produced only when each observation has the metric and all periods have equal duration and do not overlap; incomplete or incomparable series are explicitly withheld.
+- Relevant performance-related agent context now carries both the latest two-period comparison and, when at least three snapshots exist, the bounded trend summary. These outputs are descriptive only: not predictive, not causal, and not a judgment that every upward metric is good.
+- New regression coverage includes three-period direction, missing metric coverage, unequal period duration, Bridge trend action, and context delivery. CI first found a stale assertion that expected the oldest snapshot to remain first; updated the assertion to match the newest-first API contract. Latest correction CI pending.
+- Current cross-area map: B1a video speed rendering is source-implemented and passed Android CI #51692596501; real FFmpeg media and physical-device verification remain open. G1 snapshot/attribution/context foundation passed Core+Android CI #51693542768/#51693542709. G2 two-period comparison and bounded multi-period trends are implemented in source; CI for the expanded trend branch pending. G3 Android performance UI and G4 authorized platform connectors remain unimplemented. Existing A1–A8 product surfaces, B2–B4 export/render-QC paths, C3 extension safety, D1–D2 machine/JVM/APK build gates, E1 docs, F1 media preparation, and F2 partially implemented semantic multimodal workflow remain in the project-wide inventory; physical device, live provider semantics, proper owner signing, and several full-product acceptance gates remain open.
+- Do not wait for one feature's CI to be the only workstream. After G2 CI is green, next work should move to another open product area (for example G3 Android performance surface or F2 live semantic acceptance preparation) while preserving B1a device verification and the complete remaining-scope map.
+
+### 2026-12-25 — G3 initial Android performance workspace
+
+- Added a `Performa akun` section in `LibraryActivity` for accounts linked to the active Project. It loads linked accounts, accepts manual period and views/reach/likes/comments/shares/saves metrics, records snapshots through Bridge, and shows recent snapshot history plus descriptive trend summary.
+- The surface labels input as manual and explicitly does not claim automatic platform analytics access. Robolectric fake-Bridge test covers linked-account loading and manual snapshot submission. Latest Android/Core CI is pending.
+- G3 is partial, not complete: richer visual comparison, content-level drill-down, platform export import/edit, and physical-device acceptance remain open. G2 trend/compare still does not provide content cohort or retention analysis. G4 platform connectors remain unimplemented.
+- Keep broad work moving: while G3 CI runs, maintain B1a real-media/device acceptance and F2 live-provider semantic verification as independent workstreams; do not make one CI failure halt all other product areas.
+
+### 2026-12-25 — verification update
+
+- G2 comparison + bounded trend engine, Bridge actions, and agent-context tests passed Core CI #51695427609: **465 tests** on commit `2aeb85c`.
+- G3 Android performance surface now has manual snapshot entry, linked-account selection, recent history display, and trend summary. An Android compile failure from a stale `performanceLoading` reference was corrected in `e0c9e2f`. The screen test fake Bridge now persists a snapshot in-memory and verifies that its history is rendered. A follow-up test matcher correction in `e8748b8` addresses substring matching in combined labels and multiline summaries. Android/Robolectric and Core workflows for the latest correction are queued; do not claim G3 CI passed yet.
+- Current branch head later received documentation-only commit `8935024c` after the latest test source correction; check actual branch head before further writes. PR #2 remains draft/open and must not be merged without owner instruction.
+
+### Latest checkpoint — 2026-12-25
+
+- Core CI #51695597398 passed **465 tests** on commit `573b6cc2` after G2 and G3 implementation changes.
+- Android diagnostic workflow #51695597163 on `573b6cc2` remains in progress at diagnostic APK assembly; Robolectric screen tests and product APK stages are not yet verified. Android runtime diagnostic #51695421457 passed on earlier commit `2aeb85c`, before the final UI test assertions.
+- Work inventory is current on the active feature branch; latest documentation-only checkpoint is `7998b3a4`. PR #2 remains open/draft and is not merged. Re-check branch head and CI before the next code write.
+
+
+### 2026-12-25 — Reconcile performance scope and current Android CI evidence
+
+- **Task:** continue CS-next implementation without allowing one screen-test failure to displace the product-wide roadmap; reconcile stale performance inventory claims against the actual source.
+- **Changes:** no production-source changes in this entry. Confirmed `analyze_content_performance_cohorts` exists in `engine/account_performance.py`, with Bridge exposure, Agent-context integration, and tests for latest-snapshot-per-content, cohort means/ranking, incomparable periods, and Bridge/context delivery. Updated `docs/WORK_INVENTORY.md` so cohort analysis is counted as implemented, not open; clarified that retention normalization and evidence-ranked recommendations remain open. Updated latest Android CI evidence: workflow #51695754924 built the diagnostic APK, then failed one Robolectric screen test; product APK steps were skipped. Core CI #51695597398 passed 465 tests on `573b6cc2`.
+- **Evidence:** inspected the current feature-branch source for the cohort engine and tests; inspected the full failing Android job log. The log confirms one timeout in `galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` at the shared `waitForText` helper but does not expose which label timed out. No physical-device test was run or required for this work.
+- **Commit:** `753f0429c1708926641069075d6ed0ca128d6c0f` (inventory correction).
+- **Remaining:** diagnose the screen test without changing product behavior speculatively; continue independent product work across media editing, multimodal intelligence, Android creative workspace, and account-performance learning. The cohort implementation is present; retention normalization and evidence-ranked recommendations are still open.
+- **Next action:** inspect the current media-render UI/engine path and implement the next useful editing capability while preserving the broader product roadmap.
+
+
+### 2026-12-25 — B1b crop/framing engine implementation
+
+- Implemented allowlisted image_crop and video_crop operations in engine/render.py, reachable through the existing authenticated render.create Bridge action.
+- Crop rectangles require integer x/y/width/height, non-negative coordinates, dimensions within existing limits, and source-frame bounds validated using FFprobe before FFmpeg runs. QC requires exact requested output dimensions; video crop also checks duration against the probed source duration.
+- Added two focused tests covering image and video crop filter arguments, image/video output asset types, output verification, duration preservation, invalid/missing options, negative coordinates, and out-of-bounds rectangles.
+- Documentation inventory now distinguishes engine/Bridge implementation from still-missing Android crop controls and real-media verification. No physical-device test was required for this source-level work.
+- CI is expected to run from the feature branch after the source/test commits; report pass/fail only after reading the workflow result. PR #2 remains open/draft/unmerged.
+- Project-wide priorities remain: finish useful editing surfaces (crop UI, then clip assembly/overlays/audio), preserve the multimodal live-provider acceptance track, continue account-performance retention/recommendation work, and keep Android runtime/release acceptance visible without making them blockers for independent development.
+
+
+### 2026-12-25 — B1b crop/framing Android surface
+
+- Added image_crop and video_crop to engine/render.py and the existing authenticated render.create action. Crop requires a complete integer rectangle, non-negative X/Y, and a rectangle fully inside the probed source frame. QC checks exact crop dimensions; video crop also checks that duration is preserved within tolerance. Original input remains unchanged and output is imported as a new Media Asset.
+- Added Android LibraryActivity Crop mode for image and video assets, including X/Y/width/height fields. Existing image scale, video trim, and video speed paths remain available.
+- Added two Core tests and Robolectric payload coverage. Core CI run #862 passed 471 tests after correcting the test mock scope for the out-of-bounds video case. PR Android workflow #217 is queued/pending for the updated UI test; runtime diagnostic workflow #125 is also queued. No physical-device test was run or required.
+- PR #2 remains open, draft, and unmerged. Do not merge without explicit owner instruction.
+- Broad remaining priorities: real-media FFmpeg verification; advanced clip assembly, overlays/captions, and audio editing; live provider-backed multimodal semantics; retention normalization and evidence-ranked account-performance recommendations; platform analytics connectors; and device/release acceptance. Keep these as parallel workstreams rather than allowing the Android test to halt unrelated development.
+
+
+### 2026-12-25 — Render form usability follow-up
+
+- Reset all operation-specific render inputs (scale dimensions, trim start/duration, speed, and crop rectangle) when selecting a different media asset. This prevents stale values from one asset/operation being accidentally reused for another.
+- Robolectric crop interaction test was adjusted so the original image-scale assertions still target the first render call, then separately assert the image_crop payload. Current Android product-manifest workflow #217 was triggered before that final assertion correction and is still in progress; it is not evidence for the latest test-file state. A newer Android CI result is still required.
+- Core CI #862 passed 471 tests on the crop engine/test correction commit. PR #2 remains draft/open/unmerged. The current branch is a feature branch; no merge was performed.

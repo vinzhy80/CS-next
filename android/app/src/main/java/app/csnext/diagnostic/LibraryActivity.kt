@@ -103,8 +103,24 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var renderHeight by remember { mutableStateOf("") }
     var renderStart by remember { mutableStateOf("") }
     var renderDuration by remember { mutableStateOf("") }
+    var renderX by remember { mutableStateOf("") }
+    var renderY by remember { mutableStateOf("") }
+    var renderMode by remember { mutableStateOf("trim") }
+    var renderSpeed by remember { mutableStateOf("") }
     var renderStatus by remember { mutableStateOf("") }
     var rendering by remember { mutableStateOf(false) }
+
+    val performanceAccounts = remember { mutableStateListOf<ListRow>() }
+    var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
+    var performanceStart by remember { mutableStateOf("") }
+    var performanceEnd by remember { mutableStateOf("") }
+    var performanceViews by remember { mutableStateOf("") }
+    var performanceReach by remember { mutableStateOf("") }
+    var performanceLikes by remember { mutableStateOf("") }
+    var performanceComments by remember { mutableStateOf("") }
+    var performanceShares by remember { mutableStateOf("") }
+    var performanceSaves by remember { mutableStateOf("") }
+    var performanceSummary by remember { mutableStateOf("") }
 
     fun client(): CsBridgeClient = CsBridgeClient(url, token)
     fun runAsync(
@@ -203,7 +219,21 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("asset_id", asset.id)
         val options = JSONObject()
         try {
-            if (isImage) {
+            if (renderMode == "crop") {
+                val xText = renderX.trim()
+                val yText = renderY.trim()
+                val widthText = renderWidth.trim()
+                val heightText = renderHeight.trim()
+                if (xText.isBlank() || yText.isBlank() || widthText.isBlank() || heightText.isBlank()) {
+                    renderStatus = "Isi posisi X/Y dan lebar/tinggi area crop."
+                    return
+                }
+                options.put("x", xText.toInt())
+                options.put("y", yText.toInt())
+                options.put("width", widthText.toInt())
+                options.put("height", heightText.toInt())
+                payload.put("operation", if (isImage) "image_crop" else "video_crop")
+            } else if (isImage) {
                 val widthText = renderWidth.trim()
                 val heightText = renderHeight.trim()
                 if (widthText.isBlank() && heightText.isBlank()) {
@@ -213,6 +243,23 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 if (widthText.isNotBlank()) options.put("width", widthText.toInt())
                 if (heightText.isNotBlank()) options.put("height", heightText.toInt())
                 payload.put("operation", "image_scale")
+            } else if (renderMode == "speed") {
+                val speedText = renderSpeed.trim()
+                if (speedText.isBlank()) {
+                    renderStatus = "Isi kecepatan video antara 0.5× dan 2×."
+                    return
+                }
+                val speed = speedText.toDouble()
+                if (speed < 0.5 || speed > 2.0) {
+                    renderStatus = "Kecepatan harus antara 0.5× dan 2×."
+                    return
+                }
+                options.put("speed_factor", speed)
+                val widthText = renderWidth.trim()
+                val heightText = renderHeight.trim()
+                if (widthText.isNotBlank()) options.put("width", widthText.toInt())
+                if (heightText.isNotBlank()) options.put("height", heightText.toInt())
+                payload.put("operation", "video_speed")
             } else {
                 val durationText = renderDuration.trim()
                 if (durationText.isBlank()) {
@@ -265,6 +312,146 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
+    fun loadPerformanceAccounts() = runAsync("Memuat akun sosial Project…") { c ->
+        val source = c.execute("project.account.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("accounts")
+        val rows = mutableListOf<ListRow>()
+        if (source != null) for (i in 0 until source.length()) {
+            val account = source.optJSONObject(i)?.optJSONObject("account") ?: continue
+            if (account.optString("status") == "archived") continue
+            rows.add(ListRow(
+                account.optString("id"),
+                account.optString("display_name").ifBlank { account.optString("platform") },
+                "${account.optString("platform")} · ${account.optString("handle")}",
+            ))
+        }
+        "${rows.size} akun tertaut tersedia untuk pencatatan performa." to {
+            performanceAccounts.clear()
+            performanceAccounts.addAll(rows)
+            if (selectedPerformanceAccount == null || rows.none { it.id == selectedPerformanceAccount?.id }) {
+                selectedPerformanceAccount = rows.firstOrNull()
+                performanceSummary = ""
+            }
+        }
+    }
+
+    fun loadPerformanceData() {
+        val account = selectedPerformanceAccount ?: return
+        runAsync("Memuat histori performa…") { c ->
+            val payload = JSONObject().put("workspace_id", workspaceId)
+                .put("account_id", account.id).put("limit", 12)
+            val snapshots = c.execute("workspace_account.performance.list", payload)
+                .optJSONArray("snapshots") ?: JSONArray()
+            val trend = c.execute("workspace_account.performance.trend", payload)
+            val summary = buildString {
+                append("Snapshot tersimpan: ${snapshots.length()}\n")
+                for (index in 0 until minOf(snapshots.length(), 5)) {
+                    val snapshot = snapshots.optJSONObject(index) ?: continue
+                    append("• ${snapshot.optString("period_start")} – ${snapshot.optString("period_end")} · ${snapshot.optString("source")}\n")
+                    val values = snapshot.optJSONObject("metrics") ?: JSONObject()
+                    val keys = values.keys()
+                    val entries = mutableListOf<String>()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        entries.add("$key=${values.opt(key)}")
+                    }
+                    if (entries.isNotEmpty()) append("  ${entries.joinToString(" · ")}\n")
+                }
+                val metrics = trend.optJSONObject("metrics") ?: JSONObject()
+                val names = metrics.keys()
+                while (names.hasNext()) {
+                    val name = names.next()
+                    val item = metrics.optJSONObject(name) ?: continue
+                    if (item.optString("status") == "comparable") {
+                        append("$name: arah ${item.optString("direction")} · ")
+                        append("perubahan ${item.optString("delta", "—")}\n")
+                    } else {
+                        append("$name: arah tren ditahan (${item.optString("status")})\n")
+                    }
+                }
+                if (snapshots.length() < 3) append("Minimal 3 periode dibutuhkan untuk membaca tren.\n")
+                append("Ringkasan deskriptif; bukan prediksi atau bukti sebab-akibat.")
+            }.trim()
+            "Histori performa dimuat." to { performanceSummary = summary }
+        }
+    }
+
+    fun savePerformanceSnapshot() {
+        val account = selectedPerformanceAccount ?: run {
+            status = "Pilih akun sosial yang tertaut ke Project."
+            return
+        }
+        val start = performanceStart.trim()
+        val end = performanceEnd.trim()
+        if (start.isBlank() || end.isBlank()) {
+            status = "Isi tanggal awal dan akhir periode (YYYY-MM-DD)."
+            return
+        }
+        val metrics = JSONObject()
+        val inputs = listOf(
+            "views" to performanceViews, "reach" to performanceReach,
+            "likes" to performanceLikes, "comments" to performanceComments,
+            "shares" to performanceShares, "saves" to performanceSaves,
+        )
+        try {
+            inputs.forEach { (key, raw) ->
+                if (raw.isNotBlank()) {
+                    val value = raw.trim().toLong()
+                    require(value >= 0) { "Metrik tidak boleh negatif." }
+                    metrics.put(key, value)
+                }
+            }
+        } catch (e: Exception) {
+            status = "Metrik harus berupa bilangan bulat non-negatif: ${e.message}"
+            return
+        }
+        if (metrics.length() == 0) {
+            status = "Isi setidaknya satu metrik sebelum menyimpan."
+            return
+        }
+        runAsync("Menyimpan snapshot performa…") { c ->
+            c.execute("workspace_account.performance.record", JSONObject()
+                .put("workspace_id", workspaceId).put("account_id", account.id)
+                .put("period_start", start).put("period_end", end)
+                .put("metrics", metrics).put("source", "manual"))
+            val payload = JSONObject().put("workspace_id", workspaceId)
+                .put("account_id", account.id).put("limit", 12)
+            val snapshots = c.execute("workspace_account.performance.list", payload)
+                .optJSONArray("snapshots") ?: JSONArray()
+            val trend = c.execute("workspace_account.performance.trend", payload)
+            val summary = buildString {
+                append("Snapshot tersimpan: ${snapshots.length()}\n")
+                for (index in 0 until minOf(snapshots.length(), 5)) {
+                    val snapshot = snapshots.optJSONObject(index) ?: continue
+                    append("• ${snapshot.optString("period_start")} – ${snapshot.optString("period_end")} · ${snapshot.optString("source")}\n")
+                    val values = snapshot.optJSONObject("metrics") ?: JSONObject()
+                    val keys = values.keys()
+                    val entries = mutableListOf<String>()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        entries.add("$key=${values.opt(key)}")
+                    }
+                    if (entries.isNotEmpty()) append("  ${entries.joinToString(" · ")}\n")
+                }
+                val trendMetrics = trend.optJSONObject("metrics") ?: JSONObject()
+                val names = trendMetrics.keys()
+                while (names.hasNext()) {
+                    val name = names.next()
+                    val item = trendMetrics.optJSONObject(name) ?: continue
+                    if (item.optString("status") == "comparable") {
+                        append("$name: arah ${item.optString("direction")} · ")
+                        append("perubahan ${item.optString("delta", "—")}\n")
+                    } else {
+                        append("$name: arah tren ditahan (${item.optString("status")})\n")
+                    }
+                }
+                if (snapshots.length() < 3) append("Minimal 3 periode dibutuhkan untuk membaca tren.\n")
+                append("Sumber: input manual; belum diverifikasi otomatis oleh platform.")
+            }.trim()
+            "Snapshot performa tersimpan." to { performanceSummary = summary }
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -314,6 +501,45 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Performa akun", style = MaterialTheme.typography.titleMedium)
+                Text("Catat metrik dari dashboard atau ekspor platform. Sistem tidak mengambil data akun secara otomatis.",
+                    style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { loadPerformanceAccounts() }, enabled = !loading) { Text("Muat akun tertaut") }
+                performanceAccounts.forEach { account ->
+                    TextButton(
+                        onClick = { selectedPerformanceAccount = account; performanceSummary = "" },
+                        modifier = Modifier.fillMaxWidth().testTag("performance_account_${account.id}")
+                    ) {
+                        Text(if (selectedPerformanceAccount?.id == account.id) "• ${account.title} · ${account.subtitle}" else "${account.title} · ${account.subtitle}")
+                    }
+                }
+                if (selectedPerformanceAccount != null) {
+                    Text("Akun dipilih: ${selectedPerformanceAccount?.title}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(performanceStart, { performanceStart = it }, label = { Text("Awal periode (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth().testTag("performance_period_start"), singleLine = true)
+                    OutlinedTextField(performanceEnd, { performanceEnd = it }, label = { Text("Akhir periode (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth().testTag("performance_period_end"), singleLine = true)
+                    OutlinedTextField(performanceViews, { performanceViews = it }, label = { Text("Views") }, modifier = Modifier.fillMaxWidth().testTag("performance_views"), singleLine = true)
+                    OutlinedTextField(performanceReach, { performanceReach = it }, label = { Text("Reach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceLikes, { performanceLikes = it }, label = { Text("Likes") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceComments, { performanceComments = it }, label = { Text("Comments") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceShares, { performanceShares = it }, label = { Text("Shares") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceSaves, { performanceSaves = it }, label = { Text("Saves") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { savePerformanceSnapshot() }, enabled = !loading,
+                            modifier = Modifier.testTag("performance_save")) { Text("Simpan snapshot") }
+                        TextButton(onClick = { loadPerformanceData() }, enabled = !loading && selectedPerformanceAccount != null,
+                            modifier = Modifier.testTag("performance_load")) { Text("Lihat tren") }
+                    }
+                    if (performanceSummary.isNotBlank()) {
+                        Text(performanceSummary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("performance_summary"))
+                    }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Media Project", style = MaterialTheme.typography.titleMedium)
                 Button(onClick = { loadMedia() }, enabled = !loading) { Text("Muat Media Project") }
                 projectMedia.forEach { row ->
@@ -324,10 +550,22 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         }
                         Row {
                             if (row.kind == "image" || row.kind == "video") {
-                                TextButton(onClick = {
-                                    renderTarget = row
-                                    renderStatus = ""
-                                }, enabled = !loading && !rendering) { Text("Render") }
+                                TextButton(
+                                    onClick = {
+                                        renderTarget = row
+                                        renderMode = if (row.kind == "image") "scale" else "trim"
+                                        renderWidth = ""
+                                        renderHeight = ""
+                                        renderStart = ""
+                                        renderDuration = ""
+                                        renderSpeed = ""
+                                        renderX = ""
+                                        renderY = ""
+                                        renderStatus = ""
+                                    },
+                                    enabled = !loading && !rendering,
+                                    modifier = Modifier.testTag("render_button_${row.id}")
+                                ) { Text("Render") }
                             }
                             TextButton(onClick = { unlinkMedia(row) }, enabled = !loading) { Text("Lepas") }
                         }
@@ -336,18 +574,64 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 renderTarget?.let { asset ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (asset.kind == "video") "Render video (potong durasi)" else "Render gambar (ubah ukuran)",
-                                style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (renderMode == "crop") {
+                                    if (asset.kind == "video") "Render video (crop/framing)" else "Render gambar (crop/framing)"
+                                } else if (asset.kind == "video") {
+                                    if (renderMode == "speed") "Render video (ubah kecepatan)" else "Render video (potong durasi)"
+                                } else "Render gambar (ubah ukuran)",
+                                style = MaterialTheme.typography.titleSmall
+                            )
                             Text("Media: ${asset.title}", style = MaterialTheme.typography.bodySmall)
-                            if (asset.kind == "video") {
-                                OutlinedTextField(renderStart, { renderStart = it }, label = { Text("Mulai (detik)") },
-                                    modifier = Modifier.fillMaxWidth().testTag("render_start"), singleLine = true)
-                                OutlinedTextField(renderDuration, { renderDuration = it }, label = { Text("Durasi (detik)") },
-                                    modifier = Modifier.fillMaxWidth().testTag("render_duration"), singleLine = true)
+                            if (asset.kind == "image") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { renderMode = "scale"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_scale")) { Text("Ukuran") }
+                                    TextButton(onClick = { renderMode = "crop"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_crop")) { Text("Crop") }
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(
+                                        onClick = { renderMode = "trim"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_trim")
+                                    ) { Text("Potong") }
+                                    TextButton(
+                                        onClick = { renderMode = "speed"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_speed")
+                                    ) { Text("Kecepatan") }
+                                    TextButton(
+                                        onClick = { renderMode = "crop"; renderStatus = "" },
+                                        modifier = Modifier.testTag("render_mode_crop")
+                                    ) { Text("Crop") }
+                                }
+                                if (renderMode == "crop") {
+                                    OutlinedTextField(renderX, { renderX = it }, label = { Text("Posisi X (piksel)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_crop_x"), singleLine = true)
+                                    OutlinedTextField(renderY, { renderY = it }, label = { Text("Posisi Y (piksel)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_crop_y"), singleLine = true)
+                                } else if (renderMode == "speed") {
+                                    OutlinedTextField(renderSpeed, { renderSpeed = it },
+                                        label = { Text("Kecepatan (0.5–2.0×)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_speed"), singleLine = true)
+                                } else {
+                                    OutlinedTextField(renderStart, { renderStart = it }, label = { Text("Mulai (detik)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_start"), singleLine = true)
+                                    OutlinedTextField(renderDuration, { renderDuration = it }, label = { Text("Durasi (detik)") },
+                                        modifier = Modifier.fillMaxWidth().testTag("render_duration"), singleLine = true)
+                                }
                             }
-                            OutlinedTextField(renderWidth, { renderWidth = it }, label = { Text("Lebar (piksel, opsional)") },
+                            if (renderMode == "crop" && asset.kind == "image") {
+                                OutlinedTextField(renderX, { renderX = it }, label = { Text("Posisi X (piksel)") },
+                                    modifier = Modifier.fillMaxWidth().testTag("render_crop_x"), singleLine = true)
+                                OutlinedTextField(renderY, { renderY = it }, label = { Text("Posisi Y (piksel)") },
+                                    modifier = Modifier.fillMaxWidth().testTag("render_crop_y"), singleLine = true)
+                            }
+                            OutlinedTextField(renderWidth, { renderWidth = it },
+                                label = { Text(if (renderMode == "crop") "Lebar crop (piksel)" else "Lebar (piksel, opsional)") },
                                 modifier = Modifier.fillMaxWidth().testTag("render_width"), singleLine = true)
-                            OutlinedTextField(renderHeight, { renderHeight = it }, label = { Text("Tinggi (piksel, opsional)") },
+                            OutlinedTextField(renderHeight, { renderHeight = it },
+                                label = { Text(if (renderMode == "crop") "Tinggi crop (piksel)" else "Tinggi (piksel, opsional)") },
                                 modifier = Modifier.fillMaxWidth().testTag("render_height"), singleLine = true)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { renderSelected() }, enabled = !loading && !rendering) {

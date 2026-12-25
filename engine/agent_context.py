@@ -23,6 +23,10 @@ from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
 from engine.workspace_accounts import list_project_account_links
+from engine.account_performance import (
+    analyze_account_performance_trend, analyze_content_performance_cohorts,
+    compare_account_performance, list_account_performance,
+)
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
@@ -126,6 +130,34 @@ def build_agent_context(
         json.dumps(project.get("creative_overrides", {}), ensure_ascii=False),
     ))
     query_terms = _tokens(query_material)
+    performance_terms = {
+        "performance", "performa", "views", "view", "reach", "engagement",
+        "retention", "watchtime", "watch", "analytics", "analitik", "insight",
+        "perbandingan", "bandingkan", "metrik", "metric", "konten", "content",
+        "format", "variant", "cohort",
+    }
+    include_performance = bool(query_terms & performance_terms)
+    if include_performance:
+        for account in social_accounts:
+            account["performance_snapshots"] = list_account_performance(
+                workspace_id, account_id=account["id"], limit=5
+            )
+            if len(account["performance_snapshots"]) >= 2:
+                try:
+                    account["performance_comparison"] = compare_account_performance(
+                        workspace_id,
+                        account["performance_snapshots"][0]["id"],
+                        account["performance_snapshots"][1]["id"],
+                    )
+                except WorkspaceError as exc:
+                    account["performance_comparison_unavailable"] = str(exc)
+            if len(account["performance_snapshots"]) >= 3:
+                account["performance_trend"] = analyze_account_performance_trend(
+                    workspace_id, account["id"], limit=12
+                )
+            account["performance_cohorts"] = analyze_content_performance_cohorts(
+                workspace_id, account["id"], metric="views", limit=100, min_contents=2
+            )
 
     # A linked Workspace Knowledge item may cite Workspace sources that are
     # not independently linked to this Project. Include those sources as
@@ -463,6 +495,7 @@ def build_agent_context(
         "social_accounts": _select(social_accounts, (
             "id", "platform", "display_name", "handle", "profile_url", "account_kind",
             "status", "notes", "linked_at", "created_at", "updated_at",
+            "performance_snapshots", "performance_comparison", "performance_comparison_unavailable", "performance_trend", "performance_cohorts",
         ), query_terms),
         "workflow_jobs": selected_jobs,
         "content_deliverables": _select(contents, (
@@ -509,7 +542,8 @@ def build_agent_context(
         "compatibility-only and must not be merged as a second source of truth. Use available "
         "tools for actions that require real execution, inspect their results, and report only "
         "what actually succeeded. "
-        "Use workflow_jobs as the Project execution ledger and inspect existing work before "
+        "When performance_snapshots are present, treat them as raw user/platform-exported metrics with explicit period and source provenance. Use the supplied deterministic performance_comparison and performance_cohorts when available; compare only compatible periods and metrics with known denominators. Do not invent missing values, infer causation from correlation, or present manual imports as platform-verified. State when the available snapshots are insufficient for a reliable recommendation. "
+         "Use workflow_jobs as the Project execution ledger and inspect existing work before "
         "proposing duplicate jobs. A Job status is a persisted workflow claim, not proof that "
         "an external action occurred. Treat output entries as references to imported, "
         "checksum-verified Media Assets; do not claim rendering or file creation from a Job "

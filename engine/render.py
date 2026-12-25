@@ -21,7 +21,7 @@ from engine.assets import get_asset, import_asset, open_asset_stream
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
 
-RENDER_OPERATIONS = ("image_scale", "video_trim")
+RENDER_OPERATIONS = ("image_scale", "image_crop", "video_trim", "video_speed", "video_crop")
 MAX_DIMENSION = 4096
 MIN_DIMENSION = 16
 MAX_DURATION_SECONDS = 3600.0
@@ -72,6 +72,13 @@ def _int_option(options: dict[str, Any], key: str, *, required: bool = False) ->
     return value
 
 
+def _coordinate_option(options: dict[str, Any], key: str) -> int:
+    value = options.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > MAX_DIMENSION:
+        raise WorkspaceError(f"Opsi {key} harus berupa koordinat bulat non-negatif")
+    return value
+
+
 def _float_option(
     options: dict[str, Any], key: str, *, minimum: float, maximum: float, required: bool = False,
 ) -> float | None:
@@ -101,6 +108,14 @@ def _normalize_options(operation: str, options: Any) -> dict[str, Any]:
         if width is None and height is None:
             raise WorkspaceError("image_scale membutuhkan width atau height")
         return {"width": width, "height": height}
+    if operation in {"image_crop", "video_crop"}:
+        if set(options) != {"x", "y", "width", "height"}:
+            raise WorkspaceError(f"Opsi {operation} wajib berisi x, y, width, dan height")
+        x = _coordinate_option(options, "x")
+        y = _coordinate_option(options, "y")
+        width = _int_option(options, "width", required=True)
+        height = _int_option(options, "height", required=True)
+        return {"x": x, "y": y, "width": width, "height": height}
     if operation == "video_trim":
         if set(options) - {"start_seconds", "duration_seconds", "width", "height"}:
             raise WorkspaceError("Opsi video_trim tidak dikenal")
@@ -116,6 +131,13 @@ def _normalize_options(operation: str, options: Any) -> dict[str, Any]:
             "width": width,
             "height": height,
         }
+    if operation == "video_speed":
+        if set(options) - {"speed_factor", "width", "height"}:
+            raise WorkspaceError("Opsi video_speed hanya menerima speed_factor, width, dan height")
+        speed = _float_option(options, "speed_factor", minimum=0.5, maximum=2.0, required=True)
+        width = _int_option(options, "width")
+        height = _int_option(options, "height")
+        return {"speed_factor": speed, "width": width, "height": height}
     raise WorkspaceError(f"Operasi render harus salah satu dari: {', '.join(RENDER_OPERATIONS)}")
 
 
@@ -186,6 +208,8 @@ def _evaluate_qc(
         raise WorkspaceError("QC media gagal: dimensi hasil render tidak valid")
     requested_width = options.get("width")
     requested_height = options.get("height")
+    if operation in {"image_crop", "video_crop"} and (width != requested_width or height != requested_height):
+        raise WorkspaceError("QC media gagal: dimensi hasil crop tidak sesuai permintaan")
     if requested_width is not None and width > requested_width:
         raise WorkspaceError("QC media gagal: lebar hasil render melebihi batas")
     if requested_height is not None and height > requested_height:
@@ -198,11 +222,15 @@ def _evaluate_qc(
             duration = float(raw_duration)
         except ValueError:
             duration = None
-    if operation == "video_trim":
+    if operation in {"video_trim", "video_speed", "video_crop"}:
         if duration is None or duration <= 0:
             raise WorkspaceError("QC media gagal: durasi video hasil render tidak valid")
-        expected = float(options["duration_seconds"])
-        tolerance = max(0.75, expected * 0.05)
+        if operation in {"video_trim", "video_crop"}:
+            expected = float(options["duration_seconds"]) if operation == "video_trim" else float(options["source_duration_seconds"])
+            tolerance = max(0.75, expected * 0.05)
+        else:
+            expected = float(options["source_duration_seconds"]) / float(options["speed_factor"])
+            tolerance = max(1.0, expected * 0.08)
         if abs(duration - expected) > tolerance:
             raise WorkspaceError("QC media gagal: durasi hasil render tidak sesuai permintaan")
     return {
@@ -218,6 +246,20 @@ def _evaluate_qc(
     }
 
 
+def _validate_crop_bounds(probe: dict[str, Any], options: dict[str, Any]) -> None:
+    streams = [item for item in probe.get("streams", []) if isinstance(item, dict)]
+    video = next((item for item in streams if item.get("codec_type") == "video"), None)
+    if video is None:
+        raise WorkspaceError("Sumber crop tidak memiliki stream gambar/video")
+    source_width, source_height = video.get("width"), video.get("height")
+    if (
+        not isinstance(source_width, int) or not isinstance(source_height, int)
+        or options["x"] + options["width"] > source_width
+        or options["y"] + options["height"] > source_height
+    ):
+        raise WorkspaceError("Area crop berada di luar batas dimensi sumber")
+
+
 def render_media(
     workspace_id: str, project_id: str, asset_id: Any, *, operation: Any, options: Any = None,
 ) -> dict[str, Any]:
@@ -226,10 +268,10 @@ def render_media(
     normalized = _normalize_options(operation, options)
     asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
     asset_type = asset.get("asset_type")
-    if operation == "image_scale" and asset_type != "image":
-        raise WorkspaceError("image_scale membutuhkan Media Asset bertipe image")
-    if operation == "video_trim" and asset_type != "video":
-        raise WorkspaceError("video_trim membutuhkan Media Asset bertipe video")
+    if operation in {"image_scale", "image_crop"} and asset_type != "image":
+        raise WorkspaceError(f"{operation} membutuhkan Media Asset bertipe image")
+    if operation in {"video_trim", "video_speed", "video_crop"} and asset_type != "video":
+        raise WorkspaceError(f"{operation} membutuhkan Media Asset bertipe video")
 
     root = _render_root(workspace_id, project_id, create=True)
     render_id = str(uuid.uuid4())
@@ -246,15 +288,21 @@ def render_media(
                 output.write(chunk)
         if digest.hexdigest() != asset.get("sha256"):
             raise WorkspaceError("Checksum Media Asset input tidak cocok sebelum render")
-        if operation == "image_scale":
+        if operation in {"image_scale", "image_crop"}:
+            if operation == "image_crop":
+                _validate_crop_bounds(_probe(input_path), normalized)
             out_suffix = suffix if suffix in IMAGE_SUFFIXES else ".png"
             output_path = tmp_dir / f"output{out_suffix}"
-            scale = _scale_filter(normalized["width"], normalized["height"])
+            video_filter = (
+                f"crop={normalized['width']}:{normalized['height']}:{normalized['x']}:{normalized['y']}"
+                if operation == "image_crop"
+                else _scale_filter(normalized["width"], normalized["height"])
+            )
             command = [
                 _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                "-i", str(input_path), "-vf", scale, "-frames:v", "1", str(output_path),
+                "-i", str(input_path), "-vf", video_filter, "-frames:v", "1", str(output_path),
             ]
-        else:
+        elif operation == "video_trim":
             output_path = tmp_dir / "output.mp4"
             command = [
                 _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
@@ -265,6 +313,67 @@ def render_media(
             if scale:
                 command.extend(["-vf", scale])
             command.extend(["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart", str(output_path)])
+        elif operation == "video_crop":
+            input_probe = _probe(input_path)
+            input_format = input_probe.get("format") if isinstance(input_probe.get("format"), dict) else {}
+            try:
+                source_duration = float(input_format.get("duration"))
+            except (TypeError, ValueError):
+                source_duration = 0.0
+            if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                raise WorkspaceError("Durasi sumber video tidak valid atau melebihi batas render")
+            normalized["source_duration_seconds"] = source_duration
+            _validate_crop_bounds(input_probe, normalized)
+            output_path = tmp_dir / "output.mp4"
+            video_filter = f"crop={normalized['width']}:{normalized['height']}:{normalized['x']}:{normalized['y']}"
+            command = [
+                _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", str(input_path), "-vf", video_filter,
+                "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac",
+                "-movflags", "+faststart", str(output_path),
+            ]
+        else:
+            input_probe = _probe(input_path)
+            input_format = input_probe.get("format") if isinstance(input_probe.get("format"), dict) else {}
+            try:
+                source_duration = float(input_format.get("duration"))
+            except (TypeError, ValueError):
+                source_duration = 0.0
+            if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                raise WorkspaceError("Durasi sumber video tidak valid atau melebihi batas render")
+            normalized["source_duration_seconds"] = source_duration
+            input_streams = [item for item in input_probe.get("streams", []) if isinstance(item, dict)]
+            has_audio = any(item.get("codec_type") == "audio" for item in input_streams)
+            speed = float(normalized["speed_factor"])
+            output_path = tmp_dir / "output.mp4"
+            command = [
+                _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", str(input_path),
+            ]
+            scale = _scale_filter(normalized["width"], normalized["height"])
+            video_filter = f"setpts=PTS/{speed}"
+            if scale:
+                video_filter += f",{scale}"
+            if has_audio:
+                tempo_parts = []
+                remaining = speed
+                while remaining < 0.5:
+                    tempo_parts.append("atempo=0.5")
+                    remaining /= 0.5
+                while remaining > 2.0:
+                    tempo_parts.append("atempo=2.0")
+                    remaining /= 2.0
+                tempo_parts.append(f"atempo={remaining:.8g}")
+                command.extend([
+                    "-filter_complex", f"[0:v]{video_filter}[v];[0:a]{','.join(tempo_parts)}[a]",
+                    "-map", "[v]", "-map", "[a]",
+                ])
+            else:
+                command.extend(["-vf", video_filter, "-an"])
+            command.extend([
+                "-c:v", "libx264", "-preset", "veryfast",
+                "-c:a", "aac", "-movflags", "+faststart", str(output_path),
+            ])
         result = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
         if result.returncode != 0 or not output_path.is_file():
             raise WorkspaceError("FFmpeg gagal merender media")
@@ -273,7 +382,7 @@ def render_media(
         output_title = f"Render {asset.get('title', 'media')}"[:240]
         output_asset = import_asset(
             workspace_id, project_id, str(output_path), output_title,
-            asset_type="image" if operation == "image_scale" else "video",
+            asset_type="image" if operation in {"image_scale", "image_crop"} else "video",
             description=f"Hasil render {operation} dari asset {asset['id']}",
         )
     record = {
