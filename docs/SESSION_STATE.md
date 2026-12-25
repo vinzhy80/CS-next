@@ -14,6 +14,7 @@
 - **No infrastructure substitution:** Android, Debian/PRoot, Cybara, MCP, providers, FFmpeg, and adapters are replaceable implementation means. Their integration progress is not the product outcome.
 - **Execution:** work on the current `main` branch. Prefer real end-to-end product behavior over repeated planning. Keep independent work moving; release acceptance is distinct from ordinary feature development.
 - **Verification:** never claim a test/build/device/provider/render/export result without evidence tied to the exact source revision and environment. A documentation update is not implementation verification.
+- **Execution order (owner correction, 2026-12-25):** work efficiently and effectively; small focused tests are allowed during implementation. First inspect and close remaining work. Large/full end-to-end tests, when needed, belong at the final verification stage before build. Once all work is checked and considered complete: final testing → build. Do not make a large test suite or build a routine blocker for independent implementation.
 - **User authority:** do not ask the owner to choose between a complete product UI and APK delivery; both are part of the goal. Ask only for genuinely unresolved decisions, authorization, destructive actions, or physical-device actions that cannot be done remotely.
 
 ## Current product state — evidence-bounded
@@ -28,7 +29,7 @@
 
 ## Active work
 
-**Current task:** reconcile all Markdown documents in this repository against the canonical product goal/specification, approved decisions, actual implementation evidence, and one another. Editing depth is included in this same product-wide reconciliation. Do not split it into disconnected documentation tasks or mark it complete until all 23 Markdown files have been reviewed and inconsistencies addressed.
+**Current task:** continue closing real product gaps from WORK_INVENTORY, beginning with the Editing vertical slice. The repository-wide Markdown reconciliation is complete as documentation work only; it is not product completion. Inspect implementation and remaining work, then make focused source changes. Keep the product scope broad and adaptive.
 
 ## Session log
 
@@ -1958,3 +1959,14 @@ Append a dated entry containing:
 - Extended `engine/planning.py` Scene Plan records with Project-resolved media `asset_ids`, structured `media_requirements`, visual/audio criteria, intended use, rights constraints, search query, audio direction, editing direction and transitions.
 - Extended adaptive treatment scenes to retain asset IDs and media requirements, and updated agent instructions to map those into Scene Plans. The scoped Script/Scene Plan artifact tool pins Scene Plans to the exact Script version.
 - No tests, builds, or device checks were run, per explicit instruction. Media discovery/acquisition, rights verification, timeline composition, and final QC remain open.
+
+
+### 2026-12-25 — Resume implementation; correct Editing evidence boundary
+
+- **Task:** continue from the completed repository-wide documentation reconciliation and inspect the actual Editing implementation before choosing the next product task.
+- **Changes:** confirmed `engine/editing.py` already implements Project-scoped, revisioned Edit Projects with typed tracks/clips, source ranges, properties, keyframes, transition metadata, revision snapshots/restore, and archive state. Confirmed `engine/bridge.py` exposes create/list/get/update/archive and revision operations. Confirmed Android `LibraryActivity.kt` has no Editing UI integration at the inspected source revision. Added `tests/test_editing.py` in commit `c7f494111823027669adce7da49a9ffb539eebe4`, covering multi-track persistence, revision/restore, Project asset scoping, invalid track/clip/time values, archive behavior, and Bridge lifecycle. Updated WORK_INVENTORY B5 in commit `6b96cb7853e34fbb9a4b7e7f19c7efc3ec43cd88` to distinguish the implemented data model from the missing integrated editor.
+- **Evidence:** source inspection of `engine/editing.py`, `engine/bridge.py`, and `LibraryActivity.kt`; GitHub read/write acknowledgements for the test and inventory update. The Android source search found no Editing Project/timeline references in LibraryActivity.
+- **Tests:** focused test file added; **NOT RUN**. No build, full suite, or device test run.
+- **Commit:** `c7f494111823027669adce7da49a9ffb539eebe4` (tests); `6b96cb7853e34fbb9a4b7e7f19c7efc3ec43cd88` (inventory correction).
+- **Remaining:** review the new test file for compatibility and run it in an available Python environment; implement Android Editing Project UI and timeline interactions; connect Edit Project data to an actual renderer/preview; complete editing acceptance scenarios. Live multimodal semantic acceptance and performance learning work also remain open.
+- **Next action:** inspect the Android product UI/Bridge client patterns and add a minimal functional Editing Project surface that can list, create, update, and restore revisions without pretending timeline rendering exists.
