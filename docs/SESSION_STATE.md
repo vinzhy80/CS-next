@@ -1821,3 +1821,12 @@ Append a dated entry containing:
 - Downloaded current-source product artifact ID `17793581244`; ZIP SHA-256 verified against GitHub: `4b5f04f5a22f394d622b1e3ff421f6269892e9153ac6c47682f7f630409c537e`. Extracted APK `/mnt/data/cs-next-product-debug-validated.apk`, 39,429,842 bytes, SHA-256 `b30df6fc345e51862ca25c07fc9fd2ef05ef276abe838e0acc4952773e4272b4`.
 - This APK includes the 0–600 second MCP locator bound, matching jq validator, live agent acceptance checks, and fail-closed release signing source. It is a debug-signed private-test APK, not an official release.
 - Device install/launch, embedded Debian runtime startup, real provider-backed multimodal semantic inspection, and owner-signed release remain unverified/open.
+
+
+### 2026-12-25 — B1a: bounded video speed rendering
+
+- Added `video_speed` to `engine/render.py`, supporting 0.5×–2× playback speed, synchronized audio tempo when an audio stream exists, optional output scaling, and output-duration QC against the probed source duration.
+- Added regression tests for synchronized video/audio filter construction, duration verification, invalid speed factors, and non-video input rejection.
+- Updated `docs/WORK_INVENTORY.md`. This is an engine-level subtask of B1; the Android render form does not expose the speed control yet, and real FFmpeg/device output remains unverified.
+- Core CI run #750 (`51690887910`, commit `590e7449811e76255308f3f6921c5f821d84c9e6`) passed the full standard-library test suite and Cybara shell/validator checks.
+- Branch: `feat/video-speed-render`. Next action: expose B1a in the Android render form and add a Robolectric interaction test before treating it as product-complete.
