@@ -329,6 +329,18 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             val trend = c.execute("workspace_account.performance.trend", payload)
             val summary = buildString {
                 append("Snapshot tersimpan: ${snapshots.length()}\n")
+                for (index in 0 until minOf(snapshots.length(), 5)) {
+                    val snapshot = snapshots.optJSONObject(index) ?: continue
+                    append("• ${snapshot.optString("period_start")} – ${snapshot.optString("period_end")} · ${snapshot.optString("source")}\n")
+                    val values = snapshot.optJSONObject("metrics") ?: JSONObject()
+                    val keys = values.keys()
+                    val entries = mutableListOf<String>()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        entries.add("$key=${values.opt(key)}")
+                    }
+                    if (entries.isNotEmpty()) append("  ${entries.joinToString(" · ")}\n")
+                }
                 val metrics = trend.optJSONObject("metrics") ?: JSONObject()
                 val names = metrics.keys()
                 while (names.hasNext()) {
@@ -389,6 +401,18 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             val trend = c.execute("workspace_account.performance.trend", payload)
             val summary = buildString {
                 append("Snapshot tersimpan: ${snapshots.length()}\n")
+                for (index in 0 until minOf(snapshots.length(), 5)) {
+                    val snapshot = snapshots.optJSONObject(index) ?: continue
+                    append("• ${snapshot.optString("period_start")} – ${snapshot.optString("period_end")} · ${snapshot.optString("source")}\n")
+                    val values = snapshot.optJSONObject("metrics") ?: JSONObject()
+                    val keys = values.keys()
+                    val entries = mutableListOf<String>()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        entries.add("$key=${values.opt(key)}")
+                    }
+                    if (entries.isNotEmpty()) append("  ${entries.joinToString(" · ")}\n")
+                }
                 val trendMetrics = trend.optJSONObject("metrics") ?: JSONObject()
                 val names = trendMetrics.keys()
                 while (names.hasNext()) {
