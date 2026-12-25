@@ -471,7 +471,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         modifier = Modifier.fillMaxWidth().testTag("performance_period_start"), singleLine = true)
                     OutlinedTextField(performanceEnd, { performanceEnd = it }, label = { Text("Akhir periode (YYYY-MM-DD)") },
                         modifier = Modifier.fillMaxWidth().testTag("performance_period_end"), singleLine = true)
-                    OutlinedTextField(performanceViews, { performanceViews = it }, label = { Text("Views") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceViews, { performanceViews = it }, label = { Text("Views") }, modifier = Modifier.fillMaxWidth().testTag("performance_views"), singleLine = true)
                     OutlinedTextField(performanceReach, { performanceReach = it }, label = { Text("Reach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(performanceLikes, { performanceLikes = it }, label = { Text("Likes") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(performanceComments, { performanceComments = it }, label = { Text("Comments") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
