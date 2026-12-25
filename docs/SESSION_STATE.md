@@ -1890,3 +1890,9 @@ Append a dated entry containing:
 - The surface labels input as manual and explicitly does not claim automatic platform analytics access. Robolectric fake-Bridge test covers linked-account loading and manual snapshot submission. Latest Android/Core CI is pending.
 - G3 is partial, not complete: richer visual comparison, content-level drill-down, platform export import/edit, and physical-device acceptance remain open. G2 trend/compare still does not provide content cohort or retention analysis. G4 platform connectors remain unimplemented.
 - Keep broad work moving: while G3 CI runs, maintain B1a real-media/device acceptance and F2 live-provider semantic verification as independent workstreams; do not make one CI failure halt all other product areas.
+
+### 2026-12-25 — verification update
+
+- G2 comparison + bounded trend engine, Bridge actions, and agent-context tests passed Core CI #51695427609: **465 tests** on commit `2aeb85c`.
+- G3 Android performance surface now has manual snapshot entry, linked-account selection, recent history display, and trend summary. An Android compile failure from a stale `performanceLoading` reference was corrected in `e0c9e2f`. The screen test fake Bridge now persists a snapshot in-memory and verifies that its history is rendered. A follow-up test matcher correction in `e8748b8` addresses substring matching in combined labels and multiline summaries. Android/Robolectric and Core workflows for the latest correction are queued; do not claim G3 CI passed yet.
+- Current branch head later received documentation-only commit `8935024c` after the latest test source correction; check actual branch head before further writes. PR #2 remains draft/open and must not be merged without owner instruction.
