@@ -84,7 +84,9 @@ def _json_object(value: Any, field: str, limit: int = 32_000) -> dict[str, Any]:
 
 
 def _normalize_settings(value: Any) -> dict[str, Any]:
-    settings = _json_object(value or {}, "Pengaturan edit", 12_000)
+    if value is None:
+        value = {}
+    settings = _json_object(value, "Pengaturan edit", 12_000)
     allowed = {"width", "height", "frame_rate", "sample_rate", "channels", "aspect_ratio", "background"}
     if set(settings) - allowed:
         raise WorkspaceError("Pengaturan edit berisi field yang tidak dikenal")
@@ -123,7 +125,7 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
             raise WorkspaceError("ID Track tidak boleh duplikat")
         track_ids.add(track_id)
         track_type = raw_track.get("track_type", "video")
-        if track_type not in TRACK_TYPES:
+        if not isinstance(track_type, str) or track_type not in TRACK_TYPES:
             raise WorkspaceError("Jenis track tidak didukung")
         enabled = raw_track.get("enabled", True)
         muted = raw_track.get("muted", False)
@@ -147,7 +149,7 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
                 raise WorkspaceError("ID Clip tidak boleh duplikat")
             clip_ids.add(clip_id)
             clip_type = raw_clip.get("clip_type")
-            if clip_type not in CLIP_TYPES:
+            if not isinstance(clip_type, str) or clip_type not in CLIP_TYPES:
                 raise WorkspaceError("Jenis clip tidak didukung")
             compatible = {
                 "video": {"video", "image", "graphic"},
@@ -193,7 +195,7 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
                 property_name = _text(frame.get("property"), "Properti Keyframe", 80, required=True)
                 time_ms = _integer(frame.get("time_ms"), "Waktu Keyframe", 0, duration)
                 interpolation = frame.get("interpolation", "linear")
-                if interpolation not in {"hold", "linear", "ease_in", "ease_out", "ease_in_out"}:
+                if not isinstance(interpolation, str) or interpolation not in {"hold", "linear", "ease_in", "ease_out", "ease_in_out"}:
                     raise WorkspaceError("Interpolasi Keyframe tidak didukung")
                 try:
                     json.dumps(frame.get("value"), ensure_ascii=False, allow_nan=False)
@@ -242,16 +244,23 @@ def _normalize_payload(workspace_id: str, project_id: str, value: Any) -> dict[s
     if not isinstance(value, dict) or set(value) - {"deliverable_type", "settings", "tracks", "notes"}:
         raise WorkspaceError("Data Edit Project tidak valid")
     deliverable = value.get("deliverable_type", "video")
-    if deliverable not in EDITABLE_DELIVERABLES:
+    if not isinstance(deliverable, str) or deliverable not in EDITABLE_DELIVERABLES:
         raise WorkspaceError("Jenis deliverable tidak didukung")
     tracks, duration = _normalize_tracks(workspace_id, project_id, value.get("tracks", []))
-    return {
+    normalized = {
         "deliverable_type": deliverable,
         "settings": _normalize_settings(value.get("settings", {})),
         "tracks": tracks,
         "duration_ms": duration,
         "notes": _text(value.get("notes", ""), "Catatan Edit Project", 8_000),
     }
+    try:
+        encoded = json.dumps(normalized, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise WorkspaceError("Data Edit Project harus berupa JSON valid") from exc
+    if len(encoded.encode("utf-8")) > 2_000_000:
+        raise WorkspaceError("Data Edit Project maksimal 2 MB")
+    return normalized
 
 
 def _path(workspace_id: str, project_id: str, edit_id: Any) -> Path:
