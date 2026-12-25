@@ -138,24 +138,20 @@ Release gate:
 - no critical security/data-loss issue;
 - owner approves the release candidate.
 
-## Current known status (from source/session record; not runtime verification)
+## Historical known status (20 Dec snapshot; superseded by later source and device evidence)
 
 - Workspace/Project/DNA, libraries, references, Research CRUD and portions of Bridge/MCP/Jobs/artifacts exist.
 - Research capture/evidence/review vertical slice has been added to source, but source-quality, independence and full independent verification remain incomplete.
 - Source capture DNS-rebinding resistance is unresolved.
 - Test definitions exist but current full-suite execution is not evidenced.
-- Cybara runtime/provider/MCP invocation is not verified.
+- Cybara runtime/provider/MCP invocation was subsequently verified on the target device in the diagnostic package (.agent4); product-app integration remains a separate acceptance item.
 - Production, editing, QC and real output pipeline are not complete/verified.
-- Android app is not the finished product; embedded Debian runtime and APK are not verified/accepted.
+- Product UI source and product APK build workflows now exist; the complete product-app flow is not yet accepted on the target device. Diagnostic Debian/Cybara runtime proof is recorded separately.
 - Manual publication handoff exists as a foundation; actual platform publishing is not established.
 
-## Immediate queue
+## Current execution pointer
 
-1. **Codex — reserved environment proof:** execute Stage A exactly; no source changes. This task is reserved for Codex only.
-2. **ChatGPT — source-only review:** inspect the Research capture transport and identify concrete SSRF/DNS-rebinding correction options without claiming runtime verification. Make a code change only if the safe fix can be implemented and reviewed from source; otherwise write a precise Codex task.
-3. **Codex — after Stage A passes:** execute focused Research tests and full suite; report failures before implementing additional features.
-4. **ChatGPT + Codex:** resolve verified Research defects in small patches; each patch has a focused test and evidence.
-5. Move to Stage C only after Research safety semantics and domain regression baseline are understood.
+This 20 December plan's Stage A reservation and numbered immediate queue are historical and superseded. Do not wait for the old reserved environment proof before doing independent work. Select the next task from `docs/WORK_INVENTORY.md`, follow priorities in `docs/EXECUTION_CONTROL.md`, and record evidence in `docs/STATUS.md`. The active open work includes integrated editing, end-to-end product-app acceptance, live multimodal semantic analysis, and the remaining product workflow. No stage in this historical plan is an automatic gate for unrelated implementation.
 
 ## Task handoff template
 
