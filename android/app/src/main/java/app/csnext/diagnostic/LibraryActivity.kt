@@ -554,6 +554,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                     onClick = {
                                         renderTarget = row
                                         renderMode = if (row.kind == "image") "scale" else "trim"
+                                        renderWidth = ""
+                                        renderHeight = ""
+                                        renderStart = ""
+                                        renderDuration = ""
+                                        renderSpeed = ""
+                                        renderX = ""
+                                        renderY = ""
                                         renderStatus = ""
                                     },
                                     enabled = !loading && !rendering,
