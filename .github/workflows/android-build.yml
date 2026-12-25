@@ -40,14 +40,24 @@ jobs:
           gradle-version: "8.7"
       - name: Download and verify pinned ARM64 bootstrap
         run: bash android/scripts/download-bootstrap.sh
-      - name: Assemble diagnostic APK
-        run: gradle -p android :app:assembleDebug --no-daemon
       - name: Run Android JVM screen tests (Robolectric, product manifest)
         run: |
           gradle -p android :app:testDebugUnitTest --no-daemon \
             -PproductBuild=true \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
+      - name: Upload Android test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-next-android-test-reports
+          path: |
+            android/app/build/reports/tests/testDebugUnitTest/**
+            android/app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Assemble diagnostic APK after Android tests pass
+        run: gradle -p android :app:assembleDebug --no-daemon
       - name: Copy diagnostic APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-android-diagnostic-debug.apk"
       - name: Upload diagnostic APK
