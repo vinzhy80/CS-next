@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
+from engine.assets import get_asset
 from engine.references import get_reference
 from engine.research import get_research_item
 from engine.workspace_library import get_workspace_reference, is_reference_linked
@@ -111,9 +112,47 @@ def _scenes(workspace_id: str, project_id: str, value: Any) -> list[dict[str, An
     for index, item in enumerate(value):
         if not isinstance(item, dict):
             raise WorkspaceError(f"Scene ke-{index + 1} harus berupa objek")
-        allowed = {"title", "narration", "visual_direction", "on_screen_text", "duration_seconds", "reference_ids", "research_ids", "production_notes"}
+        allowed = {
+            "title", "narration", "visual_direction", "on_screen_text",
+            "duration_seconds", "reference_ids", "research_ids", "asset_ids",
+            "media_requirements", "audio_direction", "editing_direction",
+            "transition", "production_notes",
+        }
         if set(item) - allowed:
             raise WorkspaceError(f"Field Scene ke-{index + 1} tidak dikenal")
+        asset_ids = item.get("asset_ids", [])
+        if not isinstance(asset_ids, list) or len(asset_ids) > 50:
+            raise WorkspaceError(f"Asset IDs Scene ke-{index + 1} harus berupa daftar maksimal 50 item")
+        normalized_assets = []
+        for asset_id in asset_ids:
+            if not isinstance(asset_id, str):
+                raise WorkspaceError(f"Asset ID Scene ke-{index + 1} harus berupa teks")
+            normalized_id = asset_id.lower()
+            if normalized_id not in normalized_assets:
+                get_asset(workspace_id, project_id, normalized_id)
+                normalized_assets.append(normalized_id)
+        requirements = item.get("media_requirements", [])
+        if not isinstance(requirements, list) or len(requirements) > 20:
+            raise WorkspaceError(f"Media requirements Scene ke-{index + 1} harus berisi maksimal 20 item")
+        normalized_requirements = []
+        for req_index, requirement in enumerate(requirements):
+            if not isinstance(requirement, dict) or set(requirement) - {
+                "media_type", "description", "visual_criteria", "audio_criteria",
+                "intended_use", "rights_constraints", "search_query",
+            }:
+                raise WorkspaceError(f"Media requirement {req_index + 1} Scene {index + 1} tidak valid")
+            media_type = requirement.get("media_type", "other")
+            if media_type not in {"video", "image", "audio", "graphic", "animation", "text", "other"}:
+                raise WorkspaceError(f"Media type requirement Scene {index + 1} tidak valid")
+            normalized_requirements.append({
+                "media_type": media_type,
+                "description": _text(requirement.get("description", ""), "Deskripsi kebutuhan media", 1_000, required=True),
+                "visual_criteria": _text(requirement.get("visual_criteria", ""), "Kriteria visual", 1_000),
+                "audio_criteria": _text(requirement.get("audio_criteria", ""), "Kriteria audio", 1_000),
+                "intended_use": _text(requirement.get("intended_use", ""), "Tujuan penggunaan media", 500),
+                "rights_constraints": _text(requirement.get("rights_constraints", ""), "Batasan hak media", 500),
+                "search_query": _text(requirement.get("search_query", ""), "Query pencarian media", 500),
+            })
         result.append({
             "title": _text(item.get("title", f"Scene {index + 1}"), "Judul Scene", 120, required=True),
             "narration": _text(item.get("narration", ""), "Narasi Scene", 4_000),
@@ -122,6 +161,11 @@ def _scenes(workspace_id: str, project_id: str, value: Any) -> list[dict[str, An
             "duration_seconds": _duration(item.get("duration_seconds", 1), "Durasi Scene"),
             "reference_ids": _id_list(workspace_id, project_id, item.get("reference_ids", []), "Reference"),
             "research_ids": _id_list(workspace_id, project_id, item.get("research_ids", []), "Research"),
+            "asset_ids": normalized_assets,
+            "media_requirements": normalized_requirements,
+            "audio_direction": _text(item.get("audio_direction", ""), "Arahan audio", 2_000),
+            "editing_direction": _text(item.get("editing_direction", ""), "Arahan editing", 2_000),
+            "transition": _text(item.get("transition", ""), "Transisi", 500),
             "production_notes": _text(item.get("production_notes", ""), "Catatan produksi", 2_000),
         })
     return result
