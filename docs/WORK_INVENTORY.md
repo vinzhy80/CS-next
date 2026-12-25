@@ -1,7 +1,7 @@
 # CS-next Work Inventory
 
 **Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Repository tree inspected at:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73`
-**Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are maintained as evidence records; the canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
+**Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are evidence records; dated notes appended below are historical unless reflected in the current summary tables. The canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Branch reconciliation (2026-12-25):** The source paths in the divergent `feat/video-speed-render` branch were compared with `main`. The Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files are identical. The only functional source/test difference found is `LibraryScreenRobolectricTest.kt`: `main` contains the corrected video-crop mock/assertions; the feature branch retains the stale image-crop expectation. The feature branch is 92 commits ahead / 2 behind in Git history, but this audit found no additional unintegrated product implementation in the compared paths. Do not merge it blindly; treat it as stale pending owner-directed cleanup.
 
@@ -29,13 +29,13 @@
 | A5 | Agent chat in product UI | Studio sends a message to the registered Cybara agent via `/api/agents` and `/api/chat` (loopback, gateway key) and shows the reply. |
 | A6 | Runtime provisioning in the product app | `RuntimeSetup.provision` (shared with the diagnostic screen) runs Debian/PRoot + engine + Cybara from `ProductShellActivity`. |
 | A7 | Product app package | `-PproductBuild=true` sets `app.csnext` package, product label, version 0.3.0 and the ProductShell launcher; diagnostic launcher is disabled. Workflow builds a product APK artifact. |
-| A8 | Media render UI in the product app | `LibraryActivity` Media Project has a Render control for image/video assets: `render.create` (currently exposed operations include `image_scale`, `image_crop`, `video_trim`, `video_speed`, and `video_crop`), then `render.verify`, shows QC size/dimensions/duration/checksum and reloads the Project media list with the new asset. |
+| A8 | Media render UI in the product app | `LibraryActivity` Media Project has a Render control for supported image/video assets. It submits `render.create`, then `render.verify`, shows technical QC (size/dimensions/duration/checksum), and reloads the Project media list with the derivative asset. The exposed operation set is bounded; this is not a timeline editor. |
 
 ### B. Media production and export — implemented in source (2026-12-24), device verification pending
 
 | # | Item | State in code |
 |---|---|---|
-| B1 | Media editing/rendering engine | engine/render.py supports image_scale, image_crop, video_trim, video_speed (0.5×–2× with audio tempo sync), and video_crop through render.create/render.verify. Crop validates coordinates and source-frame bounds, enforces exact output dimensions, and verifies video duration. Android LibraryActivity now exposes image/video crop controls and sends the explicit crop rectangle; Robolectric crop interaction coverage is added. Core CI #862 passed 471 tests on the engine/test correction; current PR Android Robolectric run #217 is pending. Real-media FFmpeg crop/speed output and physical-device interaction remain open. |
+| B1 | Media editing/rendering engine | engine/render.py supports image_scale, image_crop, video_trim, video_speed (0.5×–2× with audio tempo sync), and video_crop through render.create/render.verify. Crop validates coordinates and source-frame bounds, enforces exact output dimensions, and verifies video duration. Android LibraryActivity now exposes image/video crop controls and sends the explicit crop rectangle; Robolectric crop interaction coverage is added. Core CI #862 passed 471 tests on its named engine/test commit. The PR Android Robolectric run #217 was pending at the time of that historical note; it is not a current status claim. Real-media FFmpeg crop/speed output and physical-device interaction remain open unless newer evidence is recorded. |
 | B2 | QC for rendered media | Render QC checks size, image/video stream, dimensions against request, duration tolerance for video, and SHA-256; recorded in the render record and re-checked by `render.verify`. |
 | B3 | Binary/media export package | `export.create_archive`/`export.verify_archive` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums and verification. |
 | B4 | Android Open/Share for binary exports | Studio has an archive section: creates the ZIP, streams it with `CsBridgeClient.downloadToFile`, verifies it, then opens/shares it as `application/zip`. |
@@ -82,7 +82,35 @@
 
 | # | Item | State |
 |---|---|---|
-| E1 | Repository-wide Markdown reconciliation | **OPEN during this pass.** Reconcile all 23 Markdown files against current product decisions, source evidence, and each other. Do not mark complete from a partial update or a successful GitHub write alone. |
+| E1 | Repository-wide Markdown reconciliation | **Completed as a documentation/source-of-truth pass (25 Dec 2026).** All 23 Markdown paths were inventoried and classified; stale active instructions, historical audit claims, product-wide scope, provider/runtime evidence, release-signing statements, and editing boundaries were reconciled. No tests/builds/device checks were run. This completion refers only to the documentation reconciliation, not product implementation or release acceptance. |
+
+**Markdown review map (23 files):**
+
+| File | Role after reconciliation |
+|---|---|
+| `AGENTS.md` | Contributor entry point; points to active product/execution/evidence authorities |
+| `BUILD_HANDOFF.md` | Android diagnostic/runtime technical handoff; distinguishes diagnostic and product APK paths |
+| `README.md` | Repository orientation and current status links |
+| `docs/AGENT_PLATFORM_EVALUATION.md` | Historical platform comparison; Cybara remains selected, diagnostic proof supersedes old pending state |
+| `docs/AI_DEVELOPER_DELIVERY_PLAN.md` | Historical task allocation; no active Stage A or agent-ownership gate |
+| `docs/ANDROID_RUNTIME_SPIKE.md` | Historical technical spike with .agent4 diagnostic-device evidence added |
+| `docs/CODEX_RESEARCH_TRANSPORT_TASK.md` | Superseded task handoff; do not execute verbatim |
+| `docs/CYBARA_FEATURE_SELECTION.md` | Selected Cybara feature scope |
+| `docs/CYBARA_INTEGRATION.md` | Current MCP/integration contract with diagnostic-vs-product evidence boundaries |
+| `docs/DECISIONS.md` | Approved domain, runtime, provider, and architecture decisions |
+| `docs/EXECUTION_CONTROL.md` | Active execution guidance and priorities |
+| `docs/FLEXIBLE_CONTENT_MODEL.md` | Cross-format flexibility and corrected implementation boundary |
+| `docs/FOUNDATION_AUDIT.md` | Historical foundation audit; not a current implementation ledger |
+| `docs/MIGRATION_MAP.md` | Legacy-component disposition; no blanket legacy migration |
+| `docs/PRODUCT_ACCEPTANCE.md` | Observable human, system, device, editing, and end-to-end acceptance |
+| `docs/PRODUCT_GOAL.md` | Overall product outcome |
+| `docs/PRODUCT_SPECIFICATION.md` | Canonical product-wide behavior, including adaptive editing |
+| `docs/READINESS_ASSESSMENT.md` | Release readiness and revision-bound evidence |
+| `docs/RESEARCH_PIPELINE_AUDIT.md` | Historical Research audit; later implementation is documented elsewhere |
+| `docs/SESSION_STATE.md` | Current session summary followed by an explicitly historical chronological log |
+| `docs/STAGE0_AUDIT.md` | Historical Stage 0 audit; no active APK gate |
+| `docs/STATUS.md` | Current evidence and verification boundary |
+| `docs/WORK_INVENTORY.md` | Deduplicated remaining work and document map |
 
 ### F. Multimodal URL & Reference Intelligence
 
