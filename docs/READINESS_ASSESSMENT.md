@@ -26,7 +26,7 @@
 ## Changes since the 22 December assessment
 
 - Product screens: Gallery/Jobs/Media (`LibraryActivity`), Content create/review/approve, agent chat, shared runtime provisioning from the product shell, and a product APK build variant (`app.csnext.product`, launcher `ProductShellActivity`).
-- Media production: `engine/render.py` with `image_scale` and `video_trim`, output asset import, QC and verification; Debian rootfs installs FFmpeg/FFprobe.
+- Media production: `engine/render.py` exposes bounded image/video operations (`image_scale`, `image_crop`, `video_trim`, `video_speed`, `video_crop`) with operation-specific QC/verification; this is not an integrated editing system.
 - Export: `archive.zip` with content, manifest and media files; verification and Android Open/Share.
 - MCP extension safety: `manage-extensions.sh install-mcp` now fails when the installed server is not `running` and prints a recovery hint; Studio has "Periksa status MCP".
 - Documentation: current assessment updated 25 December; `STATUS.md` and `WORK_INVENTORY.md` now record workflow #123 and the latest pending Core runs.
