@@ -165,7 +165,7 @@ class LibraryScreenRobolectricTest {
             }
             "workspace_account.performance.trend" -> JSONObject()
                 .put("metrics", JSONObject().put("views", JSONObject()
-                    .put("direction", "up").put("delta", 200)))
+                    .put("status", "comparable").put("direction", "up").put("delta", 200)))
             "render.create" -> {
                 rendered = true
                 renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
