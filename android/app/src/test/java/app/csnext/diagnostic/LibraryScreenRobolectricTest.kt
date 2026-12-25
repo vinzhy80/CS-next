@@ -228,7 +228,7 @@ class LibraryScreenRobolectricTest {
             if (nodes.isNotEmpty()) return
             Thread.sleep(50)
         }
-        throw AssertionError("Text not found within ${timeoutMs}ms: $text\nCurrent Compose tree:\n${compose.onRoot().printToString()}")
+        throw AssertionError("Text not found within ${timeoutMs}ms: $text\nCurrent Compose tree:\n${compose.onRoot().fetchSemanticsNodes().joinToString("\n") { it.config.toString() }}")
     }
 
     @Test
