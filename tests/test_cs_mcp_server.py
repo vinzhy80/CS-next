@@ -226,11 +226,15 @@ class CSMCPServerTests(unittest.TestCase):
         context = json.loads(responses[2]['result']['content'][0]['text'])
         self.assertEqual(context["context"]["workspace"]["id"], self.workspace_id)
         self.assertEqual(context["context"]["project"]["id"], self.project_id)
-    def test_server_exposes_no_mutation_or_shell_tools(self):
+    def test_server_exposes_only_scoped_domain_writes_and_no_shell_or_filesystem_tools(self):
         names = {item["name"] for item in TOOLS}
         self.assertTrue(names)
         self.assertTrue(all(name.startswith("cs.") for name in names))
-        self.assertFalse(any("create" in name or "update" in name or "delete" in name for name in names))
+        self.assertFalse(any(token in name for name in names for token in ("shell", "filesystem", "read_file", "write_file", "delete_file")))
+        self.assertTrue({
+            "cs.create_edit_project", "cs.update_edit_project", "cs.restore_edit_revision",
+            "cs.create_research_claim", "cs.save_creative_treatment",
+        }.issubset(names))
 
     def test_multimodal_analysis_can_be_saved_only_with_complete_sections(self):
         reference = create_reference(
