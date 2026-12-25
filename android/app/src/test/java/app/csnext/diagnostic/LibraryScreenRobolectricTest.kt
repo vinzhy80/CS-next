@@ -275,6 +275,22 @@ class LibraryScreenRobolectricTest {
         waitForText("Render sampel", substring = true)
     }
 
+
+    @Test
+    fun renderRejectsNonFiniteSpeedBeforeCallingBridge() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
+        waitForText("Render video (potong durasi)")
+        compose.onNodeWithTag("render_mode_speed").performScrollTo().performClick()
+        compose.onNodeWithTag("render_speed").performScrollTo().performTextInput("NaN")
+        compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
+        waitForText("Kecepatan harus berupa angka finite antara 0.5× dan 2×.")
+        assertTrue(recordedActions.none { it.first == "render.create" })
+    }
+
     @Test
     fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
         waitForText("Gallery, Jobs & Media")
