@@ -1,42 +1,95 @@
 # CS-next Execution Guidance
 
-**Authoritative product definition:** [docs/PRODUCT_GOAL.md](PRODUCT_GOAL.md). **Current implementation/evidence:** [docs/WORK_INVENTORY.md](WORK_INVENTORY.md) and [docs/STATUS.md](STATUS.md). Historical notes in SESSION_STATE are not current status when superseded by the dated 2026-12-24 snapshot.
+**Authoritative product definition:** [docs/PRODUCT_GOAL.md](PRODUCT_GOAL.md) and [docs/PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md). **Current implementation/evidence:** [docs/WORK_INVENTORY.md](WORK_INVENTORY.md), [docs/STATUS.md](STATUS.md), and [docs/READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md). Historical notes in SESSION_STATE are not current status when superseded by newer dated evidence.
 
 Do not ask the owner to choose between finishing the Content Studio UI and delivering its Android APK. They are parts of one product goal. Inspect current source and evidence first; ask only for a genuinely unresolved decision, authorization, or physical-device action. Reload repository guidance into the active agent context; commits do not alter an already-running session.
 
-
 CS-next exists to become a usable Content Studio. Work should produce working product behavior, not more process.
 
-## Product direction
+## Overall product direction
 
-- One Android-first Content Studio. Agent/runtime components are internal implementation details.
-- Workspace owns DNA, reusable references, knowledge, media, social accounts, and the Gallery index. Projects own briefs, working research, plans, deliverables, jobs, publication records, and approvals.
-- Keep research available throughout creation. Generated claims must remain distinguishable from source evidence.
-- The user retains final approval for exports and publishing.
-- Prefer free access and BYOK. Never silently select a paid provider or fallback.
-- Android UI should be mobile-first, native-feeling, compact, and neutral. No orange by default.
+CS-next is one Android-first, general-purpose **Content Intelligence & Production System**, not an agent demo, chat clone, runtime manager, or collection of technical screens.
 
-## How to work
+Its two connected intelligence foundations are:
 
-- Work on the highest-value product task that can be advanced now. Do not wait for unrelated modules, agents, tests, device access, or documentation.
-- Build complete, usable slices where practical. UI, engine, runtime, and production work may proceed in parallel when they do not edit the same code.
-- Do not create stages, approval gates, task templates, extra documents, or mandatory handoffs unless they solve a demonstrated coordination problem.
-- Do not make the owner perform repository work, collect information available through tools, or run manual checks that are not needed for the current task.
-- Ask the owner only for a genuine product choice, access/credential authorization, destructive action, or a physical-device action that cannot be performed remotely.
-- Existing architecture, components, provider choices, and decisions may be replaced when a better practical solution is available. Do not preserve them merely for continuity.
-- Keep changes focused. Avoid unrelated refactors and avoid adding dependencies or paid services without a clear need.
+1. **Adaptive Content Creation & Production Intelligence** — understand the brief, Workspace DNA, references, audience, research, available assets, and constraints; then develop original concepts and produce the requested content type with appropriate content grammar, media composition, pacing, editing, and quality checks.
+2. **Adaptive Human–AI Interaction Intelligence** — understand user intent and working context, choose when to ask versus act, coordinate tools and agents, explain consequential choices, preserve progress, and adapt interaction to the task without making the user manage technical internals.
+
+The main user surface is a visual/content-preview-first Creative Workspace with integrated conversational assistance and contextual actions. It is not a chat-only interface. Workspace DNA, Project brief, references, storyboard, assets, active output, and production state should remain connected and navigable. Keep the Android UI compact, neutral, touch-friendly, and useful on a phone; no orange by default, decorative clutter, or generic dashboard patterns.
+
+Workspace owns reusable identity and context:
+- **Core DNA:** identity, niche/positioning, audience, editorial principles, quality standards, and boundaries. Changes to foundational identity require user approval.
+- **Creative DNA:** storytelling, tone, humor/emotion, visual/audio character, and editing preferences. It guides style without forcing identical outputs.
+- **Adaptive DNA:** learned, evidence-backed preferences and performance signals. It may evolve within user-defined boundaries; it must not silently rewrite Core DNA.
+
+A Project belongs to one Workspace and owns its brief, task-specific overrides, research, plans, jobs, deliverables, review, and approval. Explicit Project instructions take precedence over Workspace defaults for that work. Research and provenance remain available throughout the workflow.
+
+## Product capability flow
+
+The system must be able to move flexibly through:
+
+**Intent/brief → research and reference understanding → concept → script or equivalent content plan → storyboard/scene plan → media discovery/acquisition → production and editing → QC/revision → variants and metadata → export/publishing handoff.**
+
+This is a capability map, not a mandatory wizard. Users can enter at a relevant point, repeat steps, omit irrelevant artifacts, and work across video, image, text, audio, podcast, carousel, social posts, articles, and future formats. Do not force all deliverables into a video-only or fixed linear pipeline.
+
+For accessible audiovisual references, actual image frames and audio signals must be inspected. Transcript, title, metadata, and thumbnail are supplementary only. Preserve original-media timestamps, source provenance, modality coverage, evidence, interpretations, and unknowns. A transport success, prompt instruction, or structured response is not proof of semantic perception. Partial access must remain explicitly partial.
+
+## Execution priority
+
+Prioritize by user-visible product value and dependency, not by whichever subsystem is easiest to integrate.
+
+### P0 — Make the core creation loop real
+
+- Close the critical path from Workspace/DNA and Project brief through research, reference intelligence, concept/scene planning, actual media output, review, and export.
+- Finish and verify real multimodal reference understanding: prove that a compatible model receives actual image/audio payloads, interprets them, grounds observations in original-media locators, distinguishes observation from inference and unknowns, and persists the result for the correct reference.
+- Ensure agent/tool execution operates against the active Workspace and Project scope, reports actual outcomes, resumes safely, and respects approvals and DNA boundaries.
+- Keep the product app coherent: visual workspace, contextual AI assistance, research, assets, jobs, and outputs must be parts of one experience rather than separate diagnostic surfaces.
+
+### P1 — Complete production capability
+
+- Expand real editing/composition beyond isolated transforms: multi-clip sequencing, overlays/text/captions, transitions, audio mixing, timing, and format/platform variants as required by the task.
+- Make asset discovery, rights/access states, acquisition, source attribution, and media-library reuse work across supported asset types.
+- Ensure QC checks the actual rendered artifact and user constraints, not only metadata or success flags.
+
+### P2 — Close the learning and distribution loop
+
+- Build on the account-performance foundation to support meaningful content/format cohorts, retention normalization, evidence-ranked recommendations, and user-reviewed learning.
+- Add platform analytics/connectors only where authorized access and actual data retrieval are verified.
+- Prepare publishing packages and manual handoff by default; connected publishing, scheduling, and analytics must not be claimed until implemented and authorized.
+
+### Release acceptance — separate from feature development
+
+- Continue independent source and product work without waiting for routine device checks.
+- Use automated and JVM tests for deterministic behavior; use the physical Android device for behaviors that depend on ARM64 runtime, Android lifecycle, SAF, media codecs, system choosers, resource use, or real provider/network behavior.
+- Keep diagnostic APKs separate from the product experience. The diagnostic flow must remain one integrated run with exactly two controls: `UJI SEMUA` and `COPY LOG`. Do not spend product effort polishing diagnostic scrolling or appearance.
+- A successful build, test fixture, fake server, or diagnostic run proves only its stated scope. Product acceptance requires real end-to-end behavior on the target Android environment. Release signing must use owner-controlled credentials; never fall back to a debug key for release.
+
+## Architecture and cost boundaries
+
+- Android, Debian/PRoot, Python Engine, Cybara, MCP, Bridge, FFmpeg, providers, and adapters are replaceable infrastructure. Keep contracts stable where useful, but replace components that block a better working solution.
+- The product must remain understandable and useful when an AI provider is unavailable. Support suitable free, BYOK, OAuth/CLI, local-service, and no-auth modes where actually available; do not assume every provider requires an API key.
+- Never silently incur charges, switch to a paid provider, or require on-device local LLM inference.
+- Keep runtime services private to the app, Bridge authenticated and loopback-only, credentials protected, and Workspace/Project access scoped.
+- The user retains final approval for consequential edits, exports, and publishing.
+
+## How to execute
+
+- Work on the highest-value product task that can be advanced now. Prefer complete vertical slices over isolated scaffolding.
+- Inspect the latest source, branch, tests, and evidence before changing code. The canonical integration branch is `main`; do not silently treat an unmerged feature branch as integrated.
+- Keep changes focused. Do not create extra plans, stages, gates, templates, or documents unless they solve a demonstrated problem.
+- Do not make the owner perform repository work or collect information available through connected tools.
+- Ask only for a genuine product choice, access/credential authorization, destructive action, or physical-device action that cannot be performed remotely.
+- Existing architecture, components, and provider choices may be replaced when a better practical solution is available. Do not preserve them merely for continuity.
 
 ## Testing and evidence
 
 - Run checks that are available and relevant to the change. A missing tool, unavailable device, or manual-only check is not a reason to stop unrelated implementation.
-- Do not invent test results. State what was actually run and what remains untested, briefly.
+- Tie every result to the exact source snapshot, command, environment, and output. State PASS, FAIL, NOT VERIFIED, or SKIPPED accurately.
 - Tests are a means of finding defects, not permission gates for unrelated work. Do not expand a task into exhaustive regression testing unless the change or risk requires it.
-- Manual device checks should be requested only when the result genuinely depends on the physical device. Continue all other work while waiting.
-- Build an installable test APK whenever it helps inspect or use the current product. A release build still needs appropriate release checks, but development APKs must not be blocked by release criteria.
+- Never report a feature as complete based only on a file, screen, endpoint, record, or test definition. Describe the behavior actually exercised and its known limits.
 
 ## Repository and safety
 
-- Repository: `vinzhy80/CS-next`, branch: `main`.
+- Repository: `vinzhy80/CS-next`, canonical integration branch: `main`.
 - Keep CS-next independent from legacy repositories unless the owner explicitly changes that direction.
 - Protect user data, credentials, local files, and media provenance. Keep the Bridge authenticated and loopback-only.
-- Never report a feature as complete based only on a file, screen, endpoint, or test definition. Describe actual behavior and known limits.
