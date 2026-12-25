@@ -120,6 +120,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var performanceComments by remember { mutableStateOf("") }
     var performanceShares by remember { mutableStateOf("") }
     var performanceSaves by remember { mutableStateOf("") }
+    var performanceAverageViewDuration by remember { mutableStateOf("") }
+    var performanceVideoDuration by remember { mutableStateOf("") }
     var performanceSummary by remember { mutableStateOf("") }
 
     fun client(): CsBridgeClient = CsBridgeClient(url, token)
@@ -401,8 +403,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     metrics.put(key, value)
                 }
             }
+            listOf(
+                "avg_view_duration_seconds" to performanceAverageViewDuration,
+                "video_duration_seconds" to performanceVideoDuration,
+            ).forEach { (key, raw) ->
+                if (raw.isNotBlank()) {
+                    val value = raw.trim().toDouble()
+                    require(value.isFinite() && value >= 0.0) { "Durasi harus berupa angka finite non-negatif." }
+                    if (key == "video_duration_seconds") require(value > 0.0) { "Durasi video harus lebih besar dari nol." }
+                    metrics.put(key, value)
+                }
+            }
         } catch (e: Exception) {
-            status = "Metrik harus berupa bilangan bulat non-negatif: ${e.message}"
+            status = "Metrik harus berupa angka valid dan non-negatif: ${e.message}"
             return
         }
         if (metrics.length() == 0) {
@@ -525,6 +538,12 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     OutlinedTextField(performanceComments, { performanceComments = it }, label = { Text("Comments") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(performanceShares, { performanceShares = it }, label = { Text("Shares") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(performanceSaves, { performanceSaves = it }, label = { Text("Saves") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceAverageViewDuration, { performanceAverageViewDuration = it },
+                        label = { Text("Rata-rata durasi ditonton (detik)") }, modifier = Modifier.fillMaxWidth().testTag("performance_avg_view_duration"), singleLine = true)
+                    OutlinedTextField(performanceVideoDuration, { performanceVideoDuration = it },
+                        label = { Text("Durasi konten video (detik)") }, modifier = Modifier.fillMaxWidth().testTag("performance_video_duration"), singleLine = true)
+                    Text("Persentase rata-rata ditonton dihitung hanya jika kedua durasi tersedia dan durasi konten lebih dari nol.",
+                        style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { savePerformanceSnapshot() }, enabled = !loading,
                             modifier = Modifier.testTag("performance_save")) { Text("Simpan snapshot") }
