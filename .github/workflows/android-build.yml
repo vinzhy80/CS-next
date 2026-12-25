@@ -10,9 +10,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cs-next-android-product-build
+  cancel-in-progress: true
+
 jobs:
   assemble-debug:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha)
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       CSNEXT_RELEASE_KEYSTORE_BASE64: ${{ secrets.CSNEXT_RELEASE_KEYSTORE_BASE64 }}
