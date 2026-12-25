@@ -10,6 +10,7 @@ from engine.account_performance import (
     record_account_performance,
 )
 from engine.workspace_accounts import create_workspace_account
+from engine.bridge import dispatch
 from engine.workspaces import WorkspaceError, create_workspace
 
 
@@ -102,6 +103,27 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             self.record(source_ref="x" * 2049)
         with self.assertRaises(WorkspaceError):
             self.record(notes="x" * 2001)
+
+
+    def test_bridge_records_and_lists_account_performance(self):
+        payload = {
+            "workspace_id": self.workspace["id"],
+            "account_id": self.account["id"],
+            "period_start": "2026-12-01",
+            "period_end": "2026-12-07",
+            "metrics": {"views": 4500, "shares": 42},
+            "source": "manual",
+            "notes": "Angka dimasukkan dari dashboard platform.",
+        }
+        created = dispatch("workspace_account.performance.record", payload)
+        listed = dispatch("workspace_account.performance.list", {
+            "workspace_id": self.workspace["id"], "account_id": self.account["id"]
+        })
+        fetched = dispatch("workspace_account.performance.get", {
+            "workspace_id": self.workspace["id"], "id": created["id"]
+        })
+        self.assertEqual(listed["snapshots"][0]["id"], created["id"])
+        self.assertEqual(fetched["metrics"], {"views": 4500, "shares": 42})
 
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
