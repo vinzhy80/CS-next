@@ -502,7 +502,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     OutlinedTextField(performanceShares, { performanceShares = it }, label = { Text("Shares") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(performanceSaves, { performanceSaves = it }, label = { Text("Saves") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { savePerformanceSnapshot() }, enabled = !loading && !performanceLoading,
+                        Button(onClick = { savePerformanceSnapshot() }, enabled = !loading,
                             modifier = Modifier.testTag("performance_save")) { Text("Simpan snapshot") }
                         TextButton(onClick = { loadPerformanceData() }, enabled = !loading && selectedPerformanceAccount != null,
                             modifier = Modifier.testTag("performance_load")) { Text("Lihat tren") }
