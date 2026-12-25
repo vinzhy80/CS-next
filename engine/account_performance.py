@@ -273,3 +273,96 @@ def compare_account_performance(
             "previous": {"source": previous.get("source"), "source_ref": previous.get("source_ref", "")},
         },
     }
+
+
+def analyze_account_performance_trend(
+    workspace_id: str,
+    account_id: str,
+    *,
+    limit: int = 12,
+) -> dict[str, Any]:
+    """Summarize bounded raw-metric trends without assigning causal meaning."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 3 <= limit <= 24:
+        raise WorkspaceError("limit tren harus berupa bilangan bulat antara 3 dan 24")
+    snapshots = list_account_performance(workspace_id, account_id=account_id, limit=limit)
+    snapshots = list(reversed(snapshots))
+    if len(snapshots) < 3:
+        return {
+            "account_id": account_id,
+            "observation_count": len(snapshots),
+            "metrics": {},
+            "status": "insufficient_observations",
+            "limitations": ["Diperlukan minimal tiga snapshot untuk membaca arah tren."],
+        }
+
+    def as_datetime(value: str) -> datetime:
+        if len(value) == 10:
+            return datetime.combine(date.fromisoformat(value), datetime.min.time(), tzinfo=timezone.utc)
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            raise WorkspaceError("Snapshot memiliki periode tanpa zona waktu")
+        return parsed.astimezone(timezone.utc)
+
+    spans = []
+    for item in snapshots:
+        start = as_datetime(item["period_start"])
+        end = as_datetime(item["period_end"])
+        spans.append((start, end, (end - start).total_seconds()))
+    equal_lengths = all(math.isclose(span[2], spans[0][2], rel_tol=0, abs_tol=1e-9) for span in spans)
+    non_overlapping = all(spans[index][0] >= spans[index - 1][1] for index in range(1, len(spans)))
+    metric_names = sorted(set().union(*(set(item.get("metrics", {})) for item in snapshots))
+    results: dict[str, Any] = {}
+    for name in metric_names:
+        observations = [
+            {
+                "snapshot_id": item["id"],
+                "period_start": item["period_start"],
+                "period_end": item["period_end"],
+                "value": item["metrics"][name],
+            }
+            for item in snapshots if name in item.get("metrics", {})
+        ]
+        if len(observations) != len(snapshots):
+            status = "incomplete_coverage"
+            direction = None
+        elif not equal_lengths:
+            status = "unequal_period_length"
+            direction = None
+        elif not non_overlapping:
+            status = "overlapping_periods"
+            direction = None
+        else:
+            first = observations[0]["value"]
+            last = observations[-1]["value"]
+            direction = "up" if last > first else "down" if last < first else "flat"
+            status = "comparable"
+        first_value = observations[0]["value"] if observations else None
+        last_value = observations[-1]["value"] if observations else None
+        delta = last_value - first_value if len(observations) >= 2 else None
+        results[name] = {
+            "status": status,
+            "direction": direction,
+            "observations": observations,
+            "delta": delta,
+            "change_percent": (
+                delta / first_value * 100
+                if status == "comparable" and first_value not in (None, 0) else None
+            ),
+        }
+
+    return {
+        "account_id": account_id,
+        "account_platform": snapshots[-1].get("account_platform"),
+        "account_label": snapshots[-1].get("account_label"),
+        "observation_count": len(snapshots),
+        "period_lengths_equal": equal_lengths,
+        "periods_non_overlapping": non_overlapping,
+        "metrics": results,
+        "limitations": [
+            "Arah tren dihitung dari snapshot tertua dan terbaru; ini bukan prediksi.",
+            "Metrik dengan cakupan tidak lengkap atau periode tidak sebanding tidak diberi arah tren.",
+            "Kenaikan tidak otomatis berarti hasil lebih baik; interpretasi bergantung pada jenis metrik dan tujuan.",
+            "Tren tidak membuktikan hubungan sebab-akibat dan tidak mengidentifikasi penyebab perubahan.",
+            "Provenance setiap observasi tetap mengikuti snapshot sumber.",
+        ],
+    }
