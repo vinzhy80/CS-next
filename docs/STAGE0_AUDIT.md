@@ -1,5 +1,7 @@
 # CS-next Stage 0 — Initial Readiness Audit
 
+> **Historical audit notice (25 Dec 2026):** This Stage 0 audit records the 20 December snapshot. Its “not ready for APK build” conclusion and in-progress checklist are not active gates. Product UI source, diagnostic runtime proof, Research capabilities, exports, and bounded render operations have advanced since this audit. They do not imply full product acceptance. Use EXECUTION_CONTROL.md, WORK_INVENTORY.md, STATUS.md, and PRODUCT_SPECIFICATION.md for current work and evidence.
+
 **Date:** 20 December 2026  
 **Repository:** `vinzhy80/CS-next`  
 **Branch:** `main`  
