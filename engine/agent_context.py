@@ -23,7 +23,9 @@ from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
 from engine.workspace_accounts import list_project_account_links
-from engine.account_performance import compare_account_performance, list_account_performance
+from engine.account_performance import (
+    analyze_account_performance_trend, compare_account_performance, list_account_performance,
+)
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
@@ -147,6 +149,10 @@ def build_agent_context(
                     )
                 except WorkspaceError as exc:
                     account["performance_comparison_unavailable"] = str(exc)
+            if len(account["performance_snapshots"]) >= 3:
+                account["performance_trend"] = analyze_account_performance_trend(
+                    workspace_id, account["id"], limit=12
+                )
 
     # A linked Workspace Knowledge item may cite Workspace sources that are
     # not independently linked to this Project. Include those sources as
