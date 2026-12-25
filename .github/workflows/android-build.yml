@@ -1,19 +1,10 @@
 name: Android diagnostic APK
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Core tests"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "android/**"
-      - "spikes/cybara/**"
-      - "spikes/android-runtime/**"
-      - "engine/**"
-      - ".github/workflows/android-build.yml"
-  pull_request:
-    paths:
-      - "android/**"
-      - "engine/**"
-      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -21,6 +12,7 @@ permissions:
 
 jobs:
   assemble-debug:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       CSNEXT_RELEASE_KEYSTORE_BASE64: ${{ secrets.CSNEXT_RELEASE_KEYSTORE_BASE64 }}
@@ -28,8 +20,10 @@ jobs:
       CSNEXT_RELEASE_KEY_ALIAS: ${{ secrets.CSNEXT_RELEASE_KEY_ALIAS }}
       CSNEXT_RELEASE_KEY_PASSWORD: ${{ secrets.CSNEXT_RELEASE_KEY_PASSWORD }}
     steps:
-      - name: Checkout
+      - name: Checkout tested source snapshot
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
