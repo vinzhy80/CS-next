@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-25
 **Repository:** `vinzhy80/CS-next` · branch `main`
-**Current source snapshot inspected:** `3f917194c13563cd9a345bda7a0f3aee2c1d4c73` · subsequent commits in this pass are documentation-only; no source behavior or test result changed.
+**Latest inspected product source:** `07e91791807f4c596eb35d5c383eff5d88fd3d4e` · later commits add focused Python/Robolectric tests and documentation updates; those tests and the Editing UI source are not yet executed/compiled.
 **Purpose:** distinguish product-source progress, historical CI/device evidence, and actual release acceptance.
 
 > **Evidence rule:** this assessment is not a live CI query. Workflow results below remain valid only for their named commits and runs. The current documentation pass does not run tests, builds, or device checks. For the current open-work list, use [WORK_INVENTORY.md](WORK_INVENTORY.md); for the current evidence log, use [STATUS.md](STATUS.md).
@@ -14,13 +14,13 @@
 | Layer | Verdict | Evidence |
 |---|---|---|
 | Python domain engine | **PASS for baseline** | Core run #723 passed 444 tests on `ffe8f2f1`; locator-validation implementation `b14a4cf7` plus regression tests `c2bfbbc9` passed all 444 tests in Core #725; the follow-up interpretation-evidence regression test passed Core #727 (445 tests and Cybara shell syntax) after correcting the expectation error in #726. |
-| Media render + QC | **PASS (local FFmpeg)** | `render.create`/`render.verify` tested with fake binaries and with real FFmpeg/FFprobe (`tests/test_release_acceptance.py`) |
+| Media render + QC | **PASS (historical local FFmpeg evidence)** | `render.create`/`render.verify` tested with fake binaries and with real FFmpeg/FFprobe (`tests/test_release_acceptance.py`); evidence is tied to earlier named source revisions |
 | Text and archive export | **PASS** | Text export, archive ZIP export, checksum verification, tamper detection; authenticated download of `archive.zip` |
 | Machine acceptance scenarios | **PARTIAL PASS** | `tests/test_release_acceptance.py` covers scenarios 1–11 at Bridge/engine level. Provider-network and device parts are NOT VERIFIED |
 | Research evidence pipeline | **PARTIAL PASS** | Discovery, capture with SSRF guard, evidence locators, assessment, corroboration, human review exist and are tested; publisher reputation and absolute truth verification are not implemented and are labelled as such |
 | Cybara gateway / MCP | **PASS on device (.agent4), diagnostic path** | Debian ARM64/PRoot, authenticated gateway, provider-backed Kilo chat, scoped CS MCP registration and read-only tool calls passed; product-app end-to-end path remains NOT VERIFIED |
 | Android Kotlin/Gradle build | **Historical CI evidence; current head NOT VERIFIED** | Product debug APK assembly and Robolectric evidence exist for named earlier workflow commits. The historical release-variant artifact was debug-signed. Current source removes the debug-signing fallback and requires owner-controlled release secrets; no current-head build is claimed by this assessment. |
-| Android product app behavior | **NOT VERIFIED** | The .agent4 diagnostic package verified runtime/provider/MCP behavior, not the complete product APK workflow. ProductShell/Studio/Research/Library screens, product-app provisioning/chat, SAF import, Content approval, archive Open/Share, and render inside the product guest still need end-to-end device acceptance |
+| Android product app behavior | **NOT VERIFIED** | The .agent4 diagnostic package verified runtime/provider/MCP behavior, not the complete product APK workflow. ProductShell/Studio/Research/Library screens, product-app provisioning/chat, SAF import, Content approval, archive Open/Share, render inside the product guest, and the newly added Editing Project UI still need compile/Robolectric/device acceptance |
 | Release acceptance | **NOT VERIFIED** | No clean-install human/device run of `PRODUCT_ACCEPTANCE.md` |
 
 ## Changes since the 22 December assessment
@@ -38,7 +38,7 @@
 |---|---|---|
 | P0 | C1: run the full product flow on the target device | Requires the physical ARM64 phone; provisioning, Bridge, provider/MCP, chat, media import, Content approval, export, archive Open/Share, persistence |
 | P0 | D2: accept the product APK on device and configure proper release signing | The release-variant artifact is debug-signed and not installed or used on hardware; owner keystore/secrets are not configured |
-| P1 | C2: visual acceptance of product screens | No device screenshots or interaction log yet |
+| P1 | Integrated Editing workflow | A revisioned Editing Project model and initial Android create/append/list/revision-restore UI exist in source; focused tests were added but are NOT RUN, and timeline preview/render plus direct clip manipulation remain unimplemented |\n| P1 | C2: visual acceptance of product screens | No device screenshots or interaction log yet |
 | P1 | D1: clean-install release acceptance run | Human/device scenarios in `PRODUCT_ACCEPTANCE.md`; machine-checkable part already passes |
 | P1 | Rebuild and accept current product APK | No build is claimed for the current documentation/source snapshot; owner signing configuration and target-device product acceptance remain open |
 
@@ -61,3 +61,8 @@ Historical workflow #123 completed for commit `d01a5006` and uploaded a release-
 
 
 **Historical CI update:** Core #727 passed 445 tests on `c1e6afe4`. Android workflow #124's intermediate state is superseded by later Android workflows and release-signing changes. No current-head build is claimed here; proper owner signing and product-app device acceptance remain open.
+
+
+## Editing implementation update — 25 December 2026
+
+A revisioned, Project-scoped Editing Project data model and Bridge lifecycle already existed in source. The resumed implementation added focused Python tests (`tests/test_editing.py`) and a basic Android Editing Project surface for creating a one-clip sequence, appending selected media sequentially, listing projects, and restoring revisions. A Robolectric scenario was added for this flow. **Neither the Python nor Robolectric tests have been run; the Kotlin source has not been compiled or built.** This does not establish an integrated editor. Clip split/trim/reorder, track management, timeline preview/render, executed transitions/keyframes, compositing, audio mixing, and full editing QC remain open.
