@@ -53,7 +53,7 @@ Agents MUST continue with reasonable autonomous decisions when the user has not 
 
 **Creative DNA** stores learned and approved creative characteristics: storytelling techniques, humor/emotion/tone, visual and audio character, editing language, pacing, and delivery techniques. It may evolve through evidence-backed learning and user direction without becoming a rigid template.
 
-**Video DNA** stores the creative specification for one video: topic, angle, genre, format, structure, visual/audio approach, delivery, duration, and pacing. It is specific to that production and MUST adapt to the actual content.
+**Deliverable DNA** stores the creative specification for one requested deliverable: topic/subject, angle, genre or mode, format, structure, visual/audio or textual approach, delivery, duration/length, and pacing where relevant. It is scoped to that production and MUST adapt to the actual content type; it is not a video-only schema and may omit inapplicable dimensions.
 
 DNA fields MUST remain extensible. Agents MUST preserve unknown fields during partial updates. DNA is contextual guidance, not a fixed schema that blocks valid creative work.
 
@@ -167,7 +167,7 @@ The AI should make routine creative and technical choices autonomously. It must 
 
 ## 8. Adaptive Content Creation & Production Intelligence
 
-The system MUST support video, image, carousel, text, audio, podcast, social posts, articles, and extensible future deliverables. Content type, format, genre, platform, and technical specification are separate dimensions.
+The system MUST support video, image, carousel, text, audio, podcast, social posts, articles, and extensible future deliverables. Deliverable-specific DNA and editing behavior must remain format-aware; never assume every deliverable has scenes, a timeline, narration, footage, or an audio bed. Content type, format, genre, platform, and technical specification are separate dimensions.
 
 There is no universal video template. The AI MUST choose content grammar, structure, continuity, variation, media composition, and editing language based on the goal, audience, references, brief, and available assets. Consistency is not mandatory in every work; randomness is not an acceptable substitute for purposeful design.
 
@@ -199,7 +199,7 @@ Scene Plans MUST support direct links to Project-visible media assets and struct
 
 ### 8.3 Adaptive Creative Treatment
 
-A creative treatment is the Project-scoped decision record that translates the user's intended outcome into a production approach. It MUST be prepared from the active Workspace DNA, Project brief and overrides, relevant reference analyses, research evidence, available assets, and explicit constraints.
+A creative treatment is the Project-scoped decision record that translates the user's intended outcome into an appropriate creation/production approach for the requested deliverable type. It MUST be prepared from the active Workspace DNA, Project brief and overrides, relevant reference analyses, research evidence, available assets, and explicit constraints.
 
 The system MUST:
 - choose content type, format, genre, and storytelling grammar from the actual task rather than defaulting to video or a familiar template;
