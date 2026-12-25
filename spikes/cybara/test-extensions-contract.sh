@@ -167,7 +167,7 @@ echo "PASS: CS MCP servers registered"
 
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/servers.json" \
   || fail "GET /api/mcp/servers failed"
-jq -e '([.[] | select(.name == "cs-next-project" and .status == "running" and .toolCount == 9)] | length == 1) and ([.[] | select(.name == "cs-next-extensions" and .status == "running" and .toolCount == 6)] | length == 1)' \
+jq -e '([.[] | select(.name == "cs-next-project" and .status == "running" and .toolCount == 14)] | length == 1) and ([.[] | select(.name == "cs-next-extensions" and .status == "running" and .toolCount == 6)] | length == 1)' \
   "$ROOT/servers.json" >/dev/null || fail "expected CS server with five tools and extensions server with six tools"
 EXT_ID="$(jq -r '.[] | select(.name == "cs-next-extensions") | .id' "$ROOT/servers.json")"
 CS_ID="$(jq -r '.[] | select(.name == "cs-next-project") | .id' "$ROOT/servers.json")"
@@ -175,7 +175,7 @@ echo "PASS: both MCP servers running (cs=$CS_ID extensions=$EXT_ID)"
 
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/tools" >"$ROOT/mcp-tools.json" \
   || fail "GET /api/mcp/tools failed"
-EXPECTED_CS="cs.analyze_reference_text cs.get_context cs.inspect_reference_media cs.list_artifacts cs.list_gallery cs.list_references cs.list_research cs.save_reference_media_analysis cs.search_media "
+EXPECTED_CS="cs.add_research_evidence cs.analyze_reference_text cs.capture_research_source cs.create_research_claim cs.get_context cs.inspect_reference_media cs.list_artifacts cs.list_gallery cs.list_references cs.list_research cs.prepare_creative_treatment cs.save_creative_treatment cs.save_reference_media_analysis cs.search_media "
 EXPECTED_EXT="extensions.install_mcp extensions.install_skill extensions.list_installed extensions.save_skill extensions.search_mcp extensions.search_skills "
 CS_TOOLS="$(jq -r --arg prefix "mcp_${CS_ID:0:8}_" '.[] | select(.name | startswith($prefix)) | .name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
 EXT_TOOLS="$(jq -r --arg prefix "mcp_${EXT_ID:0:8}_" '.[] | select(.name | startswith($prefix)) | .name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
