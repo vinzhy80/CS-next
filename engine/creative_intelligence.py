@@ -193,14 +193,37 @@ def validate_adaptive_treatment(value: Any) -> dict[str, Any]:
         raise WorkspaceError(f"Creative treatment harus memiliki 1–{MAX_SCENES} scene/beat")
     normalized_scenes = []
     total_duration = 0
+    scene_fields = {
+        "title": 240, "purpose": 1200, "visual_action": 2400,
+        "on_screen_text": 1200, "spoken_content": 2400,
+        "audio_direction": 1600, "editing_direction": 1600,
+        "transition": 600,
+    }
     for index, scene in enumerate(scenes):
         if not isinstance(scene, dict):
             raise WorkspaceError(f"Scene ke-{index + 1} harus berupa objek")
+        if set(scene) - (set(scene_fields) | {"duration_seconds", "asset_requirements", "research_evidence_ids"}):
+            raise WorkspaceError(f"Scene ke-{index + 1} memiliki field yang tidak dikenal")
+        normalized_scene = {}
+        for field, limit in scene_fields.items():
+            normalized_scene[field] = _text(
+                scene.get(field, ""), f"{field} scene {index + 1}", limit,
+                required=field in {"title", "purpose"},
+            )
         duration = scene.get("duration_seconds", 0)
         if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not 0 <= duration <= 86_400:
             raise WorkspaceError(f"Durasi scene ke-{index + 1} tidak valid")
+        normalized_scene["duration_seconds"] = duration
+        for field in ("asset_requirements", "research_evidence_ids"):
+            values = scene.get(field, [])
+            if not isinstance(values, list) or len(values) > 30 or any(
+                not isinstance(item, str) or not item.strip() or len(item) > 500
+                for item in values
+            ):
+                raise WorkspaceError(f"{field} scene {index + 1} harus berupa daftar teks maksimal 30 item")
+            normalized_scene[field] = [item.strip() for item in values]
         total_duration += duration
-        normalized_scenes.append(dict(scene))
+        normalized_scenes.append(normalized_scene)
     result = dict(value)
     result["title"] = _text(value["title"], "Judul treatment", 240, required=True)
     result["creative_rationale"] = _text(value["creative_rationale"], "Alasan kreatif", 4_000, required=True)
@@ -229,7 +252,7 @@ def save_adaptive_treatment(
         "audience": normalized.get("audience", ""),
         "promise": normalized.get("promise", ""),
         "format": normalized["format"],
-        "duration_seconds": int(normalized["planned_duration_seconds"]) if normalized["planned_duration_seconds"] else None,
+        "duration_seconds": int(round(normalized["planned_duration_seconds"])) if normalized["planned_duration_seconds"] else None,
         "differentiator": normalized.get("differentiator", ""),
         "structure": json.dumps(normalized.get("story_arc", []), ensure_ascii=False),
         "custom_fields": {
@@ -242,6 +265,14 @@ def save_adaptive_treatment(
         existing = get_artifact(workspace_id, project_id, concept_id)
         if existing.get("artifact_type") != "concept":
             raise WorkspaceError("Treatment hanya dapat memperbarui Concept artifact")
+        previous = existing.get("data", {})
+        previous_custom = previous.get("custom_fields", {}) if isinstance(previous, dict) else {}
+        if isinstance(previous_custom, dict):
+            concept["custom_fields"] = {
+                **previous_custom,
+                "creative_treatment": normalized,
+                "treatment_schema": "adaptive-creative-treatment-v1",
+            }
         return update_artifact(workspace_id, project_id, concept_id, data=concept)
     return create_artifact(
         workspace_id, project_id, "concept", normalized["title"], concept,
