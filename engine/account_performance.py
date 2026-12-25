@@ -105,7 +105,7 @@ def record_account_performance(
     end_value = comparable(end)
     if end_value <= start_value:
         raise WorkspaceError("period_end harus lebih besar dari period_start")
-    if source not in {"manual", "platform_export"}:
+    if not isinstance(source, str) or source not in {"manual", "platform_export"}:
         raise WorkspaceError("source harus manual atau platform_export")
     if not isinstance(source_ref, str) or len(source_ref) > 2048:
         raise WorkspaceError("source_ref maksimal 2048 karakter")
