@@ -24,7 +24,8 @@ from engine.workspace_library import get_workspace_reference, list_project_refer
 from engine.workspace_assets import list_project_asset_links
 from engine.workspace_accounts import list_project_account_links
 from engine.account_performance import (
-    analyze_account_performance_trend, compare_account_performance, list_account_performance,
+    analyze_account_performance_trend, analyze_content_performance_cohorts,
+    compare_account_performance, list_account_performance,
 )
 from engine.workspaces import WorkspaceError, get_workspace
 
@@ -132,7 +133,8 @@ def build_agent_context(
     performance_terms = {
         "performance", "performa", "views", "view", "reach", "engagement",
         "retention", "watchtime", "watch", "analytics", "analitik", "insight",
-        "perbandingan", "bandingkan", "metrik", "metric",
+        "perbandingan", "bandingkan", "metrik", "metric", "konten", "content",
+        "format", "variant", "cohort",
     }
     include_performance = bool(query_terms & performance_terms)
     if include_performance:
@@ -153,6 +155,9 @@ def build_agent_context(
                 account["performance_trend"] = analyze_account_performance_trend(
                     workspace_id, account["id"], limit=12
                 )
+            account["performance_cohorts"] = analyze_content_performance_cohorts(
+                workspace_id, account["id"], metric="views", limit=100, min_contents=2
+            )
 
     # A linked Workspace Knowledge item may cite Workspace sources that are
     # not independently linked to this Project. Include those sources as
@@ -490,7 +495,7 @@ def build_agent_context(
         "social_accounts": _select(social_accounts, (
             "id", "platform", "display_name", "handle", "profile_url", "account_kind",
             "status", "notes", "linked_at", "created_at", "updated_at",
-            "performance_snapshots", "performance_comparison", "performance_comparison_unavailable", "performance_trend",
+            "performance_snapshots", "performance_comparison", "performance_comparison_unavailable", "performance_trend", "performance_cohorts",
         ), query_terms),
         "workflow_jobs": selected_jobs,
         "content_deliverables": _select(contents, (
@@ -537,7 +542,7 @@ def build_agent_context(
         "compatibility-only and must not be merged as a second source of truth. Use available "
         "tools for actions that require real execution, inspect their results, and report only "
         "what actually succeeded. "
-        "When performance_snapshots are present, treat them as raw user/platform-exported metrics with explicit period and source provenance. Use the supplied deterministic performance_comparison when available; compare only compatible periods and metrics with known denominators. Do not invent missing values, infer causation from correlation, or present manual imports as platform-verified. State when the available snapshots are insufficient for a reliable recommendation. "
+        "When performance_snapshots are present, treat them as raw user/platform-exported metrics with explicit period and source provenance. Use the supplied deterministic performance_comparison and performance_cohorts when available; compare only compatible periods and metrics with known denominators. Do not invent missing values, infer causation from correlation, or present manual imports as platform-verified. State when the available snapshots are insufficient for a reliable recommendation. "
          "Use workflow_jobs as the Project execution ledger and inspect existing work before "
         "proposing duplicate jobs. A Job status is a persisted workflow claim, not proof that "
         "an external action occurred. Treat output entries as references to imported, "
