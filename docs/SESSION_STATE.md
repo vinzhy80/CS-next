@@ -1922,3 +1922,12 @@ Append a dated entry containing:
 - Documentation inventory now distinguishes engine/Bridge implementation from still-missing Android crop controls and real-media verification. No physical-device test was required for this source-level work.
 - CI is expected to run from the feature branch after the source/test commits; report pass/fail only after reading the workflow result. PR #2 remains open/draft/unmerged.
 - Project-wide priorities remain: finish useful editing surfaces (crop UI, then clip assembly/overlays/audio), preserve the multimodal live-provider acceptance track, continue account-performance retention/recommendation work, and keep Android runtime/release acceptance visible without making them blockers for independent development.
+
+
+### 2026-12-25 — B1b crop/framing Android surface
+
+- Added image_crop and video_crop to engine/render.py and the existing authenticated render.create action. Crop requires a complete integer rectangle, non-negative X/Y, and a rectangle fully inside the probed source frame. QC checks exact crop dimensions; video crop also checks that duration is preserved within tolerance. Original input remains unchanged and output is imported as a new Media Asset.
+- Added Android LibraryActivity Crop mode for image and video assets, including X/Y/width/height fields. Existing image scale, video trim, and video speed paths remain available.
+- Added two Core tests and Robolectric payload coverage. Core CI run #862 passed 471 tests after correcting the test mock scope for the out-of-bounds video case. PR Android workflow #217 is queued/pending for the updated UI test; runtime diagnostic workflow #125 is also queued. No physical-device test was run or required.
+- PR #2 remains open, draft, and unmerged. Do not merge without explicit owner instruction.
+- Broad remaining priorities: real-media FFmpeg verification; advanced clip assembly, overlays/captions, and audio editing; live provider-backed multimodal semantics; retention normalization and evidence-ranked account-performance recommendations; platform analytics connectors; and device/release acceptance. Keep these as parallel workstreams rather than allowing the Android test to halt unrelated development.
