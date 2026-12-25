@@ -40,6 +40,29 @@
 | B3 | Binary/media export package | `export.create_archive`/`export.verify_archive` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums and verification. |
 | B4 | Android Open/Share for binary exports | Studio has an archive section: creates the ZIP, streams it with `CsBridgeClient.downloadToFile`, verifies it, then opens/shares it as `application/zip`. |
 
+### B5 — Deeper editing system (2026-12-25)
+
+**Product requirement:** Editing is broader than the currently exposed image scale/crop and video trim/speed/crop operations. The approved target is a non-destructive, revisioned editing workflow with suitable surfaces for different deliverable types, and a multi-track timeline for time-based work. See `PRODUCT_SPECIFICATION.md` §11 and `PRODUCT_ACCEPTANCE.md` §5.
+
+**Existing source evidence (do not overstate):**
+- `engine/render.py` currently exposes image_scale, image_crop, video_trim, video_speed, and video_crop through the render Bridge path.
+- Android `LibraryActivity` exposes render controls for supported image/video operations.
+- Render records verify selected technical properties and checksums; this is not equivalent to full creative QC or a full non-linear editor.
+- Earlier inventory notes report Core/Android CI evidence for specific crop controls. Those historical results do not verify the expanded editing requirements below.
+
+**Remaining editing work:**
+- Editable project/sequence model with durable track, clip, source-range, transform, parameter, dependency, and revision data.
+- Multi-track clip assembly and arrangement: split, ripple trim, reorder, track/layer operations, linked audio, snapping, playhead and timeline navigation.
+- Non-destructive edits, autosave/recovery, undo/redo, revision comparison/restore, and source-to-derivative lineage.
+- Visual composition: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling.
+- Audio editing: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
+- Playback/preview, proxy and waveform handling, preview/render parity, resource-bounded rendering and safe cancellation/retry.
+- Output-specific QC and export for video, audio, still images, animation, carousel, and text/document deliverables.
+- Adaptive edit planning from the brief, approved treatment, reference evidence, Scene Plan, source media properties, rights, and target platform; no universal editing preset.
+- UI workflow for the above capabilities, beyond isolated parameter forms.
+
+**Status:** OPEN / NOT IMPLEMENTED as an integrated editing workflow. Do not mark B1 complete because individual render operations exist. Do not claim a full timeline editor, compositing suite, audio workstation, keyframe system, or advanced effects until each has implementation evidence and the relevant acceptance scenario passes. No tests/builds/device checks are initiated by this documentation update.
+
 ### C. Device and extension verification
 
 | # | Item | State |
