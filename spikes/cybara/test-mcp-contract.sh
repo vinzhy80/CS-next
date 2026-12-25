@@ -326,6 +326,54 @@ jq -r '.content[0].text' "$ROOT/list-references.json" | jq -e --arg ref "$REF" \
 
 echo "PASS: structured analysis persisted and is visible on the Project reference"
 
+# Verify the six new Editing Project tools through the real Cybara gateway.
+jq -n --arg ws "$WS" --arg pr "$PR" '{
+  workspace_id:$ws, project_id:$pr, title:"MCP edit sequence",
+  data:{deliverable_type:"custom",settings:{},tracks:[]}
+}' >"$ROOT/create-edit-project-args.json"
+call_mcp "cs.create_edit_project" "$ROOT/create-edit-project-args.json" "$ROOT/create-edit-project.json"
+jq -e '.isError == false and (.content[0].text | fromjson | .revision == 1)' \
+  "$ROOT/create-edit-project.json" >/dev/null || fail "cs.create_edit_project did not create revision 1"
+EDIT_ID="$(jq -r '.content[0].text | fromjson | .id' "$ROOT/create-edit-project.json")"
+[[ -n "$EDIT_ID" && "$EDIT_ID" != "null" ]] || fail "create_edit_project returned no edit ID"
+echo "PASS: cs.create_edit_project persisted a scoped sequence"
+
+jq -n --arg ws "$WS" --arg pr "$PR" --arg id "$EDIT_ID" \
+  '{workspace_id:$ws,project_id:$pr,edit_id:$id,title:"MCP edit sequence revised"}' \
+  >"$ROOT/update-edit-project-args.json"
+call_mcp "cs.update_edit_project" "$ROOT/update-edit-project-args.json" "$ROOT/update-edit-project.json"
+jq -e '.isError == false and (.content[0].text | fromjson | .revision == 2)' \
+  "$ROOT/update-edit-project.json" >/dev/null || fail "cs.update_edit_project did not create revision 2"
+
+jq -n --arg ws "$WS" --arg pr "$PR" --arg id "$EDIT_ID" \
+  '{workspace_id:$ws,project_id:$pr,edit_id:$id}' >"$ROOT/list-edit-revisions-args.json"
+call_mcp "cs.list_edit_revisions" "$ROOT/list-edit-revisions-args.json" "$ROOT/list-edit-revisions.json"
+jq -e '.isError == false and (.content[0].text | fromjson | [.items[].revision] == [2,1])' \
+  "$ROOT/list-edit-revisions.json" >/dev/null || fail "cs.list_edit_revisions did not return revisions 2 and 1"
+
+jq -n --arg ws "$WS" --arg pr "$PR" --arg id "$EDIT_ID" \
+  '{workspace_id:$ws,project_id:$pr,edit_id:$id,revision:1}' >"$ROOT/restore-edit-revision-args.json"
+call_mcp "cs.restore_edit_revision" "$ROOT/restore-edit-revision-args.json" "$ROOT/restore-edit-revision.json"
+jq -e '.isError == false and (.content[0].text | fromjson | .revision == 3 and .title == "MCP edit sequence")' \
+  "$ROOT/restore-edit-revision.json" >/dev/null || fail "cs.restore_edit_revision did not create revision 3 from revision 1"
+
+jq -n --arg ws "$WS" --arg pr "$PR" --arg id "$EDIT_ID" \
+  '{workspace_id:$ws,project_id:$pr,edit_id:$id}' >"$ROOT/get-edit-project-args.json"
+call_mcp "cs.get_edit_project" "$ROOT/get-edit-project-args.json" "$ROOT/get-edit-project.json"
+jq -e '.isError == false and (.content[0].text | fromjson | .revision == 3)' \
+  "$ROOT/get-edit-project.json" >/dev/null || fail "cs.get_edit_project did not return the restored current revision"
+
+call_mcp "cs.list_edit_projects" "$ROOT/list-research-args.json" "$ROOT/list-edit-projects.json"
+jq -e --arg id "$EDIT_ID" '.isError == false and (.content[0].text | fromjson | any(.items[]; .id == $id))' \
+  "$ROOT/list-edit-projects.json" >/dev/null || fail "cs.list_edit_projects did not list the created sequence"
+
+jq -n --arg ws "$WS" --arg pr "$OTHER_PR" \
+  '{workspace_id:$ws,project_id:$pr}' >"$ROOT/out-of-scope-edit-args.json"
+call_mcp "cs.list_edit_projects" "$ROOT/out-of-scope-edit-args.json" "$ROOT/out-of-scope-edit.json"
+jq -e '.isError == true' "$ROOT/out-of-scope-edit.json" >/dev/null \
+  || fail "out-of-scope Editing Project list was not rejected"
+echo "PASS: all six Editing Project MCP operations and Project allowlist verified"
+
 # Optional real-provider acceptance. This is deliberately separate from the
 # synthetic MCP transport test and requires an operator-confirmed model that
 # supports BOTH image and audio input.
