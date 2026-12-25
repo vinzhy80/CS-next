@@ -29,7 +29,7 @@
 | A5 | Agent chat in product UI | Studio sends a message to the registered Cybara agent via `/api/agents` and `/api/chat` (loopback, gateway key) and shows the reply. |
 | A6 | Runtime provisioning in the product app | `RuntimeSetup.provision` (shared with the diagnostic screen) runs Debian/PRoot + engine + Cybara from `ProductShellActivity`. |
 | A7 | Product app package | `-PproductBuild=true` sets `app.csnext` package, product label, version 0.3.0 and the ProductShell launcher; diagnostic launcher is disabled. Workflow builds a product APK artifact. |
-| A8 | Media render UI in the product app | `LibraryActivity` Media Project has a Render control for image/video assets: `render.create` (`image_scale`/`video_trim`), then `render.verify`, shows QC size/dimensions/duration/checksum and reloads the Project media list with the new asset. |
+| A8 | Media render UI in the product app | `LibraryActivity` Media Project has a Render control for image/video assets: `render.create` (currently exposed operations include `image_scale`, `image_crop`, `video_trim`, `video_speed`, and `video_crop`), then `render.verify`, shows QC size/dimensions/duration/checksum and reloads the Project media list with the new asset. |
 
 ### B. Media production and export — implemented in source (2026-12-24), device verification pending
 
@@ -76,7 +76,7 @@
 | # | Item | State |
 |---|---|---|
 | D1 | Run the 11 scenarios in `PRODUCT_ACCEPTANCE.md` on a clean install | **Machine part done (24 Dec):** `tests/test_release_acceptance.py` runs scenarios 1–11 at the authenticated Bridge/engine level (including real FFmpeg image scale, which now runs and passes without a skip). **UI-level part done on JVM (24 Dec):** Robolectric tests drive the text-export/archive/Content-approval/chat/MCP flows through the real activities. **OPEN:** human and physical-device parts on a clean install. |
-| D2 | Product APK acceptance | **Build/assembly part done (25 Dec):** workflow #123 uploaded product debug and release-variant APKs for `app.csnext.product`, version `0.3.0`, ProductShell launcher. The historical release-variant artifact was debug-signed. Current source removes the debug fallback and blocks release packaging unless owner signing credentials are supplied. **OPEN:** proper owner signing, installation, and acceptance on the target device. |
+| D2 | Product APK acceptance | **Historical build evidence exists (25 Dec):** earlier Android workflows uploaded product debug and a release-variant APK for `app.csnext.product`; the old release-variant artifact was debug-signed. Current source removes the debug fallback and blocks release packaging unless owner signing credentials are supplied. **OPEN:** rebuild current source as needed, configure owner signing, install the product APK, and complete target-device acceptance. |
 
 ### E. Documentation bookkeeping
 
@@ -110,7 +110,7 @@ The MCP inspection manifest now reports per-modality payload delivery (expected_
 
 ### 2026-12-25 — Enforce original-media locators on semantic observations
 
-The MCP save validator now rejects visual, audio, and audiovisual timeline claims that have descriptive observation/detail/event/interpretation text but no original-media locator (timestamp/time range, frame/image, asset, or source locator). Interpretation/claim records must also include supporting evidence. This is a structural provenance guard; it cannot establish whether the model's claim is true. Regression tests cover missing visual locators, missing audio locators, acceptance of a frame locator, and existing stale-token flows. Commits: `b14a4cf7` (validator), `c2bfbbc9` (tests). Core #724 exposed two outdated test fixtures; corrected fixture commit `c2bfbbc9` passed all 444 tests and Cybara shell syntax in Core #725. Android workflow #124 for the implementation commit is still running.
+The MCP save validator now rejects visual, audio, and audiovisual timeline claims that have descriptive observation/detail/event/interpretation text but no original-media locator (timestamp/time range, frame/image, asset, or source locator). Interpretation/claim records must also include supporting evidence. This is a structural provenance guard; it cannot establish whether the model's claim is true. Regression tests cover missing visual locators, missing audio locators, acceptance of a frame locator, and existing stale-token flows. Commits: `b14a4cf7` (validator), `c2bfbbc9` (tests). Core #724 exposed two outdated test fixtures; corrected fixture commit `c2bfbbc9` passed all 444 tests and Cybara shell syntax in Core #725. That Android workflow status is historical; consult the latest named workflow evidence before making a current build claim.
 
 
 ### Release signing boundary (2026-12-25)
@@ -127,7 +127,7 @@ Android workflow #123 produced `cs-next-product-release`, but `android/app/build
 
 ### 2026-12-25 — Latest verification
 
-Core #727 (`51644711309`, commit `c1e6afe4`) passed **445 tests** and Cybara smoke-harness syntax. Android workflow #124 passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK build/upload; product release-variant assembly is still in progress. The product release-variant APK from workflow #123 has been downloaded and extracted for handoff; archive SHA-256 matches GitHub's artifact digest. It remains debug-signed and is for private testing only.
+Core #727 (`51644711309`, commit `c1e6afe4`) passed **445 tests** and Cybara smoke-harness syntax. Android workflow #124 passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK build/upload; product release-variant assembly is still in progress. The product release-variant APK from workflow #123 was a historical private-test artifact and was debug-signed; it is not a valid owner-signed release. Current source has a fail-closed signing gate.
 
 
 ### Release signing hardening (2026-12-25)
