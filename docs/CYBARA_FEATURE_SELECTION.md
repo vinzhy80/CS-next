@@ -1,5 +1,7 @@
 # Cybara Feature Selection for CS-next
 
+> **Current interpretation (25 Dec 2026):** Cybara remains selected; this file is a feature-scope record, not a new platform-selection decision. The diagnostic gateway/provider/MCP path has since been proven on the target Android device (.agent4). Adopted features are not automatically product-complete: each remains bounded by the current source inventory and its own acceptance evidence.
+
 **Date:** 2026-12-21
 **Source checked:** Cybara v1.0.2628 docs already fetched for the smoke test:
 `/tmp/cybara/api.md` (API reference) and `/tmp/cybara/configuration.md` (runtime config, provider, approval, wallet, hooks).
