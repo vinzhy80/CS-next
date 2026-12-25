@@ -168,7 +168,7 @@ class LibraryScreenRobolectricTest {
                     .put("status", "comparable").put("direction", "up").put("delta", 200)))
             "render.create" -> {
                 rendered = true
-                renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
+                renderedAssetType = if (data.optString("operation").startsWith("video_")) "video" else "image"
                 JSONObject().put("id", "11111111-1111-1111-1111-111111111111")
                     .put("operation", data.optString("operation"))
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
@@ -247,14 +247,15 @@ class LibraryScreenRobolectricTest {
         waitForText("verifikasi OK", substring = true)
         // Switch to crop and verify the Android form sends an explicit crop rectangle.
         compose.onNodeWithTag("render_mode_crop").performScrollTo().performClick()
-        waitForText("Render gambar (crop/framing)")
+        waitForText("Render video (crop/framing)")
         compose.onNodeWithTag("render_crop_x").performScrollTo().performTextInput("20")
         compose.onNodeWithTag("render_crop_y").performScrollTo().performTextInput("10")
+        compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
         compose.onNodeWithTag("render_height").performScrollTo().performTextInput("180")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         val cropCall = recordedActions.last { it.first == "render.create" }
-        assertEquals("image_crop", cropCall.second.optString("operation"))
+        assertEquals("video_crop", cropCall.second.optString("operation"))
         assertEquals(20, cropCall.second.optJSONObject("options")?.optInt("x"))
         assertEquals(10, cropCall.second.optJSONObject("options")?.optInt("y"))
         assertEquals(320, cropCall.second.optJSONObject("options")?.optInt("width"))
