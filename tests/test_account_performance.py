@@ -303,7 +303,7 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
     def test_relevant_agent_context_receives_only_linked_account_performance(self):
         project = create_project(self.workspace["id"], "Performance review")
         link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
-        self.record(metrics={"views": 9000, "likes": 510})
+        self.record(period_start="2026-12-01", period_end="2026-12-08", metrics={"views": 9000, "likes": 510})
         self.record(
             period_start="2026-12-08", period_end="2026-12-15",
             metrics={"views": 10800, "likes": 620},
