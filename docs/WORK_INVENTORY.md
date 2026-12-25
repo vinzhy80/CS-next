@@ -33,7 +33,7 @@
 
 | # | Item | State in code |
 |---|---|---|
-| B1 | Media editing/rendering engine | `engine/render.py`: `render.create`/`render.verify` with FFmpeg for `image_scale`, `video_trim`, and engine-level `video_speed` (0.5×–2×, audio tempo synchronization, and duration QC). Output becomes a new Project media asset. The speed operation is not yet exposed in the Android render form or verified with real FFmpeg/device output. Debian rootfs installs `ffmpeg`. |
+| B1 | Media editing/rendering engine | `engine/render.py`: `render.create`/`render.verify` with FFmpeg for `image_scale`, `video_trim`, and engine-level `video_speed` (0.5×–2×, audio tempo synchronization, and duration QC). Output becomes a new Project media asset. The speed operation is exposed in the Android render form with a Robolectric interaction test; physical-device and real-media FFmpeg output verification remain pending. Debian rootfs installs `ffmpeg`. |
 | B2 | QC for rendered media | Render QC checks size, image/video stream, dimensions against request, duration tolerance for video, and SHA-256; recorded in the render record and re-checked by `render.verify`. |
 | B3 | Binary/media export package | `export.create_archive`/`export.verify_archive` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums and verification. |
 | B4 | Android Open/Share for binary exports | Studio has an archive section: creates the ZIP, streams it with `CsBridgeClient.downloadToFile`, verifies it, then opens/shares it as `application/zip`. |
