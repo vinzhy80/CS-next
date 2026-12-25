@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.account_performance import (
+    compare_account_performance,
     get_account_performance,
     list_account_performance,
     record_account_performance,
@@ -104,6 +105,92 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             )
         with self.assertRaises(WorkspaceError):
             self.record(period_start="2026-12-07", period_end="2026-12-01")
+
+    def test_compare_same_account_equal_periods_and_derived_engagement_rate(self):
+        previous = self.record(
+            period_start="2026-11-01", period_end="2026-11-08",
+            metrics={"views": 1000, "reach": 800, "likes": 40, "comments": 8, "shares": 4, "saves": 8},
+        )
+        current = self.record(
+            period_start="2026-11-08", period_end="2026-11-15",
+            metrics={"views": 1500, "reach": 1000, "likes": 60, "comments": 10, "shares": 5, "saves": 15},
+        )
+        result = compare_account_performance(
+            self.workspace["id"], current["id"], previous["id"]
+        )
+        self.assertTrue(result["period_lengths_equal"])
+        self.assertEqual(result["metrics"]["views"]["delta"], 500)
+        self.assertEqual(result["metrics"]["views"]["change_percent"], 50.0)
+        self.assertAlmostEqual(
+            result["derived_metrics"]["engagement_rate_by_reach_percent"]["previous"], 7.5
+        )
+        self.assertAlmostEqual(
+            result["derived_metrics"]["engagement_rate_by_reach_percent"]["current"], 9.0
+        )
+        self.assertIn("Perubahan metrik tidak membuktikan hubungan sebab-akibat.", result["limitations"])
+
+    def test_compare_unequal_periods_withholds_percentage_and_derived_rate(self):
+        previous = self.record(
+            period_start="2026-11-01", period_end="2026-11-08",
+            metrics={"views": 1000, "reach": 800, "likes": 40, "comments": 8, "shares": 4, "saves": 8},
+        )
+        current = self.record(
+            period_start="2026-11-08", period_end="2026-11-22",
+            metrics={"views": 1500, "reach": 1000, "likes": 60, "comments": 10, "shares": 5, "saves": 15},
+        )
+        result = compare_account_performance(
+            self.workspace["id"], current["id"], previous["id"]
+        )
+        self.assertFalse(result["period_lengths_equal"])
+        self.assertEqual(result["metrics"]["views"]["delta"], 500)
+        self.assertIsNone(result["metrics"]["views"]["change_percent"])
+        self.assertEqual(result["metrics"]["views"]["status"], "unequal_period_length")
+        self.assertEqual(result["derived_metrics"], {})
+
+    def test_compare_rejects_different_accounts_overlapping_periods_and_zero_baseline(self):
+        previous = self.record(
+            period_start="2026-11-01", period_end="2026-11-08",
+            metrics={"views": 0},
+        )
+        zero_baseline_current = self.record(
+            period_start="2026-11-08", period_end="2026-11-15",
+            metrics={"views": 20},
+        )
+        result = compare_account_performance(
+            self.workspace["id"], zero_baseline_current["id"], previous["id"]
+        )
+        self.assertIsNone(result["metrics"]["views"]["change_percent"])
+        self.assertEqual(result["metrics"]["views"]["status"], "zero_baseline")
+        other = create_workspace_account(self.workspace["id"], "TikTok", "Other")
+        different = record_account_performance(
+            self.workspace["id"], other["id"], period_start="2026-11-08",
+            period_end="2026-11-15", metrics={"views": 50},
+        )
+        with self.assertRaises(WorkspaceError):
+            compare_account_performance(
+                self.workspace["id"], different["id"], previous["id"]
+            )
+        overlapping = self.record(
+            period_start="2026-11-07", period_end="2026-11-14", metrics={"views": 30}
+        )
+        with self.assertRaises(WorkspaceError):
+            compare_account_performance(
+                self.workspace["id"], overlapping["id"], previous["id"]
+            )
+
+    def test_bridge_exposes_performance_comparison(self):
+        previous = self.record(
+            period_start="2026-11-01", period_end="2026-11-08", metrics={"views": 100}
+        )
+        current = self.record(
+            period_start="2026-11-08", period_end="2026-11-15", metrics={"views": 125}
+        )
+        result = dispatch("workspace_account.performance.compare", {
+            "workspace_id": self.workspace["id"],
+            "current_snapshot_id": current["id"],
+            "previous_snapshot_id": previous["id"],
+        })
+        self.assertEqual(result["metrics"]["views"]["change_percent"], 25.0)
 
     def test_rejects_unknown_or_empty_metrics(self):
         with self.assertRaises(WorkspaceError):
