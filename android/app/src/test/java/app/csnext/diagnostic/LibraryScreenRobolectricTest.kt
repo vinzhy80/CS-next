@@ -141,6 +141,20 @@ class LibraryScreenRobolectricTest {
                 JSONObject().put("assets", assets)
             }
             "workspace_media.list" -> JSONObject().put("assets", JSONArray())
+            "project.account.list" -> JSONObject().put("accounts", JSONArray().put(
+                JSONObject().put("account", JSONObject()
+                    .put("id", "account-1").put("display_name", "Channel utama")
+                    .put("platform", "YouTube").put("handle", "@utama").put("status", "active"))
+            ))
+            "workspace_account.performance.record" -> JSONObject()
+                .put("id", "snapshot-1").put("account_id", data.optString("account_id"))
+                .put("period_start", data.optString("period_start"))
+                .put("period_end", data.optString("period_end"))
+                .put("metrics", data.optJSONObject("metrics") ?: JSONObject())
+            "workspace_account.performance.list" -> JSONObject().put("snapshots", JSONArray())
+            "workspace_account.performance.trend" -> JSONObject()
+                .put("metrics", JSONObject().put("views", JSONObject()
+                    .put("direction", "up").put("delta", 200)))
             "render.create" -> {
                 rendered = true
                 renderedAssetType = if (data.optString("operation") == "video_speed") "video" else "image"
@@ -225,6 +239,25 @@ class LibraryScreenRobolectricTest {
         assertEquals(2.0, renderCall.second.optJSONObject("options")?.optDouble("speed_factor") ?: 0.0, 0.001)
         assertTrue(recordedActions.any { it.first == "render.verify" })
         waitForText("Render sampel", substring = true)
+    }
+
+    @Test
+    fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat akun tertaut").performScrollTo().performClick()
+        waitForText("Channel utama")
+        compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
+        compose.onNodeWithTag("performance_period_end").performScrollTo().performTextInput("2026-12-08")
+        compose.onNodeWithTag("performance_views").performScrollTo().performTextInput("1200")
+        compose.onNodeWithTag("performance_save").performScrollTo().performClick()
+        waitForText("Snapshot performa tersimpan.")
+        waitForText("Snapshot tersimpan: 0")
+        val record = recordedActions.last { it.first == "workspace_account.performance.record" }
+        assertEquals("account-1", record.second.optString("account_id"))
+        assertEquals("2026-12-01", record.second.optString("period_start"))
+        assertEquals(1200, record.second.optJSONObject("metrics")?.optInt("views"))
+        assertEquals("manual", record.second.optString("source"))
+        assertTrue(recordedActions.any { it.first == "workspace_account.performance.trend" })
     }
 
     @Test
