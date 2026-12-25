@@ -158,6 +158,10 @@ def build_agent_context(
             account["performance_cohorts"] = analyze_content_performance_cohorts(
                 workspace_id, account["id"], metric="views", limit=100, min_contents=2
             )
+            account["performance_retention_cohorts"] = analyze_content_performance_cohorts(
+                workspace_id, account["id"], metric="average_viewed_percentage",
+                limit=100, min_contents=2,
+            )
 
     # A linked Workspace Knowledge item may cite Workspace sources that are
     # not independently linked to this Project. Include those sources as
@@ -495,7 +499,7 @@ def build_agent_context(
         "social_accounts": _select(social_accounts, (
             "id", "platform", "display_name", "handle", "profile_url", "account_kind",
             "status", "notes", "linked_at", "created_at", "updated_at",
-            "performance_snapshots", "performance_comparison", "performance_comparison_unavailable", "performance_trend", "performance_cohorts",
+            "performance_snapshots", "performance_comparison", "performance_comparison_unavailable", "performance_trend", "performance_cohorts", "performance_retention_cohorts",
         ), query_terms),
         "workflow_jobs": selected_jobs,
         "content_deliverables": _select(contents, (
