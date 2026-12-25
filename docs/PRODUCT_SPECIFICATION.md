@@ -304,9 +304,71 @@ Support four production paths:
 - **Hybrid Production:** combine real media, generated media, graphics, and editing.
 - **Existing Content Transformation:** transform user-owned or otherwise authorized materials.
 
-Editing capabilities include multi-track timeline, trim, split, merge, reorder, crop, resize, framing, positioning, speed changes, slow motion, freeze frame, transitions, color adjustment, blur, overlays, titles, captions, subtitles, typography, audio mixing, beat synchronization, masks, picture-in-picture, and export configuration. A capability may be presented as available only when its operation creates and validates a real output file.
+Editing is a first-class production capability, not a small collection of one-click filters. It must support both quick task-oriented edits and deeper, multi-step creative work. The editor MUST adapt its controls and workflow to the deliverable: a video timeline is appropriate for time-based audiovisual work, while still images, documents, carousels, and audio projects need editing surfaces suited to their own structure. Do not force every deliverable into a video timeline or expose advanced controls when they are irrelevant.
 
-Preserve original source files. Every output must retain provenance and revision lineage. A Job marked completed MUST have real output files registered with media type, size, checksum, and provenance; a Job record or generated description alone is not proof of production.
+### 11.1 Editing project and non-destructive workflow
+
+- Maintain an editable project/sequence representation separate from source media and rendered outputs. Store edit decisions, track/clip references, parameters, timing, dependencies, and revision identity in a durable form.
+- Editing MUST be non-destructive by default. Trimming, cropping, reframing, color changes, speed changes, effects, and audio processing create derived revisions; they MUST NOT overwrite the original source.
+- Preserve source-to-derivative lineage, asset IDs, source time ranges, transform parameters, and the edit revision that produced each output.
+- Support save, autosave/recovery where available, undo/redo, revision history, duplicate-as-version, restore, and comparison of revisions. A failed edit or render MUST leave the last valid source and revision intact.
+- A user correction applies only to the affected edit scope. Preserve unrelated clips, tracks, timing, and approved decisions; identify dependent outputs that became stale.
+- A simple edit may be performed directly without creating an elaborate project. The underlying provenance and output validation requirements still apply.
+
+### 11.2 Timeline, clips, and arrangement
+
+For time-based work, support an editable multi-track timeline with:
+- Video, image, graphic, title/text, subtitle/caption, voice/dialogue, music, ambience, and SFX tracks as applicable.
+- Add/import, replace, duplicate, split, trim, ripple trim, slip/slide where supported, reorder, move between tracks, enable/disable, lock, mute/solo, group, and delete with recoverable undo.
+- Clip in/out points, source time ranges, sequence position, duration, track/layer order, and explicit gaps/overlaps.
+- Snapping, playhead navigation, frame-accurate or source-supported time positioning, zoom/scroll, track height, and timeline selection.
+- Multi-clip assembly, still-image duration, freeze frames, hold frames, nested/grouped sequences where useful, and aspect-ratio-aware sequence settings.
+- Preserve synchronization between linked video/audio when the user has not requested separation. Ripple behavior and linked/unlinked state must be explicit rather than surprising.
+
+### 11.3 Visual composition and motion
+
+Support operations where relevant to the media and selected creative treatment:
+- Crop, resize, scale, fit/fill, rotate, flip, position, anchor, alignment, safe-area guides, aspect-ratio conversion, and reframing.
+- Layering and compositing of video, images, graphics, shapes, text, and generated elements; opacity, blend/compositing modes where supported, masks, picture-in-picture, split-screen, and overlays.
+- Color and image adjustments such as exposure, contrast, saturation, white balance, highlights/shadows, blur, sharpening, and supported filters. Keep parameters editable and avoid silently baking adjustments into originals.
+- Keyframed or otherwise time-varying properties for position, scale, rotation, opacity, crop, volume, and supported effects. Interpolation/easing should be explicit when available.
+- Transitions between clips/layers, including duration and alignment controls. A transition must not introduce unintended black frames, missing frames, audio gaps, or timing drift.
+- Typography controls for font, size, weight, alignment, spacing, line breaks, background/outline/shadow when supported, and placement within safe areas.
+- Captions/subtitles with editable text, timing, segmentation, speaker labels where relevant, styling, language, and export format. Generated transcription MUST remain editable and must not be treated as verified without review.
+- Specialized operations such as chroma key, stabilization, denoise, tracking, or advanced effects may be added when a real implementation and acceptance evidence exist; do not imply they are baseline capabilities merely because they are common in editors.
+
+### 11.4 Audio editing and synchronization
+
+- Support separate dialogue/voice, original camera audio, music, ambience, and SFX components when present.
+- Provide clip-level trim, split, fades, gain/volume, mute, track level, pan/channel handling where supported, and crossfades.
+- Support mixing, ducking/side-chain-style dialogue priority where implemented, normalization, loudness targets by destination, peak/clipping checks, and export of the intended channel layout.
+- Support beat/event markers and synchronization of edits to music or sound cues when the creative treatment calls for it. Do not force beat cuts or background music on every work.
+- Preserve timing relationships among speech, sound effects, music, visual events, captions, and transitions. Audio/video offsets and sample-rate or frame-rate conversions must be handled explicitly.
+- Audio effects such as EQ, compression, limiter, noise reduction, reverb, or time/pitch changes are optional capabilities; expose each only when its actual processing path and output validation exist.
+
+### 11.5 Playback, preview, and render
+
+- Provide a reviewable preview of the current edit, with play/pause, seek, frame/time display, audio monitoring, and clear indication when preview quality uses proxies or cached media.
+- Preview and final render MUST use the same edit decisions and parameter interpretation. Any preview/render differences must be disclosed.
+- Use proxy/thumbnail/waveform generation, bounded decoding, streaming/chunk processing, limited concurrency, and cache cleanup to fit Android/Debian memory, storage, and thermal constraints.
+- Render configuration includes output type, dimensions/aspect ratio, frame rate, duration, codec/container, quality/bitrate or equivalent, audio sample rate/channel layout, and destination-specific constraints where relevant.
+- Render jobs must expose queued/running/paused/cancelled/failed/completed states truthfully, support safe cancellation/retry where implemented, and preserve previous valid outputs after failure.
+- Validate the actual output: file existence/readability, MIME/container, streams, dimensions, frame rate, duration, audio presence/layout, sync, corruption, clipping/peaks, black/frozen frames where applicable, and checksum. QC criteria must be selected according to output type and requested operation rather than applying video-only checks to every asset.
+
+### 11.6 Adaptive editing decisions
+
+The AI MUST derive an edit plan from the active Project brief, approved Concept/treatment, reference analysis, Scene Plan, media properties, rights state, target platform, and user corrections. It should:
+- Decide which media to use, omit, shorten, extend, reorder, layer, or transform, with traceable reasons and evidence where factual content is involved.
+- Choose pacing, shot duration, continuity, visual variation, transitions, typography, audio treatment, and effects to serve the intended audience and communication goal.
+- Detect and report mismatched aspect ratios, insufficient resolution, variable frame rates, missing/unsupported audio, clipping, silence, unwanted gaps, duplicate/repetitive shots, abrupt cuts, subtitle timing problems, and other relevant defects.
+- Distinguish creative recommendations from operations actually applied. A proposed edit, generated timeline description, or Job record is not an edited media output.
+- Ask for user approval only for consequential or ambiguous decisions; routine reversible edits may proceed within the user's instructions and approval boundaries.
+
+### 11.7 Export and deliverable integrity
+
+Support export of the appropriate deliverable: rendered video/audio/image, animated media, document, carousel assets, editable project package, or a platform-specific variant where supported. Export settings and output naming must be explicit and reproducible.
+
+Preserve original source files. Every derived output must retain provenance and revision lineage. A Job marked completed MUST have real output files registered with media type, size, checksum, source/asset lineage, edit revision, and applicable QC evidence; a Job record or generated description alone is not proof of production. A feature may be presented as available only when its operation creates and validates a real output file.
 
 ## 12. Adaptive Human-AI Interaction
 
