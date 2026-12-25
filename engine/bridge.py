@@ -67,6 +67,7 @@ from engine.reference_intelligence import analyze_reference_text, build_referenc
 from engine.creative_intelligence import (
     build_adaptive_treatment_prompt, validate_adaptive_treatment, save_adaptive_treatment,
     build_creative_pattern_synthesis_prompt, save_creative_pattern_knowledge,
+    build_scene_media_manifest,
 )
 from engine.media_source_capture import capture_reference_media
 from engine.workspace_library import (
@@ -100,7 +101,7 @@ CAPABILITIES = {
         "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update", "planning.save",
         "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
-        "creative.patterns.prepare", "creative.patterns.save",
+        "creative.patterns.prepare", "creative.patterns.save", "creative.media_manifest",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
@@ -235,6 +236,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "creative.patterns.save":
         return save_creative_pattern_knowledge(w, p, patterns=data.get("patterns"))
+    if action == "creative.media_manifest":
+        return build_scene_media_manifest(w, p, item)
 
     if action == "job.create":
         return create_job(
