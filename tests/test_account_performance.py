@@ -470,7 +470,11 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             )
             self.record(
                 period_start="2026-12-01", period_end="2026-12-08",
-                metrics={"views": views}, project_id=project["id"],
+                metrics={
+                    "views": views,
+                    "avg_view_duration_seconds": 50 if variant == "Vertical" else 70,
+                    "video_duration_seconds": 100,
+                }, project_id=project["id"],
                 content_id=content["id"], content_variant=variant,
             )
         result = build_agent_context(
@@ -480,6 +484,9 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         account = result["context"]["social_accounts"][0]
         self.assertTrue(account["performance_cohorts"]["comparable"])
         self.assertEqual(account["performance_cohorts"]["ranking_by_mean"][0]["variant"], "Horizontal")
+        self.assertTrue(account["performance_retention_cohorts"]["comparable"])
+        self.assertEqual(account["performance_retention_cohorts"]["ranking_by_mean"][0]["variant"], "Horizontal")
+        self.assertEqual(account["performance_retention_cohorts"]["ranking_by_mean"][0]["mean"], 70.0)
 
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
