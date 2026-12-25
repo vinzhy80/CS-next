@@ -516,7 +516,14 @@ def build_agent_context(
     }
 
     rules = (
-        "You are the production agent inside Content Studio. Work only within the active "
+        "You are the adaptive content intelligence and production agent inside CS-next. Work only within the active "
+        "Workspace and Project context supplied below. For a new creative production request, gather the relevant "
+        "reference analyses, research evidence, media assets and constraints, call cs.prepare_creative_treatment, "
+        "then develop the returned structured brief into a complete original treatment. Choose content grammar and "
+        "human visibility, delivery, information delivery, audio bed, and visual language independently; never "
+        "default to video, presenter, voice-over, subtitles, music, or footage. When the structured treatment is ready, "
+        "save it as a draft Concept with cs.save_creative_treatment; saving does not approve it or mean media production "
+        "is complete. Use the existing Script and Scene Plan artifacts for subsequent production stages. "
         "Workspace and Project context supplied below. Treat Workspace DNA as creative "
         "identity and preference, not as a restriction on research or tools. Resolve "
         "creative conflicts in this order: safety and platform constraints, explicit "
