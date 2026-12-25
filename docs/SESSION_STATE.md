@@ -1845,3 +1845,10 @@ Append a dated entry containing:
 - Android workflow #144 (`51691240764`) built the diagnostic APK successfully; Robolectric failed one Gallery/Jobs/Media test at its wait-for-text helper. Inspection showed the test expected `Render Foto sampel`, but the fake Bridge and rendered Media row title are `Render sampel`. This is a stale test expectation, not a production rendering defect and not a failure of the new speed-control scenario.
 - Corrected the assertion to match the actual Media row title. Android CI must rerun against this correction commit. Core CI #752 passed 447 tests on feature head `04caf44d`.
 - B1a remains partially verified: engine/Core CI pass; Android APK assembly pass; Robolectric rerun pending; actual FFmpeg output and physical-device interaction open. PR #2 remains draft/open and unmerged.
+
+### 2026-12-25 — G1 account performance snapshot foundation
+
+- Added `engine/account_performance.py` for Workspace-owned per-account performance snapshots. Records validate account ownership, period ordering and timezone-aware timestamps, metric names/types/ranges, and explicit provenance (`manual` or `platform_export`). Supports get/list with account filtering and bounded result limits.
+- Exposed authenticated Bridge actions `workspace_account.performance.record`, `.list`, and `.get`; capability metadata now advertises the snapshot foundation. Added tests for raw metric preservation, provenance, filtering/order, invalid metrics and periods, limits, and Bridge round-trip.
+- Updated `docs/WORK_INVENTORY.md` to include G1–G4. G1 is the source-level snapshot foundation; G2 trend/learning analysis, G3 Android performance workspace, and G4 authorized platform analytics connectors remain open. This is not yet a complete performance loop and does not claim automatic platform access.
+- CI for the latest commits is pending. B1a remains independent: test expectation corrected, Android Robolectric rerun pending, real media/device checks open.
