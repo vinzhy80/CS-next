@@ -108,6 +108,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var renderStatus by remember { mutableStateOf("") }
     var rendering by remember { mutableStateOf(false) }
 
+    val performanceAccounts = remember { mutableStateListOf<ListRow>() }
+    var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
+    var performanceStart by remember { mutableStateOf("") }
+    var performanceEnd by remember { mutableStateOf("") }
+    var performanceViews by remember { mutableStateOf("") }
+    var performanceReach by remember { mutableStateOf("") }
+    var performanceLikes by remember { mutableStateOf("") }
+    var performanceComments by remember { mutableStateOf("") }
+    var performanceShares by remember { mutableStateOf("") }
+    var performanceSaves by remember { mutableStateOf("") }
+    var performanceSummary by remember { mutableStateOf("") }
+    var performanceLoading by remember { mutableStateOf(false) }
+
     fun client(): CsBridgeClient = CsBridgeClient(url, token)
     fun runAsync(
         description: String,
@@ -284,6 +297,114 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
+    fun loadPerformanceAccounts() = runAsync("Memuat akun sosial Project…") { c ->
+        val source = c.execute("project.account.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("accounts")
+        val rows = mutableListOf<ListRow>()
+        if (source != null) for (i in 0 until source.length()) {
+            val account = source.optJSONObject(i)?.optJSONObject("account") ?: continue
+            if (account.optString("status") == "archived") continue
+            rows.add(ListRow(
+                account.optString("id"),
+                account.optString("display_name").ifBlank { account.optString("platform") },
+                "${account.optString("platform")} · ${account.optString("handle")}",
+            ))
+        }
+        "${rows.size} akun tertaut tersedia untuk pencatatan performa." to {
+            performanceAccounts.clear()
+            performanceAccounts.addAll(rows)
+            if (selectedPerformanceAccount?.id !in rows.map { it.id }) {
+                selectedPerformanceAccount = rows.firstOrNull()
+                performanceSummary = ""
+            }
+        }
+    }
+
+    fun loadPerformanceData() {
+        val account = selectedPerformanceAccount ?: return
+        runAsync("Memuat histori performa…") { c ->
+            val payload = JSONObject().put("workspace_id", workspaceId)
+                .put("account_id", account.id).put("limit", 12)
+            val snapshots = c.execute("workspace_account.performance.list", payload)
+                .optJSONArray("snapshots") ?: JSONArray()
+            val trend = c.execute("workspace_account.performance.trend", payload)
+            val summary = buildString {
+                append("Snapshot tersimpan: ${snapshots.length()}\n")
+                val metrics = trend.optJSONObject("metrics") ?: JSONObject()
+                val names = metrics.keys()
+                while (names.hasNext()) {
+                    val name = names.next()
+                    val item = metrics.optJSONObject(name) ?: continue
+                    append("$name: ${item.optString("direction", "belum dapat dibandingkan")} · ")
+                    append("perubahan ${item.optString("delta", "—")}\n")
+                }
+                if (snapshots.length() < 3) append("Minimal 3 periode dibutuhkan untuk membaca tren.\n")
+                append("Ringkasan deskriptif; bukan prediksi atau bukti sebab-akibat.")
+            }.trim()
+            "Histori performa dimuat." to { performanceSummary = summary }
+        }
+    }
+
+    fun savePerformanceSnapshot() {
+        val account = selectedPerformanceAccount ?: run {
+            status = "Pilih akun sosial yang tertaut ke Project."
+            return
+        }
+        val start = performanceStart.trim()
+        val end = performanceEnd.trim()
+        if (start.isBlank() || end.isBlank()) {
+            status = "Isi tanggal awal dan akhir periode (YYYY-MM-DD)."
+            return
+        }
+        val metrics = JSONObject()
+        val inputs = listOf(
+            "views" to performanceViews, "reach" to performanceReach,
+            "likes" to performanceLikes, "comments" to performanceComments,
+            "shares" to performanceShares, "saves" to performanceSaves,
+        )
+        try {
+            inputs.forEach { (key, raw) ->
+                if (raw.isNotBlank()) {
+                    val value = raw.trim().toLong()
+                    require(value >= 0) { "Metrik tidak boleh negatif." }
+                    metrics.put(key, value)
+                }
+            }
+        } catch (e: Exception) {
+            status = "Metrik harus berupa bilangan bulat non-negatif: ${e.message}"
+            return
+        }
+        if (metrics.length() == 0) {
+            status = "Isi setidaknya satu metrik sebelum menyimpan."
+            return
+        }
+        runAsync("Menyimpan snapshot performa…") { c ->
+            c.execute("workspace_account.performance.record", JSONObject()
+                .put("workspace_id", workspaceId).put("account_id", account.id)
+                .put("period_start", start).put("period_end", end)
+                .put("metrics", metrics).put("source", "manual"))
+            val payload = JSONObject().put("workspace_id", workspaceId)
+                .put("account_id", account.id).put("limit", 12)
+            val snapshots = c.execute("workspace_account.performance.list", payload)
+                .optJSONArray("snapshots") ?: JSONArray()
+            val trend = c.execute("workspace_account.performance.trend", payload)
+            val summary = buildString {
+                append("Snapshot tersimpan: ${snapshots.length()}\n")
+                val trendMetrics = trend.optJSONObject("metrics") ?: JSONObject()
+                val names = trendMetrics.keys()
+                while (names.hasNext()) {
+                    val name = names.next()
+                    val item = trendMetrics.optJSONObject(name) ?: continue
+                    append("$name: ${item.optString("direction", "belum dapat dibandingkan")} · ")
+                    append("perubahan ${item.optString("delta", "—")}\n")
+                }
+                if (snapshots.length() < 3) append("Minimal 3 periode dibutuhkan untuk membaca tren.\n")
+                append("Sumber: input manual; belum diverifikasi otomatis oleh platform.")
+            }.trim()
+            "Snapshot performa tersimpan." to { performanceSummary = summary }
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -328,6 +449,45 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     }
                 }
                 if (jobDetail.isNotBlank()) Text(jobDetail, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Performa akun", style = MaterialTheme.typography.titleMedium)
+                Text("Catat metrik dari dashboard atau ekspor platform. Sistem tidak mengambil data akun secara otomatis.",
+                    style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { loadPerformanceAccounts() }, enabled = !loading) { Text("Muat akun tertaut") }
+                performanceAccounts.forEach { account ->
+                    TextButton(
+                        onClick = { selectedPerformanceAccount = account; performanceSummary = "" },
+                        modifier = Modifier.fillMaxWidth().testTag("performance_account_${account.id}")
+                    ) {
+                        Text(if (selectedPerformanceAccount?.id == account.id) "• ${account.title} · ${account.subtitle}" else "${account.title} · ${account.subtitle}")
+                    }
+                }
+                if (selectedPerformanceAccount != null) {
+                    Text("Akun dipilih: ${selectedPerformanceAccount?.title}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(performanceStart, { performanceStart = it }, label = { Text("Awal periode (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth().testTag("performance_period_start"), singleLine = true)
+                    OutlinedTextField(performanceEnd, { performanceEnd = it }, label = { Text("Akhir periode (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth().testTag("performance_period_end"), singleLine = true)
+                    OutlinedTextField(performanceViews, { performanceViews = it }, label = { Text("Views") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceReach, { performanceReach = it }, label = { Text("Reach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceLikes, { performanceLikes = it }, label = { Text("Likes") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceComments, { performanceComments = it }, label = { Text("Comments") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceShares, { performanceShares = it }, label = { Text("Shares") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(performanceSaves, { performanceSaves = it }, label = { Text("Saves") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { savePerformanceSnapshot() }, enabled = !loading && !performanceLoading,
+                            modifier = Modifier.testTag("performance_save")) { Text("Simpan snapshot") }
+                        TextButton(onClick = { loadPerformanceData() }, enabled = !loading && selectedPerformanceAccount != null,
+                            modifier = Modifier.testTag("performance_load")) { Text("Lihat tren") }
+                    }
+                    if (performanceSummary.isNotBlank()) {
+                        Text(performanceSummary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("performance_summary"))
+                    }
+                }
             }
         }
 
