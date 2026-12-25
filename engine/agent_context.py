@@ -23,7 +23,7 @@ from engine.workspace_knowledge import list_project_knowledge
 from engine.workspace_library import get_workspace_reference, list_project_reference_links
 from engine.workspace_assets import list_project_asset_links
 from engine.workspace_accounts import list_project_account_links
-from engine.account_performance import list_account_performance
+from engine.account_performance import compare_account_performance, list_account_performance
 from engine.workspaces import WorkspaceError, get_workspace
 
 MAX_CONTEXT_CHARS = 48_000
@@ -138,6 +138,15 @@ def build_agent_context(
             account["performance_snapshots"] = list_account_performance(
                 workspace_id, account_id=account["id"], limit=5
             )
+            if len(account["performance_snapshots"]) >= 2:
+                try:
+                    account["performance_comparison"] = compare_account_performance(
+                        workspace_id,
+                        account["performance_snapshots"][0]["id"],
+                        account["performance_snapshots"][1]["id"],
+                    )
+                except WorkspaceError as exc:
+                    account["performance_comparison_unavailable"] = str(exc)
 
     # A linked Workspace Knowledge item may cite Workspace sources that are
     # not independently linked to this Project. Include those sources as
@@ -522,7 +531,7 @@ def build_agent_context(
         "compatibility-only and must not be merged as a second source of truth. Use available "
         "tools for actions that require real execution, inspect their results, and report only "
         "what actually succeeded. "
-        "When performance_snapshots are present, treat them as raw user/platform-exported metrics with explicit period and source provenance. Compare only compatible periods and metrics with known denominators; do not invent missing values, infer causation from correlation, or present manual imports as platform-verified. State when the available snapshots are insufficient for a reliable recommendation. "
+        "When performance_snapshots are present, treat them as raw user/platform-exported metrics with explicit period and source provenance. Use the supplied deterministic performance_comparison when available; compare only compatible periods and metrics with known denominators. Do not invent missing values, infer causation from correlation, or present manual imports as platform-verified. State when the available snapshots are insufficient for a reliable recommendation. "
          "Use workflow_jobs as the Project execution ledger and inspect existing work before "
         "proposing duplicate jobs. A Job status is a persisted workflow claim, not proof that "
         "an external action occurred. Treat output entries as references to imported, "
