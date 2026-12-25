@@ -1955,3 +1955,10 @@ Append a dated entry containing:
 - Comparison derives retention only when both snapshots reference the same Content. Trend direction is withheld with `mixed_content_scope` if the series spans different Content IDs. Cohort analysis computes each content's percentage first, then aggregates by variant.
 - Added regression tests for rejecting un-attributed video duration, same-content comparison, repeated same-content trend, mixed-content trend suppression, and retention cohort ranking. Core/Android CI must be rechecked against the latest branch head after these follow-up commits.
 - PR #2 merged into main at `c785ed1245bf67680ed59707165782bc0b26c05a`. PR #3 remains open, ready (not draft), for G2/G3 retention normalization; merge only after the latest checks are inspected.
+
+
+### 2026-12-25 — G3 retention attribution and Robolectric diagnostics
+
+- Added Content loading/selection and variant input to the Android account-performance surface. Retention snapshots now include Project, Content, and variant attribution, and the UI blocks denominator entry without complete attribution.
+- Expanded the Robolectric fake Bridge to return a Content record and assert the attribution payload. Corrected the video crop interaction test to exercise `video_crop` for the selected video asset with an explicit width and height.
+- Improved `waitForText` timeout output with Bridge action history and the Compose semantics tree. Latest Android CI has not yet been observed for these commits; the source is not claimed verified until that workflow is run and inspected.
