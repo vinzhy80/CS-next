@@ -112,7 +112,7 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
             self.record(metrics={"engagement_magic": 99})
 
     def test_rejects_negative_nonfinite_boolean_and_fractional_counts(self):
-        for value in (-1, float("nan"), float("inf"), True, 1.5):
+        for value in (-1, 10**1000, float("nan"), float("inf"), True, 1.5):
             with self.subTest(value=value):
                 with self.assertRaises(WorkspaceError):
                     self.record(metrics={"views": value})
