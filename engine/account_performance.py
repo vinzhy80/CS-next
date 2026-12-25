@@ -75,8 +75,13 @@ def _metrics(value: Any) -> dict[str, int | float]:
     return result
 
 
-def _retention_percent(metrics: dict[str, Any]) -> float | None:
-    """Average viewed percentage, available only with a positive content-duration denominator."""
+def _retention_percent(snapshot: dict[str, Any]) -> float | None:
+    """Average viewed percentage for one attributed Content with a positive duration denominator."""
+    if not isinstance(snapshot.get("content_id"), str) or not snapshot.get("content_id"):
+        return None
+    metrics = snapshot.get("metrics", {})
+    if not isinstance(metrics, dict):
+        return None
     average = metrics.get("avg_view_duration_seconds")
     duration = metrics.get("video_duration_seconds")
     if (
@@ -132,7 +137,10 @@ def record_account_performance(
         raise WorkspaceError("notes maksimal 2000 karakter")
     clean_metrics = _metrics(metrics)
     content_fields = (project_id, content_id, content_variant)
-    if any(value is not None and value != "" for value in content_fields):
+    has_content_attribution = any(value is not None and value != "" for value in content_fields)
+    if "video_duration_seconds" in clean_metrics and not has_content_attribution:
+        raise WorkspaceError("video_duration_seconds hanya valid untuk snapshot Content yang teratribusi")
+    if has_content_attribution:
         if not all(isinstance(value, str) and value.strip() for value in content_fields):
             raise WorkspaceError("project_id, content_id, dan content_variant harus diisi bersama")
         get_content(workspace_id, project_id, content_id)
@@ -247,8 +255,8 @@ def compare_account_performance(
         }
 
     derived: dict[str, Any] = {}
-    previous_retention = _retention_percent(previous_metrics)
-    current_retention = _retention_percent(current_metrics)
+    previous_retention = _retention_percent(previous)
+    current_retention = _retention_percent(current)
     if previous_retention is not None and current_retention is not None:
         derived["average_viewed_percentage"] = {
             "previous": previous_retention,
@@ -342,7 +350,7 @@ def analyze_account_performance_trend(
         observations = []
         for item in snapshots:
             value = (
-                _retention_percent(item.get("metrics", {}))
+                _retention_percent(item)
                 if name == "average_viewed_percentage"
                 else item.get("metrics", {}).get(name)
             )
@@ -454,7 +462,7 @@ def analyze_content_performance_cohorts(
     all_items = [item for items in eligible.values() for item in items]
     def metric_value(item: dict[str, Any]) -> float | int | None:
         if metric == "average_viewed_percentage":
-            return _retention_percent(item.get("metrics", {}))
+            return _retention_percent(item)
         return item.get("metrics", {}).get(metric)
 
     complete_coverage = bool(all_items) and all(metric_value(item) is not None for item in all_items)
