@@ -152,7 +152,7 @@ def build_adaptive_treatment_prompt(
         '"originality_guardrails":[],"production_requirements":[],"dependencies":[],'
         '"quality_criteria":[],"scenes":[{"title":"","purpose":"","duration_seconds":0,'
         '"visual_action":"","on_screen_text":"","spoken_content":"","audio_direction":"",'
-        '"editing_direction":"","asset_requirements":[],"research_evidence_ids":[],"transition":""}],'
+        '"editing_direction":"","asset_requirements":[],"asset_ids":[],"media_requirements":[{"media_type":"video|image|audio|graphic|animation|text|other","description":"","visual_criteria":"","audio_criteria":"","intended_use":"","rights_constraints":"","search_query":""}],"research_evidence_ids":[],"transition":""}],'
         '"unknowns":[],"approval_required":["Core DNA changes","external publishing"]}. '
         "Use empty strings/lists for non-applicable modalities; do not force them into the plan. "
         "Return the complete structured plan, not generic advice.\n\nINPUT JSON:\n" + payload_json
@@ -202,7 +202,7 @@ def validate_adaptive_treatment(value: Any) -> dict[str, Any]:
     for index, scene in enumerate(scenes):
         if not isinstance(scene, dict):
             raise WorkspaceError(f"Scene ke-{index + 1} harus berupa objek")
-        if set(scene) - (set(scene_fields) | {"duration_seconds", "asset_requirements", "research_evidence_ids"}):
+        if set(scene) - (set(scene_fields) | {"duration_seconds", "asset_requirements", "asset_ids", "research_evidence_ids", "media_requirements"}):
             raise WorkspaceError(f"Scene ke-{index + 1} memiliki field yang tidak dikenal")
         normalized_scene = {}
         for field, limit in scene_fields.items():
@@ -222,6 +222,20 @@ def validate_adaptive_treatment(value: Any) -> dict[str, Any]:
             ):
                 raise WorkspaceError(f"{field} scene {index + 1} harus berupa daftar teks maksimal 30 item")
             normalized_scene[field] = [item.strip() for item in values]
+        asset_ids = scene.get("asset_ids", [])
+        if not isinstance(asset_ids, list) or len(asset_ids) > 50 or any(
+            not isinstance(item, str) or not item.strip() or len(item) > 128
+            for item in asset_ids
+        ):
+            raise WorkspaceError(f"asset_ids scene {index + 1} harus berupa daftar ID maksimal 50 item")
+        normalized_scene["asset_ids"] = list(dict.fromkeys(item.strip().lower() for item in asset_ids))
+        media_requirements = scene.get("media_requirements", [])
+        if not isinstance(media_requirements, list) or len(media_requirements) > 20 or any(
+            not isinstance(item, dict) for item in media_requirements
+        ):
+            raise WorkspaceError(f"media_requirements scene {index + 1} harus berupa daftar objek maksimal 20 item")
+        _json_size(media_requirements, f"media_requirements scene {index + 1}", 8_000)
+        normalized_scene["media_requirements"] = media_requirements
         total_duration += duration
         normalized_scenes.append(normalized_scene)
     result = dict(value)
