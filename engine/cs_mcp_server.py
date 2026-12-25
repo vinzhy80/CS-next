@@ -74,6 +74,8 @@ TOOLS = [
     {"name": "cs.list_gallery", "description": "List metadata for Project content and media outputs. Does not expose managed filesystem paths or full media binaries. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "item_type": {"type": "string", "enum": ["content", "media"]}, "search": {"type": "string", "maxLength": 200}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
     {"name":"cs.prepare_creative_treatment","description":"Prepare an evidence-aware adaptive creative-director prompt from Workspace DNA, Project brief, references, research evidence, assets and constraints. Returns a prompt for the configured model; does not run the model or claim production is complete. Select content grammar and human/audio/visual delivery independently; do not force video, narration, faces, subtitles or music.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"instruction":{"type":"string","maxLength":8000},"references":{"type":"array","items":{"type":"object"},"maxItems":20},"research_evidence":{"type":"array","items":{"type":"object"},"maxItems":100},"available_assets":{"type":"array","items":{"type":"object"},"maxItems":200},"constraints":{"type":"object"}},"required":["workspace_id","project_id","instruction"],"additionalProperties":false}},
     {"name":"cs.save_creative_treatment","description":"Validate and persist a model-produced adaptive creative treatment as a versioned Project Concept artifact. Requires five independent media axes and at least one scene/beat. Does not approve the concept or change Workspace DNA.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"treatment":{"type":"object"},"concept_id":{"type":"string"}},"required":["workspace_id","project_id","treatment"],"additionalProperties":false}},
+    {"name":"cs.prepare_creative_pattern_synthesis","description":"Prepare a cross-reference creative pattern analysis prompt. Analyze each reference independently, distinguish shared/unique/incompatible techniques, and require source IDs plus evidence locators. Returns a prompt only; does not run the model or save knowledge.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"references":{"type":"array","items":{"type":"object"},"minItems":2,"maxItems":20},"objective":{"type":"string","maxLength":2000}},"required":["workspace_id","project_id","references"],"additionalProperties":false}},
+    {"name":"cs.save_creative_patterns","description":"Save evidence-linked transferable techniques as candidate Workspace Knowledge. Each technique requires source reference IDs and evidence locators. All records remain candidate_unreviewed; this does not mutate Creative DNA or mark knowledge accepted.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"patterns":{"type":"object"}},"required":["workspace_id","project_id","patterns"],"additionalProperties":false}},
 ]
 
 class MCPError(Exception):
@@ -106,6 +108,8 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.list_gallery": {"workspace_id", "project_id", "item_type", "search"},
         "cs.prepare_creative_treatment": {"workspace_id", "project_id", "instruction", "references", "research_evidence", "available_assets", "constraints"},
         "cs.save_creative_treatment": {"workspace_id", "project_id", "treatment", "concept_id"},
+        "cs.prepare_creative_pattern_synthesis": {"workspace_id", "project_id", "references", "objective"},
+        "cs.save_creative_patterns": {"workspace_id", "project_id", "patterns"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -325,6 +329,16 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
                 raise MCPError(f"{key} must be a list of at most {maximum} objects")
         if not isinstance(args.get("constraints", {}), dict):
             raise MCPError("constraints must be an object")
+    if name == "cs.prepare_creative_pattern_synthesis":
+        refs = args.get("references")
+        if not isinstance(refs, list) or not 2 <= len(refs) <= 20 or any(not isinstance(item, dict) for item in refs):
+            raise MCPError("references must contain 2–20 objects")
+        objective = args.get("objective", "")
+        if not isinstance(objective, str) or len(objective) > 2000:
+            raise MCPError("objective must be at most 2000 characters")
+    if name == "cs.save_creative_patterns":
+        if not isinstance(args.get("patterns"), dict):
+            raise MCPError("patterns must be an object")
     if name == "cs.save_creative_treatment":
         if not isinstance(args.get("treatment"), dict):
             raise MCPError("treatment must be an object")
@@ -437,6 +451,12 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         )
     if name == "cs.save_creative_treatment":
         return save_adaptive_treatment(workspace_id, project_id, args["treatment"], concept_id=args.get("concept_id"))
+    if name == "cs.prepare_creative_pattern_synthesis":
+        return build_creative_pattern_synthesis_prompt(
+            workspace_id, project_id, references=args["references"], objective=args.get("objective", ""),
+        )
+    if name == "cs.save_creative_patterns":
+        return save_creative_pattern_knowledge(workspace_id, project_id, patterns=args["patterns"])
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
