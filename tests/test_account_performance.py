@@ -243,6 +243,10 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         project = create_project(self.workspace["id"], "Performance review")
         link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
         self.record(metrics={"views": 9000, "likes": 510})
+        self.record(
+            period_start="2026-12-08", period_end="2026-12-15",
+            metrics={"views": 10800, "likes": 620},
+        )
         unlinked = create_workspace_account(self.workspace["id"], "TikTok", "Unlinked")
         record_account_performance(
             self.workspace["id"], unlinked["id"], period_start="2026-12-01",
@@ -256,6 +260,8 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertEqual(len(accounts), 1)
         self.assertEqual(accounts[0]["id"], self.account["id"])
         self.assertEqual(accounts[0]["performance_snapshots"][0]["metrics"]["views"], 9000)
+        self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["delta"], 1800)
+        self.assertEqual(accounts[0]["performance_comparison"]["metrics"]["views"]["change_percent"], 20.0)
 
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
