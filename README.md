@@ -2,6 +2,8 @@
 
 CS-next is the next-generation Content Studio: an Android-first, general-purpose content research and production workspace.
 
+> **Current status pointer (25 Dec 2026):** This README describes the repository at a high level. It is not the live implementation ledger. Product requirements are in `docs/PRODUCT_GOAL.md` and `docs/PRODUCT_SPECIFICATION.md`; current open work and evidence are in `docs/WORK_INVENTORY.md` and `docs/STATUS.md`. The repository contains both diagnostic-runtime and product-app Android build paths. A successful diagnostic APK/runtime check is not product acceptance; isolated render operations are not a complete editing system.
+
 ## Product direction
 
 - One Content Studio application. Agent capabilities are internal services, not a separate product users must operate.
