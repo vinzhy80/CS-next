@@ -54,6 +54,14 @@ jobs:
             -PproductBuild=true \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
+      - name: Upload Robolectric test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-next-android-robolectric-reports
+          path: android/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Copy diagnostic APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cs-next-android-diagnostic-debug.apk"
       - name: Upload diagnostic APK
