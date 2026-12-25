@@ -137,12 +137,12 @@ Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK a
 
 | # | Item | State |
 |---|---|---|
-| G1 | Workspace account performance snapshots | **Implemented in source; Core CI pending.** `engine/account_performance.py` stores per-account period snapshots with typed metrics, period validation, source provenance (`manual` or `platform_export`), optional Project/Content/variant attribution, and bounded listing. Bridge actions: `workspace_account.performance.record/list/get`. Relevant agent tasks receive the latest snapshots only for accounts linked to the active Project. Raw values are preserved; no metrics are invented or silently inferred. |
-| G2 | Performance trend analysis and learning loop | **PARTIALLY IMPLEMENTED IN SOURCE; Core CI passed (#51695427609, 465 tests).** Deterministic two-snapshot comparison is available through `workspace_account.performance.compare` and relevant agent context. It reports raw deltas, percentage changes only for equal-length periods with non-zero baselines, and engagement rate only when every interaction field plus reach exists in both periods. Different accounts, overlapping periods, missing metrics, zero baselines, and provenance limitations are handled explicitly. Bounded multi-period trend summaries are now also implemented through `workspace_account.performance.trend`: direction is emitted only with at least three complete observations of equal-length, non-overlapping periods. The latest trend can be included in relevant agent context. Content/format cohort analysis, retention analysis with valid denominators, and evidence-ranked recommendations remain open. |
+| G1 | Workspace account performance snapshots | **Implemented in source; Core CI passed (465 tests on `573b6cc2`).** `engine/account_performance.py` stores per-account period snapshots with typed metrics, period validation, source provenance (`manual` or `platform_export`), optional Project/Content/variant attribution, and bounded listing. Bridge actions: `workspace_account.performance.record/list/get`. Relevant agent tasks receive the latest snapshots only for accounts linked to the active Project. Raw values are preserved; no metrics are invented or silently inferred. |
+| G2 | Performance trend analysis and learning loop | **PARTIALLY IMPLEMENTED IN SOURCE; Core CI passed (#51695597398, 465 tests on `573b6cc2`).** Includes two-snapshot comparison, bounded multi-period trends, content/format cohort analysis, Bridge actions, and relevant Agent-context delivery. Cohorts use the latest snapshot per content, require minimum cohort size, and withhold ranking when metric coverage or period lengths are not comparable. Retention analysis with valid denominators and evidence-ranked recommendations remain open. |
 | G3 | Android performance workspace | **PARTIALLY IMPLEMENTED IN SOURCE; Android CI pending for latest screen test.** `LibraryActivity` now has a Performa akun surface for Project-linked account selection, manual period/metric entry, snapshot persistence, recent snapshot history, and a descriptive trend summary. Robolectric coverage verifies the manual capture path against a fake Bridge. Still open: richer visual comparison, content-level drill-down, edit/import of platform exports, and physical-device acceptance. |
 | G4 | Platform analytics connectors | **NOT IMPLEMENTED.** No platform API scraping or automatic account data access is claimed. Any future connector must be explicitly authorized and respect platform access limits. |
 
-The snapshot foundation is not yet a complete account-performance loop. Current inputs are explicit manual/platform-export records only. No trend, content attribution, recommendation, or automatic platform sync is claimed.
+The account-performance loop is still partial. Snapshot capture, Project/Content/variant attribution, comparisons, trends, and descriptive cohort analysis exist in source. Inputs are explicit manual/platform-export records only; retention normalization, evidence-ranked recommendations, and automatic platform sync are not implemented.
 
 ### G2 — deterministic performance comparison (2026-12-25)
 
@@ -151,7 +151,7 @@ The snapshot foundation is not yet a complete account-performance loop. Current 
 - Provenance and limitations travel with the result. The system explicitly avoids causal claims and does not upgrade manual imports into platform-verified data.
 - Relevant agent context now includes the latest two-snapshot comparison for accounts linked to the active Project when the instruction is performance-related. If periods are incompatible, the context carries an explicit unavailability reason.
 - Added tests for equal/unequal periods, zero baseline, cross-account rejection, overlap rejection, Bridge action, and agent-context delivery. Latest G2 CI result pending.
-- G2 remains partial: bounded multi-period trend summaries are implemented, while content/format cohort analysis, robust retention analysis, and evidence-ranked recommendations remain open. G3 initial Android UI is now implemented in source; richer visual analysis and device acceptance remain open. G4 platform connectors remain not implemented.
+- G2 remains partial: bounded multi-period trend summaries are implemented, while robust retention analysis and evidence-ranked recommendations remain open; content/format cohort analysis is implemented in source. G3 initial Android UI is now implemented in source; richer visual analysis and device acceptance remain open. G4 platform connectors remain not implemented.
 
 ### G2 expansion — multi-period trend summary (2026-12-25)
 
@@ -159,7 +159,7 @@ The snapshot foundation is not yet a complete account-performance loop. Current 
 - Trend summaries use 3–24 recent snapshots. A direction is emitted only when the metric exists in every observation and periods have equal lengths with no overlap. Otherwise the result marks incomplete coverage, unequal periods, or overlapping periods; no trend direction is guessed.
 - Relevant agent context includes a bounded trend summary when at least three snapshots exist. The comparison and trend outputs remain descriptive, not predictive or causal.
 - Regression tests cover upward trend, incomplete metric coverage, unequal period lengths, minimum observation bounds, Bridge exposure, and agent context. CI is pending on the latest test-correction commit.
-- G2 still lacks content/format cohort analysis, robust retention normalization, and evidence-ranked recommendations. G3 Android performance workspace and G4 authorized platform connectors remain open.
+- G2 now includes content/format cohort analysis. Robust retention normalization and evidence-ranked recommendations remain open. G3 Android performance workspace and G4 authorized platform connectors remain open.
 
 ### G3 initial Android performance workspace (2026-12-25)
 
@@ -176,5 +176,5 @@ The snapshot foundation is not yet a complete account-performance loop. Current 
 ### Final verification checkpoint — 2026-12-25
 
 - Core CI #51695597398 passed **465 tests** on `573b6cc2`, covering the current G1/G2 engine, Bridge, and agent-context changes.
-- Android diagnostic APK workflow #51695597163 is still running on `573b6cc2`; diagnostic APK assembly is in progress and Robolectric/product APK steps have not yet completed. The Android runtime diagnostic workflow #51695421457 passed on `2aeb85c`; that run predates the final UI-test text matcher and snapshot-history assertions.
+- Android workflow #51695754924 on `573b6cc2`: diagnostic APK assembly **PASS**; Robolectric **FAIL** in `galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` (one `waitForText` timeout; Gradle summary omits the awaited label); product APK steps were skipped. The Core workflow #51695597398 passed 465 tests. The failure is isolated to this screen test and does not invalidate the already-passing Core performance engine tests.
 - Current source head should be rechecked before additional edits. PR #2 remains draft/open; no merge has been performed.
