@@ -81,11 +81,19 @@ Prioritize by user-visible product value and dependency, not by whichever subsys
 - Ask only for a genuine product choice, access/credential authorization, destructive action, or physical-device action that cannot be performed remotely.
 - Existing architecture, components, and provider choices may be replaced when a better practical solution is available. Do not preserve them merely for continuity.
 
+## Mandatory focused execution order
+
+Follow [Focused Execution Workflow](WORKFLOW.md) as the controlling day-to-day process. Select one concrete product outcome, inspect only the relevant current state, implement it, run small focused checks where useful, record the actual result, and continue to the next unblocked task. Keep the work aligned with the product goal; do not drift into repeated planning, unrelated cleanup, optional integrations, or broad troubleshooting.
+
+Use **SKIP** for major blockers that are difficult or disproportionate to remove in the current task. Record the blocked behavior, reason, impact, attempts/evidence, and revisit condition in the work inventory/status. Skip only the blocked portion, preserve it as unfinished, and continue with independent work. SKIP never means deleting an approved requirement or claiming completion.
+
+During development, checks must remain small and task-focused. Comprehensive testing belongs at the end, after implementation and source review are complete. The final order is: complete implementation → review accumulated changes → comprehensive final test/integration pass → fix critical failures and rerun only necessary affected checks → build APK/artifact → report evidence and remaining limitations. Do not run repeated full test campaigns or APK builds mid-development. Unavailable tests/devices must not stop independent implementation.
+
 ## Testing and evidence
 
 - Run checks that are available and relevant to the change. A missing tool, unavailable device, or manual-only check is not a reason to stop unrelated implementation.
 - Tie every result to the exact source snapshot, command, environment, and output. State PASS, FAIL, NOT VERIFIED, or SKIPPED accurately.
-- Tests are a means of finding defects, not permission gates for unrelated work. Do not expand a task into exhaustive regression testing unless the change or risk requires it.
+- Tests are a means of finding defects, not permission gates for unrelated work. During implementation, run only focused checks. Defer the comprehensive test/integration pass to the final stage described above.
 - Android product APK workflow must run only after the matching Core tests workflow succeeds; it must run Android JVM/Robolectric screen tests before assembling diagnostic/product APKs. The separate runtime-diagnostic APK follows successful completion of that Android workflow. Manual build dispatch is an explicit override; do not treat a build as a substitute for failed or skipped tests.
 - Never report a feature as complete based only on a file, screen, endpoint, record, or test definition. Describe the behavior actually exercised and its known limits.
 
