@@ -257,7 +257,8 @@ def compare_account_performance(
     derived: dict[str, Any] = {}
     previous_retention = _retention_percent(previous)
     current_retention = _retention_percent(current)
-    if previous_retention is not None and current_retention is not None:
+    same_content = bool(current.get("content_id")) and current.get("content_id") == previous.get("content_id")
+    if same_content and previous_retention is not None and current_retention is not None:
         derived["average_viewed_percentage"] = {
             "previous": previous_retention,
             "current": current_retention,
@@ -361,7 +362,14 @@ def analyze_account_performance_trend(
                     "period_end": item["period_end"],
                     "value": value,
                 })
-        if len(observations) != len(snapshots):
+        retention_content_ids = {
+            item.get("content_id") for item in snapshots
+            if name == "average_viewed_percentage" and _retention_percent(item) is not None
+        }
+        if name == "average_viewed_percentage" and len(retention_content_ids) > 1:
+            status = "mixed_content_scope"
+            direction = None
+        elif len(observations) != len(snapshots):
             status = "incomplete_coverage"
             direction = None
         elif not equal_lengths:
