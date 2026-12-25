@@ -1,6 +1,6 @@
 # CS-next Work Inventory
 
-**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Source commit:** `d69a00e418ab71bd93bab9bd8036049a4122d948`
+**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Source commit:** `91d0be8b38f2f616a6c5f9a844e5f9d35988b3af`
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are maintained as evidence records; the canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Branch reconciliation (2026-12-25):** The source paths in the divergent `feat/video-speed-render` branch were compared with `main`. The Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files are identical. The only functional source/test difference found is `LibraryScreenRobolectricTest.kt`: `main` contains the corrected video-crop mock/assertions; the feature branch retains the stale image-crop expectation. The feature branch is 92 commits ahead / 2 behind in Git history, but this audit found no additional unintegrated product implementation in the compared paths. Do not merge it blindly; treat it as stale pending owner-directed cleanup.
@@ -196,3 +196,12 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Android LibraryActivity exposes Crop mode for both image and video assets, with X/Y/width/height inputs. Existing image scale, video trim, and video speed modes remain available.
 - Added Core regression tests for both crop operations and Robolectric coverage for the image crop form/payload. Core run #862 passed 471 tests after correcting a test-fixture scope issue (the out-of-bounds video case must keep its FFprobe mock active). Current PR Android run #217 is queued/pending; do not claim the UI test passed until its result is available.
 - Real FFmpeg media output, target-device interaction, and more advanced editing (clip assembly, overlays/captions, audio mixing) remain open. Product-wide work continues independently across multimodal semantic acceptance and account-performance learning.
+
+
+### H. Adaptive Creative Treatment — implementation checkpoint (2026-12-25)
+
+| # | Item | State |
+|---|---|---|
+| H1 | Project-scoped adaptive treatment preparation, validation, and persistence | **Implemented in source; NOT TESTED by explicit instruction.** Added `engine/creative_intelligence.py`: prepares a model-facing creative-director prompt from Workspace DNA, Project brief, references with explicit modality coverage, research evidence, available assets, and constraints; requires independent human-visibility, delivery, information-delivery, audio-bed, and visual-language axes; validates structured treatments and scene/beat timing; saves the treatment inside a versioned Project Concept artifact without auto-approval or Core DNA mutation. Authenticated Bridge exposes `creative.treatment.prepare/validate/save`; scoped MCP exposes `cs.prepare_creative_treatment` and `cs.save_creative_treatment`. Cybara registration prompt now directs the agent through prepare → reason → save. MCP contract scripts and integration/specification docs were updated for the expanded catalog. This is a usable orchestration and persistence foundation, not proof of model reasoning quality or end-to-end content production. |
+
+**Still open after H1:** reference-analysis result ingestion into a reusable technique library; evidence-ranked cross-reference pattern synthesis; full concept → script/dialogue → storyboard/scene-plan lineage; scene-level asset discovery and rights checks; multimodal music/dialogue/visual timing; actual multi-clip composition, overlays, captions, transitions, audio mixing, render QC against creative intent; adaptive content-type-specific final QC; creative learning from approved outputs and performance. No tests, builds, or device checks were run for H1.
