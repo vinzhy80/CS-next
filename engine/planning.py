@@ -142,7 +142,7 @@ def _scenes(workspace_id: str, project_id: str, value: Any) -> list[dict[str, An
             }:
                 raise WorkspaceError(f"Media requirement {req_index + 1} Scene {index + 1} tidak valid")
             media_type = requirement.get("media_type", "other")
-            if media_type not in {"video", "image", "audio", "graphic", "animation", "text", "other"}:
+            if not isinstance(media_type, str) or media_type not in {"video", "image", "audio", "graphic", "animation", "text", "other"}:
                 raise WorkspaceError(f"Media type requirement Scene {index + 1} tidak valid")
             normalized_requirements.append({
                 "media_type": media_type,
