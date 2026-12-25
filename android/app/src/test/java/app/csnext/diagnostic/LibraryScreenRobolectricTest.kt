@@ -57,6 +57,8 @@ class LibraryScreenRobolectricTest {
     private var includeVideo: Boolean = false
     private var renderedAssetType: String = "image"
     private val performanceSnapshots = mutableListOf<JSONObject>()
+    private var editingRecord: JSONObject? = null
+    private val editingHistory = mutableListOf<JSONObject>()
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -166,6 +168,43 @@ class LibraryScreenRobolectricTest {
             "workspace_account.performance.trend" -> JSONObject()
                 .put("metrics", JSONObject().put("views", JSONObject()
                     .put("status", "comparable").put("direction", "up").put("delta", 200)))
+            "editing.project.create" -> {
+                val created = JSONObject()
+                    .put("id", "edit-1").put("title", data.optString("title"))
+                    .put("revision", 1).put("status", "draft")
+                    .put("data", data.optJSONObject("data") ?: JSONObject())
+                editingRecord = created
+                editingHistory.clear()
+                created
+            }
+            "editing.project.list" -> JSONObject().put("edit_projects", JSONArray().apply {
+                editingRecord?.let { put(JSONObject(it.toString())) }
+            })
+            "editing.project.get" -> editingRecord ?: throw IllegalArgumentException("missing edit project")
+            "editing.project.update" -> {
+                val current = editingRecord ?: throw IllegalArgumentException("missing edit project")
+                editingHistory.add(JSONObject()
+                    .put("revision", current.optInt("revision"))
+                    .put("title", current.optString("title"))
+                    .put("data", JSONObject(current.optJSONObject("data")?.toString() ?: "{}")))
+                current.put("data", data.optJSONObject("data") ?: JSONObject())
+                current.put("revision", current.optInt("revision") + 1)
+                current
+            }
+            "editing.revisions.list" -> {
+                val current = editingRecord ?: throw IllegalArgumentException("missing edit project")
+                val revisions = JSONArray().put(JSONObject()
+                    .put("revision", current.optInt("revision"))
+                    .put("title", current.optString("title"))
+                    .put("data", JSONObject(current.optJSONObject("data")?.toString() ?: "{}")))
+                editingHistory.asReversed().forEach { revisions.put(JSONObject(it.toString())) }
+                JSONObject().put("revisions", revisions)
+            }
+            "editing.revision.restore" -> {
+                val current = editingRecord ?: throw IllegalArgumentException("missing edit project")
+                current.put("revision", current.optInt("revision") + 1)
+                current
+            }
             "render.create" -> {
                 rendered = true
                 renderedAssetType = if (data.optString("operation").startsWith("video_")) "video" else "image"
@@ -229,6 +268,29 @@ class LibraryScreenRobolectricTest {
             Thread.sleep(50)
         }
         throw AssertionError("Text not found within ${timeoutMs}ms: $text")
+    }
+
+    @Test
+    fun editingProjectCreatesTimelineAppendsClipAndRestoresRevision() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_create").performScrollTo().performClick()
+        waitForText("Edit Project tersimpan")
+        compose.onNodeWithTag("editing_append_edit-1").performScrollTo().performClick()
+        waitForText("Clip ditambahkan")
+        val update = recordedActions.last { it.first == "editing.project.update" }
+        val tracks = update.second.optJSONObject("data")?.optJSONArray("tracks")
+        assertEquals(1, tracks?.length())
+        assertEquals(2, tracks?.optJSONObject(0)?.optJSONArray("clips")?.length())
+        assertEquals(5000L, tracks?.optJSONObject(0)?.optJSONArray("clips")?.optJSONObject(1)?.optLong("start_ms"))
+        compose.onNodeWithTag("editing_history_edit-1").performScrollTo().performClick()
+        waitForText("Pulihkan revisi 1")
+        compose.onNodeWithTag("editing_restore_1").performScrollTo().performClick()
+        waitForText("Revisi 1 dipulihkan")
+        assertTrue(recordedActions.any { it.first == "editing.revision.restore" })
     }
 
     @Test
