@@ -1,5 +1,7 @@
 # Agent Platform Evaluation — Initial Evidence
 
+> **Decision/evidence update (25 Dec 2026):** Cybara remains the single selected agent runtime. The original 20 Dec candidate comparison is historical and must not be treated as an open platform-selection exercise. The diagnostic ARM64 Debian/PRoot path, provider-backed Kilo chat, scoped MCP registration, and read-only CS tool invocation subsequently passed on the target Xiaomi Android 13 device (.agent4). This does not establish product-app integration or complete product acceptance. Current evidence is in STATUS.md and WORK_INVENTORY.md.
+
 **Snapshot:** 20 December 2026  
 **Decision:** Cybara is the selected agent platform for CS-next. Historical candidate assessments below explain the selection but do not constitute parallel implementation tracks.
 
