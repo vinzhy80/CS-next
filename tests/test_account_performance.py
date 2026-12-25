@@ -125,6 +125,8 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             self.record(source="api")
         with self.assertRaises(WorkspaceError):
+            self.record(source=[])
+        with self.assertRaises(WorkspaceError):
             self.record(source_ref="x" * 2049)
         with self.assertRaises(WorkspaceError):
             self.record(notes="x" * 2001)
