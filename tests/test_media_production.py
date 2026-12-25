@@ -214,11 +214,12 @@ class MediaProductionTests(unittest.TestCase):
             render_media(self.ws, self.pr, video["id"], operation="video_crop", options={"width": 320})
         with self.assertRaisesRegex(WorkspaceError, "koordinat bulat"):
             render_media(self.ws, self.pr, video["id"], operation="video_crop", options={"x": -1, "y": 0, "width": 320, "height": 180})
-        with self.assertRaisesRegex(WorkspaceError, "Area crop berada"):
-            render_media(
-                self.ws, self.pr, video["id"], operation="video_crop",
-                options={"x": 400, "y": 200, "width": 320, "height": 180},
-            )
+        with patch("engine.render._run", side_effect=fake_run):
+            with self.assertRaisesRegex(WorkspaceError, "Area crop berada"):
+                render_media(
+                    self.ws, self.pr, video["id"], operation="video_crop",
+                    options={"x": 400, "y": 200, "width": 320, "height": 180},
+                )
 
     def test_video_speed_changes_video_and_audio_timing_and_verifies_duration(self):
         import subprocess
