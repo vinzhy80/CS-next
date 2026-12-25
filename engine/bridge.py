@@ -64,6 +64,7 @@ from engine.planning import (
 from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
+from engine.creative_intelligence import build_adaptive_treatment_prompt, validate_adaptive_treatment, save_adaptive_treatment
 from engine.media_source_capture import capture_reference_media
 from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
@@ -95,6 +96,7 @@ CAPABILITIES = {
         "research.list", "research.create", "research.get", "research.update",
         "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update", "planning.save",
+        "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
@@ -207,6 +209,21 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return build_agent_context(
             w, p, current_instruction=data.get("current_instruction", ""),
             max_chars=data.get("max_chars", 48_000),
+        )
+
+    if action == "creative.treatment.prepare":
+        return build_adaptive_treatment_prompt(
+            w, p, instruction=data.get("instruction", ""),
+            references=data.get("references", []),
+            research_evidence=data.get("research_evidence", []),
+            available_assets=data.get("available_assets", []),
+            constraints=data.get("constraints", {}),
+        )
+    if action == "creative.treatment.validate":
+        return validate_adaptive_treatment(data.get("treatment"))
+    if action == "creative.treatment.save":
+        return save_adaptive_treatment(
+            w, p, data.get("treatment"), concept_id=data.get("concept_id"),
         )
 
     if action == "job.create":
