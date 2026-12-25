@@ -247,14 +247,15 @@ class LibraryScreenRobolectricTest {
         waitForText("verifikasi OK", substring = true)
         // Switch to crop and verify the Android form sends an explicit crop rectangle.
         compose.onNodeWithTag("render_mode_crop").performScrollTo().performClick()
-        waitForText("Render gambar (crop/framing)")
+        waitForText("Render video (crop/framing)")
         compose.onNodeWithTag("render_crop_x").performScrollTo().performTextInput("20")
         compose.onNodeWithTag("render_crop_y").performScrollTo().performTextInput("10")
+        compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
         compose.onNodeWithTag("render_height").performScrollTo().performTextInput("180")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         val cropCall = recordedActions.last { it.first == "render.create" }
-        assertEquals("image_crop", cropCall.second.optString("operation"))
+        assertEquals("video_crop", cropCall.second.optString("operation"))
         assertEquals(20, cropCall.second.optJSONObject("options")?.optInt("x"))
         assertEquals(10, cropCall.second.optJSONObject("options")?.optInt("y"))
         assertEquals(320, cropCall.second.optJSONObject("options")?.optInt("width"))
