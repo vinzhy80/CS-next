@@ -1830,3 +1830,12 @@ Append a dated entry containing:
 - Updated `docs/WORK_INVENTORY.md`. This is an engine-level subtask of B1; the Android render form does not expose the speed control yet, and real FFmpeg/device output remains unverified.
 - Core CI run #750 (`51690887910`, commit `590e7449811e76255308f3f6921c5f821d84c9e6`) passed the full standard-library test suite and Cybara shell/validator checks.
 - Branch: `feat/video-speed-render`. Next action: expose B1a in the Android render form and add a Robolectric interaction test before treating it as product-complete.
+
+
+### 2026-12-25 — B1a: Android speed control connected
+
+- Added a video render mode switch in `LibraryActivity`: existing trim mode remains available; speed mode accepts 0.5×–2× and sends `render.create` with `operation=video_speed` and `speed_factor`.
+- Added stable UI test tags and a Robolectric scenario that selects a video asset, switches to speed mode, submits 2.0×, checks the Bridge payload, verifies the render, and reloads the new media row.
+- Updated `docs/WORK_INVENTORY.md` to distinguish source/UI implementation from physical-device and real-media verification.
+- Android product-manifest Robolectric run is pending a pull request because the workflow only runs for main pushes or pull requests. Core run #750 passed before these Android-only changes; PR CI must verify the combined branch.
+- Next action: inspect PR CI, fix any UI/test failures, then verify actual FFmpeg output and target-device interaction.
