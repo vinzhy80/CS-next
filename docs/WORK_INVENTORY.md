@@ -132,3 +132,14 @@ Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK a
 - Android workflow #144 (`51691240764`, branch `feat/video-speed-render`, head `04caf44d`) assembled the diagnostic APK successfully, then failed one Robolectric test. The failure was a stale test expectation: the fake Bridge returns and the UI displays `Render sampel`, while the test incorrectly waited for `Render Foto sampel`.
 - Corrected the test expectation only; no production UI behavior was changed. The speed-specific Robolectric test was not the failing test. Core CI #752 passed 447 tests on the same feature head.
 - Re-run Android CI on the correction commit before marking the JVM screen suite passed. Real FFmpeg media and physical-device verification remain open.
+
+### G. Account performance intelligence — initial data foundation
+
+| # | Item | State |
+|---|---|---|
+| G1 | Workspace account performance snapshots | **Implemented in source; Core CI pending.** `engine/account_performance.py` stores per-account period snapshots with typed metrics, period validation, source provenance (`manual` or `platform_export`), and bounded listing. Bridge actions: `workspace_account.performance.record/list/get`. Raw values are preserved; no metrics are invented or silently inferred. |
+| G2 | Performance trend analysis and learning loop | **NOT IMPLEMENTED.** Compare periods, normalize rates where denominators exist, identify format/topic/retention patterns, and produce evidence-linked recommendations without treating correlation as causation. |
+| G3 | Android performance workspace | **NOT IMPLEMENTED.** Account-level snapshot entry/import, metric history, comparison, and actionable insights in the mobile Creative Workspace. |
+| G4 | Platform analytics connectors | **NOT IMPLEMENTED.** No platform API scraping or automatic account data access is claimed. Any future connector must be explicitly authorized and respect platform access limits. |
+
+The snapshot foundation is not yet a complete account-performance loop. Current inputs are explicit manual/platform-export records only. No trend, content attribution, recommendation, or automatic platform sync is claimed.
