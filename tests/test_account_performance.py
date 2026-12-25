@@ -401,6 +401,29 @@ class AccountPerformanceSnapshotTests(unittest.TestCase):
         self.assertTrue(result["comparable"])
         self.assertEqual(result["ranking_by_mean"][0]["variant"], "Horizontal")
 
+    def test_relevant_agent_context_receives_content_variant_cohorts(self):
+        project = create_project(self.workspace["id"], "Content cohort context")
+        link_account_to_project(self.workspace["id"], project["id"], self.account["id"])
+        for index, (variant, views) in enumerate((
+            ("Vertical", 100), ("Vertical", 300),
+            ("Horizontal", 800), ("Horizontal", 1000),
+        )):
+            content = create_content(
+                self.workspace["id"], project["id"], f"Video {index}", content_type="video"
+            )
+            self.record(
+                period_start="2026-12-01", period_end="2026-12-08",
+                metrics={"views": views}, project_id=project["id"],
+                content_id=content["id"], content_variant=variant,
+            )
+        result = build_agent_context(
+            self.workspace["id"], project["id"],
+            current_instruction="Analisis performa konten dan bandingkan format",
+        )
+        account = result["context"]["social_accounts"][0]
+        self.assertTrue(account["performance_cohorts"]["comparable"])
+        self.assertEqual(account["performance_cohorts"]["ranking_by_mean"][0]["variant"], "Horizontal")
+
     def test_limit_is_bounded(self):
         with self.assertRaises(WorkspaceError):
             list_account_performance(self.workspace["id"], limit=0)
