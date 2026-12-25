@@ -1,6 +1,6 @@
 # CS-next Work Inventory
 
-**Snapshot:** 2026-12-25 · **Branch:** `feat/video-speed-render` · **Commit:** `573b6cc2`
+**Snapshot:** 2026-12-25 · **Branch:** `feat/video-speed-render` · **Commit:** `ad779aae`
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are maintained as current evidence records; the canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Verification update (2026-12-25):** Latest feature-branch verification for B1a/G1: Core CI #51693542768 and Android diagnostic APK workflow #51693542709 both passed on `e27e0e0`. Core CI includes the account performance foundation and numeric-overflow regression; Android workflow passed diagnostic assembly, Robolectric product-manifest screen tests, and product APK build. Physical-device and real-media acceptance remain open. Earlier historical results below refer to older main-branch snapshots and must not be treated as the latest branch status. Core CI run #723 passed 444 tests and the Cybara shell syntax check at `ffe8f2f1`. New original-media locator validation and regression tests are in commits `b14a4cf7` and `c2bfbbc9`. Core #724 failed because two stale-token fixtures lacked the new locators; corrected fixtures in #725 passed all 444 tests and Cybara shell syntax. Android workflow #123 completed successfully: diagnostic APK, Robolectric product-manifest screen tests, product debug APK, and product release APK were assembled/uploaded. Release-variant artifact SHA-256: `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. The historical artifact was debug-signed; current Gradle source now fails closed without owner signing credentials. The historical artifact remains private-test-only. Build success does not equal installation/device acceptance.
@@ -33,7 +33,7 @@
 
 | # | Item | State in code |
 |---|---|---|
-| B1 | Media editing/rendering engine | engine/render.py: render.create/render.verify with FFmpeg for image_scale, image_crop, video_trim, video_speed (0.5×–2×, audio tempo synchronization), and video_crop. Crop validates non-negative coordinates and source-frame bounds, enforces exact output dimensions, and preserves video duration; outputs become new Project media assets. video_speed is exposed in the Android render form with a Robolectric interaction test. Crop is currently engine/Bridge-level; Android crop controls and real-media FFmpeg output verification remain open. Debian rootfs installs ffmpeg. |
+| B1 | Media editing/rendering engine | engine/render.py supports image_scale, image_crop, video_trim, video_speed (0.5×–2× with audio tempo sync), and video_crop through render.create/render.verify. Crop validates coordinates and source-frame bounds, enforces exact output dimensions, and verifies video duration. Android LibraryActivity now exposes image/video crop controls and sends the explicit crop rectangle; Robolectric crop interaction coverage is added. Core CI #862 passed 471 tests on the engine/test correction; current PR Android Robolectric run #217 is pending. Real-media FFmpeg crop/speed output and physical-device interaction remain open. |
 | B2 | QC for rendered media | Render QC checks size, image/video stream, dimensions against request, duration tolerance for video, and SHA-256; recorded in the render record and re-checked by `render.verify`. |
 | B3 | Binary/media export package | `export.create_archive`/`export.verify_archive` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums and verification. |
 | B4 | Android Open/Share for binary exports | Studio has an archive section: creates the ZIP, streams it with `CsBridgeClient.downloadToFile`, verifies it, then opens/shares it as `application/zip`. |
@@ -186,3 +186,11 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Video crop re-encodes video/audio into the existing MP4 output path and verifies that output duration remains within the source-duration tolerance. Original media remains unchanged; successful output is imported as a new Project media asset with the existing checksum/QC/verification record.
 - Added regression tests for image/video filter construction, output asset types, exact dimensions, duration preservation, invalid options, negative coordinates, out-of-frame crops, and render verification.
 - This is engine/Bridge capability only at this checkpoint. Android crop controls, real FFmpeg crop samples, and device acceptance remain open. Do not describe it as a completed end-user UI flow.
+
+
+### B1b — Crop/framing implementation update (2026-12-25)
+
+- Engine and authenticated Bridge now support image_crop and video_crop with crop-rectangle validation, source-bound checks, exact output-dimension QC, video-duration QC, checksum records, and new output Media Assets.
+- Android LibraryActivity exposes Crop mode for both image and video assets, with X/Y/width/height inputs. Existing image scale, video trim, and video speed modes remain available.
+- Added Core regression tests for both crop operations and Robolectric coverage for the image crop form/payload. Core run #862 passed 471 tests after correcting a test-fixture scope issue (the out-of-bounds video case must keep its FFprobe mock active). Current PR Android run #217 is queued/pending; do not claim the UI test passed until its result is available.
+- Real FFmpeg media output, target-device interaction, and more advanced editing (clip assembly, overlays/captions, audio mixing) remain open. Product-wide work continues independently across multimodal semantic acceptance and account-performance learning.
