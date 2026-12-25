@@ -195,6 +195,22 @@ Keep these artifacts distinct:
 
 A plan may omit artifacts that do not apply to the requested content type.
 
+### 8.3 Adaptive Creative Treatment
+
+A creative treatment is the Project-scoped decision record that translates the user's intended outcome into a production approach. It MUST be prepared from the active Workspace DNA, Project brief and overrides, relevant reference analyses, research evidence, available assets, and explicit constraints.
+
+The system MUST:
+- choose content type, format, genre, and storytelling grammar from the actual task rather than defaulting to video or a familiar template;
+- choose human visibility, delivery, information delivery, audio bed, and visual language as independent dimensions;
+- allow chat-interface storytelling, dialogue-led narratives, music-led visual stories, commentary/explainer, documentary, demonstration, text-led, and mixed-media approaches when appropriate;
+- analyze each reference independently, distinguish observation from interpretation and unknowns, and transfer craft techniques without copying the reference's topic or distinctive expression;
+- translate the selected approach into a rationale, story/experience progression, production requirements, dependencies, quality criteria, and purposeful scenes/beats;
+- specify per scene: purpose, visual action, on-screen text, spoken/dialogue content when applicable, audio direction, editing direction, timing, asset requirements, research evidence IDs, and transition;
+- preserve provenance and explicitly flag missing evidence, assets, modality coverage, or rights information;
+- keep Core DNA unchanged unless the user approves a foundational change.
+
+The system MUST NOT require a presenter, voice-over, subtitles, music, footage, or even a video output when those elements do not serve the task. A generated treatment remains a draft Concept until the user approves it. Preparing a prompt is not model execution; saving a treatment is not production completion.
+
 ## 9. Universal Media Discovery & Acquisition
 
 Media discovery and acquisition is a core product system. It covers video/footage, images, GIF/animation, music/audio, SFX/ambience, graphics/illustrations/icons, text/articles/documents/transcripts, research material, user uploads, and generated media.
