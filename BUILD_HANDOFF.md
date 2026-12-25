@@ -1,6 +1,6 @@
 # Build Agent Handoff — CS-next
 
-> **Current scope:** this file documents the existing Android runtime diagnostic APK and its technical setup. Development/test APKs may be built whenever useful to inspect progress or investigate a device issue. Release readiness is a separate concern and must not prevent implementation or development builds. Follow [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) for practical contributor guidance.
+> **Scope clarification (25 Dec 2026):** This is a technical handoff for the Android runtime/diagnostic path and its historical setup evidence; it is not the product definition or a blanket build gate. CS-next now also has a product APK source variant and product UI source. Use [docs/PRODUCT_GOAL.md](docs/PRODUCT_GOAL.md), [docs/PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md), [docs/WORK_INVENTORY.md](docs/WORK_INVENTORY.md), and [docs/STATUS.md](docs/STATUS.md) for current product scope and evidence. Development builds and implementation may proceed independently of release acceptance. Follow [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md).
 
 This document defines the current build assignment and the boundaries around it. Read it before changing Android build/runtime files.
 
@@ -14,7 +14,7 @@ This document defines the current build assignment and the boundaries around it.
 
 ## Important: what currently exists
 
-The Android project under `android/` is a **runtime diagnostic APK**, not the finished Content Studio application. It has one diagnostic screen and is intended to validate this chain:
+The diagnostic build variant under `android/` is a **runtime diagnostic APK**, not the finished Content Studio application. Separately, source includes a product build variant and product-facing Compose surfaces (`ProductShellActivity`, `StudioActivity`, `ResearchActivity`, and `LibraryActivity`). Product UI source and CI/JVM evidence must not be confused with physical-device product acceptance. The diagnostic variant validates this chain:
 
 1. Extract the pinned ARM64 Termux bootstrap into app-private storage.
 2. Relocate the bootstrap's symlinks and script paths.
@@ -26,7 +26,7 @@ It does not yet contain the Content Studio UI, a local Bridge, Workspace screens
 
 ## Build assignment
 
-**APK work is gated, not the current execution step.** Keep the diagnostic Android project as a technical validation target, but do not build it until the readiness conditions in [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) are met, unless the owner explicitly requests a one-off test build. This APK is a runtime diagnostic, not the finished Content Studio product. GitHub Actions are allowed; the diagnostic workflow uploads a short-lived Actions artifact only and does not publish an APK release.
+Keep diagnostic and product build variants distinct. Build/debug APK work may support implementation, UI inspection, or a concrete runtime investigation; it is not blocked by release readiness. A release candidate still requires the separate acceptance and owner-signing evidence in `PRODUCT_ACCEPTANCE.md` and `READINESS_ASSESSMENT.md`. GitHub Actions may upload short-lived development artifacts; an artifact upload is not product acceptance or a public release.
 
 Build and validate the existing diagnostic Android project without changing product architecture:
 
