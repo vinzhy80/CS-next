@@ -64,7 +64,10 @@ from engine.planning import (
 from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
-from engine.creative_intelligence import build_adaptive_treatment_prompt, validate_adaptive_treatment, save_adaptive_treatment
+from engine.creative_intelligence import (
+    build_adaptive_treatment_prompt, validate_adaptive_treatment, save_adaptive_treatment,
+    build_creative_pattern_synthesis_prompt, save_creative_pattern_knowledge,
+)
 from engine.media_source_capture import capture_reference_media
 from engine.workspace_library import (
     create_workspace_reference, get_workspace_reference, list_workspace_references, list_project_reference_links,
@@ -97,6 +100,7 @@ CAPABILITIES = {
         "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update", "planning.save",
         "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
+        "creative.patterns.prepare", "creative.patterns.save",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
@@ -225,6 +229,12 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return save_adaptive_treatment(
             w, p, data.get("treatment"), concept_id=data.get("concept_id"),
         )
+    if action == "creative.patterns.prepare":
+        return build_creative_pattern_synthesis_prompt(
+            w, p, references=data.get("references", []), objective=data.get("objective", ""),
+        )
+    if action == "creative.patterns.save":
+        return save_creative_pattern_knowledge(w, p, patterns=data.get("patterns"))
 
     if action == "job.create":
         return create_job(
