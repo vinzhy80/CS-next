@@ -347,13 +347,6 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis must be valid JSON") from exc
         if len(encoded.encode("utf-8")) > 20_000:
             raise MCPError("analysis exceeds the 20 KB persistence limit")
-    if name == "cs.split_edit_clip": return split_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], args["at_ms"])
-    if name == "cs.trim_edit_clip": return trim_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], duration_ms=args.get("duration_ms"), source_in_ms=args.get("source_in_ms"), ripple=args.get("ripple", False))
-    if name == "cs.move_edit_clip": return move_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], target_track_id=args.get("target_track_id"), position=args.get("position"))
-    if name == "cs.remove_edit_clip": return remove_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], ripple=args.get("ripple", True))
-    if name == "cs.add_edit_track": return add_edit_track(workspace_id, project_id, args["edit_id"], name=args.get("name"), track_type=args.get("track_type", "video"), order=args.get("order"))
-    if name == "cs.update_edit_track": return update_edit_track(workspace_id, project_id, args["edit_id"], args["track_id"], name=args.get("name"), enabled=args.get("enabled"), muted=args.get("muted"), locked=args.get("locked"))
-    if name == "cs.update_edit_clip": return update_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], title=args.get("title"), notes=args.get("notes"), gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"), fade_out_ms=args.get("fade_out_ms"))
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -594,6 +587,13 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         return {"items": records, "returned": len(records), "truncated": False}
     if name == "cs.restore_edit_revision":
         return restore_edit_revision(workspace_id, project_id, args["edit_id"], args["revision"])
+    if name == "cs.split_edit_clip": return split_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], args["at_ms"])
+    if name == "cs.trim_edit_clip": return trim_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], duration_ms=args.get("duration_ms"), source_in_ms=args.get("source_in_ms"), ripple=args.get("ripple", False))
+    if name == "cs.move_edit_clip": return move_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], target_track_id=args.get("target_track_id"), position=args.get("position"))
+    if name == "cs.remove_edit_clip": return remove_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], ripple=args.get("ripple", True))
+    if name == "cs.add_edit_track": return add_edit_track(workspace_id, project_id, args["edit_id"], name=args.get("name"), track_type=args.get("track_type", "video"), order=args.get("order"))
+    if name == "cs.update_edit_track": return update_edit_track(workspace_id, project_id, args["edit_id"], args["track_id"], name=args.get("name"), enabled=args.get("enabled"), muted=args.get("muted"), locked=args.get("locked"))
+    if name == "cs.update_edit_clip": return update_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], title=args.get("title"), notes=args.get("notes"), gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"), fade_out_ms=args.get("fade_out_ms"))
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
