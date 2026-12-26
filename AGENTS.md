@@ -1,50 +1,44 @@
-# CS-next — Contributor Guidance
+# CS-next — Instructions for Every AI Agent
 
-Build CS-next into a usable Android-first Content Studio. Prefer working product changes over plans, process, and documentation-only work.
+**READ THIS FILE FIRST. Do not start work until you have read it.**
 
-## Authoritative product goal
+## Current owner instruction — mandatory
 
-Read [Product Goal](docs/PRODUCT_GOAL.md), [Canonical Product Specification](docs/PRODUCT_SPECIFICATION.md), [Execution Guidance](docs/EXECUTION_CONTROL.md), and the mandatory [Focused Execution Workflow](docs/WORKFLOW.md) before product or architecture work. Check [Work Inventory](docs/WORK_INVENTORY.md) and [Current Status](docs/STATUS.md) before selecting work or making implementation claims. The Product Specification defines detailed approved behavior and acceptance criteria; Product Goal defines the overall outcome; DECISIONS records architecture decisions. Apply the precedence rules in the specification. Do not substitute vague interpretations for its observable requirements. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool. Historical audits, task handoffs, and dated session logs are evidence archives, not active work orders when superseded by the current authority documents.
+The owner set the current overall completion baseline at **50%**. Finish the remaining work in **five separate execution batches**, in this exact order:
 
-- Do not ask the owner to choose between completing the product UI and delivering the APK. They are both required parts of the same goal.
-- Do not treat the current UI, architecture, agent framework, or runtime implementation as final merely because it exists. Evaluate and replace weak foundations when justified.
-- Inspect repository state and available evidence before asking questions. Ask only for a genuine unresolved product decision, required authorization, destructive action, or physical-device action that cannot be performed remotely.
-- A compiled APK, implemented screen, endpoint, passing isolated test, or successful runtime startup does not by itself mean the Content Studio is complete.
-- Keep moving on implementable work when a device, test, provider, or another contributor is unavailable. Report the exact verification boundary; do not turn it into a general stop condition.
+1. **Part 1:** 50% → 60%
+2. **Part 2:** 60% → 70%
+3. **Part 3:** 70% → 80%
+4. **Part 4:** 80% → 90%
+5. **Part 5:** 90% → 100%
 
+**One part = one separate work session/batch.** Do Part 1 only, finish it, commit it, and report it before anyone starts Part 2. Never combine the five parts into one batch. Do not split one part across agents in a way that causes overlapping or competing work. If another agent is already handling the active part, coordinate instead of starting a second implementation.
 
-## READ FIRST — mandatory five-part owner schedule
+Each part must deliver a real, usable product capability—not documentation, planning, scaffolding, test-only work, or isolated endpoints. Inspect `main` and current evidence first; do not redo completed features. Work toward the target honestly: percentages are overall product completion, not code volume or percentage of remaining work. Do not claim the target was reached without evidence. If a genuine major blocker prevents one item, record **SKIP**, its evidence and revisit condition, then continue with another useful item within the same part.
 
-Before doing any work, read [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md), especially **Owner directive — five separate completion increments**. It is the single source of truth for the owner's required sequence: baseline 50%, then five separate execution batches targeting 60%, 70%, 80%, 90%, and 100%. Do not combine parts or start the next part before reporting the previous one. Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) for execution. If your agent session was already running, reload these repository instructions before continuing.
+Every part must be reported with these exact headings:
+- **Sudah** — working behavior delivered, commit SHA, and checks/evidence.
+- **Belum** — unfinished, unverified, or SKIP items.
+- **Progres** — baseline, completed part, evidence-based current estimate, and next part.
 
-## Product
+## Where the detailed rules live
 
-- One Content Studio; agent/runtime systems are internal capabilities.
-- Workspace owns DNA and reusable libraries/accounts. Projects own briefs, working research, plans, deliverables, jobs, publication records, and approvals.
-- Keep research and source evidence available throughout the creative workflow.
-- The user retains final approval for export and publishing.
-- Support flexible niches, styles, formats, content types, and workflows. Do not impose a fixed taxonomy.
-- Prefer free access and BYOK. Never silently incur paid inference or infrastructure costs.
-- Android UI: mobile-first, compact, native-feeling, neutral. No orange by default.
+- `docs/EXECUTION_CONTROL.md`: product direction, priorities, and engineering constraints.
+- `docs/WORKFLOW.md`: how to execute and report work.
+- `docs/PRODUCT_GOAL.md` and `docs/PRODUCT_SPECIFICATION.md`: approved product outcome and acceptance scope.
+- `docs/WORK_INVENTORY.md` and `docs/STATUS.md`: current implementation evidence and unfinished work.
 
-## Mandatory execution workflow
+Read the relevant product and workflow references after this file. They are supporting references; **they do not change the five-part order above**. If any old note or task conflicts with this owner instruction, follow this file and the latest owner decision.
 
-Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) in order. Keep one clear task in focus, implement useful unblocked work, and use **SKIP** for major blockers that are difficult or disproportionate to remove now. Record the blocker and revisit condition, then continue with independent work. Use only small, task-focused checks during development. Reserve comprehensive testing for the final verification stage after implementation is complete; build the APK/artifact only after that final test stage. Every progress report must contain **Sudah** and **Belum**, with concrete changes/commits and explicit unfinished, unverified, and SKIP items.
+## Non-negotiable product boundaries
 
-## Engineering
+- Build one general-purpose, Android-first Content Studio; do not narrow it to one genre or format.
+- Prioritize usable end-to-end product behavior over infrastructure, process, and documentation.
+- Keep the user in control of consequential edits, export, and publishing approval.
+- Do not silently incur paid-provider or infrastructure costs.
+- Work on the canonical `main` branch unless isolation is genuinely required.
+- Never claim work, tests, commits, or verification that did not happen.
 
-- Existing code and architecture are candidates, not obligations. Replace or remove them when a better practical solution is available.
-- Prefer complete vertical slices that a user can actually use.
-- UI, engine, runtime, and production work may proceed in parallel when changes do not conflict.
-- Do not create process rules, stage gates, checklists, handoff templates, or documentation-only tasks without a concrete need.
-- Do not let unavailable tests, devices, tools, or another agent block independent implementation.
-- Run relevant checks when possible. Report only checks actually run; mark physical-device or unavailable-environment behavior as unverified without stopping unrelated work.
-- Build development APKs when useful. Do not apply release-only requirements to ordinary development builds.
-- Keep changes focused and avoid unnecessary dependencies or paid services.
-- Protect user data, credentials, local files, and media provenance. The local Bridge must remain authenticated and loopback-only.
+**Active position: baseline 50%; Part 1 is the only part currently authorized to execute; target 60%.**
 
-## Collaboration
-
-- Work from the current `main` branch. Avoid creating extra branches unless needed.
-- Ask the owner only for genuine product decisions, access/credential authorization, destructive actions, or physical-device actions that cannot be performed remotely.
-- Do not claim completion without describing the behavior that now works and any important limitation.
+If your agent session was already running before this instruction changed, reload this file and stop any work that conflicts with the active part.
