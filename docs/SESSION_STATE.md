@@ -2031,3 +2031,11 @@ Append a dated entry containing:
 - **Evidence:** Python `tests.test_editing tests.test_timeline_render` 20/20 OK. Android `:app:testDebugUnitTest --tests LibraryScreenRobolectricTest` 5/5 OK.
 - **Remaining / SKIP:** snapping, playhead, drag gesture, linked audio, per-clip property UI, undo/redo beyond revision restore, MCP tools for these operations, audio gain/fades/loudness QC, preview, transitions/keyframes, multi-track compositing, device acceptance (SKIP: no device), owner-signed release (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
 - **Next action:** add audio gain/fade and loudness/clipping QC to timeline render, or a drag-free playhead/snap model next.
+
+### 2026-12-26 — Timeline audio gain, fade, and peak QC
+
+- **Task:** add per-clip gain/fade and clipping/loudness QC to timeline editing and render.
+- **Changes:** `engine/editing.py` validates audio clip properties (`gain_db` -60..24, `fade_in_ms`/`fade_out_ms` within clip, total fade <= duration, video/audio clips only), adds revisioned `update_edit_clip`, hands fades across split and clamps them on split/trim. `engine/render.py` applies `volume`/`afade` per audio source, measures output with FFmpeg `volumedetect`, reports `audio_mean_dbfs`/`audio_peak_dbfs`/`audio_clipping`, and fails QC on clipping (> -0.1 dBFS) or unmeasurable levels; `audio_sources` and `render.timeline.verify` include the new fields. `engine/bridge.py` adds `editing.clip.update` and capability `timeline_audio_gain_fade_qc`. Android `LibraryActivity` loads/saves clip gain and fades and shows peak dBFS in render status.
+- **Evidence:** Python `tests.test_editing tests.test_timeline_render` 24/24 OK; Android `LibraryScreenRobolectricTest` 5/5 OK (Gradle BUILD SUCCESSFUL).
+- **Remaining / SKIP:** ducking, loudness targets, track gain/pan, keyframed audio, audio-only deliverables, preview, transitions/keyframes, multi-track compositing, playhead/snap/drag, device acceptance (SKIP: no device), owner release signing (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
+- **Next action:** track-level/ducking or preview/playhead model, or MCP tools for timeline operations.

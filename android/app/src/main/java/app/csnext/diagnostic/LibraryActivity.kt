@@ -133,6 +133,9 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editSelectedClipType by remember { mutableStateOf("") }
     var editSplitAt by remember { mutableStateOf("") }
     var editTrimDuration by remember { mutableStateOf("") }
+    var editClipGain by remember { mutableStateOf("") }
+    var editClipFadeIn by remember { mutableStateOf("") }
+    var editClipFadeOut by remember { mutableStateOf("") }
     var editNewTrackType by remember { mutableStateOf("audio") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
@@ -442,7 +445,53 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("clip_id", editSelectedClipId).put("ripple", true),
     ) {
         editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
+        editClipGain = ""; editClipFadeIn = ""; editClipFadeOut = ""
         "Clip dihapus; clip setelahnya dirapatkan."
+    }
+    fun selectEditClip(trackId: String, clip: JSONObject) {
+        editSelectedTrackId = trackId
+        editSelectedClipId = clip.optString("id")
+        editSelectedClipType = clip.optString("clip_type")
+        val props = clip.optJSONObject("properties") ?: JSONObject()
+        editClipGain = if (props.has("gain_db")) props.optDouble("gain_db").toString() else ""
+        editClipFadeIn = if (props.has("fade_in_ms")) (props.optLong("fade_in_ms") / 1000.0).toString() else ""
+        editClipFadeOut = if (props.has("fade_out_ms")) (props.optLong("fade_out_ms") / 1000.0).toString() else ""
+    }
+    fun updateEditClipAudio() {
+        val payload = JSONObject().put("id", selectedEditId)
+            .put("track_id", editSelectedTrackId).put("clip_id", editSelectedClipId)
+        var count = 0
+        if (editClipGain.isNotBlank()) {
+            val gain = editClipGain.trim().toDoubleOrNull()
+            if (gain == null || !gain.isFinite() || gain < -60.0 || gain > 24.0) {
+                editSummary = "Gain harus berupa angka -60 sampai 24 dB."
+                return
+            }
+            payload.put("gain_db", gain); count++
+        }
+        fun fadeMs(text: String, label: String): Long? {
+            if (text.isBlank()) return null
+            val seconds = text.trim().toDoubleOrNull()
+            if (seconds == null || !seconds.isFinite() || seconds < 0.0) {
+                editSummary = "$label harus berupa angka detik 0 atau lebih."
+                return -1L
+            }
+            return (seconds * 1000).toLong()
+        }
+        val fadeIn = fadeMs(editClipFadeIn, "Fade masuk")
+        if (fadeIn == -1L) return
+        if (fadeIn != null) { payload.put("fade_in_ms", fadeIn); count++ }
+        val fadeOut = fadeMs(editClipFadeOut, "Fade keluar")
+        if (fadeOut == -1L) return
+        if (fadeOut != null) { payload.put("fade_out_ms", fadeOut); count++ }
+        if (count == 0) {
+            editSummary = "Isi minimal satu nilai audio clip."
+            return
+        }
+        runEditOp("Memperbarui audio clip…", "editing.clip.update", payload) {
+            "Audio clip diperbarui: gain ${payload.optDouble("gain_db", 0.0)} dB, " +
+                "fade masuk ${payload.optLong("fade_in_ms")} ms, fade keluar ${payload.optLong("fade_out_ms")} ms."
+        }
     }
 
     fun renderEditTimeline(id: String) {
@@ -466,7 +515,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     val qc = record.optJSONObject("qc") ?: JSONObject()
                     val output = record.optJSONObject("output") ?: JSONObject()
                     val audioText = if (qc.optBoolean("has_audio")) {
-                        "audio ${qc.optString("audio_codec", "ada")} dari ${qc.optInt("audio_source_count")} sumber"
+                        "audio ${qc.optString("audio_codec", "ada")} dari ${qc.optInt("audio_source_count")} sumber" +
+                            (if (qc.has("audio_peak_dbfs")) " · puncak ${qc.optDouble("audio_peak_dbfs")} dBFS" else "")
                     } else "tanpa audio"
                     val detail = "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
                         "${qc.optInt("width")}×${qc.optInt("height")} · ${qc.optLong("size_bytes")} bytes · " +
@@ -1052,11 +1102,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             TextButton(
-                                                onClick = {
-                                                    editSelectedTrackId = trackId
-                                                    editSelectedClipId = clipId
-                                                    editSelectedClipType = clip.optString("clip_type")
-                                                },
+                                                onClick = { selectEditClip(trackId, clip) },
                                                 modifier = Modifier.testTag("editing_clip_$clipId")
                                             ) { Text(if (editSelectedClipId == clipId) "• Dipilih" else "Pilih") }
                                             TextButton(
@@ -1118,7 +1164,32 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                 modifier = Modifier.testTag("editing_remove")
                             ) { Text("Hapus clip") }
                         }
-                        Text("Split dan potong menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline tetap memakai satu track visual berurutan.",
+                        if (editSelectedClipType in setOf("video", "audio")) {
+                            Text("Audio clip", style = MaterialTheme.typography.labelMedium)
+                            OutlinedTextField(
+                                editClipGain, { editClipGain = it },
+                                label = { Text("Gain (dB, -60 sampai 24)") },
+                                modifier = Modifier.fillMaxWidth().testTag("editing_clip_gain"), singleLine = true
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(
+                                    editClipFadeIn, { editClipFadeIn = it },
+                                    label = { Text("Fade masuk (dtk)") },
+                                    modifier = Modifier.weight(1f).testTag("editing_clip_fade_in"), singleLine = true
+                                )
+                                OutlinedTextField(
+                                    editClipFadeOut, { editClipFadeOut = it },
+                                    label = { Text("Fade keluar (dtk)") },
+                                    modifier = Modifier.weight(1f).testTag("editing_clip_fade_out"), singleLine = true
+                                )
+                            }
+                            Button(
+                                onClick = { updateEditClipAudio() },
+                                enabled = !loading && editSelectedTrackId.isNotBlank(),
+                                modifier = Modifier.testTag("editing_clip_update")
+                            ) { Text("Simpan audio clip") }
+                        }
+                        Text("Split, potong, dan audio clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline tetap memakai satu track visual berurutan.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

@@ -51,6 +51,11 @@ class TimelineRenderTests(unittest.TestCase):
         self.ffmpeg = self.bin_dir / "fake-ffmpeg"
         self.ffmpeg.write_text(
             "#!/bin/sh\n"
+            "case \"$*\" in\n"
+            "  *volumedetect*)\n"
+            "    printf 'mean_volume: -18.0 dB\\nmax_volume: %s dB\\n' \"${FAKE_AUDIO_PEAK:--1.5}\" >&2\n"
+            "    exit 0 ;;\n"
+            "esac\n"
             "out=\"\"\n"
             "for a in \"$@\"; do out=\"$a\"; done\n"
             "printf '%s' \"${FAKE_RENDER_BYTES:-timeline-render-bytes}\" > \"$out\"\n"
@@ -139,6 +144,9 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(record["qc"]["audio_expected"])
         self.assertEqual(record["qc"]["audio_source_count"], 1)
         self.assertEqual(record["qc"]["audio_codec"], "aac")
+        self.assertEqual(record["qc"]["audio_peak_dbfs"], -1.5)
+        self.assertEqual(record["qc"]["audio_mean_dbfs"], -18.0)
+        self.assertFalse(record["qc"]["audio_clipping"])
         self.assertEqual(record["output"]["asset_type"], "video")
         output = get_asset(self.ws, self.pr, record["output"]["asset_id"], verify_file=True)
         self.assertEqual(output["asset_type"], "video")
@@ -152,6 +160,8 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(verification["qc"]["has_audio"])
         self.assertEqual(verification["qc"]["audio_codec"], "aac")
         self.assertEqual(verification["qc"]["audio_source_count"], 1)
+        self.assertEqual(verification["qc"]["audio_peak_dbfs"], -1.5)
+        self.assertFalse(verification["qc"]["audio_clipping"])
 
         changed = self._timeline()
         changed["tracks"][0]["clips"].append({
@@ -171,10 +181,12 @@ class TimelineRenderTests(unittest.TestCase):
 
         class Result:
             returncode = 0
+            stderr = b"mean_volume: -18.0 dB\nmax_volume: -1.5 dB\n"
 
         def fake_run(command, *, timeout):
             commands.append(list(command))
-            Path(command[-1]).write_bytes(b"graph-output")
+            if command[-1] != "-":
+                Path(command[-1]).write_bytes(b"graph-output")
             return Result()
 
         with patch("engine.render._run", side_effect=fake_run), \
@@ -287,10 +299,12 @@ class TimelineRenderTests(unittest.TestCase):
 
         class Result:
             returncode = 0
+            stderr = b"mean_volume: -18.0 dB\nmax_volume: -1.5 dB\n"
 
         def fake_run(command, *, timeout):
             commands.append(list(command))
-            Path(command[-1]).write_bytes(b"audio-mix-output")
+            if command[-1] != "-":
+                Path(command[-1]).write_bytes(b"audio-mix-output")
             return Result()
 
         with patch("engine.render._run", side_effect=fake_run), \
@@ -319,6 +333,63 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertIn("aac", ffmpeg)
         # Only the video clip and one unmuted audio clip are inputs; the muted track is skipped.
         self.assertEqual(ffmpeg.count("-i"), 3)
+
+    def test_clip_audio_gain_and_fades_apply_to_filter_graph(self):
+        audio_asset = self._asset("music.wav", b"music-bytes", "audio")
+        data = self._timeline()
+        data["tracks"][0]["clips"][0]["properties"] = {"gain_db": 3}
+        data["tracks"].append({
+            "name": "Music", "track_type": "audio", "order": 1,
+            "clips": [{
+                "clip_type": "audio", "asset_id": audio_asset["id"],
+                "start_ms": 1000, "duration_ms": 3000, "source_in_ms": 500,
+                "properties": {"gain_db": -6, "fade_in_ms": 500, "fade_out_ms": 1000},
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Gain fade", data)
+        commands = []
+
+        class Result:
+            returncode = 0
+            stderr = b"mean_volume: -20.0 dB\nmax_volume: -3.0 dB\n"
+
+        def fake_run(command, *, timeout):
+            commands.append(list(command))
+            if command[-1] != "-":
+                Path(command[-1]).write_bytes(b"gain-fade-output")
+            return Result()
+
+        with patch("engine.render._run", side_effect=fake_run), \
+                patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        graph = commands[0][commands[0].index("-filter_complex") + 1]
+        self.assertIn("channel_layouts=stereo,volume=3dB,adelay=0|0[a0]", graph)
+        self.assertIn(
+            "channel_layouts=stereo,volume=-6dB,afade=t=in:st=0:d=0.500,"
+            "afade=t=out:st=2.000:d=1.000,adelay=1000|1000[a2]", graph,
+        )
+        sources = record["audio_sources"]
+        self.assertEqual(sources[0]["gain_db"], 3.0)
+        self.assertEqual(sources[1]["gain_db"], -6.0)
+        self.assertEqual(sources[1]["fade_in_ms"], 500)
+        self.assertEqual(sources[1]["fade_out_ms"], 1000)
+        self.assertEqual(record["qc"]["audio_peak_dbfs"], -3.0)
+        self.assertFalse(record["qc"]["audio_clipping"])
+
+    def test_timeline_qc_fails_when_audio_clips(self):
+        with patch.dict(os.environ, {"FAKE_AUDIO_PEAK": "0.2"}):
+            edit = create_edit_project(self.ws, self.pr, "Clipping", self._timeline())
+            with patch("engine.render._probe", side_effect=self._probe_side_effect):
+                with self.assertRaisesRegex(WorkspaceError, "clipping"):
+                    render_edit_project(self.ws, self.pr, edit["id"])
+
+    def test_timeline_qc_fails_when_audio_level_cannot_be_measured(self):
+        edit = create_edit_project(self.ws, self.pr, "No levels", self._timeline())
+        with patch("engine.render._measure_audio_levels",
+                   side_effect=WorkspaceError("QC timeline gagal: level audio hasil render tidak dapat diukur")):
+            with patch("engine.render._probe", side_effect=self._probe_side_effect):
+                with self.assertRaisesRegex(WorkspaceError, "level audio"):
+                    render_edit_project(self.ws, self.pr, edit["id"])
 
     def test_audio_is_absent_for_image_only_or_muted_sources(self):
         self.output_has_audio = False

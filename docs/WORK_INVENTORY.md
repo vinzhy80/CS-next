@@ -55,10 +55,10 @@
 
 **Remaining editing work:**
 - Extend the Android Editing Project surface with clip/track property editing beyond mute/lock, richer timeline editing semantics, and device acceptance. A first set of clip and track operations exists in engine, Bridge, and Android UI (see "Timeline clip and track operations" below).
-- Timeline operations and interaction semantics: snapping, playhead navigation, drag interaction, linked audio behavior, and reliable undo/redo interaction. Split, ripple trim, reorder, remove, and move between tracks are implemented as explicit operations.
-- Preview/render parity for the timeline renderer, plus safe cancellation/retry. A bounded sequence renderer exists (`render.timeline`): it consumes one enabled contiguous video/image track of a video Edit Project and produces an MP4, mixing audio from video clips that have sound and from unmuted audio tracks. Multi-track visual compositing, transitions/keyframes, audio gain/fades/ducking/loudness QC, and any preview are not implemented.
+- Timeline operations and interaction semantics: snapping, playhead navigation, drag interaction, linked audio behavior, and reliable undo/redo interaction. Split, ripple trim, reorder, remove, move between tracks, and per-clip audio/title/notes update (`editing.clip.update`) are implemented as explicit operations.
+- Preview/render parity for the timeline renderer, plus safe cancellation/retry. A bounded sequence renderer exists (`render.timeline`): it consumes one enabled contiguous video/image track of a video Edit Project and produces an MP4, mixing audio from video clips that have sound and from unmuted audio tracks with per-clip gain and fades, and QC measures audio mean/peak level and fails on clipping. Multi-track visual compositing, transitions/keyframes, ducking/loudness targets, and any preview are not implemented.
 - Visual composition execution: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling. The model stores some keyframe/transition metadata; it does not yet execute these effects.
-- Audio editing execution: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
+- Audio editing execution: separate dialogue/music/ambience/SFX, mixing, and per-clip fades/gain exist; ducking, loudness normalisation/targets, channel panning, and keyframed audio are not implemented. Clipping is checked by peak measurement (`volumedetect`).
 - Autosave/recovery behavior in the editing UI, revision comparison, and source-to-derivative lineage through rendered outputs.
 - Output-specific QC and export for video, audio, still images, animation, carousel, and text/document deliverables.
 - Adaptive edit planning from the brief, approved treatment, reference evidence, Scene Plan, source media properties, rights, and target platform; no universal editing preset.
@@ -87,6 +87,15 @@
 - Android `LibraryActivity`: each Edit Project has "Kelola timeline" which loads and shows tracks and clips. Tracks have Mute/Unmute, Lock/Unlock, and "Pindah ke sini" when a compatible clip is selected; clips have select, Mundur/Maju (reorder by one position), Split (input seconds from clip start), Potong clip (input new duration, ripple), and Hapus clip; new empty tracks can be added by type (video/audio/image/graphics).
 - Tests: `tests/test_editing.py` extended (split/trim/remove contiguity, reorder and cross-track move, track flags/locked/archived, Bridge actions and capabilities); `LibraryScreenRobolectricTest` adds `editingTimelineManagesClipsAndTracksThroughTheBridgeContract` against fake Bridge handlers.
 - Still missing: snapping, playhead, drag gesture, linked audio behavior, per-clip property editing UI, undo/redo beyond revision restore, MCP tools for these operations, and device verification.
+
+### B5 — Timeline audio gain, fade, and peak QC (2026-12-26)
+
+- `engine/editing.py`: clips of type `video` or `audio` accept validated audio properties in `properties` (`gain_db` -60..24, `fade_in_ms`/`fade_out_ms` 0..clip duration, total fade <= duration); audio properties on image/text/graphic clips are rejected. New revisioned `update_edit_clip` sets title, notes, gain, and fades. `split_edit_clip` moves fade-in to the second clip and fade-out to the first; `split_edit_clip` and `trim_edit_clip` clamp fades that exceed the new duration.
+- `engine/render.py`: timeline audio chains apply `volume=<gain>dB`, `afade=t=in`, and `afade=t=out` per clip; invalid stored audio parameters fail the render. QC measures output audio with FFmpeg `volumedetect` and reports `audio_mean_dbfs`, `audio_peak_dbfs`, and `audio_clipping`; QC fails when peak is above -0.1 dBFS (clipping) or when levels cannot be measured. `audio_sources` records gain/fade per source; `render.timeline.verify` returns the new QC fields.
+- `engine/bridge.py`: allowlisted action `editing.clip.update`; capability `timeline_audio_gain_fade_qc`.
+- Android `LibraryActivity`: selecting a video/audio clip loads its gain/fade values; fields for gain (dB), fade-in (s), fade-out (s) and a "Simpan audio clip" button call `editing.clip.update`; timeline render status shows the measured peak in dBFS.
+- Tests: `tests/test_editing.py` (audio property validation, split/trim fade handover and clamping, locked/archived, Bridge); `tests/test_timeline_render.py` (filter graph with volume/afade, recorded sources, peak QC fields, clipping failure, unmeasurable-level failure, plus the existing real-FFmpeg render); `LibraryScreenRobolectricTest` timeline scenario now updates clip audio and checks the peak text.
+- Not included: ducking, loudness targets, track-level gain/pan, keyframed audio, audio-only deliverables, preview, transitions/keyframes, multi-track visual compositing, device run.
 
 ### C. Device and extension verification
 

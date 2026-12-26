@@ -31,6 +31,7 @@ RENDER_TIMEOUT_SECONDS = 300
 BACKGROUND_PATTERN = re.compile(r"^(?:[a-z]{3,12}|#[0-9a-fA-F]{6})$")
 FFMPEG_ENV = "CSNEXT_FFMPEG"
 FFPROBE_ENV = "CSNEXT_FFPROBE"
+AUDIO_PEAK_CEILING_DBFS = -0.1
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
@@ -516,6 +517,38 @@ def _resolve_timeline_dimensions(
     return _even_dimension(raw_width, "Lebar"), _even_dimension(raw_height, "Tinggi")
 
 
+def _measure_audio_levels(path: Path) -> tuple[float, float]:
+    result = _run(
+        [
+            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-nostdin", "-i", str(path),
+            "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-",
+        ],
+        timeout=60,
+    )
+    text = result.stderr.decode("utf-8", errors="replace")
+    mean = re.search(r"mean_volume:\s*(-?[0-9.]+)\s*dB", text)
+    peak = re.search(r"max_volume:\s*(-?[0-9.]+)\s*dB", text)
+    if result.returncode != 0 or not mean or not peak:
+        raise WorkspaceError("QC timeline gagal: level audio hasil render tidak dapat diukur")
+    return float(mean.group(1)), float(peak.group(1))
+
+
+def _clip_audio_params(clip: dict[str, Any], duration_ms: int) -> tuple[float, int, int]:
+    properties = clip.get("properties") if isinstance(clip.get("properties"), dict) else {}
+    gain = properties.get("gain_db", 0.0)
+    if isinstance(gain, bool) or not isinstance(gain, (int, float)) or not -60.0 <= float(gain) <= 24.0:
+        raise WorkspaceError("gain_db clip audio tidak valid")
+    fades: list[int] = []
+    for key in ("fade_in_ms", "fade_out_ms"):
+        value = properties.get(key, 0)
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= duration_ms:
+            raise WorkspaceError(f"{key} clip audio tidak valid")
+        fades.append(value)
+    if fades[0] + fades[1] > duration_ms:
+        raise WorkspaceError("Total fade clip audio melebihi durasi clip")
+    return float(gain), fades[0], fades[1]
+
+
 def _evaluate_timeline_qc(
     path: Path, *, width: int, height: int, expected_duration: float, clip_count: int,
     probe: dict[str, Any], audio_expected: bool = False, audio_source_count: int = 0,
@@ -539,6 +572,16 @@ def _evaluate_timeline_qc(
     audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
     if audio_expected and not audio_streams:
         raise WorkspaceError("QC timeline gagal: audio hasil render tidak ditemukan")
+    audio_mean = None
+    audio_peak = None
+    audio_clipping = False
+    if audio_streams:
+        audio_mean, audio_peak = _measure_audio_levels(path)
+        audio_clipping = audio_peak > AUDIO_PEAK_CEILING_DBFS
+        if audio_clipping:
+            raise WorkspaceError(
+                f"QC timeline gagal: audio clipping terdeteksi (puncak {audio_peak:.1f} dBFS)"
+            )
     fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
     return {
         "passed": True,
@@ -553,6 +596,9 @@ def _evaluate_timeline_qc(
         "audio_expected": audio_expected,
         "audio_source_count": audio_source_count,
         "audio_codec": audio_streams[0].get("codec_name", "") if audio_streams else "",
+        "audio_mean_dbfs": audio_mean,
+        "audio_peak_dbfs": audio_peak,
+        "audio_clipping": audio_clipping,
         "video_codec": stream.get("codec_name", ""),
         "format_name": fmt.get("format_name", ""),
         "stream_count": len(streams),
@@ -729,11 +775,21 @@ def render_edit_project(
         audio_labels: list[str] = []
         audio_sources: list[dict[str, Any]] = []
 
-        def audio_chain(index: int, clip_seconds: float, start_seconds: float, delay_ms: int) -> str:
+        def audio_chain(index: int, clip_seconds: float, start_seconds: float, delay_ms: int, clip: dict[str, Any]) -> str:
+            duration_ms = clip["duration_ms"]
+            gain, fade_in, fade_out = _clip_audio_params(clip, duration_ms)
+            adjust = ""
+            if gain:
+                adjust += f",volume={gain:g}dB"
+            if fade_in:
+                adjust += f",afade=t=in:st=0:d={fade_in / 1000.0:.3f}"
+            if fade_out:
+                fade_start = max(0.0, clip_seconds - fade_out / 1000.0)
+                adjust += f",afade=t=out:st={fade_start:.3f}:d={fade_out / 1000.0:.3f}"
             return (
                 f"[{index}:a]atrim=start={start_seconds:.3f}:duration={clip_seconds:.3f},"
-                f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                f"adelay={delay_ms}|{delay_ms}[a{index}]"
+                f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+                f"{adjust},adelay={delay_ms}|{delay_ms}[a{index}]"
             )
 
         for index, item in enumerate(prepared):
@@ -742,8 +798,9 @@ def render_edit_project(
             clip = item["clip"]
             start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
             audio_filters_chain = audio_chain(
-                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"]
+                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"], clip
             )
+            gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
             filters.append(audio_filters_chain)
             audio_labels.append(f"[a{index}]")
             audio_sources.append({
@@ -751,6 +808,7 @@ def render_edit_project(
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
                 "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
                 "source_in_ms": clip.get("source_in_ms", 0) or 0,
+                "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
             })
         for offset, item in enumerate(prepared_audio):
             index = len(prepared) + offset
@@ -758,14 +816,16 @@ def render_edit_project(
             clip = item["clip"]
             start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
             filters.append(audio_chain(
-                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"]
+                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"], clip
             ))
+            gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
             audio_labels.append(f"[a{index}]")
             audio_sources.append({
                 "kind": "audio_clip", "track_id": item["track_id"],
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
                 "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
                 "source_in_ms": clip.get("source_in_ms", 0) or 0,
+                "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
             })
         audio_expected = bool(audio_labels)
         if audio_expected:
@@ -831,7 +891,7 @@ def render_edit_project(
         "audio_sources": audio_sources,
         "limitations": [
             "Render timeline menggabungkan satu track visual berurutan.",
-            "Audio dari clip video dan track audio yang tidak di-mute dicampur ke output.",
+            "Audio dari clip video dan track audio yang tidak di-mute dicampur ke output dengan gain dan fade per clip.",
             "Transisi, keyframe, dan komposisi visual multi-track belum dijalankan.",
         ],
         "output": {
@@ -900,6 +960,9 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
             "audio_expected": bool(qc.get("audio_expected")),
             "audio_source_count": qc.get("audio_source_count", 0),
             "audio_codec": qc.get("audio_codec", ""),
+            "audio_mean_dbfs": qc.get("audio_mean_dbfs"),
+            "audio_peak_dbfs": qc.get("audio_peak_dbfs"),
+            "audio_clipping": bool(qc.get("audio_clipping", False)),
             "video_codec": qc.get("video_codec", ""),
             "stream_count": qc.get("stream_count", 0),
         },

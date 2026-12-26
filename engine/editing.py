@@ -27,6 +27,9 @@ MAX_TRACKS = 32
 MAX_CLIPS_PER_TRACK = 500
 MAX_REVISIONS = 50
 MAX_TIMELINE_MS = 24 * 60 * 60 * 1000
+MIN_GAIN_DB = -60.0
+MAX_GAIN_DB = 24.0
+CLIP_AUDIO_PROPERTIES = frozenset({"gain_db", "fade_in_ms", "fade_out_ms"})
 CLIP_COMPATIBILITY = {
     "video": {"video", "image", "graphic"},
     "audio": {"audio"},
@@ -116,6 +119,41 @@ def _normalize_settings(value: Any) -> dict[str, Any]:
     return settings
 
 
+def _normalize_audio_properties(properties: dict[str, Any], duration_ms: int, clip_type: str) -> None:
+    if not CLIP_AUDIO_PROPERTIES & set(properties):
+        return
+    if clip_type not in {"video", "audio"}:
+        raise WorkspaceError("Properti audio hanya berlaku untuk clip video atau audio")
+    if "gain_db" in properties:
+        gain = properties["gain_db"]
+        if isinstance(gain, bool) or not isinstance(gain, (int, float)):
+            raise WorkspaceError("gain_db harus berupa angka")
+        gain = float(gain)
+        if gain != gain or not MIN_GAIN_DB <= gain <= MAX_GAIN_DB:
+            raise WorkspaceError("gain_db harus di antara -60 dan 24 dB")
+        properties["gain_db"] = gain
+    for key in ("fade_in_ms", "fade_out_ms"):
+        if key in properties:
+            properties[key] = _integer(properties[key], key, 0, duration_ms)
+    if properties.get("fade_in_ms", 0) + properties.get("fade_out_ms", 0) > duration_ms:
+        raise WorkspaceError("Total fade melebihi durasi clip")
+
+
+def _clamp_clip_fades(clip: dict[str, Any]) -> None:
+    properties = clip.get("properties")
+    if not isinstance(properties, dict):
+        return
+    duration = clip["duration_ms"]
+    fade_in = min(int(properties.get("fade_in_ms", 0) or 0), duration)
+    fade_out = min(int(properties.get("fade_out_ms", 0) or 0), duration)
+    if fade_in + fade_out > duration:
+        fade_out = duration - fade_in
+    if "fade_in_ms" in properties:
+        properties["fade_in_ms"] = fade_in
+    if "fade_out_ms" in properties:
+        properties["fade_out_ms"] = fade_out
+
+
 def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[list[dict[str, Any]], int]:
     if not isinstance(value, list) or len(value) > MAX_TRACKS:
         raise WorkspaceError(f"Timeline harus memiliki maksimal {MAX_TRACKS} track")
@@ -185,6 +223,7 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
                 if source_out - source_in < 1:
                     raise WorkspaceError("Rentang sumber clip tidak valid")
             properties = _json_object(raw_clip.get("properties", {}), "Properti Clip", 24_000)
+            _normalize_audio_properties(properties, duration, clip_type)
             keyframes = raw_clip.get("keyframes", [])
             if not isinstance(keyframes, list) or len(keyframes) > 200:
                 raise WorkspaceError("Setiap Clip maksimal memiliki 200 keyframe")
@@ -489,7 +528,14 @@ def split_edit_clip(
     clip["duration_ms"] = at
     clip["transition_out"] = None
     second["transition_in"] = None
+    clip_properties = clip.get("properties") if isinstance(clip.get("properties"), dict) else {}
+    second_properties = second.get("properties") if isinstance(second.get("properties"), dict) else {}
+    if "fade_out_ms" in clip_properties:
+        clip_properties["fade_out_ms"] = 0
+    if "fade_in_ms" in second_properties:
+        second_properties["fade_in_ms"] = 0
     for item in (clip, second):
+        _clamp_clip_fades(item)
         transition = item.get("transition_in")
         if transition is not None and transition["duration_ms"] > item["duration_ms"]:
             transition["duration_ms"] = item["duration_ms"]
@@ -524,6 +570,7 @@ def trim_edit_clip(
         raise WorkspaceError("Durasi clip melebihi rentang sumber clip")
     clip["duration_ms"] = new_duration
     clip["keyframes"] = [frame for frame in clip["keyframes"] if frame["time_ms"] <= new_duration]
+    _clamp_clip_fades(clip)
     for key in ("transition_in", "transition_out"):
         transition = clip.get(key)
         if transition is not None and transition["duration_ms"] > new_duration:
@@ -640,6 +687,32 @@ def update_edit_track(
         if not isinstance(value, bool):
             raise WorkspaceError(f"{key} harus boolean")
         track[key] = value
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def update_edit_clip(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
+    title: Any = None, notes: Any = None, gain_db: Any = None,
+    fade_in_ms: Any = None, fade_out_ms: Any = None,
+) -> dict[str, Any]:
+    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms)):
+        raise WorkspaceError("Tidak ada perubahan clip yang diminta")
+    path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    clip = _find_clip(track, _uuid(clip_id, "ID Clip"))
+    if title is not None:
+        clip["title"] = _text(title, "Judul Clip", 240)
+    if notes is not None:
+        clip["notes"] = _text(notes, "Catatan Clip", 2_000)
+    properties = clip.setdefault("properties", {})
+    if gain_db is not None:
+        properties["gain_db"] = gain_db
+    if fade_in_ms is not None:
+        properties["fade_in_ms"] = fade_in_ms
+    if fade_out_ms is not None:
+        properties["fade_out_ms"] = fade_out_ms
     return _commit_data(path, record, workspace_id, project_id, data)
 
 

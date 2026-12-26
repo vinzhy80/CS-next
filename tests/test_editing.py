@@ -10,7 +10,7 @@ from engine.editing import (
     add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
     get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
-    update_edit_project, update_edit_track,
+    update_edit_clip, update_edit_project, update_edit_track,
 )
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
@@ -289,6 +289,73 @@ class EditingProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkspaceError, "diarsipkan"):
             update_edit_track(ws, pr, edit_id, visual["id"], muted=False)
 
+    def test_clip_audio_properties_validate_and_clamp_on_split_trim(self):
+        ws, pr = self.workspace["id"], self.project["id"]
+        record = create_edit_project(ws, pr, "Audio props", self.timeline())
+        edit_id = record["id"]
+        visual = record["data"]["tracks"][0]
+        audio = record["data"]["tracks"][1]
+        video_clip = visual["clips"][0]["id"]
+        audio_clip = audio["clips"][0]["id"]
+
+        updated = update_edit_clip(
+            ws, pr, edit_id, visual["id"], video_clip,
+            title="Opening", notes="catatan", gain_db=-6, fade_in_ms=1000, fade_out_ms=1500,
+        )
+        self.assertEqual(updated["revision"], 2)
+        clip = updated["data"]["tracks"][0]["clips"][0]
+        self.assertEqual(clip["title"], "Opening")
+        self.assertEqual(clip["notes"], "catatan")
+        self.assertEqual(clip["properties"]["gain_db"], -6.0)
+        self.assertEqual(clip["properties"]["fade_in_ms"], 1000)
+        self.assertEqual(clip["properties"]["fade_out_ms"], 1500)
+        self.assertEqual(clip["properties"]["scale"], 1.0)
+
+        with self.assertRaisesRegex(WorkspaceError, "gain_db"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], video_clip, gain_db=30)
+        with self.assertRaisesRegex(WorkspaceError, "Total fade"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], video_clip, fade_in_ms=4000, fade_out_ms=2000)
+        with self.assertRaisesRegex(WorkspaceError, "bilangan bulat"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], video_clip, fade_in_ms=-1)
+        with self.assertRaisesRegex(WorkspaceError, "Tidak ada perubahan"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], video_clip)
+
+        split = split_edit_clip(ws, pr, edit_id, visual["id"], video_clip, 2000)
+        first, second = split["data"]["tracks"][0]["clips"]
+        self.assertEqual(first["properties"]["fade_in_ms"], 1000)
+        self.assertEqual(first["properties"]["fade_out_ms"], 0)
+        self.assertEqual(second["properties"]["fade_in_ms"], 0)
+        self.assertEqual(second["properties"]["fade_out_ms"], 1500)
+
+        trimmed = trim_edit_clip(ws, pr, edit_id, visual["id"], first["id"], duration_ms=500)
+        trimmed_first = trimmed["data"]["tracks"][0]["clips"][0]
+        self.assertEqual(trimmed_first["properties"]["fade_in_ms"], 500)
+        self.assertEqual(trimmed_first["properties"]["fade_out_ms"], 0)
+
+        audio_updated = update_edit_clip(ws, pr, edit_id, audio["id"], audio_clip, gain_db=3, fade_out_ms=250)
+        audio_props = audio_updated["data"]["tracks"][1]["clips"][0]["properties"]
+        self.assertEqual(audio_props["gain_db"], 3.0)
+        self.assertEqual(audio_props["fade_out_ms"], 250)
+
+        image_path = self.base / "still.png"
+        image_path.write_bytes(b"still-image")
+        image = import_asset(ws, pr, str(image_path), "Still", asset_type="image")
+        image_timeline = {
+            "tracks": [{"name": "Visual", "track_type": "video", "clips": [
+                {"clip_type": "image", "asset_id": image["id"], "start_ms": 0, "duration_ms": 1000,
+                 "properties": {"gain_db": -3}},
+            ]}],
+        }
+        with self.assertRaisesRegex(WorkspaceError, "Properti audio"):
+            create_edit_project(ws, pr, "Bad props", image_timeline)
+
+        update_edit_track(ws, pr, edit_id, visual["id"], locked=True)
+        with self.assertRaisesRegex(WorkspaceError, "Track terkunci"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], video_clip, gain_db=0)
+        archive_edit_project(ws, pr, edit_id)
+        with self.assertRaisesRegex(WorkspaceError, "diarsipkan"):
+            update_edit_clip(ws, pr, edit_id, audio["id"], audio_clip, gain_db=0)
+
     def test_bridge_exposes_clip_and_track_operations(self):
         from engine.bridge import CAPABILITIES
         ws, pr = self.workspace["id"], self.project["id"]
@@ -301,6 +368,12 @@ class EditingProjectTests(unittest.TestCase):
         self.assertEqual(len(split["data"]["tracks"][0]["clips"]), 2)
         trimmed = dispatch("editing.clip.trim", {**base, "duration_ms": 1500})
         self.assertEqual(trimmed["data"]["tracks"][0]["clips"][0]["duration_ms"], 1500)
+        clip_updated = dispatch("editing.clip.update", {**base, "title": "Cut 1", "gain_db": -3,
+                                                         "fade_in_ms": 500, "fade_out_ms": 250})
+        props = clip_updated["data"]["tracks"][0]["clips"][0]["properties"]
+        self.assertEqual(props["gain_db"], -3.0)
+        self.assertEqual(props["fade_in_ms"], 500)
+        self.assertEqual(props["fade_out_ms"], 250)
         moved = dispatch("editing.clip.move", {**base, "position": 1})
         self.assertEqual(moved["data"]["tracks"][0]["clips"][1]["id"], clip_id)
         removed = dispatch("editing.clip.remove", base)
@@ -312,10 +385,11 @@ class EditingProjectTests(unittest.TestCase):
                                                      "track_id": voice["id"], "muted": True})
         self.assertTrue(next(track for track in updated["data"]["tracks"] if track["id"] == voice["id"])["muted"])
         for action in ("editing.clip.split", "editing.clip.trim", "editing.clip.move", "editing.clip.remove",
-                       "editing.track.add", "editing.track.update"):
+                       "editing.clip.update", "editing.track.add", "editing.track.update"):
             self.assertIn(action, CAPABILITIES["domain_operations"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_clip_operations"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_track_management"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_gain_fade_qc"])
 
     def test_bridge_exposes_edit_project_lifecycle(self):
         record = dispatch("editing.project.create", {

@@ -296,6 +296,15 @@ class LibraryScreenRobolectricTest {
                 }
                 found.first.put("clips", kept)
             }
+            "editing.clip.update" -> bumpEditing { current ->
+                val found = findClip(current, data.optString("clip_id"))
+                    ?: throw IllegalArgumentException("missing clip")
+                val props = found.second.optJSONObject("properties") ?: JSONObject()
+                for (key in listOf("gain_db", "fade_in_ms", "fade_out_ms")) {
+                    if (data.has(key)) props.put(key, data.opt(key))
+                }
+                found.second.put("properties", props)
+            }
             "editing.track.add" -> bumpEditing { current ->
                 val tracks = current.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
                 tracks.put(JSONObject().put("id", "track-new")
@@ -350,7 +359,8 @@ class LibraryScreenRobolectricTest {
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
                         .put("size_bytes", 4000).put("duration_seconds", 2.0).put("clip_count", 2)
                         .put("has_audio", true).put("audio_expected", true)
-                        .put("audio_source_count", 2).put("audio_codec", "aac"))
+                        .put("audio_source_count", 2).put("audio_codec", "aac")
+                        .put("audio_peak_dbfs", -1.5).put("audio_clipping", false))
                     .put("output", JSONObject().put("asset_id", "asset-render-1")
                         .put("title", "Timeline Edit Project").put("asset_type", "video"))
             }
@@ -439,6 +449,7 @@ class LibraryScreenRobolectricTest {
         waitForText("verifikasi OK", substring = true)
         waitForText("media baru: asset-render-1", substring = true)
         waitForText("audio aac dari 2 sumber", substring = true)
+        waitForText("puncak -1.5 dBFS", substring = true)
         val timelineCall = recordedActions.last { it.first == "render.timeline" }
         assertEquals("edit-1", timelineCall.second.optString("edit_project_id"))
         assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
@@ -475,6 +486,18 @@ class LibraryScreenRobolectricTest {
         val trim = recordedActions.last { it.first == "editing.clip.trim" }.second
         assertEquals(1000, trim.optInt("duration_ms"))
         assertTrue(trim.optBoolean("ripple"))
+
+        // Set clip audio gain and fades through the update action.
+        compose.onNodeWithTag("editing_clip_gain").performScrollTo().performTextInput("-6")
+        compose.onNodeWithTag("editing_clip_fade_in").performScrollTo().performTextInput("0.5")
+        compose.onNodeWithTag("editing_clip_fade_out").performScrollTo().performTextInput("0.25")
+        compose.onNodeWithTag("editing_clip_update").performScrollTo().performClick()
+        waitForText("Audio clip diperbarui", substring = true)
+        val clipUpdate = recordedActions.last { it.first == "editing.clip.update" }.second
+        assertEquals("clip-1-1", clipUpdate.optString("clip_id"))
+        assertEquals(-6.0, clipUpdate.optDouble("gain_db"), 0.001)
+        assertEquals(500, clipUpdate.optLong("fade_in_ms"))
+        assertEquals(250, clipUpdate.optLong("fade_out_ms"))
 
         // Reorder the selected clip upward (later) in its track.
         compose.onNodeWithTag("editing_clip_later_clip-1-1").performScrollTo().performClick()
