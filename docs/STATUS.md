@@ -147,3 +147,10 @@ The current render implementation is a bounded set of operations (image scale/cr
 
 - Clip audio properties `gain_db`, `fade_in_ms`, `fade_out_ms` are validated in the Edit Project model (video/audio clips only, total fade within clip duration), edited through the new revisioned `editing.clip.update` ep in the Bridge action list, and applied in `render.timeline` as `volume`/`afade` filters. QC measures output audio with `volumedetect` and reports `audio_mean_dbfs`, `audio_peak_dbfs`, `audio_clipping`; clipping above -0.1 dBFS or unmeasurable levels fail QC. Android timeline editor now has gain/fade fields and shows the peak dBFS in render status.
 - Local checks: `tests.test_editing tests.test_timeline_render` 24/24 OK (includes real-FFmpeg audio mix render); Android `LibraryScreenRobolectricTest` 5/5 OK. Physical-device acceptance, owner release signing, and live provider acceptance remain SKIP (device/credentials unavailable).
+
+
+## 26 December — Scoped MCP timeline editing tools
+
+- Added seven scoped MCP tools for split, trim/ripple, move/reorder, remove, add track, update track, and update clip audio/title/notes. They use existing revisioned Engine operations and enforce the explicit Workspace/Project allowlist.
+- Added schema/server-side validation and regression coverage for tool discovery, dispatch, and invalid split/gain inputs.
+- Commit: `423678335b45a28b46d6f59f13aea88151fa7977`. Core CI run `51955166030` was in progress when this status entry was written; do not treat it as passed until checked.
