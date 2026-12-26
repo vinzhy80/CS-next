@@ -67,3 +67,19 @@ Do not move comprehensive testing into the middle of development. Do not start t
 ## 6. Completion standard
 
 A task is complete only when its intended behavior is implemented, relevant focused checks have been performed where practical, the change is committed to the intended branch, and remaining limitations are stated accurately. The overall product is complete only against the approved product specification and its end-to-end acceptance outcomes—not merely because a subsystem or APK builds.
+ 
+
+## Owner directive: substantial increments and no stagnation
+
+The latest owner instruction sets a delivery target: every completed execution batch should aim to increase overall product completion by at least **10 percentage points**. This is measured against end-to-end product acceptance outcomes, not file count, code lines, test count, or documentation volume.
+
+1. Choose a coherent vertical slice with enough scope to make a substantial difference to the usable product.
+2. Implement the behavior through the real user workflow; do not stop at a prompt, schema, endpoint, screen, mock, or scaffold.
+3. Bundle necessary small fixes into the same delivery batch. A small prerequisite commit is allowed, but it is not reported as a 10-point product improvement by itself.
+4. If the target cannot be reached due to a genuine external/hardware/authorization dependency, mark only that portion **SKIP**, document evidence and revisit conditions, and continue another independent high-value slice immediately.
+5. Do not use documentation-only work, repeated audits, test-only work, or build-only work to claim the 10-point target.
+6. Recalculate progress from newly satisfied acceptance outcomes. State the basis and uncertainty; never manufacture a 10-point gain.
+7. Do not allow routine device testing, release signing, public distribution, or optional paid integrations to stall implementation. Final comprehensive checks and APK build happen after implementation, as already specified above.
+
+The owner expects rapid delivery, not promises or repeated plans. Each batch must end with a concrete product change, an honest status, and the next unblocked action.
+
