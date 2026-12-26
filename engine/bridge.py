@@ -737,7 +737,10 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return verify_render(w, p, item)
     if action == "render.timeline":
         if data.get("output_kind") == "audio":
-            return _render_audio_deliverable(w, p, data.get("edit_project_id"))
+            edit = get_edit_project(w, p, data.get("edit_project_id"))
+            if (edit.get("data") or {}).get("deliverable_type") != "audio":
+                raise WorkspaceError("Deliverable audio hanya tersedia untuk Edit Project berdeliverable audio")
+            return render_edit_project(w, p, edit["id"])
         return render_edit_project(
             w, p, data.get("edit_project_id"),
             width=data.get("width"), height=data.get("height"),
@@ -1002,12 +1005,3 @@ if __name__ == "__main__":
         os.environ.get("CSNEXT_BRIDGE_HOST", "127.0.0.1"),
         int(os.environ.get("CSNEXT_BRIDGE_PORT", "8765")),
     )
-
-
-def _render_audio_deliverable(w, p, edit_id):
-    """Render an audio-only deliverable when the request asks for audio output."""
-    edit = get_edit_project(w, p, edit_id)
-    data = edit.get("data") if isinstance(edit.get("data"), dict) else {}
-    if data.get("deliverable_type") != "audio":
-        raise WorkspaceError("Deliverable audio hanya tersedia untuk Edit Project berdeliverable audio")
-    return render_edit_project(w, p, edit_id)

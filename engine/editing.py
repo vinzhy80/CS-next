@@ -205,7 +205,7 @@ def build_edit_project_from_plan(
     )
     created = create_edit_project(workspace_id, project_id, clean_title, data)
     manifest = _scene_manifest_from_plan(
-        workspace_id, project_id, scenes, requests, evidence_rows,
+        workspace_id, project_id, requests, evidence_rows,
     )
     created["scene_plan"] = manifest
     created["scene_plan_revision"] = current_revision
@@ -300,14 +300,6 @@ def _append_build_record(
         existing = []
     existing.append(entry)
     _write_build_index(workspace_id, project_id, record_path, existing[-200:])
-
-
-def track_clips(data: dict[str, Any], track_type: str) -> list[dict[str, Any]]:
-    """Return the first enabled track of a type and its clips in timeline order."""
-    for track in data.get("tracks", []):
-        if isinstance(track, dict) and track.get("track_type") == track_type:
-            return sorted(track.get("clips", []), key=lambda item: item.get("start_ms", 0))
-    return []
 
 
 def _write_build_index(
@@ -624,7 +616,7 @@ def _asset_ids(workspace_id: str, project_id: str, types: set[str]) -> set[str]:
 
 
 def _scene_manifest_from_plan(
-    workspace_id: str, project_id: str, scenes: list[dict[str, Any]],
+    workspace_id: str, project_id: str,
     requests: list[dict[str, Any]], evidence_rows: list[dict[str, Any]],
 ) -> dict[str, Any]:
     by_scene: dict[int, list[dict[str, Any]]] = {}
