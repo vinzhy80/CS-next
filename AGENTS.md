@@ -43,3 +43,24 @@ Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) in order. Keep one clear task in foc
 - Work from the current `main` branch. Avoid creating extra branches unless needed.
 - Ask the owner only for genuine product decisions, access/credential authorization, destructive actions, or physical-device actions that cannot be performed remotely.
 - Do not claim completion without describing the behavior that now works and any important limitation.
+
+
+## Owner-mandated completion schedule — all agents
+
+**Read and obey [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md) before starting.** The following schedule is the owner's explicit instruction and applies to every AI agent, coding agent, and human contributor working in this repository:
+
+- Baseline: **50% overall product completion**.
+- Deliver the remaining 50% as **five distinct execution parts**, each in its own separate work batch:
+  - Part 1: 50% → 60%.
+  - Part 2: 60% → 70%.
+  - Part 3: 70% → 80%.
+  - Part 4: 80% → 90%.
+  - Part 5: 90% → 100%.
+- Do not combine the five parts into one execution, treat them as five subtasks in one batch, reorder them, or start the next part before the current part is completed and reported.
+- Each part must add a coherent, working capability against the full approved product scope. Docs/plans/issues/scaffolding/test-only changes/placeholders/isolated endpoints are not product completion.
+- The target is **10 percentage points of total product completion per part**, not 10% of the remaining balance. Count only newly satisfied acceptance outcomes; do not double-count existing features or invent a percentage.
+- If blocked, mark only the blocked behavior **SKIP**, record evidence and revisit condition, and continue with other useful work within that same part.
+- Every report must include **Sudah** and **Belum**, exact commits, actual delivered behavior, verification status/evidence, remaining work, and next target.
+- Current position: **50% baseline; Part 1 is next and targets 60%.** Existing timeline MCP work in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` is already delivered and cannot be counted again.
+
+If an agent is already running, its operator must reload these repository instructions into that session; GitHub commits do not automatically update an agent's loaded context.
