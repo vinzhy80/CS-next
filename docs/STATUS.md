@@ -153,4 +153,4 @@ The current render implementation is a bounded set of operations (image scale/cr
 
 - Added seven scoped MCP tools for split, trim/ripple, move/reorder, remove, add track, update track, and update clip audio/title/notes. They use existing revisioned Engine operations and enforce the explicit Workspace/Project allowlist.
 - Added schema/server-side validation and regression coverage for tool discovery, dispatch, and invalid split/gain inputs.
-- Commit: `423678335b45a28b46d6f59f13aea88151fa7977`. Core CI run `51955166030` was in progress when this status entry was written; do not treat it as passed until checked.
+- Commit: `423678335b45a28b46d6f59f13aea88151fa7977`. The first two CI attempts exposed and then narrowed integration defects; both were fixed. Core CI run `51955421641` passed for commit `7e3b675` (unit suite and Cybara smoke-harness syntax).
