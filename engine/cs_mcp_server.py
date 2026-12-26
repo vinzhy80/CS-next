@@ -37,6 +37,8 @@ from engine.projects import get_project
 from engine.editing import (
     archive_edit_project, create_edit_project, get_edit_project,
     list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
+    split_edit_clip, trim_edit_clip, move_edit_clip, remove_edit_clip,
+    add_edit_track, update_edit_track, update_edit_clip,
 )
 from engine.workspaces import WorkspaceError, get_workspace
 
@@ -88,6 +90,13 @@ TOOLS = [
     {"name":"cs.update_edit_project","description":"Save a non-destructive edit-project revision. Provide title and/or the complete normalized sequence data. This stores edit decisions; it does not render media or overwrite source assets.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128},"title":{"type":"string","maxLength":240},"data":{"type":"object"}},"required":["workspace_id","project_id","edit_id"],"additionalProperties": False}},
     {"name":"cs.list_edit_revisions","description":"List the current and retained historical revisions of one Project edit sequence. Read-only.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128}},"required":["workspace_id","project_id","edit_id"],"additionalProperties": False}},
     {"name":"cs.restore_edit_revision","description":"Restore a prior edit-project revision as a new revision. This changes the saved edit sequence only; it does not render or publish media.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string","maxLength":128},"revision":{"type":"integer","minimum":1}},"required":["workspace_id","project_id","edit_id","revision"],"additionalProperties": False}},
+    {"name":"cs.split_edit_clip","description":"Split a clip at an offset from its start; creates a revision, no render.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"at_ms":{"type":"integer","minimum":1}},"required":["workspace_id","project_id","edit_id","track_id","clip_id","at_ms"],"additionalProperties":false}},
+    {"name":"cs.trim_edit_clip","description":"Trim clip duration/source in-point and optionally ripple later clips; creates a revision.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"duration_ms":{"type":"integer","minimum":1},"source_in_ms":{"type":"integer","minimum":0},"ripple":{"type":"boolean"}},"required":["workspace_id","project_id","edit_id","track_id","clip_id"],"additionalProperties":false}},
+    {"name":"cs.move_edit_clip","description":"Reorder a clip or move it to a compatible track; creates a revision.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"target_track_id":{"type":"string"},"position":{"type":"integer","minimum":0}},"required":["workspace_id","project_id","edit_id","track_id","clip_id"],"additionalProperties":false}},
+    {"name":"cs.remove_edit_clip","description":"Remove a clip, optionally closing the gap. Source asset is retained.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"ripple":{"type":"boolean"}},"required":["workspace_id","project_id","edit_id","track_id","clip_id"],"additionalProperties":false}},
+    {"name":"cs.add_edit_track","description":"Add an empty typed track to an Edit Project.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"name":{"type":"string","maxLength":120},"track_type":{"type":"string","enum":["video","audio","image","text","graphics","captions"]},"order":{"type":"integer","minimum":0,"maximum":31}},"required":["workspace_id","project_id","edit_id"],"additionalProperties":false}},
+    {"name":"cs.update_edit_track","description":"Update track name, enabled, muted, or locked state.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"name":{"type":"string","maxLength":120},"enabled":{"type":"boolean"},"muted":{"type":"boolean"},"locked":{"type":"boolean"}},"required":["workspace_id","project_id","edit_id","track_id"],"additionalProperties":false}},
+    {"name":"cs.update_edit_clip","description":"Update clip title/notes and video/audio gain/fade properties.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"title":{"type":"string","maxLength":240},"notes":{"type":"string","maxLength":4000},"gain_db":{"type":"number","minimum":-60,"maximum":24},"fade_in_ms":{"type":"integer","minimum":0},"fade_out_ms":{"type":"integer","minimum":0}},"required":["workspace_id","project_id","edit_id","track_id","clip_id"],"additionalProperties":false}},
 ]
 
 class MCPError(Exception):
@@ -130,6 +139,13 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.update_edit_project": {"workspace_id", "project_id", "edit_id", "title", "data"},
         "cs.list_edit_revisions": {"workspace_id", "project_id", "edit_id"},
         "cs.restore_edit_revision": {"workspace_id", "project_id", "edit_id", "revision"},
+        "cs.split_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "at_ms"},
+        "cs.trim_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "duration_ms", "source_in_ms", "ripple"},
+        "cs.move_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "target_track_id", "position"},
+        "cs.remove_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "ripple"},
+        "cs.add_edit_track": {"workspace_id", "project_id", "edit_id", "name", "track_type", "order"},
+        "cs.update_edit_track": {"workspace_id", "project_id", "edit_id", "track_id", "name", "enabled", "muted", "locked"},
+        "cs.update_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "title", "notes", "gain_db", "fade_in_ms", "fade_out_ms"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -331,6 +347,13 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis must be valid JSON") from exc
         if len(encoded.encode("utf-8")) > 20_000:
             raise MCPError("analysis exceeds the 20 KB persistence limit")
+    if name == "cs.split_edit_clip": return split_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], args["at_ms"])
+    if name == "cs.trim_edit_clip": return trim_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], duration_ms=args.get("duration_ms"), source_in_ms=args.get("source_in_ms"), ripple=args.get("ripple", False))
+    if name == "cs.move_edit_clip": return move_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], target_track_id=args.get("target_track_id"), position=args.get("position"))
+    if name == "cs.remove_edit_clip": return remove_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], ripple=args.get("ripple", True))
+    if name == "cs.add_edit_track": return add_edit_track(workspace_id, project_id, args["edit_id"], name=args.get("name"), track_type=args.get("track_type", "video"), order=args.get("order"))
+    if name == "cs.update_edit_track": return update_edit_track(workspace_id, project_id, args["edit_id"], args["track_id"], name=args.get("name"), enabled=args.get("enabled"), muted=args.get("muted"), locked=args.get("locked"))
+    if name == "cs.update_edit_clip": return update_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], title=args.get("title"), notes=args.get("notes"), gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"), fade_out_ms=args.get("fade_out_ms"))
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -403,6 +426,37 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         revision = args.get("revision")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
             raise MCPError("revision must be a positive integer")
+    edit_ops = {"cs.split_edit_clip", "cs.trim_edit_clip", "cs.move_edit_clip", "cs.remove_edit_clip", "cs.add_edit_track", "cs.update_edit_track", "cs.update_edit_clip"}
+    if name in edit_ops:
+        edit_id = args.get("edit_id")
+        if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128: raise MCPError("edit_id must be a non-empty string of at most 128 characters")
+        for key in ("track_id", "clip_id", "target_track_id"):
+            value = args.get(key)
+            if key in args and (not isinstance(value, str) or not value.strip() or len(value) > 128): raise MCPError(f"{key} must be a non-empty string of at most 128 characters")
+        if name != "cs.add_edit_track" and not isinstance(args.get("track_id"), str): raise MCPError("track_id is required")
+        if name in {"cs.split_edit_clip", "cs.trim_edit_clip", "cs.move_edit_clip", "cs.remove_edit_clip", "cs.update_edit_clip"} and not isinstance(args.get("clip_id"), str): raise MCPError("clip_id is required")
+        if name == "cs.split_edit_clip" and (isinstance(args.get("at_ms"), bool) or not isinstance(args.get("at_ms"), int) or args["at_ms"] < 1): raise MCPError("at_ms must be a positive integer")
+        if name == "cs.trim_edit_clip":
+            if args.get("duration_ms") is None and args.get("source_in_ms") is None: raise MCPError("duration_ms or source_in_ms is required")
+            for key, low in (("duration_ms", 1), ("source_in_ms", 0)):
+                value = args.get(key)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < low): raise MCPError(f"{key} must be an integer >= {low}")
+            if "ripple" in args and not isinstance(args["ripple"], bool): raise MCPError("ripple must be boolean")
+        if name == "cs.move_edit_clip" and "position" in args and (isinstance(args["position"], bool) or not isinstance(args["position"], int) or args["position"] < 0): raise MCPError("position must be a non-negative integer")
+        if name == "cs.remove_edit_clip" and "ripple" in args and not isinstance(args["ripple"], bool): raise MCPError("ripple must be boolean")
+        if name == "cs.add_edit_track":
+            if args.get("track_type", "video") not in {"video", "audio", "image", "text", "graphics", "captions"}: raise MCPError("Unsupported track_type")
+            if "order" in args and (isinstance(args["order"], bool) or not isinstance(args["order"], int) or not 0 <= args["order"] <= 31): raise MCPError("order must be an integer from 0 to 31")
+            if "name" in args and (not isinstance(args["name"], str) or len(args["name"]) > 120): raise MCPError("name must be at most 120 characters")
+        if name == "cs.update_edit_track":
+            if not any(key in args for key in ("name", "enabled", "muted", "locked")): raise MCPError("At least one track field must be supplied")
+            if any(key in args and not isinstance(args[key], bool) for key in ("enabled", "muted", "locked")): raise MCPError("enabled, muted, and locked must be booleans")
+        if name == "cs.update_edit_clip":
+            if not any(key in args for key in ("title", "notes", "gain_db", "fade_in_ms", "fade_out_ms")): raise MCPError("At least one clip field must be supplied")
+            if "gain_db" in args and (isinstance(args["gain_db"], bool) or not isinstance(args["gain_db"], (int, float)) or not -60 <= args["gain_db"] <= 24): raise MCPError("gain_db must be between -60 and 24")
+            for key in ("fade_in_ms", "fade_out_ms"):
+                value = args.get(key)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0): raise MCPError(f"{key} must be a non-negative integer")
     if name == "cs.list_gallery":
         item_type = args.get("item_type")
         if item_type is not None and (not isinstance(item_type, str) or item_type not in {"content", "media"}):
