@@ -2014,3 +2014,12 @@ Append a dated entry containing:
 - **Commit:** timeline render commit pushed to `main` right after `a0b9966`.
 - **Remaining / SKIP:** audio mixing, transitions, keyframes, multi-track compositing, preview, split/reorder UI, and an MCP tool for timeline render are not implemented. Physical-device acceptance, owner release signing, and live multimodal provider acceptance stay SKIP (device/credentials/provider unavailable remotely).
 - **Next action:** extend timeline editing semantics in engine + Android (split/reorder/trim clip operations) or add a scoped MCP tool for timeline render, then rerun the focused checks.
+
+### 2026-12-26 — Timeline audio mix
+
+- **Task:** add audio support to timeline render and report it in QC.
+- **Changes:** `engine/render.py` mixes audio from video clips with sound and from enabled, unmuted audio tracks (atrim, adelay, 48 kHz stereo, amix normalize=0, apad/atrim to timeline duration, AAC 128k); QC adds `has_audio`, `audio_expected`, `audio_source_count`, `audio_codec` and fails when expected audio is missing; record adds `audio_included` and `audio_sources`; `verify_timeline_render` returns audio fields. `engine/bridge.py` adds capability `timeline_audio_mix`. Android LibraryActivity status shows audio codec/source count or "tanpa audio". `tests/test_timeline_render.py` extended (10 tests, real FFmpeg audio mix); `LibraryScreenRobolectricTest` updated.
+- **Evidence:** Python `tests.test_timeline_render` 10/10 OK; Android LibraryScreenRobolectricTest 4/4 OK.
+- **Commit:** pushed to `main` (after `a3e36fd`).
+- **Remaining:** gain/volume, fades, ducking, loudness/clipping QC, keyframed audio, preview, transitions/keyframes, visual multi-track compositing, device acceptance.
+- **Next action:** run a bounded gain/fade or loudness QC increment, or add timeline operations UI (split/reorder) with focused tests.

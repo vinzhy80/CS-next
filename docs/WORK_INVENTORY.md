@@ -56,7 +56,7 @@
 **Remaining editing work:**
 - Extend the Android Editing Project surface with remove/reorder/split/ripple-trim, multiple independently managed tracks, clip/track properties, and more robust timeline editing semantics. Current UI can create a first clip and append clips sequentially, but cannot yet directly revise clip positions or manage tracks.
 - Timeline operations and interaction semantics: split, trim/ripple trim, reorder, move between tracks, snapping, playhead navigation, linked audio behavior, and reliable undo/redo interaction.
-- Preview/render parity for the timeline renderer, plus safe cancellation/retry. A bounded sequence renderer now exists (`render.timeline`): it consumes one enabled contiguous video/image track of a video Edit Project and produces an MP4 without audio. Multi-track compositing, transitions/keyframes, audio mixing, and any preview are not implemented.
+- Preview/render parity for the timeline renderer, plus safe cancellation/retry. A bounded sequence renderer exists (`render.timeline`): it consumes one enabled contiguous video/image track of a video Edit Project and produces an MP4, mixing audio from video clips that have sound and from unmuted audio tracks. Multi-track visual compositing, transitions/keyframes, audio gain/fades/ducking/loudness QC, and any preview are not implemented.
 - Visual composition execution: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling. The model stores some keyframe/transition metadata; it does not yet execute these effects.
 - Audio editing execution: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
 - Autosave/recovery behavior in the editing UI, revision comparison, and source-to-derivative lineage through rendered outputs.
@@ -71,7 +71,14 @@
 - `engine/bridge.py`: allowlisted actions `render.timeline` and `render.timeline.verify`; capability `timeline_sequence_video_render` added. `integrated_timeline_preview_and_render` stays in `not_implemented` because preview, audio, transitions, and multi-track compositing are still missing.
 - Android `LibraryActivity`: the Editing Project list has a "Render timeline" control that calls `render.timeline` then `render.timeline.verify`, shows QC + verification + new asset ID, reports a changed revision after render, and refreshes Project media.
 - Tests: `tests/test_timeline_render.py` (fake FFmpeg graph assertions, validation failures, Bridge actions, revision staleness, and one real-FFmpeg two-clip render). `LibraryScreenRobolectricTest` editing scenario now covers append → history → restore → render timeline → verify against the fake Bridge.
-- Not included: audio track/mixing, transitions, keyframes, overlays/captions, multiple visual tracks, preview, split/reorder UI, MCP tool for timeline render, physical-device run.
+- Not included: transitions, keyframes, overlays/captions, multiple visual tracks, preview, split/reorder UI, MCP tool for timeline render, physical-device run.
+
+### B5 — Timeline audio mix (2026-12-26)
+
+- `render.timeline` now mixes audio: video clips with an audio stream and clips on enabled, unmuted `audio` tracks are trimmed by `source_in_ms`/`duration_ms`, delayed to `start_ms`, resampled to 48 kHz stereo, summed with `amix=normalize=0`, padded/trimmed to the timeline duration, and encoded as AAC 128 kbps. A muted visual track suppresses its clip audio; muted/disabled audio tracks are skipped. Audio clips are validated against the timeline duration and their asset duration/`source_out_ms`.
+- QC reports `has_audio`, `audio_expected`, `audio_source_count`, and `audio_codec`; QC fails when audio is expected but no audio stream is found. The render record stores `audio_included` and `audio_sources` (kind, track, clip, asset, timing). `render.timeline.verify` returns the same audio fields. Capability `timeline_audio_mix` added; `integrated_timeline_preview_and_render` remains not implemented (no preview, no visual compositing).
+- Android LibraryActivity shows the audio state in the render status (codec + source count, or "tanpa audio").
+- Still missing: gain/volume, fades, ducking, per-track pan, loudness/clipping QC, keyframed audio, and audio for non-video deliverables.
 
 ### C. Device and extension verification
 

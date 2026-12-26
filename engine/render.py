@@ -517,7 +517,8 @@ def _resolve_timeline_dimensions(
 
 
 def _evaluate_timeline_qc(
-    path: Path, *, width: int, height: int, expected_duration: float, clip_count: int, probe: dict[str, Any],
+    path: Path, *, width: int, height: int, expected_duration: float, clip_count: int,
+    probe: dict[str, Any], audio_expected: bool = False, audio_source_count: int = 0,
 ) -> dict[str, Any]:
     size = path.stat().st_size
     if size <= 0:
@@ -535,6 +536,9 @@ def _evaluate_timeline_qc(
     tolerance = max(0.75, expected_duration * 0.05)
     if abs(duration - expected_duration) > tolerance:
         raise WorkspaceError("QC timeline gagal: durasi hasil render tidak sesuai timeline")
+    audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
+    if audio_expected and not audio_streams:
+        raise WorkspaceError("QC timeline gagal: audio hasil render tidak ditemukan")
     fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
     return {
         "passed": True,
@@ -545,7 +549,10 @@ def _evaluate_timeline_qc(
         "duration_seconds": duration,
         "expected_duration_seconds": expected_duration,
         "clip_count": clip_count,
-        "has_audio": any(item.get("codec_type") == "audio" for item in streams),
+        "has_audio": bool(audio_streams),
+        "audio_expected": audio_expected,
+        "audio_source_count": audio_source_count,
+        "audio_codec": audio_streams[0].get("codec_name", "") if audio_streams else "",
         "video_codec": stream.get("codec_name", ""),
         "format_name": fmt.get("format_name", ""),
         "stream_count": len(streams),
@@ -612,6 +619,13 @@ def render_edit_project(
     if requested_height is not None:
         _even_dimension(requested_height, "Tinggi")
 
+    audio_tracks = [
+        item for item in tracks
+        if isinstance(item, dict) and item.get("track_type") == "audio"
+        and item.get("enabled", True) and not item.get("muted", False) and item.get("clips")
+    ]
+    visual_muted = bool(track.get("muted", False))
+
     root = _render_root(workspace_id, project_id, create=True)
     render_id = str(uuid.uuid4())
     with tempfile.TemporaryDirectory(prefix="csnext-timeline-") as tmp:
@@ -642,7 +656,50 @@ def render_edit_project(
             prepared.append({
                 "clip": clip, "asset": asset, "path": input_path, "probe": probe,
                 "source_width": source_width, "source_height": source_height,
+                "has_audio_stream": clip["clip_type"] == "video" and any(
+                    isinstance(item, dict) and item.get("codec_type") == "audio"
+                    for item in probe.get("streams", [])
+                ),
             })
+        prepared_audio: list[dict[str, Any]] = []
+        for audio_track in audio_tracks:
+            for raw_clip in audio_track.get("clips", []):
+                if not isinstance(raw_clip, dict) or raw_clip.get("clip_type") != "audio":
+                    raise WorkspaceError("Track audio hanya boleh berisi clip audio untuk render timeline")
+                start_ms = raw_clip.get("start_ms")
+                duration_ms = raw_clip.get("duration_ms")
+                if isinstance(start_ms, bool) or not isinstance(start_ms, int) or start_ms < 0:
+                    raise WorkspaceError("Posisi awal clip audio tidak valid")
+                if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
+                    raise WorkspaceError("Durasi clip audio tidak valid")
+                if start_ms + duration_ms > cursor:
+                    raise WorkspaceError("Clip audio berada di luar durasi timeline")
+                index = len(prepared_audio)
+                asset = get_asset(workspace_id, project_id, raw_clip.get("asset_id"), verify_file=True)
+                if asset.get("asset_type") != "audio":
+                    raise WorkspaceError("Asset clip audio harus bertipe audio")
+                suffix = Path(str(asset.get("file_name", "input"))).suffix.lower()
+                input_path = tmp_dir / f"audio{index}{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+                _copy_asset_input(workspace_id, project_id, asset, input_path)
+                probe = _probe(input_path)
+                if not any(
+                    isinstance(item, dict) and item.get("codec_type") == "audio"
+                    for item in probe.get("streams", [])
+                ):
+                    raise WorkspaceError("Media Asset clip audio tidak memiliki stream audio")
+                source_duration = _probe_duration(probe)
+                if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                    raise WorkspaceError("Durasi sumber audio clip timeline tidak valid")
+                source_in_ms = raw_clip.get("source_in_ms", 0) or 0
+                if source_in_ms / 1000.0 + duration_ms / 1000.0 > source_duration + 0.05:
+                    raise WorkspaceError("Rentang sumber clip audio melebihi durasi Media Asset")
+                source_out_ms = raw_clip.get("source_out_ms")
+                if source_out_ms is not None and source_in_ms + duration_ms > source_out_ms:
+                    raise WorkspaceError("Durasi clip audio melebihi rentang sumber clip")
+                prepared_audio.append({
+                    "clip": raw_clip, "asset": asset, "path": input_path,
+                    "probe": probe, "track_id": audio_track.get("id", ""),
+                })
         out_width, out_height = _resolve_timeline_dimensions(
             width, height, settings, prepared[0]["probe"]
         )
@@ -669,11 +726,68 @@ def render_edit_project(
             filters.append(f"[{index}:v]{chain}[v{index}]")
             concat_inputs += f"[v{index}]"
         filters.append(f"{concat_inputs}concat=n={len(prepared)}:v=1:a=0[out]")
+        audio_labels: list[str] = []
+        audio_sources: list[dict[str, Any]] = []
+
+        def audio_chain(index: int, clip_seconds: float, start_seconds: float, delay_ms: int) -> str:
+            return (
+                f"[{index}:a]atrim=start={start_seconds:.3f}:duration={clip_seconds:.3f},"
+                f"asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                f"adelay={delay_ms}|{delay_ms}[a{index}]"
+            )
+
+        for index, item in enumerate(prepared):
+            if visual_muted or not item.get("has_audio_stream"):
+                continue
+            clip = item["clip"]
+            start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
+            audio_filters_chain = audio_chain(
+                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"]
+            )
+            filters.append(audio_filters_chain)
+            audio_labels.append(f"[a{index}]")
+            audio_sources.append({
+                "kind": "video_clip", "track_id": track.get("id", ""),
+                "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
+                "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+                "source_in_ms": clip.get("source_in_ms", 0) or 0,
+            })
+        for offset, item in enumerate(prepared_audio):
+            index = len(prepared) + offset
+            command.extend(["-i", str(item["path"])])
+            clip = item["clip"]
+            start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
+            filters.append(audio_chain(
+                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"]
+            ))
+            audio_labels.append(f"[a{index}]")
+            audio_sources.append({
+                "kind": "audio_clip", "track_id": item["track_id"],
+                "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
+                "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+                "source_in_ms": clip.get("source_in_ms", 0) or 0,
+            })
+        audio_expected = bool(audio_labels)
+        if audio_expected:
+            tail = (
+                f"apad,atrim=duration={expected_duration:.3f},asetpts=PTS-STARTPTS[aout]"
+                if len(audio_labels) == 1 else
+                f"amix=inputs={len(audio_labels)}:duration=longest:dropout_transition=0:normalize=0,"
+                f"apad,atrim=duration={expected_duration:.3f},asetpts=PTS-STARTPTS[aout]"
+            )
+            filters.append(f"{''.join(audio_labels)}{tail}")
         output_path = tmp_dir / "output.mp4"
-        command.extend([
-            "-filter_complex", ";".join(filters), "-map", "[out]", "-an",
-            "-c:v", "libx264", "-preset", "veryfast", "-movflags", "+faststart", str(output_path),
-        ])
+        command.extend(["-filter_complex", ";".join(filters), "-map", "[out]"])
+        if audio_expected:
+            command.extend([
+                "-map", "[aout]", "-c:v", "libx264", "-preset", "veryfast",
+                "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(output_path),
+            ])
+        else:
+            command.extend([
+                "-an", "-c:v", "libx264", "-preset", "veryfast",
+                "-movflags", "+faststart", str(output_path),
+            ])
         result = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
         if result.returncode != 0 or not output_path.is_file():
             raise WorkspaceError("FFmpeg gagal merender timeline")
@@ -681,6 +795,7 @@ def render_edit_project(
         qc = _evaluate_timeline_qc(
             output_path, width=out_width, height=out_height,
             expected_duration=expected_duration, clip_count=len(prepared), probe=probe,
+            audio_expected=audio_expected, audio_source_count=len(audio_sources),
         )
         output_title = f"Timeline {edit.get('title', 'Edit Project')}"[:240]
         output_asset = import_asset(
@@ -712,10 +827,12 @@ def render_edit_project(
             }
             for item in prepared
         ],
-        "audio_included": False,
+        "audio_included": bool(audio_expected and qc.get("has_audio")),
+        "audio_sources": audio_sources,
         "limitations": [
-            "Render timeline saat ini hanya menggabungkan clip visual berurutan.",
-            "Audio, transisi, keyframe, dan komposisi multi-track belum dijalankan.",
+            "Render timeline menggabungkan satu track visual berurutan.",
+            "Audio dari clip video dan track audio yang tidak di-mute dicampur ke output.",
+            "Transisi, keyframe, dan komposisi visual multi-track belum dijalankan.",
         ],
         "output": {
             "asset_id": output_asset["id"],
@@ -769,7 +886,7 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
         "rendered_revision": rendered_revision,
         "current_revision": current_revision,
         "stale": current_revision is not None and current_revision != rendered_revision,
-        "audio_included": False,
+        "audio_included": bool(record.get("audio_included")),
         "output_asset_id": asset["id"],
         "sha256": asset.get("sha256", ""),
         "size_bytes": asset.get("size_bytes", 0),
@@ -779,6 +896,10 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
             "height": qc.get("height"),
             "duration_seconds": qc.get("duration_seconds"),
             "clip_count": qc.get("clip_count", 0),
+            "has_audio": bool(qc.get("has_audio")),
+            "audio_expected": bool(qc.get("audio_expected")),
+            "audio_source_count": qc.get("audio_source_count", 0),
+            "audio_codec": qc.get("audio_codec", ""),
             "video_codec": qc.get("video_codec", ""),
             "stream_count": qc.get("stream_count", 0),
         },

@@ -130,3 +130,9 @@ The current render implementation is a bounded set of operations (image scale/cr
   - Python: `tests.test_timeline_render`, `test_editing`, `test_media_production`, `test_bridge` — 45 tests pass, including one real-FFmpeg two-clip render (160x90, 2.0 s, video-only).
   - Android (JDK 17, SDK 34, Gradle 8.7, product flags): `:app:testDebugUnitTest` (all 7 JVM/Robolectric tests) passes; product debug APK assembles (`-PproductBuild=true`).
 - Not verified on a physical device. CI status for the new commits was not checked when this note was written.
+
+## 26 December — Timeline audio mix
+
+- `render.timeline` now mixes audio from video clips that have sound and from enabled, unmuted audio-track clips (trim, delay to `start_ms`, 48 kHz stereo, `amix=normalize=0`, pad/trim to timeline duration, AAC 128 kbps). Muted visual track suppresses clip audio; muted/disabled audio tracks are skipped.
+- QC reports `has_audio`, `audio_expected`, `audio_source_count`, `audio_codec` and fails if audio is expected but missing. Record stores `audio_included` and `audio_sources`; `render.timeline.verify` returns the same audio fields. Android status shows audio codec and source count or "tanpa audio".
+- Local checks: `tests.test_timeline_render` 10 tests pass, including a real-FFmpeg render with one video clip with sound + one audio-track clip (AAC output, ~2.0 s, `audio_source_count=2`). Android `LibraryScreenRobolectricTest` 4 tests pass. Physical-device acceptance, gain/fades/ducking, loudness QC, and preview remain open.

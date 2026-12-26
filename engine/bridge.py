@@ -190,6 +190,7 @@ CAPABILITIES = {
         "revisioned_non_destructive_edit_project_model": True,
         "media_render_qc": True,
         "timeline_sequence_video_render": True,
+        "timeline_audio_mix": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,

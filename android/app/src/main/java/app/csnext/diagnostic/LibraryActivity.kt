@@ -335,10 +335,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         .put("workspace_id", workspaceId).put("project_id", projectId).put("id", renderId))
                     val qc = record.optJSONObject("qc") ?: JSONObject()
                     val output = record.optJSONObject("output") ?: JSONObject()
+                    val audioText = if (qc.optBoolean("has_audio")) {
+                        "audio ${qc.optString("audio_codec", "ada")} dari ${qc.optInt("audio_source_count")} sumber"
+                    } else "tanpa audio"
                     val detail = "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
                         "${qc.optInt("width")}×${qc.optInt("height")} · ${qc.optLong("size_bytes")} bytes · " +
                         "durasi ${qc.optDouble("duration_seconds", 0.0)} dtk · " +
-                        "${qc.optInt("clip_count")} clip · video tanpa audio · " +
+                        "${qc.optInt("clip_count")} clip · $audioText · " +
                         "verifikasi ${if (verification.optBoolean("verified")) "OK" else "gagal"} · " +
                         "media baru: ${output.optString("asset_id")}" +
                         (if (verification.optBoolean("stale")) " · revisi berubah setelah render" else "")
@@ -833,7 +836,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Editing Project", style = MaterialTheme.typography.titleMedium)
-                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan clip visual berurutan menjadi video tanpa audio; preview belum ada.",
+                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan clip visual berurutan dan mencampur audio dari clip video serta track audio; preview belum ada.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
                     modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)

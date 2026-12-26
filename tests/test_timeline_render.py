@@ -26,11 +26,18 @@ SOURCE_IMAGE_PROBE = {
     "streams": [{"codec_type": "video", "codec_name": "png", "width": 640, "height": 360}],
     "format": {"format_name": "png_pipe", "duration": "0"},
 }
+SOURCE_AUDIO_PROBE = {
+    "streams": [{"codec_type": "audio", "codec_name": "pcm_s16le"}],
+    "format": {"format_name": "wav", "duration": "8.0"},
+}
 
 
-def output_probe(width=320, height=180, duration="7.0"):
+def output_probe(width=320, height=180, duration="7.0", audio=True):
+    streams = [{"codec_type": "video", "codec_name": "h264", "width": width, "height": height}]
+    if audio:
+        streams.append({"codec_type": "audio", "codec_name": "aac"})
     return {
-        "streams": [{"codec_type": "video", "codec_name": "h264", "width": width, "height": height}],
+        "streams": streams,
         "format": {"format_name": "mov,mp4", "duration": duration},
     }
 
@@ -100,9 +107,16 @@ class TimelineRenderTests(unittest.TestCase):
     def _probe_side_effect(self, *args, **kwargs):
         path = Path(args[0])
         if path.name.startswith("clip"):
+            if path.suffix == ".png":
+                return json.loads(json.dumps(SOURCE_IMAGE_PROBE))
             return json.loads(json.dumps(SOURCE_VIDEO_PROBE))
+        if path.name.startswith("audio"):
+            return json.loads(json.dumps(SOURCE_AUDIO_PROBE))
         if path.name.startswith("output"):
-            return json.loads(json.dumps(output_probe()))
+            return json.loads(json.dumps(output_probe(
+                duration=getattr(self, "output_duration", "7.0"),
+                audio=getattr(self, "output_has_audio", True),
+            )))
         return json.loads(json.dumps(SOURCE_IMAGE_PROBE))
 
     def test_timeline_sequence_renders_two_clips_and_verifies_revision(self):
@@ -113,13 +127,18 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertEqual(record["operation"], "timeline_sequence")
         self.assertEqual(record["edit_project_id"], edit["id"])
         self.assertEqual(record["rendered_revision"], 1)
-        self.assertFalse(record["audio_included"])
+        self.assertTrue(record["audio_included"])
+        self.assertEqual([source["kind"] for source in record["audio_sources"]], ["video_clip"])
         self.assertEqual([clip["clip_type"] for clip in record["clips"]], ["video", "image"])
         self.assertEqual(record["qc"]["clip_count"], 2)
         self.assertEqual(record["qc"]["width"], 320)
         self.assertEqual(record["qc"]["height"], 180)
         self.assertEqual(record["qc"]["duration_seconds"], 7.0)
         self.assertEqual(record["qc"]["expected_duration_seconds"], 7.0)
+        self.assertTrue(record["qc"]["has_audio"])
+        self.assertTrue(record["qc"]["audio_expected"])
+        self.assertEqual(record["qc"]["audio_source_count"], 1)
+        self.assertEqual(record["qc"]["audio_codec"], "aac")
         self.assertEqual(record["output"]["asset_type"], "video")
         output = get_asset(self.ws, self.pr, record["output"]["asset_id"], verify_file=True)
         self.assertEqual(output["asset_type"], "video")
@@ -129,6 +148,10 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertEqual(verification["rendered_revision"], 1)
         self.assertEqual(verification["current_revision"], 1)
         self.assertFalse(verification["stale"])
+        self.assertTrue(verification["audio_included"])
+        self.assertTrue(verification["qc"]["has_audio"])
+        self.assertEqual(verification["qc"]["audio_codec"], "aac")
+        self.assertEqual(verification["qc"]["audio_source_count"], 1)
 
         changed = self._timeline()
         changed["tracks"][0]["clips"].append({
@@ -164,7 +187,13 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertIn("pad=320:180:(ow-iw)/2:(oh-ih)/2:color=black", graph)
         self.assertIn("fps=25,format=yuv420p,setsar=1", graph)
         self.assertIn("[v0][v1]concat=n=2:v=1:a=0[out]", graph)
-        self.assertIn("-an", ffmpeg)
+        self.assertIn("[0:a]atrim=start=1.000:duration=5.000,asetpts=PTS-STARTPTS", graph)
+        self.assertIn("adelay=0|0[a0]", graph)
+        self.assertIn("[a0]apad,atrim=duration=7.000,asetpts=PTS-STARTPTS[aout]", graph)
+        self.assertNotIn("-an", ffmpeg)
+        self.assertEqual(ffmpeg[ffmpeg.index("-map") + 1], "[out]")
+        self.assertEqual(ffmpeg[ffmpeg.index("-map", ffmpeg.index("-map") + 1) + 1], "[aout]")
+        self.assertIn("aac", ffmpeg)
         self.assertIn("-loop", ffmpeg)
         self.assertEqual(ffmpeg[ffmpeg.index("-loop") + 1], "1")
         self.assertEqual(ffmpeg[ffmpeg.index("-loop") + 2], "-t")
@@ -235,6 +264,130 @@ class TimelineRenderTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkspaceError, "diarsipkan"):
             render_edit_project(self.ws, self.pr, edit["id"])
 
+    def test_audio_track_is_mixed_with_video_clip_audio(self):
+        audio_asset = self._asset("music.wav", b"music-bytes", "audio")
+        data = self._timeline()
+        data["tracks"].append({
+            "name": "Music", "track_type": "audio", "order": 1,
+            "clips": [{
+                "clip_type": "audio", "asset_id": audio_asset["id"],
+                "start_ms": 1000, "duration_ms": 3000, "source_in_ms": 500,
+            }],
+        })
+        muted_asset = self._asset("muted.wav", b"muted-bytes", "audio")
+        data["tracks"].append({
+            "name": "Muted VO", "track_type": "audio", "order": 2, "muted": True,
+            "clips": [{
+                "clip_type": "audio", "asset_id": muted_asset["id"],
+                "start_ms": 0, "duration_ms": 1000,
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "With audio", data)
+        commands = []
+
+        class Result:
+            returncode = 0
+
+        def fake_run(command, *, timeout):
+            commands.append(list(command))
+            Path(command[-1]).write_bytes(b"audio-mix-output")
+            return Result()
+
+        with patch("engine.render._run", side_effect=fake_run), \
+                patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertTrue(record["audio_included"])
+        self.assertEqual(
+            [source["kind"] for source in record["audio_sources"]], ["video_clip", "audio_clip"]
+        )
+        self.assertEqual(record["audio_sources"][1]["start_ms"], 1000)
+        self.assertEqual(record["audio_sources"][1]["source_in_ms"], 500)
+        self.assertTrue(record["qc"]["has_audio"])
+        self.assertTrue(record["qc"]["audio_expected"])
+        self.assertEqual(record["qc"]["audio_source_count"], 2)
+
+        ffmpeg = commands[0]
+        graph = ffmpeg[ffmpeg.index("-filter_complex") + 1]
+        # Visual clips occupy input 0 and 1; the audio clip is input 2.
+        self.assertIn("[2:a]atrim=start=0.500:duration=3.000", graph)
+        self.assertIn("adelay=1000|1000[a2]", graph)
+        self.assertIn(
+            "[a0][a2]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,"
+            "apad,atrim=duration=7.000,asetpts=PTS-STARTPTS[aout]", graph,
+        )
+        self.assertEqual(ffmpeg[ffmpeg.index("-map", ffmpeg.index("-map") + 1) + 1], "[aout]")
+        self.assertIn("aac", ffmpeg)
+        # Only the video clip and one unmuted audio clip are inputs; the muted track is skipped.
+        self.assertEqual(ffmpeg.count("-i"), 3)
+
+    def test_audio_is_absent_for_image_only_or_muted_sources(self):
+        self.output_has_audio = False
+        self.output_duration = "2.0"
+        audio_asset = self._asset("silent.wav", b"silent-bytes", "audio")
+        data = {
+            "deliverable_type": "video",
+            "settings": {"width": 320, "height": 180, "frame_rate": 25},
+            "tracks": [{
+                "name": "Visual", "track_type": "video",
+                "clips": [{
+                    "clip_type": "image", "asset_id": self.image["id"],
+                    "start_ms": 0, "duration_ms": 2000,
+                }],
+            }, {
+                "name": "Muted", "track_type": "audio", "order": 1, "muted": True,
+                "clips": [{
+                    "clip_type": "audio", "asset_id": audio_asset["id"],
+                    "start_ms": 0, "duration_ms": 2000,
+                }],
+            }],
+        }
+        edit = create_edit_project(self.ws, self.pr, "No audio", data)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertFalse(record["audio_included"])
+        self.assertEqual(record["audio_sources"], [])
+        self.assertFalse(record["qc"]["has_audio"])
+        self.assertFalse(record["qc"]["audio_expected"])
+        self.assertEqual(record["qc"]["audio_source_count"], 0)
+        verification = verify_timeline_render(self.ws, self.pr, record["id"])
+        self.assertFalse(verification["audio_included"])
+        self.assertFalse(verification["qc"]["has_audio"])
+
+    def test_timeline_qc_fails_when_audio_is_expected_but_missing(self):
+        self.output_has_audio = False
+        edit = create_edit_project(self.ws, self.pr, "Missing audio", self._timeline())
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(WorkspaceError, "audio hasil render tidak ditemukan"):
+                render_edit_project(self.ws, self.pr, edit["id"])
+
+    def test_audio_clip_validation_rejects_out_of_range_and_outside_timeline(self):
+        audio_asset = self._asset("range.wav", b"range-bytes", "audio")
+        out_of_range = self._timeline()
+        out_of_range["tracks"].append({
+            "name": "Music", "track_type": "audio",
+            "clips": [{
+                "clip_type": "audio", "asset_id": audio_asset["id"],
+                "start_ms": 0, "duration_ms": 2000, "source_in_ms": 7000,
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Audio range", out_of_range)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(WorkspaceError, "Rentang sumber clip audio melebihi durasi Media Asset"):
+                render_edit_project(self.ws, self.pr, edit["id"])
+
+        outside = self._timeline()
+        outside["tracks"].append({
+            "name": "Music", "track_type": "audio",
+            "clips": [{
+                "clip_type": "audio", "asset_id": audio_asset["id"],
+                "start_ms": 6000, "duration_ms": 2000,
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Audio late", outside)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(WorkspaceError, "Clip audio berada di luar durasi timeline"):
+                render_edit_project(self.ws, self.pr, edit["id"])
+
     def test_bridge_exposes_timeline_render_actions(self):
         edit = create_edit_project(self.ws, self.pr, "Bridge", self._timeline())
         with patch("engine.render._probe", side_effect=self._probe_side_effect):
@@ -249,28 +402,43 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertIn("render.timeline", CAPABILITIES["domain_operations"])
         self.assertIn("render.timeline.verify", CAPABILITIES["domain_operations"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_sequence_video_render"])
-        # Preview, audio, transitions, and multi-track compositing remain unimplemented.
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_mix"])
+        # Preview, transitions, and multi-track visual compositing remain unimplemented.
         self.assertTrue(CAPABILITIES["not_implemented"]["integrated_timeline_preview_and_render"])
 
-    def test_real_ffmpeg_renders_contiguous_sequence(self):
+    def test_real_ffmpeg_renders_contiguous_sequence_with_audio_mix(self):
         # setUp points CSNEXT_* at fake binaries; the real test needs system FFmpeg.
         ffmpeg = shutil.which("ffmpeg")
         ffprobe = shutil.which("ffprobe")
         if not ffmpeg or not ffprobe:
             self.skipTest("FFmpeg/FFprobe not available")
         assets = []
-        for name, color in (("red.mp4", "red"), ("blue.mp4", "blue")):
+        for name, color, with_audio in (("red.mp4", "red", True), ("blue.mp4", "blue", False)):
             target = self.base / name
-            result = subprocess.run(
-                [
-                    ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
-                    "-i", f"color=c={color}:s=160x90:d=1:r=10", "-c:v", "libx264",
-                    "-pix_fmt", "yuv420p", str(target),
-                ],
-                capture_output=True, check=False,
-            )
+            command = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                "-i", f"color=c={color}:s=160x90:d=1:r=10",
+            ]
+            if with_audio:
+                command.extend([
+                    "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
+                    "-c:a", "aac", "-shortest",
+                ])
+            command.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", str(target)])
+            result = subprocess.run(command, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
             assets.append(import_asset(self.ws, self.pr, str(target), name, asset_type="video"))
+        music_path = self.base / "music.wav"
+        result = subprocess.run(
+            [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                "-i", "sine=frequency=220:sample_rate=48000:duration=2",
+                "-c:a", "pcm_s16le", str(music_path),
+            ],
+            capture_output=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        music = import_asset(self.ws, self.pr, str(music_path), "music.wav", asset_type="audio")
         edit = create_edit_project(self.ws, self.pr, "Real sequence", {
             "deliverable_type": "video",
             "settings": {"width": 160, "height": 90, "frame_rate": 10},
@@ -280,6 +448,12 @@ class TimelineRenderTests(unittest.TestCase):
                     {"clip_type": "video", "asset_id": assets[0]["id"], "start_ms": 0, "duration_ms": 1000},
                     {"clip_type": "video", "asset_id": assets[1]["id"], "start_ms": 1000, "duration_ms": 1000},
                 ],
+            }, {
+                "name": "Music", "track_type": "audio", "order": 1,
+                "clips": [{
+                    "clip_type": "audio", "asset_id": music["id"],
+                    "start_ms": 500, "duration_ms": 1500, "source_in_ms": 0,
+                }],
             }],
         })
         with patch.dict(os.environ, {"CSNEXT_FFMPEG": ffmpeg, "CSNEXT_FFPROBE": ffprobe}):
@@ -289,9 +463,19 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertEqual(record["qc"]["width"], 160)
         self.assertEqual(record["qc"]["height"], 90)
         self.assertAlmostEqual(record["qc"]["duration_seconds"], 2.0, delta=0.35)
-        self.assertFalse(record["qc"]["has_audio"])
+        self.assertTrue(record["qc"]["has_audio"])
+        self.assertTrue(record["qc"]["audio_expected"])
+        self.assertEqual(record["qc"]["audio_codec"], "aac")
+        self.assertEqual(record["qc"]["audio_source_count"], 2)
+        self.assertTrue(record["audio_included"])
+        self.assertEqual(
+            [source["kind"] for source in record["audio_sources"]], ["video_clip", "audio_clip"]
+        )
         self.assertTrue(verification["verified"])
         self.assertFalse(verification["stale"])
+        self.assertTrue(verification["audio_included"])
+        self.assertTrue(verification["qc"]["has_audio"])
+        self.assertEqual(verification["qc"]["audio_codec"], "aac")
 
 
 if __name__ == "__main__":

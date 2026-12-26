@@ -225,9 +225,11 @@ class LibraryScreenRobolectricTest {
                     .put("kind", "csnext_timeline_render").put("operation", "timeline_sequence")
                     .put("edit_project_id", data.optString("edit_project_id"))
                     .put("rendered_revision", current.optInt("revision"))
-                    .put("audio_included", false)
+                    .put("audio_included", true)
                     .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
-                        .put("size_bytes", 4000).put("duration_seconds", 2.0).put("clip_count", 2))
+                        .put("size_bytes", 4000).put("duration_seconds", 2.0).put("clip_count", 2)
+                        .put("has_audio", true).put("audio_expected", true)
+                        .put("audio_source_count", 2).put("audio_codec", "aac"))
                     .put("output", JSONObject().put("asset_id", "asset-render-1")
                         .put("title", "Timeline Edit Project").put("asset_type", "video"))
             }
@@ -315,7 +317,7 @@ class LibraryScreenRobolectricTest {
         compose.onNodeWithTag("editing_render_edit-1").performScrollTo().performClick()
         waitForText("verifikasi OK", substring = true)
         waitForText("media baru: asset-render-1", substring = true)
-        waitForText("video tanpa audio", substring = true)
+        waitForText("audio aac dari 2 sumber", substring = true)
         val timelineCall = recordedActions.last { it.first == "render.timeline" }
         assertEquals("edit-1", timelineCall.second.optString("edit_project_id"))
         assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
