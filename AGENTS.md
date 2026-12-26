@@ -1,66 +1,59 @@
-# CS-next — Contributor Guidance
+# CS-next — Instructions for Every AI Agent
 
-Build CS-next into a usable Android-first Content Studio. Prefer working product changes over plans, process, and documentation-only work.
+**READ THIS FILE FIRST. Do not start work until you have read it.**
 
-## Authoritative product goal
+## Current owner instruction — mandatory
 
-Read [Product Goal](docs/PRODUCT_GOAL.md), [Canonical Product Specification](docs/PRODUCT_SPECIFICATION.md), [Execution Guidance](docs/EXECUTION_CONTROL.md), and the mandatory [Focused Execution Workflow](docs/WORKFLOW.md) before product or architecture work. Check [Work Inventory](docs/WORK_INVENTORY.md) and [Current Status](docs/STATUS.md) before selecting work or making implementation claims. The Product Specification defines detailed approved behavior and acceptance criteria; Product Goal defines the overall outcome; DECISIONS records architecture decisions. Apply the precedence rules in the specification. Do not substitute vague interpretations for its observable requirements. The product goal is one coherent Android Content Studio, not a debug/runtime/Bridge tool. Historical audits, task handoffs, and dated session logs are evidence archives, not active work orders when superseded by the current authority documents.
+The owner set the current overall completion baseline at **50%**. Finish the remaining work in **five separate execution batches**, in this exact order:
 
-- Do not ask the owner to choose between completing the product UI and delivering the APK. They are both required parts of the same goal.
-- Do not treat the current UI, architecture, agent framework, or runtime implementation as final merely because it exists. Evaluate and replace weak foundations when justified.
-- Inspect repository state and available evidence before asking questions. Ask only for a genuine unresolved product decision, required authorization, destructive action, or physical-device action that cannot be performed remotely.
-- A compiled APK, implemented screen, endpoint, passing isolated test, or successful runtime startup does not by itself mean the Content Studio is complete.
-- Keep moving on implementable work when a device, test, provider, or another contributor is unavailable. Report the exact verification boundary; do not turn it into a general stop condition.
+1. **Part 1:** 50% → 60%
+2. **Part 2:** 60% → 70%
+3. **Part 3:** 70% → 80%
+4. **Part 4:** 80% → 90%
+5. **Part 5:** 90% → 100%
 
-## Product
+**One part = one separate work session/batch.** Do Part 1 only, finish it, commit it, and report it before anyone starts Part 2. Never combine the five parts into one batch. Do not split one part across agents in a way that causes overlapping or competing work. If another agent is already handling the active part, coordinate instead of starting a second implementation.
 
-- One Content Studio; agent/runtime systems are internal capabilities.
-- Workspace owns DNA and reusable libraries/accounts. Projects own briefs, working research, plans, deliverables, jobs, publication records, and approvals.
-- Keep research and source evidence available throughout the creative workflow.
-- The user retains final approval for export and publishing.
-- Support flexible niches, styles, formats, content types, and workflows. Do not impose a fixed taxonomy.
-- Prefer free access and BYOK. Never silently incur paid inference or infrastructure costs.
-- Android UI: mobile-first, compact, native-feeling, neutral. No orange by default.
+Each part must deliver a real, usable product capability—not documentation, planning, scaffolding, test-only work, or isolated endpoints. Inspect `main` and current evidence first; do not redo completed features. Work toward the target honestly: percentages are overall product completion, not code volume or percentage of remaining work. Do not claim the target was reached without evidence. If a genuine major blocker prevents one item, record **SKIP**, its evidence and revisit condition, then continue with another useful item within the same part.
 
-## Mandatory execution workflow
+Every part must be reported with these exact headings:
+- **Sudah** — working behavior delivered, commit SHA, and checks/evidence.
+- **Belum** — unfinished, unverified, or SKIP items.
+- **Progres** — baseline, completed part, evidence-based current estimate, and next part.
 
-Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) in order. Keep one clear task in focus, implement useful unblocked work, and use **SKIP** for major blockers that are difficult or disproportionate to remove now. Record the blocker and revisit condition, then continue with independent work. Use only small, task-focused checks during development. Reserve comprehensive testing for the final verification stage after implementation is complete; build the APK/artifact only after that final test stage. Every progress report must contain **Sudah** and **Belum**, with concrete changes/commits and explicit unfinished, unverified, and SKIP items.
+## Critical terminology — do not confuse progress parts with product data
 
-## Engineering
+In owner instructions and progress discussions, **"Bagian 1", "Bagian 2", "Bagian 3", "Bagian 4", and "Bagian 5" mean only the five overall product-completion stages listed above**. They do not mean:
+- an item/section/row in a script, storyboard, scene list, plan, document, or UI;
+- a field or record such as `label`, `text`, or `notes`;
+- a function, module, endpoint, database object, workspace, or project;
+- a third implementation subtask inside a feature.
 
-- Existing code and architecture are candidates, not obligations. Replace or remove them when a better practical solution is available.
-- Prefer complete vertical slices that a user can actually use.
-- UI, engine, runtime, and production work may proceed in parallel when changes do not conflict.
-- Do not create process rules, stage gates, checklists, handoff templates, or documentation-only tasks without a concrete need.
-- Do not let unavailable tests, devices, tools, or another agent block independent implementation.
-- Run relevant checks when possible. Report only checks actually run; mark physical-device or unavailable-environment behavior as unverified without stopping unrelated work.
-- Build development APKs when useful. Do not apply release-only requirements to ordinary development builds.
-- Keep changes focused and avoid unnecessary dependencies or paid services.
-- Protect user data, credentials, local files, and media provenance. The local Bridge must remain authenticated and loopback-only.
+The active owner instruction is **Part 1 (50% → 60%)**. Therefore, if the owner or coordinator says "work on the next part", "Bagian 1", or refers to one of the five numbered completion parts without explicitly naming a product artifact, treat it as the overall completion stage. Do not reinterpret it as a script section or code object because a matching name appears in the source.
 
-## Collaboration
+Only treat "part/section 3" as a product artifact when the surrounding instruction explicitly identifies that artifact—for example, "scene 3 in this storyboard" or "third section of the script". If the context is genuinely insufficient, ask one concise clarification; do not invent field values or request workspace/project IDs that are not required for the identified task.
 
-- Work from the current `main` branch. Avoid creating extra branches unless needed.
-- Ask the owner only for genuine product decisions, access/credential authorization, destructive actions, or physical-device actions that cannot be performed remotely.
-- Do not claim completion without describing the behavior that now works and any important limitation.
+**Do not ask the owner for `workspace_id`, `project_id`, `label`, `text`, or `notes` merely because the phrase "Bagian 3" appears.** First identify whether the request refers to the owner-mandated progress schedule. For the current schedule, Part 3 is 70% → 80%, and it is not the active part yet.
 
+## Single active task assignment
 
-## Owner-mandated completion schedule — all agents
+- `docs/ACTIVE_BATCH.md` is the **only** document that defines the concrete scope, deliverables, acceptance criteria, and five-batch outcome map. Read it before choosing or starting implementation work.
+- `docs/PRODUCT_SPECIFICATION.md` defines the complete product requirements; it outranks any narrow batch example.
+- `docs/WORK_INVENTORY.md` records implementation evidence and remaining gaps. Inspect current source before trusting historical notes.
+- `docs/EXECUTION_CONTROL.md` contains engineering and cost boundaries. `docs/WORKFLOW.md` contains execution/reporting conventions.
+- `docs/STATUS.md` and `docs/SESSION_STATE.md` are evidence/handoff records; they do not create or override task assignments.
 
-**Read and obey [docs/EXECUTION_CONTROL.md](docs/EXECUTION_CONTROL.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md) before starting.** The following schedule is the owner's explicit instruction and applies to every AI agent, coding agent, and human contributor working in this repository:
+If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, follow the latter and correct the stale note when it materially misdirects agents. Do not create another competing task plan.
 
-- Baseline: **50% overall product completion**.
-- Deliver the remaining 50% as **five distinct execution parts**, each in its own separate work batch:
-  - Part 1: 50% → 60%.
-  - Part 2: 60% → 70%.
-  - Part 3: 70% → 80%.
-  - Part 4: 80% → 90%.
-  - Part 5: 90% → 100%.
-- Do not combine the five parts into one execution, treat them as five subtasks in one batch, reorder them, or start the next part before the current part is completed and reported.
-- Each part must add a coherent, working capability against the full approved product scope. Docs/plans/issues/scaffolding/test-only changes/placeholders/isolated endpoints are not product completion.
-- The target is **10 percentage points of total product completion per part**, not 10% of the remaining balance. Count only newly satisfied acceptance outcomes; do not double-count existing features or invent a percentage.
-- If blocked, mark only the blocked behavior **SKIP**, record evidence and revisit condition, and continue with other useful work within that same part.
-- Every report must include **Sudah** and **Belum**, exact commits, actual delivered behavior, verification status/evidence, remaining work, and next target.
-- Current position: **Part 2 delivered (70%); Part 3 is next and targets 80%.** Part 2 added timeline transitions (clip transition model, Bridge/MCP support, Android controls, xfade render, transition_count QC/verify). Part 1 added timeline visual compositing (media overlay layers and timed text/caption layers), Bridge clip-add/update support, Android layer controls, and scoped MCP timeline render/verify tools. Existing timeline MCP work in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` was already delivered and was not counted again.
+## Non-negotiable product boundaries
 
-If an agent is already running, its operator must reload these repository instructions into that session; GitHub commits do not automatically update an agent's loaded context.
+- Build one general-purpose, Android-first Content Studio; do not narrow it to one genre or format.
+- Prioritize usable end-to-end product behavior over infrastructure, process, and documentation.
+- Keep the user in control of consequential edits, export, and publishing approval.
+- Do not silently incur paid-provider or infrastructure costs.
+- Work on the canonical `main` branch unless isolation is genuinely required.
+- Never claim work, tests, commits, or verification that did not happen.
+
+**Active position: baseline 50%; Part 1 is the only part currently authorized to execute; target 60%.**
+
+If your agent session was already running before this instruction changed, reload this file and stop any work that conflicts with the active part.
