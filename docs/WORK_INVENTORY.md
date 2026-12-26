@@ -1,6 +1,6 @@
 # CS-next Work Inventory
 
-**Snapshot:** 2026-12-25 · **Canonical branch:** `main` · **Source tree inspected at:** `fa4bd0ef2cb3c3a77095e1d607b791d484c407d8` · **Documentation reconciliation:** completed in the current main history
+**Snapshot:** 2026-12-26 · **Canonical branch:** `main` · **Latest MCP timeline slice:** `423678335b45a28b46d6f59f13aea88151fa7977` · **Documentation reconciliation:** completed in the current main history
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are evidence records; dated notes appended below are historical unless reflected in the current summary tables. The canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 
 **Branch reconciliation (2026-12-25):** The source paths in the divergent `feat/video-speed-render` branch were compared with `main`. The Engine, Bridge, account-performance, render, agent-context, Android LibraryActivity, and account/media test implementation files are identical. The only functional source/test difference found is `LibraryScreenRobolectricTest.kt`: `main` contains the corrected video-crop mock/assertions; the feature branch retains the stale image-crop expectation. The feature branch is 92 commits ahead / 2 behind in Git history, but this audit found no additional unintegrated product implementation in the compared paths. Do not merge it blindly; treat it as stale pending owner-directed cleanup.
@@ -78,7 +78,7 @@
 - `render.timeline` now mixes audio: video clips with an audio stream and clips on enabled, unmuted `audio` tracks are trimmed by `source_in_ms`/`duration_ms`, delayed to `start_ms`, resampled to 48 kHz stereo, summed with `amix=normalize=0`, padded/trimmed to the timeline duration, and encoded as AAC 128 kbps. A muted visual track suppresses its clip audio; muted/disabled audio tracks are skipped. Audio clips are validated against the timeline duration and their asset duration/`source_out_ms`.
 - QC reports `has_audio`, `audio_expected`, `audio_source_count`, and `audio_codec`; QC fails when audio is expected but no audio stream is found. The render record stores `audio_included` and `audio_sources` (kind, track, clip, asset, timing). `render.timeline.verify` returns the same audio fields. Capability `timeline_audio_mix` added; `integrated_timeline_preview_and_render` remains not implemented (no preview, no visual compositing).
 - Android LibraryActivity shows the audio state in the render status (codec + source count, or "tanpa audio").
-- Still missing: gain/volume, fades, ducking, per-track pan, loudness/clipping QC, keyframed audio, and audio for non-video deliverables.
+- Still missing: ducking, loudness targets/normalisation, per-track pan, keyframed audio, and audio-only/non-video audio deliverables. Clip gain/fades and output peak/clipping QC are implemented in the later B5 section below.
 
 ### B5 — Timeline clip and track operations (2026-12-26)
 
@@ -86,7 +86,7 @@
 - `engine/bridge.py`: allowlisted actions `editing.clip.split`, `editing.clip.trim`, `editing.clip.move`, `editing.clip.remove`, `editing.track.add`, `editing.track.update`; capabilities `timeline_clip_operations` and `timeline_track_management`.
 - Android `LibraryActivity`: each Edit Project has "Kelola timeline" which loads and shows tracks and clips. Tracks have Mute/Unmute, Lock/Unlock, and "Pindah ke sini" when a compatible clip is selected; clips have select, Mundur/Maju (reorder by one position), Split (input seconds from clip start), Potong clip (input new duration, ripple), and Hapus clip; new empty tracks can be added by type (video/audio/image/graphics).
 - Tests: `tests/test_editing.py` extended (split/trim/remove contiguity, reorder and cross-track move, track flags/locked/archived, Bridge actions and capabilities); `LibraryScreenRobolectricTest` adds `editingTimelineManagesClipsAndTracksThroughTheBridgeContract` against fake Bridge handlers.
-- Still missing: snapping, playhead, drag gesture, linked audio behavior, per-clip property editing UI, undo/redo beyond revision restore, MCP tools for these operations, and device verification.
+- Still missing: snapping, playhead, drag gesture, linked audio behavior, interactive undo/redo beyond revision restore, and device verification. Scoped MCP tools for clip/track operations and clip gain/fade updates are now implemented; see the 26 December MCP section.
 
 ### B5 — Timeline audio gain, fade, and peak QC (2026-12-26)
 
@@ -324,3 +324,11 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - No video-footage discovery adapter is currently exposed by the Openverse search path.
 - No end-to-end production timeline, compositing, caption/overlay, transition, audio mixing or export orchestration is completed by this slice.
 - No tests, builds or device checks were run for this change, per instruction.
+
+
+### B5 — Scoped MCP timeline editing operations (2026-12-26)
+
+- `engine/cs_mcp_server.py` now exposes seven additional Workspace/Project-allowlisted tools: `cs.split_edit_clip`, `cs.trim_edit_clip`, `cs.move_edit_clip`, `cs.remove_edit_clip`, `cs.add_edit_track`, `cs.update_edit_track`, and `cs.update_edit_clip`. The tools delegate to existing revisioned Editing Engine operations; clip removal never deletes the source Media Asset.
+- Tool schemas and server-side validation constrain IDs, operation parameters, booleans, gain range, fade values, track types, and ordering. Every call still passes the MCP server's explicit Workspace/Project allowlist before execution.
+- Focused regression tests cover tool catalog exposure, dispatch to each Engine operation, and rejection of invalid split/gain parameters. CI run `51955166030` was started for commit `4236783`; check its result before claiming tests passed.
+- This closes the agent/MCP access gap for existing clip/track operations; it does not add preview, drag interaction, multi-track compositing, transitions, keyframe execution, or device acceptance.
