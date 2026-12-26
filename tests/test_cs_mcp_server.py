@@ -105,6 +105,60 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertFalse(fetched["result"]["isError"])
         self.assertEqual(json.loads(fetched["result"]["content"][0]["text"])["revision"], 3)
 
+
+    def test_scoped_timeline_clip_and_track_tools_are_exposed_and_dispatched(self):
+        from unittest.mock import patch
+        from engine import cs_mcp_server as server
+
+        edit_id = "edit-1"
+        track_id = "track-1"
+        clip_id = "clip-1"
+
+        def call(name, extra, request_id):
+            args = {"workspace_id": self.workspace_id, "project_id": self.project_id, **extra}
+            return handle_message({
+                "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                "params": {"name": name, "arguments": args},
+            }, self.scopes)
+
+        operations = [
+            ("cs.split_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_id": clip_id, "at_ms": 500}, "split_edit_clip"),
+            ("cs.trim_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_id": clip_id, "duration_ms": 900, "ripple": True}, "trim_edit_clip"),
+            ("cs.move_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_id": clip_id, "position": 0}, "move_edit_clip"),
+            ("cs.remove_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_id": clip_id, "ripple": False}, "remove_edit_clip"),
+            ("cs.add_edit_track", {"edit_id": edit_id, "name": "Music", "track_type": "audio"}, "add_edit_track"),
+            ("cs.update_edit_track", {"edit_id": edit_id, "track_id": track_id, "muted": True}, "update_edit_track"),
+            ("cs.update_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_id": clip_id, "gain_db": -3, "fade_in_ms": 100}, "update_edit_clip"),
+        ]
+        names = {tool["name"] for tool in TOOLS}
+        self.assertTrue({item[0] for item in operations}.issubset(names))
+        for index, (tool_name, extra, function_name) in enumerate(operations, start=90):
+            with patch.object(server, function_name, return_value={"called": function_name}) as operation:
+                response = call(tool_name, extra, index)
+                self.assertFalse(response["result"]["isError"], response)
+                self.assertEqual(json.loads(response["result"]["content"][0]["text"]), {"called": function_name})
+                operation.assert_called_once()
+
+    def test_timeline_mcp_tools_reject_invalid_arguments(self):
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 98, "method": "tools/call",
+            "params": {"name": "cs.split_edit_clip", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "edit_id": "edit-1", "track_id": "track-1", "clip_id": "clip-1", "at_ms": True,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("at_ms must be a positive integer", response["result"]["content"][0]["text"])
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 99, "method": "tools/call",
+            "params": {"name": "cs.update_edit_clip", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "edit_id": "edit-1", "track_id": "track-1", "clip_id": "clip-1", "gain_db": 30,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("gain_db must be between -60 and 24", response["result"]["content"][0]["text"])
+
     def test_editing_tools_reject_unapproved_project_scope(self):
         response = handle_message({
             "jsonrpc": "2.0", "id": 86, "method": "tools/call",
