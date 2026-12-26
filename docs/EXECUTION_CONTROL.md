@@ -101,4 +101,17 @@ During development, checks must remain small and task-focused. Comprehensive tes
 
 - Repository: `vinzhy80/CS-next`, canonical integration branch: `main`.
 - Keep CS-next independent from legacy repositories unless the owner explicitly changes that direction.
-- Protect user data, credentials, local files, and media provenance. Keep the Bridge authenticated and loopback-only.
+- Protect user data, credentials, local files, and media provenance. Keep the Bridge authenticated and loopback-only. 
+
+## Owner execution directive — delivery speed and minimum batch value
+
+The owner's latest instruction is to finish CS-next as soon as reasonably possible, with no avoidable delay, stalled work, or progress theater.
+
+- Treat one completed execution batch as a substantial product increment targeting at least **10 percentage points of overall product completion**, measured against the approved product acceptance scope—not 10% of a tiny subtask or number of files.
+- A batch must deliver working, user-visible behavior across a coherent vertical slice. Documentation, planning, issue creation, scaffolding, test-only changes, UI-only placeholders, or isolated endpoints do not count toward the 10-point target.
+- Do not promise that every individual commit or technically indivisible fix will independently add 10 points. Group necessary small changes into one coherent delivery batch and report the measured product impact honestly. If a meaningful 10-point batch cannot be achieved because of a real dependency, record that blocker as **SKIP**, its evidence and revisit condition, then immediately continue with another independent high-value batch.
+- Prefer finishing one end-to-end capability over spreading effort across many incomplete subsystems. Prioritize the shortest critical path to a personally usable APK and the owner's full product goal.
+- Do not pause for optional architecture debate, routine device testing, broad test cycles, release signing, public distribution, or provider integrations that are not needed for the active slice. Preserve security and data-integrity requirements.
+- Keep the work inventory current after each completed batch. Every report must show **Sudah** and **Belum**, exact commits, delivered behavior, evidence, and remaining blockers.
+- Do not claim a percentage increase from code volume. Recalculate against weighted acceptance outcomes and count only newly working behavior.
+
