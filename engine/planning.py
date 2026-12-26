@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import uuid
 from pathlib import Path
@@ -138,9 +139,16 @@ def _scenes(workspace_id: str, project_id: str, value: Any) -> list[dict[str, An
         for req_index, requirement in enumerate(requirements):
             if not isinstance(requirement, dict) or set(requirement) - {
                 "media_type", "description", "visual_criteria", "audio_criteria",
-                "intended_use", "rights_constraints", "search_query",
+                "intended_use", "rights_constraints", "search_query", "asset_assignment",
             }:
                 raise WorkspaceError(f"Media requirement {req_index + 1} Scene {index + 1} tidak valid")
+            assignment = requirement.get("asset_assignment")
+            if assignment is not None:
+                if not isinstance(assignment, str) or not re.fullmatch(
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", assignment, re.I,
+                ):
+                    raise WorkspaceError(f"asset_assignment Media requirement {req_index + 1} Scene {index + 1} harus berupa UUID")
+                assignment = assignment.lower()
             media_type = requirement.get("media_type", "other")
             if not isinstance(media_type, str) or media_type not in {"video", "image", "audio", "graphic", "animation", "text", "other"}:
                 raise WorkspaceError(f"Media type requirement Scene {index + 1} tidak valid")
@@ -152,6 +160,7 @@ def _scenes(workspace_id: str, project_id: str, value: Any) -> list[dict[str, An
                 "intended_use": _text(requirement.get("intended_use", ""), "Tujuan penggunaan media", 500),
                 "rights_constraints": _text(requirement.get("rights_constraints", ""), "Batasan hak media", 500),
                 "search_query": _text(requirement.get("search_query", ""), "Query pencarian media", 500),
+                "asset_assignment": assignment,
             })
         result.append({
             "title": _text(item.get("title", f"Scene {index + 1}"), "Judul Scene", 120, required=True),

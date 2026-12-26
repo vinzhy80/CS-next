@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from engine.assets import get_asset
+from engine.assets import get_asset, list_assets
 from engine.file_lock import serialized_update
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
@@ -152,6 +152,518 @@ def _clamp_clip_fades(clip: dict[str, Any]) -> None:
         properties["fade_in_ms"] = fade_in
     if "fade_out_ms" in properties:
         properties["fade_out_ms"] = fade_out
+
+
+def _plan_scenes(workspace_id: str, project_id: str) -> list[dict[str, Any]]:
+    """Read the current Scene Plan and validate its schema without side effects."""
+    from engine.planning import get_plan
+
+    plan = get_plan(workspace_id, project_id)
+    scenes = plan.get("scenes", [])
+    if not isinstance(scenes, list) or not scenes:
+        raise WorkspaceError("Scene Plan belum ada atau tidak memiliki scene")
+    try:
+        from engine.planning import _scenes
+        return _scenes(workspace_id, project_id, scenes)
+    except WorkspaceError as exc:
+        raise WorkspaceError(f"Scene Plan tidak valid: {exc}") from exc
+
+
+def build_edit_project_from_plan(
+    workspace_id: str,
+    project_id: str,
+    *,
+    title: Any = None,
+    settings: Any = None,
+    scene_plan_revision: Any = None,
+) -> dict[str, Any]:
+    """Create a multi-clip Edit Project from the saved Scene Plan.
+
+    Scene order and duration are taken from the plan. Visual clips use scene
+    links when present and otherwise the most suitable media on the plan; each
+    scene also gets an audio clip when an audio asset is selected. Source
+    assets are never copied or rewritten: clips only reference their asset IDs.
+
+    `scene_plan_revision` pins the Scene Plan revision that was read. A later
+    Scene Plan change produces a new Edit Project revision on the next build.
+    """
+    clean_title = _text(title, "Judul Edit Project", 240, required=True)
+    current_revision = _plan_revision(workspace_id, project_id)
+    if scene_plan_revision is not None:
+        if isinstance(scene_plan_revision, bool) or not isinstance(scene_plan_revision, int):
+            raise WorkspaceError("scene_plan_revision harus bilangan bulat")
+        if scene_plan_revision < 1:
+            raise WorkspaceError("Nomor revisi Scene Plan tidak valid")
+        if scene_plan_revision != current_revision:
+            raise WorkspaceError(
+                f"Scene Plan revisi {scene_plan_revision} bukan revisi terbaru "
+                f"(revisi sekarang {current_revision})"
+            )
+    scenes = _plan_scenes(workspace_id, project_id)
+    data, requests, evidence_rows = _build_edit_payload_from_scenes(
+        workspace_id, project_id, scenes, settings,
+    )
+    created = create_edit_project(workspace_id, project_id, clean_title, data)
+    manifest = _scene_manifest_from_plan(
+        workspace_id, project_id, scenes, requests, evidence_rows,
+    )
+    created["scene_plan"] = manifest
+    created["scene_plan_revision"] = current_revision
+    _append_build_record(workspace_id, project_id, created, manifest, requests, evidence_rows)
+    created["build"] = _build_summary(workspace_id, project_id, created["id"])
+    return created
+
+
+def _build_summary(workspace_id: str, project_id: str, edit_id: str) -> dict[str, Any]:
+    """Return a compact view of the latest build record for the Edit Project."""
+    records = list_scene_plan_builds(workspace_id, project_id, edit_id)
+    if not records:
+        return {"build_count": 0}
+    latest = records[0]
+    manifest = latest.get("manifest") if isinstance(latest.get("manifest"), dict) else {}
+    totals = manifest.get("totals") if isinstance(manifest.get("totals"), dict) else {}
+    scenes = manifest.get("scenes") if isinstance(manifest.get("scenes"), list) else []
+    return {
+        "build_count": len(records),
+        "build_id": latest.get("build_id", ""),
+        "created_at": latest.get("created_at", ""),
+        "scene_plan_revision": latest.get("scene_plan_revision"),
+        "totals": {
+            "scenes": totals.get("scenes", len(scenes)),
+            "accepted": totals.get("accepted", 0),
+            "rejected": totals.get("rejected", 0),
+        },
+    }
+
+
+def _plan_revision(workspace_id: str, project_id: str) -> int:
+    from engine.planning import get_plan
+
+    plan = get_plan(workspace_id, project_id)
+    revision = plan.get("revision", 1)
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+        raise WorkspaceError("Nomor revisi Scene Plan tidak valid")
+    return revision
+
+
+def _append_build_record(
+    workspace_id: str, project_id: str, edit: dict[str, Any], manifest: dict[str, Any],
+    requests: list[dict[str, Any]], evidence_rows: list[dict[str, Any]],
+) -> None:
+    """Record the mapping from the Edit Project to its Scene Plan and media."""
+    record_path = _root(workspace_id, project_id) / "builds.json"
+    entry = {
+        "id": f"build-{int(edit['revision']):03d}",
+        "edit_project_id": edit["id"],
+        "edit_revision": edit["revision"],
+        "scene_plan_revision": edit.get("scene_plan_revision"),
+        "created_at": edit.get("created_at"),
+        "visual_clips": [
+            {"clip_id": clip["id"], "asset_id": clip["asset_id"],
+             "scene_index": index, "scene_title": request["scene_title"],
+             "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+             "track_id": track["id"]}
+            for index, request in enumerate(requests)
+            for track in edit["data"]["tracks"]
+            if track.get("track_type") == "video"
+            for clip in [item for item in track.get("clips", [])
+                         if item["asset_id"] == request["video_asset_id"]
+                         and item["start_ms"] == request["start_ms"]]
+        ],
+        "audio_clips": [
+            {"clip_id": clip["id"], "asset_id": clip["asset_id"],
+             "scene_index": index, "scene_title": request["scene_title"],
+             "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+             "track_id": track["id"]}
+            for index, request in enumerate(requests)
+            for track in edit["data"]["tracks"]
+            if track.get("track_type") == "audio"
+            for clip in [item for item in track.get("clips", [])
+                         if item["asset_id"] == request["audio_asset_id"]
+                         and item["start_ms"] == request["start_ms"]]
+            if request.get("audio_asset_id")
+        ],
+        "media": evidence_rows,
+        "manifest": manifest,
+    }
+    try:
+        if record_path.is_symlink():
+            raise WorkspaceError("Riwayat build tidak aman")
+        if record_path.is_file():
+            with open(record_path, "r", encoding="utf-8") as stream:
+                existing = json.load(stream)
+        else:
+            existing = []
+        if not isinstance(existing, list):
+            existing = []
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        existing = []
+    existing.append(entry)
+    _write_build_index(workspace_id, project_id, record_path, existing[-200:])
+
+
+def track_clips(data: dict[str, Any], track_type: str) -> list[dict[str, Any]]:
+    """Return the first enabled track of a type and its clips in timeline order."""
+    for track in data.get("tracks", []):
+        if isinstance(track, dict) and track.get("track_type") == track_type:
+            return sorted(track.get("clips", []), key=lambda item: item.get("start_ms", 0))
+    return []
+
+
+def _write_build_index(
+    workspace_id: str, project_id: str, path: Path, records: list[dict[str, Any]],
+) -> None:
+    from engine.file_lock import serialized_update
+
+    lock_path = _root(workspace_id, project_id) / ".build-update.lock"
+
+    @serialized_update(lambda args, kwargs: lock_path)
+    def write() -> None:
+        root = _root(workspace_id, project_id)
+        if path.parent != root:
+            raise WorkspaceError("Lokasi riwayat build tidak aman")
+        fd = None
+        temporary = None
+        try:
+            path.parent.mkdir(mode=0o700, exist_ok=True)
+            fd, temporary = tempfile.mkstemp(prefix=".build-", suffix=".tmp", dir=path.parent)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                fd = None
+                json.dump(records, stream, ensure_ascii=False, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+            temporary = None
+        except OSError as exc:
+            raise WorkspaceError("Gagal menyimpan riwayat build") from exc
+        finally:
+            if fd is not None:
+                os.close(fd)
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+
+    write()
+
+
+def _build_record_path(workspace_id: str, project_id: str) -> Path:
+    """Return the build index path for a project inside its editing root."""
+    root = _root(workspace_id, project_id)
+    path = root / "builds.json"
+    if path.resolve(strict=False).parent != root:
+        raise WorkspaceError("Lokasi riwayat build tidak aman")
+    return path
+
+
+def list_scene_plan_builds(
+    workspace_id: str, project_id: str, edit_id: Any,
+) -> list[dict[str, Any]]:
+    """Return build records for one Edit Project, newest first."""
+    try:
+        path = _build_record_path(workspace_id, project_id)
+        if path.is_symlink() or not path.is_file():
+            return []
+        with open(path, "r", encoding="utf-8") as stream:
+            records = json.load(stream)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(records, list):
+        return []
+    result = [
+        record for record in records
+        if isinstance(record, dict) and record.get("edit_project_id") == str(edit_id).lower()
+    ]
+    return list(reversed(result))
+
+
+def _scene_time(value: Any, field: str) -> int:
+    """Read a scene plan duration in seconds and return whole milliseconds."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise WorkspaceError(f"{field} harus berupa angka detik")
+    seconds = float(value)
+    if seconds != seconds or seconds <= 0 or seconds > MAX_TIMELINE_MS / 1000:
+        raise WorkspaceError(f"{field} harus lebih dari 0 dan maksimal 86400000 detik")
+    if abs(seconds * 1000 - round(seconds * 1000)) > 0.001:
+        raise WorkspaceError(f"{field} harus memiliki ketelitian 1 milidetik")
+    return int(round(seconds * 1000))
+
+
+def _media_evidence(workspace_id: str, project_id: str, asset_id: str) -> dict[str, Any]:
+    """Return asset metadata plus approval/rights state, never modifying the asset."""
+    asset = get_asset(workspace_id, project_id, asset_id)
+    rights = asset.get("rights_state", "unknown")
+    state = str(asset.get("state", ""))
+    ready = (
+        asset.get("asset_type") in {"video", "image", "audio"}
+        and state in {"", "validated", "approved", "production_ready"}
+        and rights in {"approved", "public_domain", "unknown"}
+    )
+    return {
+        "asset_id": asset["id"],
+        "title": asset.get("title", ""),
+        "asset_type": asset.get("asset_type", ""),
+        "mime_type": asset.get("mime_type", ""),
+        "rights_state": rights,
+        "state": state,
+        "source_scope": asset.get("source_scope", "project"),
+        "sha256": asset.get("sha256", ""),
+        "size_bytes": asset.get("size_bytes", 0),
+        "usable_for_edit": bool(ready),
+        "blocking": [] if ready else [
+            *([f"Jenis media {asset.get('asset_type', '')} tidak dapat dipakai"] if asset.get("asset_type") not in {"video", "image", "audio"} else []),
+            *([f"Status media '{state or 'unknown'}' belum dapat dipakai"] if state and state not in {"validated", "approved", "production_ready"} else []),
+            *([f"Lisensi/hak '{rights}' perlu tinjauan sebelum dipakai"] if rights not in {"approved", "public_domain", "unknown"} else []),
+        ],
+    }
+
+
+def _normalize_scene_assignment(value: Any, media_type: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", value, re.I,
+    ):
+        raise WorkspaceError("asset_assignment harus berupa ID Media Asset atau dihilangkan")
+    return value.lower()
+
+
+def _scene_clip_requests(
+    workspace_id: str, project_id: str, scenes: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Turn Scene Plan scenes into ordered clip requests, using plan links first."""
+    assets = list_assets(workspace_id, project_id)
+    usable: dict[str, dict[str, Any]] = {}
+    for asset in assets:
+        record = _media_evidence(workspace_id, project_id, asset["id"])
+        if record["usable_for_edit"]:
+            usable[asset["id"]] = record
+    accepted = 0
+    rejected = 0
+    requests: list[dict[str, Any]] = []
+    evidence_rows: list[dict[str, Any]] = []
+    for scene_index, scene in enumerate(scenes):
+        if not isinstance(scene, dict):
+            continue
+        duration = _scene_time(scene.get("duration_seconds"), "Durasi scene")
+        by_type: dict[str, list[str]] = {}
+        plan_ids: dict[str, str] = {}
+        for asset_id in scene.get("asset_ids", []) if isinstance(scene.get("asset_ids"), list) else []:
+            normalized = _uuid(asset_id, "Asset ID scene")
+            asset = _media_evidence(workspace_id, project_id, normalized)
+            plan_ids[normalized] = asset["asset_id"]
+            evidence_rows.append({
+                "scene_index": scene_index, "scene_title": scene.get("title", ""),
+                "asset_id": asset["asset_id"], "asset_type": asset["asset_type"],
+                "rights_state": asset["rights_state"], "state": asset["state"],
+                "match_basis": "scene_plan_asset_id",
+                "usable_for_edit": asset["usable_for_edit"], "blocking": asset["blocking"],
+            })
+            accepted += asset["usable_for_edit"]
+            rejected += not asset["usable_for_edit"]
+            by_type.setdefault(asset["asset_type"], []).append(asset["asset_id"])
+        requirement_media = [item for item in scene.get("media_requirements", []) if isinstance(item, dict)]
+        if not requirement_media:
+            requirement_media = []
+        for requirement in requirement_media:
+            media_type = requirement.get("media_type", "other")
+            if media_type not in {"video", "image", "audio"}:
+                continue
+            if media_type == "audio":
+                # Audio is attached to the first scene that has one, and the
+                # requirement is satisfied by that linked audio.
+                pass
+            assigned = _normalize_scene_assignment(requirement.get("asset_assignment"), media_type)
+            if media_type == "audio" and assigned is not None:
+                # The first audio asset is the Scene Plan's narration source;
+                # a later scene reuses it unless it names a different one.
+                previous_audio = by_type.get("audio", [])
+                if not previous_audio:
+                    by_type.setdefault("audio", []).append(assigned)
+                elif assigned not in previous_audio:
+                    by_type.setdefault("audio", []).append(assigned)
+                continue
+            asset_id: str | None = None
+            basis = "requirement_asset_assignment"
+            if assigned in usable:
+                asset_id = assigned
+            elif assigned is not None:
+                evidence_rows.append({
+                    "scene_index": scene_index, "scene_title": scene.get("title", ""),
+                    "asset_id": assigned, "asset_type": "unknown", "rights_state": "unknown",
+                    "state": "unknown", "match_basis": "requirement_asset_assignment",
+                    "usable_for_edit": False, "blocking": ["Media Asset pada assignment tidak ditemukan atau tidak dapat dipakai"],
+                })
+                rejected += 1
+                continue
+            else:
+                candidates = usable.get(media_type, [])
+                if candidates:
+                    asset_id = sorted(candidates, key=lambda item: (-len(item["title"]), item["asset_id"]))[0]["asset_id"]
+                    basis = "requirement_metadata_suggestion"
+                    accepted += 1
+                else:
+                    rejected += 1
+                    evidence_rows.append({
+                        "scene_index": scene_index, "scene_title": scene.get("title", ""),
+                        "asset_id": "", "asset_type": media_type, "rights_state": "unknown",
+                        "state": "unknown", "match_basis": "none",
+                        "usable_for_edit": False,
+                        "blocking": ["Tidak ada Media Asset tersedia untuk kebutuhan scene"],
+                    })
+                    continue
+            record = usable[asset_id]
+            evidence_rows.append({
+                "scene_index": scene_index, "scene_title": scene.get("title", ""),
+                "asset_id": asset_id, "asset_type": record["asset_type"],
+                "rights_state": record["rights_state"], "state": record["state"],
+                "match_basis": basis, "usable_for_edit": True, "blocking": [],
+            })
+            by_type.setdefault(media_type, []).append(asset_id)
+        video_ids = by_type.get("video", [])
+        image_ids = by_type.get("image", [])
+        audio_ids = by_type.get("audio", [])
+        if not audio_ids and any(
+            item.get("media_type") == "audio" for item in requirement_media
+        ):
+            candidates = usable.get("audio", [])
+            if candidates:
+                audio_ids = [sorted(candidates, key=lambda item: (-len(item["title"]), item["asset_id"]))[0]["asset_id"]]
+                by_type.setdefault("audio", []).extend(audio_ids)
+        if not video_ids and not image_ids:
+            rejected += 1
+            evidence_rows.append({
+                "scene_index": scene_index, "scene_title": scene.get("title", ""),
+                "asset_id": "", "asset_type": "video", "rights_state": "unknown",
+                "state": "unknown", "match_basis": "none", "usable_for_edit": False,
+                "blocking": ["Scene tidak memiliki klip visual yang dapat dipakai"],
+            })
+            continue
+        visual_ids = video_ids + image_ids
+        if not video_ids:
+            visual_ids = [image_ids[0]]
+        requests.append({
+            "scene_index": scene_index,
+            "scene_title": scene.get("title", ""),
+            "start_ms": 0,
+            "duration_ms": duration,
+            "source_in_ms": 0,
+            "video_asset_id": visual_ids[0],
+            "audio_asset_id": audio_ids[0] if audio_ids else None,
+            "plan_media_ids": list(plan_ids.values()),
+            "evidence": [row for row in evidence_rows if row["scene_index"] == scene_index],
+        })
+    if not requests:
+        raise WorkspaceError("Scene Plan belum memiliki klip visual yang dapat dipakai")
+    return requests, evidence_rows
+
+
+def _build_edit_payload_from_scenes(
+    workspace_id: str, project_id: str, scenes: list[dict[str, Any]],
+    settings: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Build a normalized Edit Project payload with a contiguous visual sequence.
+
+    Audio from the selected scene is placed on one audio track at the same time
+    as its visual clip. Media assets are referenced, never copied.
+    """
+    requests, evidence_rows = _scene_clip_requests(workspace_id, project_id, scenes)
+    tracks: list[dict[str, Any]] = []
+    visual_track: dict[str, Any] = {
+        "id": str(uuid.uuid4()), "name": "Track Visual", "track_type": "video",
+        "enabled": True, "muted": False, "locked": False, "order": 0, "clips": [],
+    }
+    audio_track: dict[str, Any] | None = None
+    cursor = 0
+    for request in requests:
+        visual_clip = {
+            "id": str(uuid.uuid4()),
+            "clip_type": "video" if request.get("video_asset_id") in _asset_ids(workspace_id, project_id, {"video"}) else "image",
+            "asset_id": request["video_asset_id"],
+            "title": f"{request['scene_title']} · visual",
+            "start_ms": cursor,
+            "duration_ms": request["duration_ms"],
+            "source_in_ms": 0, "source_out_ms": None,
+            "properties": {"x": 0.0, "y": 0.0, "scale": 1.0, "opacity": 1.0},
+            "keyframes": [], "transition_in": None, "transition_out": None,
+            "notes": "",
+        }
+        visual_track["clips"].append(visual_clip)
+        audio_asset_id = request.get("audio_asset_id")
+        if audio_asset_id:
+            audio_track = audio_track or {
+                "id": str(uuid.uuid4()), "name": "Track Audio", "track_type": "audio",
+                "enabled": True, "muted": False, "locked": False, "order": 1, "clips": [],
+            }
+            audio_track["clips"].append({
+                "id": str(uuid.uuid4()), "clip_type": "audio", "asset_id": audio_asset_id,
+                "title": f"{request['scene_title']} · audio",
+                "start_ms": cursor, "duration_ms": request["duration_ms"],
+                "source_in_ms": 0, "source_out_ms": None,
+                "properties": {"gain_db": 0.0, "fade_in_ms": 0, "fade_out_ms": 0},
+                "keyframes": [], "transition_in": None, "transition_out": None,
+                "notes": "",
+            })
+        cursor += request["duration_ms"]
+    if audio_track is not None:
+        tracks.extend([visual_track, audio_track])
+    else:
+        tracks.append(visual_track)
+    data = {
+        "deliverable_type": "video",
+        "settings": settings or {"width": 1920, "height": 1080, "frame_rate": 30.0},
+        "tracks": tracks,
+        "notes": "",
+    }
+    return data, requests, evidence_rows
+
+
+def _asset_ids(workspace_id: str, project_id: str, types: set[str]) -> set[str]:
+    return {asset["id"] for asset in list_assets(workspace_id, project_id) if asset.get("asset_type") in types}
+
+
+def _scene_manifest_from_plan(
+    workspace_id: str, project_id: str, scenes: list[dict[str, Any]],
+    requests: list[dict[str, Any]], evidence_rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    by_scene: dict[int, list[dict[str, Any]]] = {}
+    for row in evidence_rows:
+        by_scene.setdefault(int(row["scene_index"]), []).append(row)
+    scene_rows = []
+    for request in requests:
+        rows = by_scene.get(request["scene_index"], [])
+        missing = sum(1 for row in rows if not row["usable_for_edit"])
+        pending = sum(1 for row in rows if row["usable_for_edit"] and row["rights_state"] == "unknown")
+        scene_rows.append({
+            "scene_index": request["scene_index"],
+            "scene_title": request["scene_title"],
+            "duration_ms": request["duration_ms"],
+            "visual_asset_id": request["video_asset_id"],
+            "audio_asset_id": request.get("audio_asset_id"),
+            "usable_clips": 1,
+            "media_rows": rows,
+            "status": "ready" if missing == 0 and pending == 0 else ("rights_review" if pending and missing == 0 else "needs_review"),
+        })
+    return {
+        "schema_version": 1,
+        "kind": "csnext_scene_plan_to_edit_project",
+        "project_id": project_id,
+        "scene_count": len(scene_rows),
+        "scenes": scene_rows,
+        "totals": {
+            "scenes": len(scene_rows),
+            "media_rows": len(evidence_rows),
+            "scenes_with_media": sum(
+                1 for row in scene_rows if row["media_rows"]
+            ),
+            "accepted": sum(1 for row in evidence_rows if row["usable_for_edit"]),
+            "rejected": sum(1 for row in evidence_rows if not row["usable_for_edit"]),
+            "pending_rights": sum(1 for row in evidence_rows if row["usable_for_edit"] and row["rights_state"] == "unknown"),
+        },
+        "notice": "Klip diambil dari Scene Plan; Media Asset yang dipakai ada di Project atau Library Workspace. "
+                  "Aset sumber tidak ditulis ulang dan hanya ditautkan.",
+    }
 
 
 def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[list[dict[str, Any]], int]:

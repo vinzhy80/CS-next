@@ -60,6 +60,7 @@ from engine.render import render_edit_project, render_media, verify_render, veri
 from engine.editing import (
     add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
     get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
+    build_edit_project_from_plan, list_scene_plan_builds,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
     update_edit_clip, update_edit_project, update_edit_track,
 )
@@ -131,6 +132,7 @@ CAPABILITIES = {
         "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
         "editing.clip.split", "editing.clip.trim", "editing.clip.move", "editing.clip.remove",
         "editing.clip.update", "editing.track.add", "editing.track.update",
+        "editing.project.from_scene_plan", "editing.project.builds.list",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare", "workspace_account.performance.trend", "workspace_account.performance.cohorts",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
@@ -198,6 +200,9 @@ CAPABILITIES = {
         "timeline_clip_operations": True,
         "timeline_track_management": True,
         "timeline_audio_gain_fade_qc": True,
+        "timeline_audio_only_render": True,
+        "scene_plan_to_edit_project_build": True,
+        "scene_plan_media_manifest": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
@@ -731,6 +736,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "render.verify":
         return verify_render(w, p, item)
     if action == "render.timeline":
+        if data.get("output_kind") == "audio":
+            return _render_audio_deliverable(w, p, data.get("edit_project_id"))
         return render_edit_project(
             w, p, data.get("edit_project_id"),
             width=data.get("width"), height=data.get("height"),
@@ -739,6 +746,18 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return verify_timeline_render(w, p, item)
     if action == "editing.project.create":
         return create_edit_project(w, p, data.get("title"), data.get("data", {}), edit_id=data.get("edit_id"))
+    if action == "editing.project.from_scene_plan":
+        payload = data.get("data") if isinstance(data.get("data"), dict) else {}
+        return build_edit_project_from_plan(
+            w, p,
+            title=data.get("edit_title") or data.get("title")
+            or payload.get("edit_title") or payload.get("title"),
+            settings=data.get("settings") or payload.get("settings"),
+            scene_plan_revision=data.get("scene_plan_revision")
+            or payload.get("scene_plan_revision"),
+        )
+    if action == "editing.project.builds.list":
+        return {"builds": list_scene_plan_builds(w, p, item)}
     if action == "editing.project.list":
         return {"edit_projects": list_edit_projects(w, p)}
     if action == "editing.project.get":
@@ -983,3 +1002,12 @@ if __name__ == "__main__":
         os.environ.get("CSNEXT_BRIDGE_HOST", "127.0.0.1"),
         int(os.environ.get("CSNEXT_BRIDGE_PORT", "8765")),
     )
+
+
+def _render_audio_deliverable(w, p, edit_id):
+    """Render an audio-only deliverable when the request asks for audio output."""
+    edit = get_edit_project(w, p, edit_id)
+    data = edit.get("data") if isinstance(edit.get("data"), dict) else {}
+    if data.get("deliverable_type") != "audio":
+        raise WorkspaceError("Deliverable audio hanya tersedia untuk Edit Project berdeliverable audio")
+    return render_edit_project(w, p, edit_id)

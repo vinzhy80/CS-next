@@ -332,3 +332,17 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Tool schemas and server-side validation constrain IDs, operation parameters, booleans, gain range, fade values, track types, and ordering. Every call still passes the MCP server's explicit Workspace/Project allowlist before execution.
 - Focused regression tests cover tool catalog exposure, dispatch to each Engine operation, and rejection of invalid split/gain parameters. The initial runs exposed two integration defects (Python boolean literals, then dispatch placement); both were corrected. Core CI run `51955421641` passed for commit `7e3b675` (standard-library test suite and Cybara smoke-harness syntax).
 - This closes the agent/MCP access gap for existing clip/track operations; it does not add preview, drag interaction, multi-track compositing, transitions, keyframe execution, or device acceptance.
+
+## 2026-12-26 — Scene Plan → Edit Project build, audio-only render, Android output
+
+### Sudah
+- `editing.project.from_scene_plan` builds a new multi-clip Edit Project from the latest Scene Plan (visual clip per scene, optional audio clip, contiguous timeline), returns a `scene_plan` media manifest and a compact `build` summary, and records the build in `builds.json` (`editing.project.builds.list`).
+- Scene Plan `media_requirements[].asset_assignment` is validated and stored (`engine/planning.py`).
+- Audio-only timeline render (`deliverable_type: "audio"`, Bridge `output_kind: "audio"`) produces AAC `.m4a` without a video stream, with QC over the actual output and no video dimensions.
+- Android Library Editing Project: "Build dari Scene Plan", manifest/build summary, "Riwayat build", audio-only QC view, and "Putar hasil render" (download + open via FileProvider).
+- Commits: see the batch commit on `main` that adds these files.
+
+### Belum
+- Android compile/Robolectric run for the new screen test — NOT RUN in this VM (no JDK/Gradle/Android SDK).
+- Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
+- Editing preview, transitions/keyframes, multi-track compositing, playhead/snap/drag, ducking, loudness targets, keyframed audio, and MCP tools for timeline render/build remain open.

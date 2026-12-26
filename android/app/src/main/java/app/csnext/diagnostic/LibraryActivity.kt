@@ -1,5 +1,6 @@
 package app.csnext.diagnostic
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,13 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.net.URLEncoder
 
 /**
  * Product screens for the read-only Gallery index, persistent Jobs and the
@@ -99,6 +104,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var status by remember { mutableStateOf("Pilih muat data di bawah.") }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var galleryQuery by remember { mutableStateOf("") }
     var galleryFilter by remember { mutableStateOf("all") }
@@ -137,6 +143,12 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editClipFadeIn by remember { mutableStateOf("") }
     var editClipFadeOut by remember { mutableStateOf("") }
     var editNewTrackType by remember { mutableStateOf("audio") }
+    var editBuildSummary by remember { mutableStateOf("") }
+    var editBuildHistory by remember { mutableStateOf("") }
+    var editOutputAssetId by remember { mutableStateOf("") }
+    var editOutputMime by remember { mutableStateOf("") }
+    var editOutputStatus by remember { mutableStateOf("") }
+    var editOutputOpening by remember { mutableStateOf(false) }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -494,6 +506,98 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
+    fun buildEditFromScenePlan() {
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editBuildSummary = "Workspace atau Project belum dipilih."
+            return
+        }
+        val title = editTitle.trim().ifBlank { "Edit Project" }
+        runAsync("Menyusun Edit Project dari Scene Plan…") { c ->
+            val built = c.execute("editing.project.from_scene_plan", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("edit_title", title))
+            val manifest = built.optJSONObject("scene_plan") ?: JSONObject()
+            val totals = manifest.optJSONObject("totals") ?: JSONObject()
+            val build = built.optJSONObject("build") ?: JSONObject()
+            val source = c.execute("editing.project.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+            val rows = mutableListOf<JSONObject>()
+            if (source != null) for (i in 0 until source.length()) {
+                source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+            }
+            val message = "Build dari Scene Plan revisi ${built.optInt("scene_plan_revision")}: " +
+                "${manifest.optInt("scene_count")} scene · ${totals.optInt("accepted")} media diterima · " +
+                "${totals.optInt("rejected")} ditolak · build ke-${build.optInt("build_count")} · " +
+                "revisi Edit ${built.optInt("revision")}."
+            message to {
+                editProjects.clear(); editProjects.addAll(rows)
+                selectedEditId = built.optString("id")
+                editTimeline = JSONObject(built.toString())
+                editRevisions.clear()
+                editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
+                editBuildSummary = message
+                editBuildHistory = ""
+                editOutputStatus = ""; editOutputAssetId = ""
+            }
+        }
+    }
+    fun loadEditBuilds(id: String) = runAsync("Memuat riwayat build…") { c ->
+        val source = c.execute("editing.project.builds.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+            .optJSONArray("builds")
+        val lines = mutableListOf<String>()
+        if (source != null) for (i in 0 until source.length()) {
+            val item = source.optJSONObject(i) ?: continue
+            val totals = item.optJSONObject("manifest")?.optJSONObject("totals") ?: JSONObject()
+            lines.add("${item.optString("id")} · Scene Plan revisi ${item.optInt("scene_plan_revision")} · " +
+                "${totals.optInt("scenes")} scene · ${totals.optInt("accepted")} diterima · " +
+                "${totals.optInt("rejected")} ditolak")
+        }
+        val text = if (lines.isEmpty()) "Belum ada build dari Scene Plan untuk Edit Project ini."
+            else lines.joinToString("\n")
+        "${lines.size} build dari Scene Plan." to {
+            selectedEditId = id
+            editBuildHistory = text
+        }
+    }
+    fun openEditOutput() {
+        val assetId = editOutputAssetId
+        if (assetId.isBlank()) {
+            editOutputStatus = "Render timeline dulu untuk membuka hasil."
+            return
+        }
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editOutputStatus = "Workspace atau Project belum dipilih."
+            return
+        }
+        scope.launch {
+            editOutputOpening = true
+            editOutputStatus = "Mengunduh hasil render…"
+            try {
+                val mime = editOutputMime.ifBlank { "video/mp4" }
+                val file = withContext(Dispatchers.IO) {
+                    val c = client()
+                    val extension = if (mime.startsWith("audio/")) "m4a" else "mp4"
+                    val target = File(context.cacheDir, "renders/$assetId/output.$extension")
+                    fun encoded(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+                    val bytes = c.downloadToFile(
+                        "/v1/media/download?workspace_id=${encoded(workspaceId)}&" +
+                            "project_id=${encoded(projectId)}&asset_id=${encoded(assetId)}", target)
+                    check(bytes > 0) { "File hasil render kosong" }
+                    target
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(Intent.createChooser(intent, "Putar hasil render"))
+                editOutputStatus = "Hasil render siap diputar (${file.length()} bytes)."
+            } catch (e: Exception) {
+                editOutputStatus = "Gagal membuka hasil render: ${e.message ?: e.javaClass.simpleName}"
+            } finally { editOutputOpening = false }
+        }
+    }
+
     fun renderEditTimeline(id: String) {
         if (workspaceId.isBlank() || projectId.isBlank()) {
             editRenderStatus = "Workspace atau Project belum dipilih."
@@ -503,23 +607,30 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             editRendering = true
             editRenderStatus = "Merender timeline…"
             try {
-                val (detail, fresh) = withContext(Dispatchers.IO) {
+                val (detail, fresh, output) = withContext(Dispatchers.IO) {
                     val c = client()
-                    val record = c.execute("render.timeline", JSONObject()
+                    val edit = c.execute("editing.project.get", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+                    val deliverable = edit.optJSONObject("data")?.optString("deliverable_type", "video") ?: "video"
+                    val payload = JSONObject()
                         .put("workspace_id", workspaceId).put("project_id", projectId)
-                        .put("edit_project_id", id))
+                        .put("edit_project_id", id)
+                    if (deliverable == "audio") payload.put("output_kind", "audio")
+                    val record = c.execute("render.timeline", payload)
                     val renderId = record.optString("id")
                     check(renderId.isNotBlank()) { "Bridge tidak mengembalikan ID render" }
                     val verification = c.execute("render.timeline.verify", JSONObject()
                         .put("workspace_id", workspaceId).put("project_id", projectId).put("id", renderId))
                     val qc = record.optJSONObject("qc") ?: JSONObject()
                     val output = record.optJSONObject("output") ?: JSONObject()
+                    val audioOnly = record.optString("deliverable_type") == "audio" || deliverable == "audio"
                     val audioText = if (qc.optBoolean("has_audio")) {
                         "audio ${qc.optString("audio_codec", "ada")} dari ${qc.optInt("audio_source_count")} sumber" +
                             (if (qc.has("audio_peak_dbfs")) " · puncak ${qc.optDouble("audio_peak_dbfs")} dBFS" else "")
                     } else "tanpa audio"
+                    val formatText = if (audioOnly) "audio-only" else "${qc.optInt("width")}×${qc.optInt("height")}"
                     val detail = "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
-                        "${qc.optInt("width")}×${qc.optInt("height")} · ${qc.optLong("size_bytes")} bytes · " +
+                        "$formatText · ${qc.optLong("size_bytes")} bytes · " +
                         "durasi ${qc.optDouble("duration_seconds", 0.0)} dtk · " +
                         "${qc.optInt("clip_count")} clip · $audioText · " +
                         "verifikasi ${if (verification.optBoolean("verified")) "OK" else "gagal"} · " +
@@ -527,10 +638,15 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         (if (verification.optBoolean("stale")) " · revisi berubah setelah render" else "")
                     val rows = readAssetRows(c.execute("media.list", JSONObject()
                         .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("assets"))
-                    detail to rows
+                    Triple(detail, rows, output)
                 }
                 editRenderStatus = detail
                 projectMedia.clear(); projectMedia.addAll(fresh)
+                editOutputAssetId = output.optString("asset_id")
+                editOutputMime = output.optString("mime_type").ifBlank {
+                    if (output.optString("asset_type") == "audio") "audio/mp4" else "video/mp4"
+                }
+                editOutputStatus = ""
             } catch (e: Exception) {
                 editRenderStatus = "Gagal render timeline: ${e.message ?: e.javaClass.simpleName}"
             } finally { editRendering = false }
@@ -1033,6 +1149,12 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     modifier = Modifier.testTag("editing_create")) { Text("Buat Edit Project") }
                 Button(onClick = { loadEditProjects() }, enabled = !loading,
                     modifier = Modifier.testTag("editing_load")) { Text("Muat Edit Project") }
+                Button(onClick = { buildEditFromScenePlan() }, enabled = !loading,
+                    modifier = Modifier.testTag("editing_build_scene_plan")) { Text("Build dari Scene Plan") }
+                Text("Build membuat Edit Project multi-clip baru dari Scene Plan terbaru. Edit Project lama tidak diubah.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (editBuildSummary.isNotBlank()) Text(editBuildSummary, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_build_summary"))
                 editProjects.forEach { project ->
                     val id = project.optString("id")
                     val tracks = project.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
@@ -1047,6 +1169,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             modifier = Modifier.testTag("editing_append_${id}")) { Text("Tambah clip terpilih") }
                         TextButton(onClick = { loadEditTimeline(id) }, enabled = !loading,
                             modifier = Modifier.testTag("editing_timeline_${id}")) { Text("Kelola timeline") }
+                        TextButton(onClick = { loadEditBuilds(id) }, enabled = !loading,
+                            modifier = Modifier.testTag("editing_builds_${id}")) { Text("Riwayat build") }
                         TextButton(onClick = { renderEditTimeline(id) }, enabled = !loading && !editRendering && !rendering,
                             modifier = Modifier.testTag("editing_render_${id}")) {
                             Text(if (editRendering) "Merender timeline…" else "Render timeline")
@@ -1195,6 +1319,17 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 }
                 if (editRenderStatus.isNotBlank()) Text(editRenderStatus, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("editing_render_status"))
+                if (editOutputAssetId.isNotBlank() || editOutputStatus.isNotBlank()) {
+                    Button(onClick = { openEditOutput() },
+                        enabled = !editOutputOpening && editOutputAssetId.isNotBlank(),
+                        modifier = Modifier.testTag("editing_play_output")) {
+                        Text(if (editOutputOpening) "Mengunduh hasil…" else "Putar hasil render")
+                    }
+                }
+                if (editOutputStatus.isNotBlank()) Text(editOutputStatus, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_output_status"))
+                if (editBuildHistory.isNotBlank()) Text(editBuildHistory, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_build_history"))
                 if (selectedEditId.isNotBlank()) editRevisions.forEach { revision ->
                     val number = revision.optInt("revision")
                     TextButton(onClick = { restoreEditRevision(selectedEditId, number) },

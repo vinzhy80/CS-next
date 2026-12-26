@@ -6,13 +6,17 @@ from unittest.mock import patch
 
 from engine.assets import import_asset
 from engine.bridge import dispatch
+from engine.planning import create_plan, get_plan, update_plan
+from engine.assets import get_asset
 from engine.editing import (
-    add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
+    build_edit_project_from_plan, list_scene_plan_builds, add_edit_track,
+    _write, archive_edit_project, create_edit_project, get_edit_project,
     get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
     update_edit_clip, update_edit_project, update_edit_track,
 )
 from engine.projects import create_project
+from engine.projects import _project_root
 from engine.workspaces import WorkspaceError, create_workspace
 
 
@@ -415,3 +419,190 @@ class EditingProjectTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScenePlanBuildTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.env = patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": str(self.base / "workspaces")})
+        self.env.start()
+        self.workspace = create_workspace("Scene Plan Lab")
+        self.project = create_project(self.workspace["id"], "Scene to Edit")
+        self._write_video("shot-a.mp4", b"video-a-bytes")
+        self._write_video("shot-b.mp4", b"video-b-bytes")
+        self._write_audio("voice.mp3", b"audio-bytes")
+        self.video_a = import_asset(self.workspace["id"], self.project["id"], str(self.base / "shot-a.mp4"), "Shot A", asset_type="video")
+        self.video_b = import_asset(self.workspace["id"], self.project["id"], str(self.base / "shot-b.mp4"), "Shot B", asset_type="video")
+        self.audio = import_asset(self.workspace["id"], self.project["id"], str(self.base / "voice.mp3"), "Voice", asset_type="audio")
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def _write_video(self, name: str, payload: bytes) -> None:
+        (self.base / name).write_bytes(payload)
+
+    def _write_audio(self, name: str, payload: bytes) -> None:
+        (self.base / name).write_bytes(payload)
+
+    def _plan(self, scenes: list[dict] | None = None) -> dict:
+        if not hasattr(self, "_planned"):
+            self._planned = True
+            return create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "Test angle", "duration_seconds": 20},
+            scenes=scenes if scenes is not None else [
+                {"title": "Opening", "duration_seconds": 4, "asset_ids": [self.video_a["id"]],
+                 "media_requirements": [{"media_type": "video", "description": "Opening footage",
+                                         "asset_assignment": self.video_a["id"],
+                                         "intended_use": "B-roll opening",
+                                         "rights_constraints": "approved"}]},
+                {"title": "Middle", "duration_seconds": 6, "asset_ids": [self.video_b["id"]],
+                 "media_requirements": [{"media_type": "video", "description": "Middle footage",
+                                         "asset_assignment": self.video_b["id"],
+                                         "intended_use": "B-roll middle",
+                                         "rights_constraints": "approved"},
+                                        {"media_type": "audio", "description": "Narration",
+                                         "asset_assignment": self.audio["id"],
+                                         "intended_use": "Voice over",
+                                         "rights_constraints": "approved"}]},
+                {"title": "Close", "duration_seconds": 3, "asset_ids": [self.video_b["id"]]},
+            ],
+        )
+        return get_plan(self.workspace["id"], self.project["id"])
+
+    def test_build_creates_multi_clip_edit_project_with_audio_and_manifest(self):
+        plan = self._plan()
+        edit = build_edit_project_from_plan(
+            self.workspace["id"], self.project["id"], title="Scene cut v1",
+        )
+        self.assertEqual(edit["revision"], 1)
+        self.assertEqual(edit["scene_plan"]["scene_count"], 3)
+        self.assertEqual(edit["scene_plan_revision"], plan["revision"])
+        tracks = {track["track_type"]: track for track in edit["data"]["tracks"]}
+        visual = tracks["video"]["clips"]
+        audio = tracks["audio"]["clips"]
+        self.assertEqual(len(visual), 3)
+        self.assertEqual([clip["asset_id"] for clip in visual],
+                         [self.video_a["id"], self.video_b["id"], self.video_b["id"]])
+        self.assertEqual([clip["duration_ms"] for clip in visual], [4000, 6000, 3000])
+        self.assertEqual([clip["start_ms"] for clip in visual], [0, 4000, 10000])
+        self.assertEqual(len(audio), 1)
+        self.assertEqual(audio[0]["asset_id"], self.audio["id"])
+        self.assertEqual(audio[0]["start_ms"], 4000)
+        # Source assets are referenced, never duplicated or rewritten.
+        self.assertEqual({clip["asset_id"] for clip in visual},
+                         {self.video_a["id"], self.video_b["id"]})
+        # One media row per plan link plus one resolved requirement per scene.
+        self.assertEqual(edit["scene_plan"]["totals"]["accepted"], 5)
+        self.assertEqual(edit["scene_plan"]["totals"]["rejected"], 0)
+        rows = [row for scene in edit["scene_plan"]["scenes"] for row in scene["media_rows"]]
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(edit["scene_plan"]["scenes"][0]["usable_clips"] == 1)
+
+    def test_build_is_idempotent_but_records_two_build_entries(self):
+        self._plan()
+        first = build_edit_project_from_plan(self.workspace["id"], self.project["id"], title="Built")
+        second = build_edit_project_from_plan(self.workspace["id"], self.project["id"], title="Built again")
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(first["revision"], 1)
+        self.assertEqual(second["revision"], 1)
+        builds = list_scene_plan_builds(self.workspace["id"], self.project["id"], first["id"])
+        self.assertEqual(len(builds), 1)
+        self.assertEqual(builds[0]["scene_plan_revision"], 1)
+        self.assertEqual(len(builds[0]["manifest"]["scenes"]), 3)
+
+    def test_build_pins_scene_plan_revision_and_rejects_stale_revision(self):
+        self._plan()
+        build_edit_project_from_plan(
+            self.workspace["id"], self.project["id"], title="Pinned",
+        )
+        update_plan(
+            self.workspace["id"], self.project["id"],
+            scenes=[{"title": "Changed before the stale build", "duration_seconds": 4,
+                     "asset_ids": [self.video_a["id"]]}],
+        )
+        with self.assertRaises(WorkspaceError):
+            build_edit_project_from_plan(
+                self.workspace["id"], self.project["id"], title="Stale",
+                scene_plan_revision=1,
+            )
+        update_plan(self.workspace["id"], self.project["id"],
+                    scenes=[{"title": "Revised", "duration_seconds": 5,
+                             "asset_ids": [self.video_a["id"]]}])
+        built = build_edit_project_from_plan(self.workspace["id"], self.project["id"], title="Fresh")
+        self.assertEqual(built["scene_plan_revision"], 3)
+        fresh_id = built["id"]
+        builds_now = list_scene_plan_builds(self.workspace["id"], self.project["id"], fresh_id)
+        self.assertEqual(len(builds_now), 1)
+        self.assertEqual(len(built["data"]["tracks"][0]["clips"]), 1)
+        self.assertEqual([c["duration_ms"] for c in built["data"]["tracks"][0]["clips"]], [5000])
+        self.assertEqual(built["scene_plan"]["scenes"][0]["scene_title"], "Revised")
+
+    def test_build_rejects_scene_without_usable_media(self):
+        self._plan()
+        blocked = import_asset(self.workspace["id"], self.project["id"], str(self.base / "voice.mp3"), "Voice", asset_type="audio")
+        update_plan(
+            self.workspace["id"], self.project["id"],
+            scenes=[{"title": "Only graphic", "duration_seconds": 2}],
+        )
+        with self.assertRaises(WorkspaceError) as raised:
+            build_edit_project_from_plan(self.workspace["id"], self.project["id"], title="Blocked")
+        self.assertIn("belum memiliki klip visual", str(raised.exception))
+
+    def test_build_reports_asset_that_is_linked_but_not_usable(self):
+        asset = import_asset(self.workspace["id"], self.project["id"], str(self.base / "shot-a.mp4"), "Shot A", asset_type="video")
+        self._plan([
+            {"title": "Opening", "duration_seconds": 4, "asset_ids": [asset["id"]]},
+            {"title": "Middle", "duration_seconds": 6, "asset_ids": [self.video_b["id"]]},
+        ])
+        record = get_asset(self.workspace["id"], self.project["id"], asset["id"])
+        record["rights_state"] = "restricted"
+        asset_dir = _project_root(self.workspace["id"]) / self.project["id"] / "media" / "assets"
+        asset_dir.mkdir(parents=True, exist_ok=True)
+        _write(asset_dir, asset_dir / f"{asset['id']}.json", record)
+        edit = build_edit_project_from_plan(self.workspace["id"], self.project["id"], title="With rights")
+        self.assertGreaterEqual(edit["scene_plan"]["totals"]["rejected"], 1)
+        row = edit["scene_plan"]["scenes"][0]["media_rows"][0]
+        self.assertEqual(row["match_basis"], "scene_plan_asset_id")
+        self.assertEqual(row["rights_state"], "restricted")
+        self.assertFalse(row["usable_for_edit"])
+        self.assertTrue(row["blocking"])
+
+    def test_build_rejects_invalid_scene_duration(self):
+        self._plan([{"title": "Short", "duration_seconds": 1,
+                     "asset_ids": [self.video_a["id"]]}])
+        with self.assertRaises(WorkspaceError):
+            update_plan(
+                self.workspace["id"], self.project["id"],
+                scenes=[{"title": "Short", "duration_seconds": 0,
+                         "asset_ids": [self.video_a["id"]]}],
+            )
+        self.assertEqual(get_plan(self.workspace["id"], self.project["id"])["scenes"][0]["duration_seconds"], 1)
+        build_edit_project_from_plan(
+            self.workspace["id"], self.project["id"], title="Short one second",
+        )
+        self.assertTrue((self.base / "voice.mp3").exists())
+
+    def test_build_exposes_compact_summary_and_build_list(self):
+        plan = self._plan()
+        edit = build_edit_project_from_plan(
+            self.workspace["id"], self.project["id"], title="Summary build",
+            scene_plan_revision=plan["revision"],
+        )
+        self.assertEqual(edit["build"]["build_count"], 1)
+        self.assertEqual(edit["build"]["totals"]["scenes"], 3)
+        self.assertEqual(edit["build"]["totals"]["accepted"], 5)
+        self.assertEqual(edit["build"]["totals"]["rejected"], 0)
+        records = list_scene_plan_builds(self.workspace["id"], self.project["id"], edit["id"])
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["edit_project_id"], edit["id"])
+        self.assertEqual(records[0]["scene_plan_revision"], plan["revision"])
+        self.assertEqual(records[0]["manifest"]["totals"]["scenes"], 3)
+
+    def test_build_is_project_scoped(self):
+        self._plan()
+        other = create_project(self.workspace["id"], "Other Scene Project")
+        with self.assertRaises(WorkspaceError):
+            build_edit_project_from_plan(self.workspace["id"], other["id"], title="Wrong")

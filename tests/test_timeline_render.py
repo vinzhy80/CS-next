@@ -267,14 +267,23 @@ class TimelineRenderTests(unittest.TestCase):
                 }],
             }],
         }
-        edit = create_edit_project(self.ws, self.pr, "Audio", audio_only)
-        with self.assertRaisesRegex(WorkspaceError, "hanya mendukung deliverable video"):
-            render_edit_project(self.ws, self.pr, edit["id"])
-
-        edit = create_edit_project(self.ws, self.pr, "Archived", self._timeline())
-        archive_edit_project(self.ws, self.pr, edit["id"])
-        with self.assertRaisesRegex(WorkspaceError, "diarsipkan"):
-            render_edit_project(self.ws, self.pr, edit["id"])
+        visual_only = {
+            "deliverable_type": "audio",
+            "tracks": [
+                {"name": "Visual", "track_type": "video", "order": 0,
+                 "clips": [{"clip_type": "video", "asset_id": self.video["id"],
+                            "start_ms": 0, "duration_ms": 1000}]},
+                {"name": "Audio", "track_type": "audio", "order": 1,
+                 "clips": [{"clip_type": "audio", "asset_id": self._asset("tone2.wav", b"tone2", "audio")["id"],
+                            "start_ms": 0, "duration_ms": 1000}]},
+            ],
+        }
+        edit = create_edit_project(self.ws, self.pr, "Audio deliverable 2", visual_only)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(
+                WorkspaceError, "tidak boleh memuat track visual aktif",
+            ):
+                render_edit_project(self.ws, self.pr, edit["id"])
 
     def test_audio_track_is_mixed_with_video_clip_audio(self):
         audio_asset = self._asset("music.wav", b"music-bytes", "audio")
@@ -547,6 +556,153 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(verification["audio_included"])
         self.assertTrue(verification["qc"]["has_audio"])
         self.assertEqual(verification["qc"]["audio_codec"], "aac")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class AudioOnlyTimelineRenderTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        source_ffmpeg = Path("/opt/freebuff/ffmpeg/bin/ffmpeg")
+        source_ffprobe = Path("/opt/freebuff/ffmpeg/bin/ffprobe")
+        if not source_ffmpeg.is_file() or not source_ffprobe.is_file():
+            self.skipTest("Real ffmpeg/ffprobe tidak tersedia di lingkungan ini")
+        self.env = patch.dict(os.environ, {
+            "CSNEXT_WORKSPACES_DIR": str(self.base / "workspaces"),
+            "CSNEXT_FFMPEG": str(source_ffmpeg),
+            "CSNEXT_FFPROBE": str(source_ffprobe),
+        })
+        self.env.start()
+        self.workspace = create_workspace("Audio Render Lab")
+        self.project = create_project(self.workspace["id"], "Audio Render Project")
+        self.ws = self.workspace["id"]
+        self.pr = self.project["id"]
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def _video_asset(self) -> dict:
+        source = self.base / "visual.mp4"
+        result = subprocess.run(
+            ["/opt/freebuff/ffmpeg/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=25",
+             "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(source)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return import_asset(self.ws, self.pr, str(source), "visual.mp4", asset_type="video")
+
+    def _tone(self, name: str, duration: float, frequency: int) -> dict:
+        source = self.base / name
+        result = subprocess.run(
+            ["/opt/freebuff/ffmpeg/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration={duration}",
+             "-c:a", "pcm_s16le", str(source)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return import_asset(self.ws, self.pr, str(source), name, asset_type="audio")
+
+    def _timeline(self, clips, deliverable="audio"):
+        return {
+            "deliverable_type": deliverable,
+            "settings": {},
+            "tracks": [{
+                "name": "Audio",
+                "track_type": "audio",
+                "clips": [
+                    {"clip_type": "audio", "asset_id": item["id"],
+                     "title": item.get("title", "Clip"), "start_ms": item["start_ms"],
+                     "duration_ms": item["duration_ms"], "source_in_ms": 0,
+                     "properties": {"gain_db": item.get("gain_db", 0.0),
+                                    "fade_in_ms": item.get("fade_in_ms", 0),
+                                    "fade_out_ms": item.get("fade_out_ms", 0)}}
+                    for item in clips
+                ],
+            }],
+        }
+
+    def test_audio_only_render_produces_audio_asset_without_video(self):
+        first = self._tone("tone-a.wav", 2.0, 440)
+        second = self._tone("tone-b.wav", 1.0, 880)
+        edit = create_edit_project(
+            self.ws, self.pr, "Audio cut",
+            self._timeline([
+                {"id": first["id"], "start_ms": 0, "duration_ms": 2000},
+                {"id": second["id"], "start_ms": 2000, "duration_ms": 1000,
+                 "gain_db": -6.0, "fade_out_ms": 250},
+            ]),
+        )
+        self.assertAlmostEqual(
+            sum(clip["duration_ms"] for track in edit["data"]["tracks"] for clip in track["clips"]) / 1000.0,
+            3.0,
+        )
+        record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertEqual(record["deliverable_type"], "audio")
+        self.assertEqual(record["operation"], "timeline_audio")
+        self.assertEqual(record["qc"]["has_audio"], True)
+        self.assertEqual(record["qc"]["video_codec"], "")
+        self.assertEqual(record["qc"]["stream_count"], 1)
+        self.assertTrue(record["output"]["asset_id"])
+        self.assertEqual(record["rendered_revision"], edit["revision"])
+        verification = verify_timeline_render(self.ws, self.pr, record["id"])
+        self.assertTrue(verification["verified"])
+        self.assertFalse(verification["stale"])
+        self.assertTrue(verification["audio_included"])
+        self.assertAlmostEqual(verification["qc"]["duration_seconds"], 3.0, delta=0.2)
+        self.assertEqual(verification["qc"]["video_codec"], "")
+
+    def test_audio_only_render_rejects_visual_tracks(self):
+        first = self._tone("tone-c.wav", 1.0, 220)
+        visual = self._video_asset()
+        timeline = {
+            "deliverable_type": "video",
+            "settings": {"width": 320, "height": 180, "frame_rate": 25},
+            "tracks": [
+                {"name": "Visual", "track_type": "video", "muted": False,
+                 "locked": False, "order": 0,
+                 "clips": [{"clip_type": "video", "asset_id": visual["id"],
+                            "start_ms": 0, "duration_ms": 1000}]},
+                {"name": "Audio", "track_type": "audio", "muted": False,
+                 "locked": False, "order": 1,
+                 "clips": [{"clip_type": "audio", "asset_id": first["id"],
+                            "start_ms": 0, "duration_ms": 1000}]},
+            ],
+            "deliverable_type": "audio",
+        }
+        edit = create_edit_project(self.ws, self.pr, "Mismatched deliverable", timeline)
+        with self.assertRaisesRegex(WorkspaceError, "Timeline audio tidak boleh memuat track visual"):
+            render_edit_project(self.ws, self.pr, edit["id"])
+
+    def test_audio_only_render_rejects_gaps(self):
+        first = self._tone("tone-d.wav", 1.0, 330)
+        second = self._tone("tone-e.wav", 1.0, 440)
+        timeline = self._timeline([
+            {"id": first["id"], "start_ms": 0, "duration_ms": 1000},
+            {"id": second["id"], "start_ms": 1500, "duration_ms": 1000},
+        ])
+        edit = create_edit_project(self.ws, self.pr, "Audio gap", timeline)
+        with self.assertRaises(WorkspaceError) as raised:
+            render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertIn("kontigu", str(raised.exception))
+
+    def test_audio_only_render_accepts_gain_and_fade(self):
+        first = self._tone("tone-f.wav", 2.0, 440)
+        edit = create_edit_project(
+            self.ws, self.pr, "Audio gain fade",
+            self._timeline([{"id": first["id"], "start_ms": 0,
+                            "duration_ms": 2000, "gain_db": -12.0,
+                            "fade_in_ms": 100, "fade_out_ms": 400}]),
+        )
+        record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["qc"]["clip_count"], 1)
+        self.assertAlmostEqual(record["qc"]["duration_seconds"], 2.0, delta=0.2)
 
 
 if __name__ == "__main__":

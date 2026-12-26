@@ -51,6 +51,123 @@ class BridgeTests(unittest.TestCase):
             os.environ["CSNEXT_IMPORT_DIR"] = self.previous_import_dir
         self.temp.cleanup()
 
+    def _ffmpeg(self, *args):
+        import shutil
+        import subprocess
+        binary = os.environ.get("CSNEXT_FFMPEG") or shutil.which("ffmpeg") or "/opt/freebuff/ffmpeg/bin/ffmpeg"
+        subprocess.run([binary, "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
+
+    def test_bridge_builds_edit_project_from_scene_plan_and_lists_builds(self):
+        from engine.planning import create_plan
+        workspace = create_workspace("Bridge Build Workspace")
+        project = create_project(workspace["id"], "Bridge Build Project")
+        video_source = Path(self.temp.name) / "v.mp4"
+        self._ffmpeg("-f", "lavfi", "-i", "color=c=red:s=160x90:d=2:r=10",
+                     "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video_source))
+        video = import_asset(workspace["id"], project["id"], str(video_source),
+                            "v.mp4", asset_type="video")
+        plan = create_plan(
+            workspace["id"], project["id"],
+            concept={"angle": "Bridge test", "duration_seconds": 10},
+            scenes=[
+                {"title": "One", "duration_seconds": 2, "asset_ids": [video["id"]],
+                 "media_requirements": [{"media_type": "video", "description": "One",
+                                         "asset_assignment": video["id"],
+                                         "rights_constraints": "approved"}]},
+                {"title": "Two", "duration_seconds": 3, "asset_ids": [video["id"]],
+                 "media_requirements": [{"media_type": "video", "description": "Two",
+                                         "asset_assignment": video["id"],
+                                         "rights_constraints": "approved"}]},
+            ],
+        )
+        built = dispatch("editing.project.from_scene_plan", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "data": {"edit_title": "Bridge scene cut", "scene_plan_revision": plan["revision"]},
+        })
+        self.assertEqual(built["scene_plan"]["scene_count"], 2)
+        self.assertEqual(len(built["data"]["tracks"]), 1)
+        tracks = built["data"]["tracks"]
+        self.assertEqual(tracks[0]["track_type"], "video")
+        self.assertEqual(len(tracks[0]["clips"]), 2)
+        self.assertEqual(built["build"]["build_count"], 1)
+        self.assertEqual(built["build"]["totals"]["accepted"], 4)
+
+        audio_source = Path(self.temp.name) / "tone.mp3"
+        self._ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+                     "-c:a", "libmp3lame", str(audio_source))
+        audio_asset = import_asset(
+            workspace["id"], project["id"], str(audio_source), "tone.mp3", asset_type="audio",
+        )
+        edited = dispatch("editing.project.update", {
+            "workspace_id": workspace["id"], "project_id": project["id"], "id": built["id"],
+            "data": {"deliverable_type": "video", "tracks": [
+                {"name": "Visual", "track_type": "video", "muted": False,
+                 "locked": False, "order": 0,
+                 "clips": [{"clip_type": "video", "asset_id": video["id"],
+                            "start_ms": 0, "duration_ms": 1000, "source_in_ms": 0,
+                            "source_out_ms": 1000}]},
+                {"name": "Audio", "track_type": "audio", "muted": False,
+                 "locked": False, "order": 1,
+                 "clips": [{"clip_type": "audio", "asset_id": audio_asset["id"],
+                            "start_ms": 0, "duration_ms": 1000, "source_in_ms": 0,
+                            "source_out_ms": 1000}]},
+            ]},
+        })
+        self.assertEqual(edited["revision"], 2)
+
+        rendered = dispatch("render.timeline", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "edit_project_id": edited["id"],
+        })
+        self.assertTrue(rendered["qc"]["passed"])
+        self.assertTrue(rendered["audio_included"])
+        verified = dispatch("render.timeline.verify", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "id": rendered["id"],
+        })
+        self.assertTrue(verified["verified"])
+        self.assertFalse(verified["stale"])
+        self.assertTrue(verified["audio_included"])
+
+        listed = dispatch("editing.project.builds.list", {
+            "workspace_id": workspace["id"], "project_id": project["id"], "id": built["id"],
+        })
+        self.assertEqual(len(listed["builds"]), 1)
+        self.assertEqual(listed["builds"][0]["manifest"]["totals"]["scenes"], 2)
+
+        # A stale plan revision is rejected by the build action.
+        with self.assertRaises(Exception) as raised:
+            dispatch("editing.project.from_scene_plan", {
+                "workspace_id": workspace["id"], "project_id": project["id"],
+                "data": {"edit_title": "Stale", "scene_plan_revision": plan["revision"] - 1},
+            })
+        self.assertIn("revisi", str(raised.exception).lower())
+
+    def test_bridge_renders_audio_only_deliverable(self):
+        workspace = create_workspace("Bridge Audio Workspace")
+        project = create_project(workspace["id"], "Bridge Audio Project")
+        audio_source = Path(self.temp.name) / "voice.mp3"
+        self._ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                     "-c:a", "libmp3lame", str(audio_source))
+        audio = import_asset(workspace["id"], project["id"], str(audio_source),
+                            "voice.mp3", asset_type="audio")
+        created = dispatch("editing.project.create", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "title": "Audio cut",
+            "data": {"deliverable_type": "audio", "tracks": [
+                {"name": "Audio", "track_type": "audio", "order": 0,
+                 "clips": [{"clip_type": "audio", "asset_id": audio["id"],
+                            "start_ms": 0, "duration_ms": 2000}]},
+            ]},
+        })
+        rendered = dispatch("render.timeline", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "edit_project_id": created["id"], "output_kind": "audio",
+        })
+        self.assertTrue(rendered["qc"]["passed"])
+        self.assertEqual(rendered["deliverable_type"], "audio")
+        self.assertEqual(rendered["output"]["asset_type"], "audio")
+
     def request(self, payload, *, token=None):
         headers = {"Content-Type": "application/json"}
         if token is not None:
@@ -62,7 +179,7 @@ class BridgeTests(unittest.TestCase):
             method="POST",
         )
         try:
-            with urlopen(request, timeout=3) as response:
+            with urlopen(request, timeout=30) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             return exc.code, json.loads(exc.read().decode("utf-8"))

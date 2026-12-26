@@ -224,6 +224,40 @@ class LibraryScreenRobolectricTest {
                 editingHistory.clear()
                 created
             }
+            "editing.project.from_scene_plan" -> {
+                val video = JSONObject().put("clip_type", "video").put("asset_id", "asset-video-1")
+                    .put("title", "Scene visual").put("start_ms", 0).put("duration_ms", 2000)
+                    .put("source_in_ms", 0)
+                val second = JSONObject().put("clip_type", "video").put("asset_id", "asset-video-1")
+                    .put("title", "Scene visual 2").put("start_ms", 2000).put("duration_ms", 3000)
+                    .put("source_in_ms", 0)
+                val audio = JSONObject().put("clip_type", "audio").put("asset_id", "asset-audio-1")
+                    .put("title", "Scene audio").put("start_ms", 0).put("duration_ms", 2000)
+                    .put("source_in_ms", 0)
+                val data = withIds(JSONObject().put("deliverable_type", "video")
+                    .put("tracks", JSONArray()
+                        .put(JSONObject().put("name", "Track Visual").put("track_type", "video")
+                            .put("clips", JSONArray().put(video).put(second)))
+                        .put(JSONObject().put("name", "Track Audio").put("track_type", "audio")
+                            .put("clips", JSONArray().put(audio)))))
+                val created = JSONObject()
+                    .put("id", "edit-1").put("title", data.optString("edit_title", "Edit Project"))
+                    .put("revision", 1).put("status", "draft")
+                    .put("scene_plan_revision", 3)
+                    .put("data", data)
+                    .put("scene_plan", JSONObject().put("scene_count", 2)
+                        .put("totals", JSONObject().put("scenes", 2).put("accepted", 5).put("rejected", 1)))
+                    .put("build", JSONObject().put("build_count", 1)
+                        .put("totals", JSONObject().put("scenes", 2).put("accepted", 5).put("rejected", 1)))
+                editingRecord = created
+                editingHistory.clear()
+                created
+            }
+            "editing.project.builds.list" -> JSONObject().put("builds", JSONArray().put(JSONObject()
+                .put("id", "build-001").put("edit_project_id", "edit-1").put("scene_plan_revision", 3)
+                .put("created_at", "2026-12-26T10:00:00+00:00")
+                .put("manifest", JSONObject().put("totals", JSONObject()
+                    .put("scenes", 2).put("accepted", 5).put("rejected", 1)))))
             "editing.project.list" -> JSONObject().put("edit_projects", JSONArray().apply {
                 editingRecord?.let { put(JSONObject(it.toString())) }
             })
@@ -522,6 +556,31 @@ class LibraryScreenRobolectricTest {
         assertTrue(recordedActions.any { it.first == "editing.clip.remove" })
         val added = recordedActions.last { it.first == "editing.track.add" }.second
         assertEquals("video", added.optString("track_type"))
+    }
+
+    @Test
+    fun scenePlanBuildShowsBuildSummaryHistoryAndRenderedOutput() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("editing_build_scene_plan").performScrollTo().performClick()
+        waitForText("Build dari Scene Plan revisi 3", substring = true)
+        waitForText("5 media diterima", substring = true)
+        waitForText("build ke-1", substring = true)
+        val buildCall = recordedActions.last { it.first == "editing.project.from_scene_plan" }
+        assertEquals("ws-1", buildCall.second.optString("workspace_id"))
+        assertEquals("pr-1", buildCall.second.optString("project_id"))
+
+        compose.onNodeWithTag("editing_builds_edit-1").performScrollTo().performClick()
+        waitForText("build-001 · Scene Plan revisi 3", substring = true)
+        waitForText("1 build dari Scene Plan.")
+
+        compose.onNodeWithTag("editing_render_edit-1").performScrollTo().performClick()
+        waitForText("verifikasi OK", substring = true)
+        waitForText("media baru: asset-render-1", substring = true)
+        compose.onNodeWithTag("editing_play_output").performScrollTo()
+        assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
     }
 
     @Test
