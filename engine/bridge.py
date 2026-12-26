@@ -108,7 +108,7 @@ CAPABILITIES = {
         "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update", "planning.save",
         "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
-        "creative.patterns.prepare", "creative.patterns.save", "creative.media_manifest",
+        "creative.patterns.prepare", "creative.patterns.save", "creative.media_manifest", "creative.workflow.get",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
