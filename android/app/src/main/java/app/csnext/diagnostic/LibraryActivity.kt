@@ -85,6 +85,15 @@ private fun readAssetRows(source: JSONArray?): List<ListRow> {
     return rows
 }
 
+private fun clipFitsTrack(clipType: String, trackType: String): Boolean = when (trackType) {
+    "video" -> clipType in setOf("video", "image", "graphic")
+    "audio" -> clipType == "audio"
+    "image" -> clipType in setOf("image", "graphic")
+    "text", "captions" -> clipType == "text"
+    "graphics" -> clipType in setOf("graphic", "image", "text")
+    else -> false
+}
+
 @Composable
 private fun LibraryScreen(url: String, token: String, workspaceId: String, projectId: String) {
     var status by remember { mutableStateOf("Pilih muat data di bawah.") }
@@ -118,6 +127,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editSummary by remember { mutableStateOf("") }
     var editRendering by remember { mutableStateOf(false) }
     var editRenderStatus by remember { mutableStateOf("") }
+    var editTimeline by remember { mutableStateOf<JSONObject?>(null) }
+    var editSelectedTrackId by remember { mutableStateOf("") }
+    var editSelectedClipId by remember { mutableStateOf("") }
+    var editSelectedClipType by remember { mutableStateOf("") }
+    var editSplitAt by remember { mutableStateOf("") }
+    var editTrimDuration by remember { mutableStateOf("") }
+    var editNewTrackType by remember { mutableStateOf("audio") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -228,6 +244,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             "Edit Project tersimpan. Data timeline belum dirender." to {
                 editProjects.clear(); editProjects.addAll(rows)
                 selectedEditId = created.optString("id")
+                editTimeline = null
+                editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
                 editSummary = "Tersimpan · 1 track · 1 clip · revisi 1. Belum ada preview/render."
             }
         }
@@ -290,7 +308,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             "Clip ditambahkan sebagai revisi ${updated.optInt("revision")}." to {
                 editProjects.clear(); editProjects.addAll(rows)
                 editSummary = "Clip ditambahkan pada posisi ${nextStart} ms. Tersimpan sebagai revisi ${updated.optInt("revision")}; belum dirender."
-                editRevisions.clear()
+                editRevisions.clear(); editTimeline = null
+                editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
             }
         }
     }
@@ -311,8 +330,119 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
         "Revisi dipulihkan sebagai revisi ${restored.optInt("revision")}." to {
             editProjects.clear(); editProjects.addAll(rows); editRevisions.clear()
+            editTimeline = null
+            editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
             editSummary = "Revisi ${revision} dipulihkan."
         }
+    }
+
+    fun loadEditTimeline(id: String) = runAsync("Memuat timeline…") { c ->
+        val record = c.execute("editing.project.get", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+        "Timeline dimuat." to {
+            selectedEditId = id
+            editTimeline = JSONObject(record.toString())
+            editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
+            editRevisions.clear()
+        }
+    }
+    fun runEditOp(description: String, action: String, payload: JSONObject, describe: (JSONObject) -> String) {
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editSummary = "Workspace atau Project belum dipilih."
+            return
+        }
+        scope.launch {
+            loading = true
+            status = description
+            try {
+                val (message, apply) = withContext(Dispatchers.IO) {
+                    val c = client()
+                    val updated = c.execute(action, payload
+                        .put("workspace_id", workspaceId).put("project_id", projectId))
+                    val source = c.execute("editing.project.list", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+                    val rows = mutableListOf<JSONObject>()
+                    if (source != null) for (i in 0 until source.length()) {
+                        source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+                    }
+                    val done: () -> Unit = {
+                        editProjects.clear(); editProjects.addAll(rows)
+                        selectedEditId = updated.optString("id")
+                        editTimeline = JSONObject(updated.toString())
+                        editRevisions.clear()
+                    }
+                    "${describe(updated)} · revisi ${updated.optInt("revision")}" to done
+                }
+                apply()
+                editSummary = message
+            } catch (e: Exception) {
+                editSummary = "Gagal: ${e.message ?: e.javaClass.simpleName}"
+            } finally { loading = false }
+        }
+    }
+    fun updateEditTrackField(trackId: String, field: String, value: Boolean) = runEditOp(
+        "Memperbarui track…", "editing.track.update",
+        JSONObject().put("id", selectedEditId).put("track_id", trackId).put(field, value),
+    ) {
+        "Track diperbarui: $field=${if (value) "ya" else "tidak"}"
+    }
+    fun addEditTrack() = runEditOp(
+        "Menambah track kosong…", "editing.track.add",
+        JSONObject().put("id", selectedEditId).put("track_type", editNewTrackType),
+    ) {
+        "Track kosong ${editNewTrackType} ditambahkan."
+    }
+    fun splitEditClip() {
+        val atSeconds = editSplitAt.trim().toDoubleOrNull()
+        if (atSeconds == null || !atSeconds.isFinite() || atSeconds <= 0.0) {
+            editSummary = "Isi posisi split (detik dari awal clip) lebih dari 0."
+            return
+        }
+        val atMs = (atSeconds * 1000).toLong()
+        if (atMs < 1) {
+            editSummary = "Posisi split minimal 0,001 detik."
+            return
+        }
+        runEditOp(
+            "Memotong clip…", "editing.clip.split",
+            JSONObject().put("id", selectedEditId).put("track_id", editSelectedTrackId)
+                .put("clip_id", editSelectedClipId).put("at_ms", atMs),
+        ) { "Clip dipecah $atMs ms dari awal clip." }
+    }
+    fun trimEditClip() {
+        val seconds = editTrimDuration.trim().toDoubleOrNull()
+        if (seconds == null || !seconds.isFinite() || seconds <= 0.0) {
+            editSummary = "Isi durasi baru clip (detik) lebih dari 0."
+            return
+        }
+        val durationMs = (seconds * 1000).toLong()
+        if (durationMs < 1) {
+            editSummary = "Durasi clip minimal 0,001 detik."
+            return
+        }
+        runEditOp(
+            "Memangkas clip…", "editing.clip.trim",
+            JSONObject().put("id", selectedEditId).put("track_id", editSelectedTrackId)
+                .put("clip_id", editSelectedClipId).put("duration_ms", durationMs).put("ripple", true),
+        ) { "Durasi clip menjadi $durationMs ms; clip setelahnya dirapatkan." }
+    }
+    fun moveEditClip(position: Int) = runEditOp(
+        "Memindahkan clip…", "editing.clip.move",
+        JSONObject().put("id", selectedEditId).put("track_id", editSelectedTrackId)
+            .put("clip_id", editSelectedClipId).put("position", position),
+    ) { "Clip dipindah ke posisi ${position + 1} di track ini." }
+    fun moveEditClipToTrack(targetTrackId: String) = runEditOp(
+        "Memindahkan clip ke track lain…", "editing.clip.move",
+        JSONObject().put("id", selectedEditId).put("track_id", editSelectedTrackId)
+            .put("clip_id", editSelectedClipId).put("target_track_id", targetTrackId),
+    ) { "Clip dipindah ke track lain; celah di track asal dirapatkan." }
+    fun removeEditClip() = runEditOp(
+        "Menghapus clip…", "editing.clip.remove",
+        JSONObject().put("id", selectedEditId).put("track_id", editSelectedTrackId)
+            .put("clip_id", editSelectedClipId).put("ripple", true),
+    ) {
+        editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
+        "Clip dihapus; clip setelahnya dirapatkan."
     }
 
     fun renderEditTimeline(id: String) {
@@ -865,10 +995,131 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             modifier = Modifier.testTag("editing_history_${id}")) { Text("Riwayat revisi") }
                         TextButton(onClick = { appendEditClip(id) }, enabled = !loading && editAsset != null,
                             modifier = Modifier.testTag("editing_append_${id}")) { Text("Tambah clip terpilih") }
+                        TextButton(onClick = { loadEditTimeline(id) }, enabled = !loading,
+                            modifier = Modifier.testTag("editing_timeline_${id}")) { Text("Kelola timeline") }
                         TextButton(onClick = { renderEditTimeline(id) }, enabled = !loading && !editRendering && !rendering,
                             modifier = Modifier.testTag("editing_render_${id}")) {
                             Text(if (editRendering) "Merender timeline…" else "Render timeline")
                         }
+                    }
+                }
+                val loadedTimeline = editTimeline?.takeIf { it.optString("id") == selectedEditId }
+                val timelineTracks = loadedTimeline?.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                if (timelineTracks.length() > 0) {
+                    Text("Timeline · revisi ${loadedTimeline?.optInt("revision") ?: 0}", style = MaterialTheme.typography.labelMedium)
+                    for (ti in 0 until timelineTracks.length()) {
+                        val track = timelineTracks.optJSONObject(ti) ?: continue
+                        val trackId = track.optString("id")
+                        val clips = track.optJSONArray("clips") ?: JSONArray()
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "${track.optString("name")} · ${track.optString("track_type")} · ${clips.length()} clip" +
+                                        (if (track.optBoolean("muted")) " · mute" else "") +
+                                        (if (track.optBoolean("locked")) " · terkunci" else ""),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(
+                                        onClick = { updateEditTrackField(trackId, "muted", !track.optBoolean("muted")) },
+                                        enabled = !loading,
+                                        modifier = Modifier.testTag("editing_track_mute_$trackId")
+                                    ) { Text(if (track.optBoolean("muted")) "Buka mute" else "Mute") }
+                                    TextButton(
+                                        onClick = { updateEditTrackField(trackId, "locked", !track.optBoolean("locked")) },
+                                        enabled = !loading,
+                                        modifier = Modifier.testTag("editing_track_lock_$trackId")
+                                    ) { Text(if (track.optBoolean("locked")) "Buka kunci" else "Kunci") }
+                                    if (editSelectedClipId.isNotBlank() &&
+                                        clipFitsTrack(editSelectedClipType, track.optString("track_type"))) {
+                                        TextButton(
+                                            onClick = { moveEditClipToTrack(trackId) },
+                                            enabled = !loading,
+                                            modifier = Modifier.testTag("editing_move_to_$trackId")
+                                        ) { Text("Pindah ke sini") }
+                                    }
+                                }
+                                for (ci in 0 until clips.length()) {
+                                    val clip = clips.optJSONObject(ci) ?: continue
+                                    val clipId = clip.optString("id")
+                                    val clipStart = clip.optLong("start_ms")
+                                    val clipEnd = clipStart + clip.optLong("duration_ms")
+                                    Column {
+                                        Text(
+                                            "${clip.optString("title").ifBlank { clip.optString("clip_type") }} · " +
+                                                "${clip.optString("clip_type")} · $clipStart–$clipEnd ms",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            TextButton(
+                                                onClick = {
+                                                    editSelectedTrackId = trackId
+                                                    editSelectedClipId = clipId
+                                                    editSelectedClipType = clip.optString("clip_type")
+                                                },
+                                                modifier = Modifier.testTag("editing_clip_$clipId")
+                                            ) { Text(if (editSelectedClipId == clipId) "• Dipilih" else "Pilih") }
+                                            TextButton(
+                                                onClick = { moveEditClip(ci - 1) },
+                                                enabled = !loading && ci > 0 && editSelectedClipId == clipId,
+                                                modifier = Modifier.testTag("editing_clip_earlier_$clipId")
+                                            ) { Text("Mundur") }
+                                            TextButton(
+                                                onClick = { moveEditClip(ci + 1) },
+                                                enabled = !loading && ci < clips.length() - 1 && editSelectedClipId == clipId,
+                                                modifier = Modifier.testTag("editing_clip_later_$clipId")
+                                            ) { Text("Maju") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("video" to "Video", "audio" to "Audio", "image" to "Gambar", "graphics" to "Grafis").forEach { (type, label) ->
+                            TextButton(
+                                onClick = { editNewTrackType = type },
+                                enabled = !loading,
+                                modifier = Modifier.testTag("editing_new_track_$type")
+                            ) { Text(if (editNewTrackType == type) "• $label" else label) }
+                        }
+                    }
+                    Button(
+                        onClick = { addEditTrack() },
+                        enabled = !loading,
+                        modifier = Modifier.testTag("editing_track_add")
+                    ) { Text("Tambah track kosong") }
+                    if (editSelectedClipId.isNotBlank()) {
+                        Text("Clip terpilih: ${editSelectedClipId.take(8)}…", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            editSplitAt, { editSplitAt = it },
+                            label = { Text("Posisi split (detik dari awal clip)") },
+                            modifier = Modifier.fillMaxWidth().testTag("editing_split_at"), singleLine = true
+                        )
+                        Button(
+                            onClick = { splitEditClip() },
+                            enabled = !loading && editSelectedTrackId.isNotBlank(),
+                            modifier = Modifier.testTag("editing_split")
+                        ) { Text("Split clip") }
+                        OutlinedTextField(
+                            editTrimDuration, { editTrimDuration = it },
+                            label = { Text("Durasi baru clip (detik)") },
+                            modifier = Modifier.fillMaxWidth().testTag("editing_trim_duration"), singleLine = true
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { trimEditClip() },
+                                enabled = !loading && editSelectedTrackId.isNotBlank(),
+                                modifier = Modifier.testTag("editing_trim")
+                            ) { Text("Potong clip") }
+                            TextButton(
+                                onClick = { removeEditClip() },
+                                enabled = !loading && editSelectedTrackId.isNotBlank(),
+                                modifier = Modifier.testTag("editing_remove")
+                            ) { Text("Hapus clip") }
+                        }
+                        Text("Split dan potong menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline tetap memakai satu track visual berurutan.",
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (editRenderStatus.isNotBlank()) Text(editRenderStatus, style = MaterialTheme.typography.bodySmall,

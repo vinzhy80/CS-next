@@ -121,6 +121,53 @@ class LibraryScreenRobolectricTest {
         .put("id", id).put("title", title).put("file_name", "$title.$type")
         .put("asset_type", type).put("size_bytes", 1234).put("source_scope", "project")
 
+    private fun withIds(data: JSONObject): JSONObject {
+        val tracks = data.optJSONArray("tracks") ?: JSONArray()
+        for (ti in 0 until tracks.length()) {
+            val track = tracks.optJSONObject(ti) ?: continue
+            if (track.optString("id").isBlank()) track.put("id", "track-${ti + 1}")
+            val clips = track.optJSONArray("clips") ?: JSONArray()
+            for (ci in 0 until clips.length()) {
+                val clip = clips.optJSONObject(ci) ?: continue
+                if (clip.optString("id").isBlank()) clip.put("id", "clip-${ti + 1}-${ci + 1}")
+            }
+        }
+        return data
+    }
+
+    private fun bumpEditing(block: (JSONObject) -> Unit): JSONObject {
+        val current = editingRecord ?: throw IllegalArgumentException("missing edit project")
+        editingHistory.add(JSONObject()
+            .put("revision", current.optInt("revision"))
+            .put("title", current.optString("title"))
+            .put("data", JSONObject(current.optJSONObject("data")?.toString() ?: "{}")))
+        block(current)
+        current.put("revision", current.optInt("revision") + 1)
+        return current
+    }
+
+    private fun findTrack(record: JSONObject, trackId: String): JSONObject? {
+        val tracks = record.optJSONObject("data")?.optJSONArray("tracks") ?: return null
+        for (i in 0 until tracks.length()) {
+            val track = tracks.optJSONObject(i) ?: continue
+            if (track.optString("id") == trackId) return track
+        }
+        return null
+    }
+
+    private fun findClip(record: JSONObject, clipId: String): Pair<JSONObject, JSONObject>? {
+        val tracks = record.optJSONObject("data")?.optJSONArray("tracks") ?: return null
+        for (i in 0 until tracks.length()) {
+            val track = tracks.optJSONObject(i) ?: continue
+            val clips = track.optJSONArray("clips") ?: continue
+            for (j in 0 until clips.length()) {
+                val clip = clips.optJSONObject(j) ?: continue
+                if (clip.optString("id") == clipId) return track to clip
+            }
+        }
+        return null
+    }
+
     private fun handleExecute(input: JSONObject): JSONObject {
         val action = input.optString("action")
         val data = input.optJSONObject("input") ?: JSONObject()
@@ -172,7 +219,7 @@ class LibraryScreenRobolectricTest {
                 val created = JSONObject()
                     .put("id", "edit-1").put("title", data.optString("title"))
                     .put("revision", 1).put("status", "draft")
-                    .put("data", data.optJSONObject("data") ?: JSONObject())
+                    .put("data", withIds(JSONObject((data.optJSONObject("data") ?: JSONObject()).toString())))
                 editingRecord = created
                 editingHistory.clear()
                 created
@@ -187,9 +234,83 @@ class LibraryScreenRobolectricTest {
                     .put("revision", current.optInt("revision"))
                     .put("title", current.optString("title"))
                     .put("data", JSONObject(current.optJSONObject("data")?.toString() ?: "{}")))
-                current.put("data", data.optJSONObject("data") ?: JSONObject())
+                current.put("data", withIds(JSONObject((data.optJSONObject("data") ?: JSONObject()).toString())))
                 current.put("revision", current.optInt("revision") + 1)
                 current
+            }
+            "editing.clip.split" -> bumpEditing { current ->
+                val found = findClip(current, data.optString("clip_id"))
+                    ?: throw IllegalArgumentException("missing clip")
+                val clips = found.first.optJSONArray("clips") ?: JSONArray()
+                val clip = found.second
+                val at = data.optInt("at_ms")
+                val second = JSONObject(clip.toString())
+                second.put("id", "${clip.optString("id")}-b")
+                second.put("start_ms", clip.optLong("start_ms") + at)
+                second.put("duration_ms", clip.optLong("duration_ms") - at)
+                second.put("source_in_ms", clip.optLong("source_in_ms") + at)
+                clip.put("duration_ms", at)
+                clips.put(second)
+            }
+            "editing.clip.trim" -> bumpEditing { current ->
+                val found = findClip(current, data.optString("clip_id"))
+                    ?: throw IllegalArgumentException("missing clip")
+                found.second.put("duration_ms", data.optLong("duration_ms"))
+            }
+            "editing.clip.move" -> bumpEditing { current ->
+                val found = findClip(current, data.optString("clip_id"))
+                    ?: throw IllegalArgumentException("missing clip")
+                val clip = found.second
+                val sourceClips = found.first.optJSONArray("clips") ?: JSONArray()
+                val remaining = JSONArray()
+                for (i in 0 until sourceClips.length()) {
+                    val item = sourceClips.optJSONObject(i) ?: continue
+                    if (item.optString("id") != clip.optString("id")) remaining.put(item)
+                }
+                val sourceId = data.optString("track_id")
+                val targetId = data.optString("target_track_id").ifBlank { sourceId }
+                val target = findTrack(current, targetId) ?: throw IllegalArgumentException("missing target track")
+                val targetClips = if (targetId == sourceId) remaining else (target.optJSONArray("clips") ?: JSONArray())
+                if (targetId != sourceId) found.first.put("clips", remaining)
+                val position = if (data.has("position")) data.optInt("position") else targetClips.length()
+                val ordered = JSONArray()
+                for (i in 0 until position) ordered.put(targetClips.optJSONObject(i))
+                ordered.put(clip)
+                for (i in position until targetClips.length()) ordered.put(targetClips.optJSONObject(i))
+                var cursor = 0L
+                for (i in 0 until ordered.length()) {
+                    val item = ordered.optJSONObject(i)
+                    item.put("start_ms", cursor)
+                    cursor += item.optLong("duration_ms")
+                }
+                target.put("clips", ordered)
+            }
+            "editing.clip.remove" -> bumpEditing { current ->
+                val found = findClip(current, data.optString("clip_id"))
+                    ?: throw IllegalArgumentException("missing clip")
+                val clips = found.first.optJSONArray("clips") ?: JSONArray()
+                val kept = JSONArray()
+                for (i in 0 until clips.length()) {
+                    val item = clips.optJSONObject(i) ?: continue
+                    if (item.optString("id") != data.optString("clip_id")) kept.put(item)
+                }
+                found.first.put("clips", kept)
+            }
+            "editing.track.add" -> bumpEditing { current ->
+                val tracks = current.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                tracks.put(JSONObject().put("id", "track-new")
+                    .put("name", "Track ${tracks.length() + 1}")
+                    .put("track_type", data.optString("track_type"))
+                    .put("enabled", true).put("muted", false).put("locked", false)
+                    .put("clips", JSONArray()))
+                current.optJSONObject("data")?.put("tracks", tracks)
+            }
+            "editing.track.update" -> bumpEditing { current ->
+                val track = findTrack(current, data.optString("track_id"))
+                    ?: throw IllegalArgumentException("missing track")
+                for (key in listOf("enabled", "muted", "locked")) {
+                    if (data.has(key)) track.put(key, data.optBoolean(key))
+                }
             }
             "editing.revisions.list" -> {
                 val current = editingRecord ?: throw IllegalArgumentException("missing edit project")
@@ -321,6 +442,63 @@ class LibraryScreenRobolectricTest {
         val timelineCall = recordedActions.last { it.first == "render.timeline" }
         assertEquals("edit-1", timelineCall.second.optString("edit_project_id"))
         assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
+    }
+
+    @Test
+    fun editingTimelineManagesClipsAndTracksThroughTheBridgeContract() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_create").performScrollTo().performClick()
+        waitForText("Edit Project tersimpan", substring = true)
+        compose.onNodeWithTag("editing_append_edit-1").performScrollTo().performClick()
+        waitForText("Clip ditambahkan", substring = true)
+        compose.onNodeWithTag("editing_timeline_edit-1").performScrollTo().performClick()
+        waitForText("Timeline · revisi", substring = true)
+
+        // Select the first clip, split it at 2 s, then trim it to 1 s.
+        compose.onNodeWithTag("editing_clip_clip-1-1").performScrollTo().performClick()
+        waitForText("Clip terpilih", substring = true)
+        compose.onNodeWithTag("editing_split_at").performScrollTo().performTextInput("2")
+        compose.onNodeWithTag("editing_split").performScrollTo().performClick()
+        waitForText("Clip dipecah 2000 ms", substring = true)
+        val split = recordedActions.last { it.first == "editing.clip.split" }.second
+        assertEquals("track-1", split.optString("track_id"))
+        assertEquals("clip-1-1", split.optString("clip_id"))
+        assertEquals(2000, split.optInt("at_ms"))
+
+        compose.onNodeWithTag("editing_trim_duration").performScrollTo().performTextInput("1")
+        compose.onNodeWithTag("editing_trim").performScrollTo().performClick()
+        waitForText("Durasi clip menjadi 1000 ms", substring = true)
+        val trim = recordedActions.last { it.first == "editing.clip.trim" }.second
+        assertEquals(1000, trim.optInt("duration_ms"))
+        assertTrue(trim.optBoolean("ripple"))
+
+        // Reorder the selected clip upward (later) in its track.
+        compose.onNodeWithTag("editing_clip_later_clip-1-1").performScrollTo().performClick()
+        waitForText("Clip dipindah ke posisi", substring = true)
+        val move = recordedActions.last { it.first == "editing.clip.move" }.second
+        assertEquals(1, move.optInt("position"))
+
+        // Mute the visual track, then add an empty video track and move the clip there.
+        compose.onNodeWithTag("editing_track_mute_track-1").performScrollTo().performClick()
+        waitForText("Track diperbarui: muted=ya", substring = true)
+        compose.onNodeWithTag("editing_new_track_video").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_track_add").performScrollTo().performClick()
+        waitForText("Track kosong video ditambahkan.", substring = true)
+        compose.onNodeWithTag("editing_move_to_track-new").performScrollTo().performClick()
+        waitForText("Clip dipindah ke track lain", substring = true)
+        val crossMove = recordedActions.last { it.first == "editing.clip.move" }.second
+        assertEquals("track-new", crossMove.optString("target_track_id"))
+
+        // Remove the selected clip and confirm the clip list shrinks.
+        compose.onNodeWithTag("editing_remove").performScrollTo().performClick()
+        waitForText("Clip dihapus", substring = true)
+        assertTrue(recordedActions.any { it.first == "editing.clip.remove" })
+        val added = recordedActions.last { it.first == "editing.track.add" }.second
+        assertEquals("video", added.optString("track_type"))
     }
 
     @Test

@@ -27,6 +27,14 @@ MAX_TRACKS = 32
 MAX_CLIPS_PER_TRACK = 500
 MAX_REVISIONS = 50
 MAX_TIMELINE_MS = 24 * 60 * 60 * 1000
+CLIP_COMPATIBILITY = {
+    "video": {"video", "image", "graphic"},
+    "audio": {"audio"},
+    "image": {"image", "graphic"},
+    "text": {"text"},
+    "graphics": {"graphic", "image", "text"},
+    "captions": {"text"},
+}
 
 
 def _root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
@@ -151,15 +159,7 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
             clip_type = raw_clip.get("clip_type")
             if not isinstance(clip_type, str) or clip_type not in CLIP_TYPES:
                 raise WorkspaceError("Jenis clip tidak didukung")
-            compatible = {
-                "video": {"video", "image", "graphic"},
-                "audio": {"audio"},
-                "image": {"image", "graphic"},
-                "text": {"text"},
-                "graphics": {"graphic", "image", "text"},
-                "captions": {"text"},
-            }[track_type]
-            if clip_type not in compatible:
+            if clip_type not in CLIP_COMPATIBILITY[track_type]:
                 raise WorkspaceError(f"Clip {clip_type} tidak cocok dengan track {track_type}")
             asset_id = raw_clip.get("asset_id")
             if clip_type in {"video", "audio", "image"}:
@@ -419,6 +419,228 @@ def restore_edit_revision(workspace_id: str, project_id: str, edit_id: Any, revi
     _commit_revision(record, snapshot["title"], snapshot["data"])
     _write(path.parent, path, record)
     return record
+
+
+def _load_for_edit(workspace_id: str, project_id: str, edit_id: Any) -> tuple[Path, dict[str, Any]]:
+    path = _path(workspace_id, project_id, edit_id)
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
+        raise WorkspaceError("Edit Project tidak cocok dengan Project")
+    if record.get("status") == "archived":
+        raise WorkspaceError("Edit Project yang diarsipkan tidak dapat diubah")
+    return path, record
+
+
+def _find_track(data: dict[str, Any], track_id: str) -> dict[str, Any]:
+    for track in data.get("tracks", []):
+        if isinstance(track, dict) and track.get("id") == track_id:
+            return track
+    raise WorkspaceError("Track tidak ditemukan")
+
+
+def _find_clip(track: dict[str, Any], clip_id: str) -> dict[str, Any]:
+    for clip in track.get("clips", []):
+        if isinstance(clip, dict) and clip.get("id") == clip_id:
+            return clip
+    raise WorkspaceError("Clip tidak ditemukan")
+
+
+def _commit_data(
+    path: Path, record: dict[str, Any], workspace_id: str, project_id: str, data: dict[str, Any],
+) -> dict[str, Any]:
+    payload = {key: value for key, value in data.items() if key != "duration_ms"}
+    normalized = _normalize_payload(workspace_id, project_id, payload)
+    _commit_revision(record, record["title"], normalized)
+    _write(path.parent, path, record)
+    return record
+
+
+def _editable_track(workspace_id: str, project_id: str, edit_id: Any, track_id: Any, label: str = "ID Track") -> tuple[Path, dict[str, Any], dict[str, Any], dict[str, Any]]:
+    path, record = _load_for_edit(workspace_id, project_id, edit_id)
+    data = json.loads(json.dumps(record["data"]))
+    track = _find_track(data, _uuid(track_id, label))
+    return path, record, data, track
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def split_edit_clip(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, at_ms: Any,
+) -> dict[str, Any]:
+    path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    clip = _find_clip(track, _uuid(clip_id, "ID Clip"))
+    at = _integer(at_ms, "Posisi split", 1, MAX_TIMELINE_MS)
+    if at >= clip["duration_ms"]:
+        raise WorkspaceError("Posisi split harus di dalam clip")
+    second = json.loads(json.dumps(clip))
+    second["id"] = str(uuid.uuid4())
+    second["start_ms"] = clip["start_ms"] + at
+    second["duration_ms"] = clip["duration_ms"] - at
+    if clip["clip_type"] in {"video", "audio"}:
+        second["source_in_ms"] = clip["source_in_ms"] + at
+        if clip["source_out_ms"] is not None:
+            clip["source_out_ms"] = clip["source_in_ms"] + at
+    clip["keyframes"] = [frame for frame in clip["keyframes"] if frame["time_ms"] <= at]
+    second["keyframes"] = [
+        {**frame, "time_ms": frame["time_ms"] - at}
+        for frame in second["keyframes"] if frame["time_ms"] > at
+    ]
+    clip["duration_ms"] = at
+    clip["transition_out"] = None
+    second["transition_in"] = None
+    for item in (clip, second):
+        transition = item.get("transition_in")
+        if transition is not None and transition["duration_ms"] > item["duration_ms"]:
+            transition["duration_ms"] = item["duration_ms"]
+        transition = item.get("transition_out")
+        if transition is not None and transition["duration_ms"] > item["duration_ms"]:
+            transition["duration_ms"] = item["duration_ms"]
+    clips = track["clips"]
+    clips.insert(clips.index(clip) + 1, second)
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def trim_edit_clip(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
+    duration_ms: Any = None, source_in_ms: Any = None, ripple: Any = False,
+) -> dict[str, Any]:
+    if duration_ms is None and source_in_ms is None:
+        raise WorkspaceError("Tidak ada perubahan clip yang diminta")
+    if not isinstance(ripple, bool):
+        raise WorkspaceError("ripple harus boolean")
+    path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    clip = _find_clip(track, _uuid(clip_id, "ID Clip"))
+    old_duration = clip["duration_ms"]
+    if source_in_ms is not None:
+        if clip["clip_type"] not in {"video", "audio"}:
+            raise WorkspaceError("Hanya clip video atau audio yang memiliki rentang sumber")
+        clip["source_in_ms"] = _integer(source_in_ms, "source_in_ms", 0, MAX_TIMELINE_MS)
+    new_duration = old_duration if duration_ms is None else _integer(duration_ms, "duration_ms", 1, MAX_TIMELINE_MS)
+    if clip["source_out_ms"] is not None and clip["source_in_ms"] + new_duration > clip["source_out_ms"]:
+        raise WorkspaceError("Durasi clip melebihi rentang sumber clip")
+    clip["duration_ms"] = new_duration
+    clip["keyframes"] = [frame for frame in clip["keyframes"] if frame["time_ms"] <= new_duration]
+    for key in ("transition_in", "transition_out"):
+        transition = clip.get(key)
+        if transition is not None and transition["duration_ms"] > new_duration:
+            transition["duration_ms"] = new_duration
+    delta = new_duration - old_duration
+    if ripple and delta:
+        later_start = clip["start_ms"] + old_duration
+        for other in track["clips"]:
+            if other is not clip and other["start_ms"] >= later_start:
+                other["start_ms"] += delta
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def move_edit_clip(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
+    target_track_id: Any = None, position: Any = None,
+) -> dict[str, Any]:
+    path, record, data, source_track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if source_track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    clip = _find_clip(source_track, _uuid(clip_id, "ID Clip"))
+    if target_track_id is None:
+        target_track = source_track
+    else:
+        target_track = _find_track(data, _uuid(target_track_id, "ID Track tujuan"))
+    if target_track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    if clip["clip_type"] not in CLIP_COMPATIBILITY[target_track["track_type"]]:
+        raise WorkspaceError(f"Clip {clip['clip_type']} tidak cocok dengan track {target_track['track_type']}")
+    remaining = [item for item in source_track["clips"] if item is not clip]
+    target_existing = remaining if target_track is source_track else list(target_track["clips"])
+    if position is None:
+        index = len(target_existing)
+    else:
+        index = _integer(position, "Posisi clip", 0, len(target_existing))
+    ordered = target_existing[:index] + [clip] + target_existing[index:]
+    cursor = min((item["start_ms"] for item in target_existing), default=clip["start_ms"])
+    for item in ordered:
+        item["start_ms"] = cursor
+        cursor += item["duration_ms"]
+    if target_track is source_track:
+        source_track["clips"] = ordered
+    else:
+        source_track["clips"] = remaining
+        cursor = min((item["start_ms"] for item in remaining), default=0)
+        for item in sorted(remaining, key=lambda item: item["start_ms"]):
+            item["start_ms"] = cursor
+            cursor += item["duration_ms"]
+        target_track["clips"] = ordered
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def remove_edit_clip(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *, ripple: Any = True,
+) -> dict[str, Any]:
+    if not isinstance(ripple, bool):
+        raise WorkspaceError("ripple harus boolean")
+    path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    clip = _find_clip(track, _uuid(clip_id, "ID Clip"))
+    track["clips"] = [item for item in track["clips"] if item is not clip]
+    if ripple:
+        later_start = clip["start_ms"] + clip["duration_ms"]
+        for other in track["clips"]:
+            if other["start_ms"] >= later_start:
+                other["start_ms"] -= clip["duration_ms"]
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def add_edit_track(
+    workspace_id: str, project_id: str, edit_id: Any, *, name: Any = None,
+    track_type: Any = "video", order: Any = None,
+) -> dict[str, Any]:
+    path, record = _load_for_edit(workspace_id, project_id, edit_id)
+    data = json.loads(json.dumps(record["data"]))
+    tracks = data.setdefault("tracks", [])
+    if len(tracks) >= MAX_TRACKS:
+        raise WorkspaceError(f"Timeline maksimal {MAX_TRACKS} track")
+    if not isinstance(track_type, str) or track_type not in TRACK_TYPES:
+        raise WorkspaceError("Jenis track tidak didukung")
+    track_name = _text(
+        name if name is not None else f"Track {len(tracks) + 1}", "Nama Track", 120, required=True,
+    )
+    if order is None:
+        next_order = max((track["order"] for track in tracks), default=-1) + 1
+    else:
+        next_order = _integer(order, "Urutan track", 0, MAX_TRACKS - 1)
+    if any(track["order"] == next_order for track in tracks):
+        raise WorkspaceError("Urutan track sudah digunakan")
+    tracks.append({
+        "id": str(uuid.uuid4()), "name": track_name, "track_type": track_type,
+        "enabled": True, "muted": False, "locked": False, "order": next_order, "clips": [],
+    })
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def update_edit_track(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, *,
+    name: Any = None, enabled: Any = None, muted: Any = None, locked: Any = None,
+) -> dict[str, Any]:
+    if name is None and enabled is None and muted is None and locked is None:
+        raise WorkspaceError("Tidak ada perubahan track yang diminta")
+    path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if name is not None:
+        track["name"] = _text(name, "Nama Track", 120, required=True)
+    for key, value in (("enabled", enabled), ("muted", muted), ("locked", locked)):
+        if value is None:
+            continue
+        if not isinstance(value, bool):
+            raise WorkspaceError(f"{key} harus boolean")
+        track[key] = value
+    return _commit_data(path, record, workspace_id, project_id, data)
 
 
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")

@@ -58,8 +58,10 @@ from engine.export_package import (
 )
 from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
 from engine.editing import (
-    archive_edit_project, create_edit_project, get_edit_project, get_edit_revision,
-    list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
+    add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
+    get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
+    remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
+    update_edit_project, update_edit_track,
 )
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
@@ -127,6 +129,8 @@ CAPABILITIES = {
         "editing.project.create", "editing.project.list", "editing.project.get",
         "editing.project.update", "editing.project.archive",
         "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
+        "editing.clip.split", "editing.clip.trim", "editing.clip.move", "editing.clip.remove",
+        "editing.track.add", "editing.track.update",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare", "workspace_account.performance.trend", "workspace_account.performance.cohorts",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
@@ -191,6 +195,8 @@ CAPABILITIES = {
         "media_render_qc": True,
         "timeline_sequence_video_render": True,
         "timeline_audio_mix": True,
+        "timeline_clip_operations": True,
+        "timeline_track_management": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
@@ -746,6 +752,34 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return get_edit_revision(w, p, item, data.get("revision"))
     if action == "editing.revision.restore":
         return restore_edit_revision(w, p, item, data.get("revision"))
+    if action == "editing.clip.split":
+        return split_edit_clip(w, p, item, data.get("track_id"), data.get("clip_id"), data.get("at_ms"))
+    if action == "editing.clip.trim":
+        return trim_edit_clip(
+            w, p, item, data.get("track_id"), data.get("clip_id"),
+            duration_ms=data.get("duration_ms"), source_in_ms=data.get("source_in_ms"),
+            ripple=data.get("ripple", False),
+        )
+    if action == "editing.clip.move":
+        return move_edit_clip(
+            w, p, item, data.get("track_id"), data.get("clip_id"),
+            target_track_id=data.get("target_track_id"), position=data.get("position"),
+        )
+    if action == "editing.clip.remove":
+        return remove_edit_clip(
+            w, p, item, data.get("track_id"), data.get("clip_id"),
+            ripple=data.get("ripple", True),
+        )
+    if action == "editing.track.add":
+        return add_edit_track(
+            w, p, item, name=data.get("name"), track_type=data.get("track_type", "video"),
+            order=data.get("order"),
+        )
+    if action == "editing.track.update":
+        return update_edit_track(
+            w, p, item, data.get("track_id"), name=data.get("name"),
+            enabled=data.get("enabled"), muted=data.get("muted"), locked=data.get("locked"),
+        )
     if action == "publication.add":
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),

@@ -2023,3 +2023,11 @@ Append a dated entry containing:
 - **Commit:** pushed to `main` (after `a3e36fd`).
 - **Remaining:** gain/volume, fades, ducking, loudness/clipping QC, keyframed audio, preview, transitions/keyframes, visual multi-track compositing, device acceptance.
 - **Next action:** run a bounded gain/fade or loudness QC increment, or add timeline operations UI (split/reorder) with focused tests.
+
+### 2026-12-26 — Timeline clip and track operations
+
+- **Task:** continue the Editing vertical slice with clip/track operations a user can run from the Android UI.
+- **Changes:** `engine/editing.py` adds `split_edit_clip`, `trim_edit_clip`, `move_edit_clip`, `remove_edit_clip`, `add_edit_track`, `update_edit_track` (each commits a new revision, enforces locked tracks / archived projects / clip-track compatibility / ripple contiguity). `engine/bridge.py` exposes `editing.clip.split|trim|move|remove` and `editing.track.add|update` plus capabilities `timeline_clip_operations`, `timeline_track_management`. Android `LibraryActivity` gains "Kelola timeline" with track Mute/Lock/move-target buttons, clip select/reorder/split/trim/remove controls, and add-empty-track by type. Tests: `tests/test_editing.py` extended; `LibraryScreenRobolectricTest.editingTimelineManagesClipsAndTracksThroughTheBridgeContract` added.
+- **Evidence:** Python `tests.test_editing tests.test_timeline_render` 20/20 OK. Android `:app:testDebugUnitTest --tests LibraryScreenRobolectricTest` 5/5 OK.
+- **Remaining / SKIP:** snapping, playhead, drag gesture, linked audio, per-clip property UI, undo/redo beyond revision restore, MCP tools for these operations, audio gain/fades/loudness QC, preview, transitions/keyframes, multi-track compositing, device acceptance (SKIP: no device), owner-signed release (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
+- **Next action:** add audio gain/fade and loudness/clipping QC to timeline render, or a drag-free playhead/snap model next.

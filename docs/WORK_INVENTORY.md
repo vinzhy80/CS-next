@@ -54,8 +54,8 @@
 - `engine/render.py` exposes image_scale, image_crop, video_trim, video_speed, and video_crop. Render records verify selected technical properties and checksums; this is not equivalent to consuming an Edit Project timeline or full creative QC.
 
 **Remaining editing work:**
-- Extend the Android Editing Project surface with remove/reorder/split/ripple-trim, multiple independently managed tracks, clip/track properties, and more robust timeline editing semantics. Current UI can create a first clip and append clips sequentially, but cannot yet directly revise clip positions or manage tracks.
-- Timeline operations and interaction semantics: split, trim/ripple trim, reorder, move between tracks, snapping, playhead navigation, linked audio behavior, and reliable undo/redo interaction.
+- Extend the Android Editing Project surface with clip/track property editing beyond mute/lock, richer timeline editing semantics, and device acceptance. A first set of clip and track operations exists in engine, Bridge, and Android UI (see "Timeline clip and track operations" below).
+- Timeline operations and interaction semantics: snapping, playhead navigation, drag interaction, linked audio behavior, and reliable undo/redo interaction. Split, ripple trim, reorder, remove, and move between tracks are implemented as explicit operations.
 - Preview/render parity for the timeline renderer, plus safe cancellation/retry. A bounded sequence renderer exists (`render.timeline`): it consumes one enabled contiguous video/image track of a video Edit Project and produces an MP4, mixing audio from video clips that have sound and from unmuted audio tracks. Multi-track visual compositing, transitions/keyframes, audio gain/fades/ducking/loudness QC, and any preview are not implemented.
 - Visual composition execution: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling. The model stores some keyframe/transition metadata; it does not yet execute these effects.
 - Audio editing execution: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
@@ -63,7 +63,7 @@
 - Output-specific QC and export for video, audio, still images, animation, carousel, and text/document deliverables.
 - Adaptive edit planning from the brief, approved treatment, reference evidence, Scene Plan, source media properties, rights, and target platform; no universal editing preset.
 
-**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model, Bridge lifecycle, Android create/list/sequential-append/revision-restore UI, and a bounded timeline sequence renderer (`render.timeline` / `render.timeline.verify`) exist. Focused Python tests (fake and real FFmpeg) and the Android JVM/Robolectric suite passed locally on 2026-12-26. The integrated editing workflow remains OPEN: no preview, no audio, no transitions/keyframes, no multi-track compositing, no split/reorder/move UI, and no physical-device verification. Do not claim those until actual outputs and relevant acceptance scenarios are verified.
+**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model, Bridge lifecycle, Android create/list/append/revision-restore UI, clip and track operations (split, trim, move/reorder, remove, add track, mute/lock), and a bounded timeline sequence renderer with audio mix (`render.timeline` / `render.timeline.verify`) exist. Focused Python tests (fake and real FFmpeg) and the Android JVM/Robolectric suite passed locally on 2026-12-26. The integrated editing workflow remains OPEN: no preview, no transitions/keyframes, no multi-track compositing, no drag/snapping/playhead interaction, and no physical-device verification. Do not claim those until actual outputs and relevant acceptance scenarios are verified.
 
 ### B5 — Bounded timeline sequence render (2026-12-26)
 
@@ -79,6 +79,14 @@
 - QC reports `has_audio`, `audio_expected`, `audio_source_count`, and `audio_codec`; QC fails when audio is expected but no audio stream is found. The render record stores `audio_included` and `audio_sources` (kind, track, clip, asset, timing). `render.timeline.verify` returns the same audio fields. Capability `timeline_audio_mix` added; `integrated_timeline_preview_and_render` remains not implemented (no preview, no visual compositing).
 - Android LibraryActivity shows the audio state in the render status (codec + source count, or "tanpa audio").
 - Still missing: gain/volume, fades, ducking, per-track pan, loudness/clipping QC, keyframed audio, and audio for non-video deliverables.
+
+### B5 — Timeline clip and track operations (2026-12-26)
+
+- `engine/editing.py` adds revisioned operations that commit a new revision: `split_edit_clip` (split at offset from clip start; preserves source ranges, drops the split-boundary transition, redistributes keyframes), `trim_edit_clip` (new duration and/or source-in, optional ripple that pulls later clips left), `move_edit_clip` (reorder within a track or move to a compatible track; target track is laid out sequentially, source track gap is closed), `remove_edit_clip` (optional ripple), `add_edit_track` (empty typed track), and `update_edit_track` (name, enabled, muted, locked). Locked tracks reject clip edits; archived projects reject edits; clip/track type compatibility is enforced; split cannot occur at or past the clip end.
+- `engine/bridge.py`: allowlisted actions `editing.clip.split`, `editing.clip.trim`, `editing.clip.move`, `editing.clip.remove`, `editing.track.add`, `editing.track.update`; capabilities `timeline_clip_operations` and `timeline_track_management`.
+- Android `LibraryActivity`: each Edit Project has "Kelola timeline" which loads and shows tracks and clips. Tracks have Mute/Unmute, Lock/Unlock, and "Pindah ke sini" when a compatible clip is selected; clips have select, Mundur/Maju (reorder by one position), Split (input seconds from clip start), Potong clip (input new duration, ripple), and Hapus clip; new empty tracks can be added by type (video/audio/image/graphics).
+- Tests: `tests/test_editing.py` extended (split/trim/remove contiguity, reorder and cross-track move, track flags/locked/archived, Bridge actions and capabilities); `LibraryScreenRobolectricTest` adds `editingTimelineManagesClipsAndTracksThroughTheBridgeContract` against fake Bridge handlers.
+- Still missing: snapping, playhead, drag gesture, linked audio behavior, per-clip property editing UI, undo/redo beyond revision restore, MCP tools for these operations, and device verification.
 
 ### C. Device and extension verification
 
