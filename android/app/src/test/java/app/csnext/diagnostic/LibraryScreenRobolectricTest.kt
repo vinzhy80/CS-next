@@ -217,6 +217,25 @@ class LibraryScreenRobolectricTest {
             }
             "render.verify" -> JSONObject().put("verified", true)
                 .put("output_asset_id", "asset-render-1")
+            "render.timeline" -> {
+                val current = editingRecord ?: throw IllegalArgumentException("missing edit project")
+                rendered = true
+                renderedAssetType = "video"
+                JSONObject().put("id", "22222222-2222-2222-2222-222222222222")
+                    .put("kind", "csnext_timeline_render").put("operation", "timeline_sequence")
+                    .put("edit_project_id", data.optString("edit_project_id"))
+                    .put("rendered_revision", current.optInt("revision"))
+                    .put("audio_included", false)
+                    .put("qc", JSONObject().put("passed", true).put("width", 320).put("height", 180)
+                        .put("size_bytes", 4000).put("duration_seconds", 2.0).put("clip_count", 2))
+                    .put("output", JSONObject().put("asset_id", "asset-render-1")
+                        .put("title", "Timeline Edit Project").put("asset_type", "video"))
+            }
+            "render.timeline.verify" -> JSONObject().put("verified", true)
+                .put("stale", false)
+                .put("output_asset_id", "asset-render-1")
+                .put("rendered_revision", editingRecord?.optInt("revision") ?: 1)
+                .put("current_revision", editingRecord?.optInt("revision") ?: 1)
             else -> throw IllegalArgumentException("Unexpected action $action")
         }
     }
@@ -291,6 +310,15 @@ class LibraryScreenRobolectricTest {
         compose.onNodeWithTag("editing_restore_1").performScrollTo().performClick()
         waitForText("Revisi 1 dipulihkan", substring = true)
         assertTrue(recordedActions.any { it.first == "editing.revision.restore" })
+
+        // Render the contiguous visual sequence and verify the stored output.
+        compose.onNodeWithTag("editing_render_edit-1").performScrollTo().performClick()
+        waitForText("verifikasi OK", substring = true)
+        waitForText("media baru: asset-render-1", substring = true)
+        waitForText("video tanpa audio", substring = true)
+        val timelineCall = recordedActions.last { it.first == "render.timeline" }
+        assertEquals("edit-1", timelineCall.second.optString("edit_project_id"))
+        assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
     }
 
     @Test

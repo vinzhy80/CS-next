@@ -116,6 +116,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editDuration by remember { mutableStateOf("5") }
     var selectedEditId by remember { mutableStateOf("") }
     var editSummary by remember { mutableStateOf("") }
+    var editRendering by remember { mutableStateOf(false) }
+    var editRenderStatus by remember { mutableStateOf("") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -310,6 +312,45 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         "Revisi dipulihkan sebagai revisi ${restored.optInt("revision")}." to {
             editProjects.clear(); editProjects.addAll(rows); editRevisions.clear()
             editSummary = "Revisi ${revision} dipulihkan."
+        }
+    }
+
+    fun renderEditTimeline(id: String) {
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editRenderStatus = "Workspace atau Project belum dipilih."
+            return
+        }
+        scope.launch {
+            editRendering = true
+            editRenderStatus = "Merender timeline…"
+            try {
+                val (detail, fresh) = withContext(Dispatchers.IO) {
+                    val c = client()
+                    val record = c.execute("render.timeline", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)
+                        .put("edit_project_id", id))
+                    val renderId = record.optString("id")
+                    check(renderId.isNotBlank()) { "Bridge tidak mengembalikan ID render" }
+                    val verification = c.execute("render.timeline.verify", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId).put("id", renderId))
+                    val qc = record.optJSONObject("qc") ?: JSONObject()
+                    val output = record.optJSONObject("output") ?: JSONObject()
+                    val detail = "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
+                        "${qc.optInt("width")}×${qc.optInt("height")} · ${qc.optLong("size_bytes")} bytes · " +
+                        "durasi ${qc.optDouble("duration_seconds", 0.0)} dtk · " +
+                        "${qc.optInt("clip_count")} clip · video tanpa audio · " +
+                        "verifikasi ${if (verification.optBoolean("verified")) "OK" else "gagal"} · " +
+                        "media baru: ${output.optString("asset_id")}" +
+                        (if (verification.optBoolean("stale")) " · revisi berubah setelah render" else "")
+                    val rows = readAssetRows(c.execute("media.list", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("assets"))
+                    detail to rows
+                }
+                editRenderStatus = detail
+                projectMedia.clear(); projectMedia.addAll(fresh)
+            } catch (e: Exception) {
+                editRenderStatus = "Gagal render timeline: ${e.message ?: e.javaClass.simpleName}"
+            } finally { editRendering = false }
         }
     }
 
@@ -792,7 +833,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Editing Project", style = MaterialTheme.typography.titleMedium)
-                Text("Simpan struktur edit non-destruktif dari satu media. Timeline preview dan render belum terhubung.",
+                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan clip visual berurutan menjadi video tanpa audio; preview belum ada.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
                     modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)
@@ -821,8 +862,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             modifier = Modifier.testTag("editing_history_${id}")) { Text("Riwayat revisi") }
                         TextButton(onClick = { appendEditClip(id) }, enabled = !loading && editAsset != null,
                             modifier = Modifier.testTag("editing_append_${id}")) { Text("Tambah clip terpilih") }
+                        TextButton(onClick = { renderEditTimeline(id) }, enabled = !loading && !editRendering && !rendering,
+                            modifier = Modifier.testTag("editing_render_${id}")) {
+                            Text(if (editRendering) "Merender timeline…" else "Render timeline")
+                        }
                     }
                 }
+                if (editRenderStatus.isNotBlank()) Text(editRenderStatus, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_render_status"))
                 if (selectedEditId.isNotBlank()) editRevisions.forEach { revision ->
                     val number = revision.optInt("revision")
                     TextButton(onClick = { restoreEditRevision(selectedEditId, number) },

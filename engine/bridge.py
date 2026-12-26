@@ -56,7 +56,7 @@ from engine.export_package import (
     create_archive_export, create_text_export, open_export_file,
     verify_archive_export, verify_text_export,
 )
-from engine.render import render_media, verify_render
+from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
 from engine.editing import (
     archive_edit_project, create_edit_project, get_edit_project, get_edit_revision,
     list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
@@ -122,6 +122,8 @@ CAPABILITIES = {
         "export.verify_archive",
         "render.create",
         "render.verify",
+        "render.timeline",
+        "render.timeline.verify",
         "editing.project.create", "editing.project.list", "editing.project.get",
         "editing.project.update", "editing.project.archive",
         "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
@@ -187,6 +189,7 @@ CAPABILITIES = {
         "media_rendering_and_editing": True,
         "revisioned_non_destructive_edit_project_model": True,
         "media_render_qc": True,
+        "timeline_sequence_video_render": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
@@ -719,6 +722,13 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "render.verify":
         return verify_render(w, p, item)
+    if action == "render.timeline":
+        return render_edit_project(
+            w, p, data.get("edit_project_id"),
+            width=data.get("width"), height=data.get("height"),
+        )
+    if action == "render.timeline.verify":
+        return verify_timeline_render(w, p, item)
     if action == "editing.project.create":
         return create_edit_project(w, p, data.get("title"), data.get("data", {}), edit_id=data.get("edit_id"))
     if action == "editing.project.list":

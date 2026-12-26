@@ -56,14 +56,22 @@
 **Remaining editing work:**
 - Extend the Android Editing Project surface with remove/reorder/split/ripple-trim, multiple independently managed tracks, clip/track properties, and more robust timeline editing semantics. Current UI can create a first clip and append clips sequentially, but cannot yet directly revise clip positions or manage tracks.
 - Timeline operations and interaction semantics: split, trim/ripple trim, reorder, move between tracks, snapping, playhead navigation, linked audio behavior, and reliable undo/redo interaction.
-- A renderer that consumes a validated Edit Project/sequence and produces actual media, with preview/render parity and safe cancellation/retry. Current render operations are isolated single-asset transforms.
+- Preview/render parity for the timeline renderer, plus safe cancellation/retry. A bounded sequence renderer now exists (`render.timeline`): it consumes one enabled contiguous video/image track of a video Edit Project and produces an MP4 without audio. Multi-track compositing, transitions/keyframes, audio mixing, and any preview are not implemented.
 - Visual composition execution: layers, overlays, typography, captions, transitions, masks, picture-in-picture, split-screen, keyframed motion, and safe-area handling. The model stores some keyframe/transition metadata; it does not yet execute these effects.
 - Audio editing execution: separate dialogue/music/ambience/SFX, fades, gain, mixing, ducking where supported, synchronization, loudness and clipping checks.
 - Autosave/recovery behavior in the editing UI, revision comparison, and source-to-derivative lineage through rendered outputs.
 - Output-specific QC and export for video, audio, still images, animation, carousel, and text/document deliverables.
 - Adaptive edit planning from the brief, approved treatment, reference evidence, Scene Plan, source media properties, rights, and target platform; no universal editing preset.
 
-**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model, Bridge lifecycle, and initial Android create/list/sequential-append/revision-restore UI exist in source. Focused Python and Robolectric coverage has been added but is NOT RUN; Android UI changes have not been compiled or exercised. The integrated editing workflow remains OPEN / NOT IMPLEMENTED. Do not claim timeline preview/render, executed transitions/keyframes, compositing, audio mixing, or full editing UI until actual outputs and relevant acceptance scenarios are verified.
+**Status:** PARTIALLY IMPLEMENTED — durable revisioned Editing Project data model, Bridge lifecycle, Android create/list/sequential-append/revision-restore UI, and a bounded timeline sequence renderer (`render.timeline` / `render.timeline.verify`) exist. Focused Python tests (fake and real FFmpeg) and the Android JVM/Robolectric suite passed locally on 2026-12-26. The integrated editing workflow remains OPEN: no preview, no audio, no transitions/keyframes, no multi-track compositing, no split/reorder/move UI, and no physical-device verification. Do not claim those until actual outputs and relevant acceptance scenarios are verified.
+
+### B5 — Bounded timeline sequence render (2026-12-26)
+
+- `engine/render.py`: `render_edit_project` renders one enabled contiguous video/image track of a `video` Edit Project to one MP4 with FFmpeg (trim from `source_in_ms`, scale/pad to target dimensions, concat, libx264, no audio). It rejects archived projects, non-video deliverables, more than one active visual track, gaps/overlaps, source ranges outside the asset, odd dimensions, and timelines over the duration limit. Output is imported as a new video Media Asset with QC (dimensions, duration vs timeline, clip count, checksum, `has_audio`). `verify_timeline_render` re-checks the stored output and reports `rendered_revision` vs `current_revision` (`stale`).
+- `engine/bridge.py`: allowlisted actions `render.timeline` and `render.timeline.verify`; capability `timeline_sequence_video_render` added. `integrated_timeline_preview_and_render` stays in `not_implemented` because preview, audio, transitions, and multi-track compositing are still missing.
+- Android `LibraryActivity`: the Editing Project list has a "Render timeline" control that calls `render.timeline` then `render.timeline.verify`, shows QC + verification + new asset ID, reports a changed revision after render, and refreshes Project media.
+- Tests: `tests/test_timeline_render.py` (fake FFmpeg graph assertions, validation failures, Bridge actions, revision staleness, and one real-FFmpeg two-clip render). `LibraryScreenRobolectricTest` editing scenario now covers append → history → restore → render timeline → verify against the fake Bridge.
+- Not included: audio track/mixing, transitions, keyframes, overlays/captions, multiple visual tracks, preview, split/reorder UI, MCP tool for timeline render, physical-device run.
 
 ### C. Device and extension verification
 

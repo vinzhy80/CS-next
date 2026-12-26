@@ -121,3 +121,12 @@ The current render implementation is a bounded set of operations (image scale/cr
 - The product APK assembly steps were not reached after the failing Robolectric task. A new sequential Android workflow #317 is now running the same screen suite before any APK assembly; result pending. The earlier diagnostic debug assembly step ran before tests under the old workflow ordering; its artifact was not uploaded after failure.
 - Corrected the CI sequence: Core tests → Android JVM/Robolectric tests → diagnostic/product APK assembly. Runtime-diagnostic APK is now chained after successful completion of the Android workflow. Build workflows only use the latest main-branch source snapshot after successful tests; manual dispatch remains an explicit override. Test reports are uploaded if the Android screen suite fails.
 - The next Android run must capture the failure report if the same screen test still fails. Do not mark Android editing UI acceptance complete until the screen suite passes and product behavior is reviewed.
+
+## 26 December — Bounded timeline sequence render and Android JVM verification
+
+- `render.timeline` / `render.timeline.verify` added (see `WORK_INVENTORY.md` B5). The renderer consumes one contiguous enabled video/image track of a `video` Edit Project, trims video clips from `source_in_ms`, scales/pads to target dimensions, concatenates to MP4 without audio, runs QC (dimensions, duration vs timeline, clip count, checksum), imports the output as a new video asset, and reports revision staleness on verify.
+- Still `not_implemented`: preview, audio/mixing, transitions/keyframes, multi-track compositing, split/reorder UI, MCP tool for timeline render.
+- Local verification on commit after `a0b9966` (source fix `a0b9966` pushed to `main`):
+  - Python: `tests.test_timeline_render`, `test_editing`, `test_media_production`, `test_bridge` — 45 tests pass, including one real-FFmpeg two-clip render (160x90, 2.0 s, video-only).
+  - Android (JDK 17, SDK 34, Gradle 8.7, product flags): `:app:testDebugUnitTest` (all 7 JVM/Robolectric tests) passes; product debug APK assembles (`-PproductBuild=true`).
+- Not verified on a physical device. CI status for the new commits was not checked when this note was written.

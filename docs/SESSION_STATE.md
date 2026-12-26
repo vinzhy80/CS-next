@@ -2004,3 +2004,13 @@ Append a dated entry containing:
 - **Commit:** not committed yet (working tree change only).
 - **Remaining:** CI rerun on `main` after push; physical-device acceptance, owner-signed release, live multimodal semantic acceptance, and integrated timeline editing/preview/render remain open.
 - **Next action:** commit and push the test fix so the Android workflow can rebuild the current source.
+
+### 2026-12-26 — Bounded timeline sequence render (engine, Bridge, Android)
+
+- **Task:** continue the Editing vertical slice by connecting the revisioned Edit Project to a real media output.
+- **Changes:** `engine/render.py` gains `render_edit_project` and `verify_timeline_render` (bounded: one enabled contiguous video/image track, video-only MP4); `engine/bridge.py` exposes `render.timeline` / `render.timeline.verify` and `timeline_sequence_video_render`; Android `LibraryActivity` Editing Project has "Render timeline", QC/verify status, revision-stale hint, and media refresh. `tests/test_timeline_render.py` added; `LibraryScreenRobolectricTest` editing scenario extended. Docs: WORK_INVENTORY B5, STATUS.
+- **Evidence:** Python `test_timeline_render test_editing test_media_production test_bridge` — 45 tests pass, including real FFmpeg output. Android `:app:testDebugUnitTest` — 7 tests pass (Library 4, ProductShell 1, StudioFlow 2).
+- **Evidence (final):** full Python suite 485 tests OK; Cybara shell syntax + analysis validator OK; Android `:app:testDebugUnitTest` 7/7; `:app:assembleDebug` product debug APK 40,183,436 bytes SHA-256 `f2f42f53f22479589c6d112cee6f4ef76d428700f8e3ff847a4e4d9a0ac66f9a`.
+- **Commit:** timeline render commit pushed to `main` right after `a0b9966`.
+- **Remaining / SKIP:** audio mixing, transitions, keyframes, multi-track compositing, preview, split/reorder UI, and an MCP tool for timeline render are not implemented. Physical-device acceptance, owner release signing, and live multimodal provider acceptance stay SKIP (device/credentials/provider unavailable remotely).
+- **Next action:** extend timeline editing semantics in engine + Android (split/reorder/trim clip operations) or add a scoped MCP tool for timeline render, then rerun the focused checks.

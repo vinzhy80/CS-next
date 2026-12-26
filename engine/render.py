@@ -22,10 +22,13 @@ from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
 
 RENDER_OPERATIONS = ("image_scale", "image_crop", "video_trim", "video_speed", "video_crop")
+TIMELINE_RENDER_KIND = "csnext_timeline_render"
+MAX_TIMELINE_CLIPS = 100
 MAX_DIMENSION = 4096
 MIN_DIMENSION = 16
 MAX_DURATION_SECONDS = 3600.0
 RENDER_TIMEOUT_SECONDS = 300
+BACKGROUND_PATTERN = re.compile(r"^(?:[a-z]{3,12}|#[0-9a-fA-F]{6})$")
 FFMPEG_ENV = "CSNEXT_FFMPEG"
 FFPROBE_ENV = "CSNEXT_FFPROBE"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
@@ -428,7 +431,7 @@ def render_media(
     return record
 
 
-def _read_render(root: Path, render_id: str) -> tuple[dict[str, Any], Path]:
+def _read_render(root: Path, render_id: str, *, kind: str = "csnext_media_render") -> tuple[dict[str, Any], Path]:
     if root.is_symlink() or not root.exists():
         raise WorkspaceError("Render tidak ditemukan")
     if not root.is_dir() or root.resolve(strict=True).parent != root.parent:
@@ -440,9 +443,346 @@ def _read_render(root: Path, render_id: str) -> tuple[dict[str, Any], Path]:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise WorkspaceError("Data render rusak atau tidak dapat dibaca") from exc
-    if not isinstance(record, dict) or record.get("kind") != "csnext_media_render":
+    if not isinstance(record, dict) or record.get("kind") != kind:
         raise WorkspaceError("Data render tidak valid")
     return record, path
+
+
+def _write_render_record(root: Path, record: dict[str, Any]) -> None:
+    path = root / f"{record['id']}.json"
+    fd, temporary = tempfile.mkstemp(prefix=".render-", suffix=".tmp", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(record, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def _copy_asset_input(workspace_id: str, project_id: str, asset: dict[str, Any], path: Path) -> None:
+    source_stream, _ = open_asset_stream(workspace_id, project_id, asset["id"])
+    digest = hashlib.sha256()
+    with source_stream, open(path, "wb") as output:
+        for chunk in iter(lambda: source_stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+            output.write(chunk)
+    if digest.hexdigest() != asset.get("sha256"):
+        raise WorkspaceError("Checksum Media Asset input tidak cocok sebelum render")
+
+
+def _probe_dimensions(probe: dict[str, Any]) -> tuple[int, int]:
+    streams = [item for item in probe.get("streams", []) if isinstance(item, dict)]
+    video = next((item for item in streams if item.get("codec_type") == "video"), None)
+    width = video.get("width") if video else None
+    height = video.get("height") if video else None
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        raise WorkspaceError("Dimensi sumber media untuk timeline tidak dapat dibaca")
+    return width, height
+
+
+def _probe_duration(probe: dict[str, Any]) -> float:
+    fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
+    try:
+        return float(fmt.get("duration"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _even_dimension(value: Any, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not MIN_DIMENSION <= value <= MAX_DIMENSION or value % 2:
+        raise WorkspaceError(f"{field} timeline harus bilangan bulat genap {MIN_DIMENSION}–{MAX_DIMENSION}")
+    return value
+
+
+def _resolve_timeline_dimensions(
+    width: Any, height: Any, settings: dict[str, Any], probe: dict[str, Any],
+) -> tuple[int, int]:
+    source_width, source_height = _probe_dimensions(probe)
+    raw_width = width if width is not None else settings.get("width")
+    raw_height = height if height is not None else settings.get("height")
+    if raw_width is None and raw_height is None:
+        raw_width, raw_height = source_width, source_height
+    elif raw_width is None:
+        raw_width = round(int(raw_height) * source_width / source_height)
+    elif raw_height is None:
+        raw_height = round(int(raw_width) * source_height / source_width)
+    return _even_dimension(raw_width, "Lebar"), _even_dimension(raw_height, "Tinggi")
+
+
+def _evaluate_timeline_qc(
+    path: Path, *, width: int, height: int, expected_duration: float, clip_count: int, probe: dict[str, Any],
+) -> dict[str, Any]:
+    size = path.stat().st_size
+    if size <= 0:
+        raise WorkspaceError("QC timeline gagal: file hasil render kosong")
+    streams = [item for item in probe.get("streams", []) if isinstance(item, dict)]
+    video_streams = [item for item in streams if item.get("codec_type") == "video"]
+    if not video_streams:
+        raise WorkspaceError("QC timeline gagal: hasil render tidak memuat stream video")
+    stream = video_streams[0]
+    if stream.get("width") != width or stream.get("height") != height:
+        raise WorkspaceError("QC timeline gagal: dimensi hasil render tidak sesuai timeline")
+    duration = _probe_duration(probe)
+    if duration <= 0:
+        raise WorkspaceError("QC timeline gagal: durasi hasil render tidak valid")
+    tolerance = max(0.75, expected_duration * 0.05)
+    if abs(duration - expected_duration) > tolerance:
+        raise WorkspaceError("QC timeline gagal: durasi hasil render tidak sesuai timeline")
+    fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
+    return {
+        "passed": True,
+        "size_bytes": size,
+        "sha256": _sha256_file(path),
+        "width": width,
+        "height": height,
+        "duration_seconds": duration,
+        "expected_duration_seconds": expected_duration,
+        "clip_count": clip_count,
+        "has_audio": any(item.get("codec_type") == "audio" for item in streams),
+        "video_codec": stream.get("codec_name", ""),
+        "format_name": fmt.get("format_name", ""),
+        "stream_count": len(streams),
+    }
+
+
+def render_edit_project(
+    workspace_id: str, project_id: str, edit_id: Any, *, width: Any = None, height: Any = None,
+) -> dict[str, Any]:
+    """Render the contiguous visual sequence of a video Edit Project to one MP4.
+
+    Bounded v1: one enabled video/image track, video output only (no audio,
+    transitions, keyframes, or compositing). Output is imported as a new asset.
+    """
+    from engine.editing import get_edit_project
+
+    edit = get_edit_project(workspace_id, project_id, edit_id)
+    if edit.get("status") == "archived":
+        raise WorkspaceError("Edit Project yang diarsipkan tidak dapat dirender")
+    data = edit.get("data") if isinstance(edit.get("data"), dict) else {}
+    if data.get("deliverable_type", "video") != "video":
+        raise WorkspaceError("Render timeline saat ini hanya mendukung deliverable video")
+    tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+    visual_tracks = [
+        track for track in tracks
+        if isinstance(track, dict) and track.get("track_type") in {"video", "image"}
+        and track.get("enabled", True) and track.get("clips")
+    ]
+    if not visual_tracks:
+        raise WorkspaceError("Edit Project belum memiliki clip visual untuk dirender")
+    if len(visual_tracks) > 1:
+        raise WorkspaceError("Render timeline saat ini hanya mendukung satu track visual aktif")
+    track = visual_tracks[0]
+    clips = sorted(
+        [clip for clip in track["clips"] if isinstance(clip, dict) and clip.get("clip_type") in {"video", "image"}],
+        key=lambda clip: clip.get("start_ms", 0),
+    )
+    if not clips:
+        raise WorkspaceError("Track visual tidak memiliki clip video atau gambar")
+    if len(clips) > MAX_TIMELINE_CLIPS:
+        raise WorkspaceError(f"Render timeline maksimal {MAX_TIMELINE_CLIPS} clip")
+    cursor = 0
+    for clip in clips:
+        if clip.get("start_ms") != cursor:
+            raise WorkspaceError("Timeline harus kontigu mulai 0 detik: clip tidak boleh tumpang tindih atau memiliki celah")
+        duration_ms = clip.get("duration_ms")
+        if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
+            raise WorkspaceError("Durasi clip timeline tidak valid")
+        cursor += duration_ms
+    expected_duration = cursor / 1000.0
+    if expected_duration > MAX_DURATION_SECONDS:
+        raise WorkspaceError("Durasi timeline melebihi batas render")
+    settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    frame_rate = settings.get("frame_rate", 30.0)
+    if isinstance(frame_rate, bool) or not isinstance(frame_rate, (int, float)) or not 1 <= frame_rate <= 240:
+        raise WorkspaceError("frame_rate timeline tidak valid")
+    background = settings.get("background", "black")
+    if not isinstance(background, str) or not BACKGROUND_PATTERN.match(background):
+        raise WorkspaceError("Warna latar timeline tidak valid")
+    requested_width = width if width is not None else settings.get("width")
+    requested_height = height if height is not None else settings.get("height")
+    if requested_width is not None:
+        _even_dimension(requested_width, "Lebar")
+    if requested_height is not None:
+        _even_dimension(requested_height, "Tinggi")
+
+    root = _render_root(workspace_id, project_id, create=True)
+    render_id = str(uuid.uuid4())
+    with tempfile.TemporaryDirectory(prefix="csnext-timeline-") as tmp:
+        tmp_dir = Path(tmp)
+        prepared: list[dict[str, Any]] = []
+        for index, clip in enumerate(clips):
+            asset = get_asset(workspace_id, project_id, clip.get("asset_id"), verify_file=True)
+            expected_type = "video" if clip["clip_type"] == "video" else "image"
+            if asset.get("asset_type") != expected_type:
+                raise WorkspaceError(f"Asset clip timeline harus bertipe {expected_type}")
+            suffix = Path(str(asset.get("file_name", "input"))).suffix.lower()
+            input_path = tmp_dir / f"clip{index}{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+            _copy_asset_input(workspace_id, project_id, asset, input_path)
+            probe = _probe(input_path)
+            source_width, source_height = _probe_dimensions(probe)
+            source_in_ms = clip.get("source_in_ms", 0) or 0
+            source_out_ms = clip.get("source_out_ms")
+            if clip["clip_type"] == "video":
+                source_duration = _probe_duration(probe)
+                if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                    raise WorkspaceError("Durasi sumber video clip timeline tidak valid")
+                start_seconds = source_in_ms / 1000.0
+                clip_seconds = clip["duration_ms"] / 1000.0
+                if start_seconds + clip_seconds > source_duration + 0.05:
+                    raise WorkspaceError("Rentang sumber clip melebihi durasi Media Asset")
+                if source_out_ms is not None and source_in_ms + clip["duration_ms"] > source_out_ms:
+                    raise WorkspaceError("Durasi clip melebihi rentang sumber clip")
+            prepared.append({
+                "clip": clip, "asset": asset, "path": input_path, "probe": probe,
+                "source_width": source_width, "source_height": source_height,
+            })
+        out_width, out_height = _resolve_timeline_dimensions(
+            width, height, settings, prepared[0]["probe"]
+        )
+        command = [
+            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+        ]
+        filters: list[str] = []
+        concat_inputs = ""
+        for index, item in enumerate(prepared):
+            clip = item["clip"]
+            clip_seconds = clip["duration_ms"] / 1000.0
+            if clip["clip_type"] == "image":
+                command.extend(["-loop", "1", "-t", f"{clip_seconds:.3f}", "-i", str(item["path"])])
+                chain = "setpts=PTS-STARTPTS"
+            else:
+                command.extend(["-i", str(item["path"])])
+                start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
+                chain = f"trim=start={start_seconds:.3f}:duration={clip_seconds:.3f},setpts=PTS-STARTPTS"
+            chain += (
+                f",scale={out_width}:{out_height}:force_original_aspect_ratio=decrease"
+                f",pad={out_width}:{out_height}:(ow-iw)/2:(oh-ih)/2:color={background}"
+                f",fps={float(frame_rate):g},format=yuv420p,setsar=1"
+            )
+            filters.append(f"[{index}:v]{chain}[v{index}]")
+            concat_inputs += f"[v{index}]"
+        filters.append(f"{concat_inputs}concat=n={len(prepared)}:v=1:a=0[out]")
+        output_path = tmp_dir / "output.mp4"
+        command.extend([
+            "-filter_complex", ";".join(filters), "-map", "[out]", "-an",
+            "-c:v", "libx264", "-preset", "veryfast", "-movflags", "+faststart", str(output_path),
+        ])
+        result = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
+        if result.returncode != 0 or not output_path.is_file():
+            raise WorkspaceError("FFmpeg gagal merender timeline")
+        probe = _probe(output_path)
+        qc = _evaluate_timeline_qc(
+            output_path, width=out_width, height=out_height,
+            expected_duration=expected_duration, clip_count=len(prepared), probe=probe,
+        )
+        output_title = f"Timeline {edit.get('title', 'Edit Project')}"[:240]
+        output_asset = import_asset(
+            workspace_id, project_id, str(output_path), output_title, asset_type="video",
+            description=f"Hasil render timeline Edit Project {edit['id']} revisi {edit.get('revision')}",
+        )
+    record = {
+        "schema_version": 1,
+        "id": render_id,
+        "kind": TIMELINE_RENDER_KIND,
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "operation": "timeline_sequence",
+        "edit_project_id": edit["id"],
+        "edit_title": edit.get("title", ""),
+        "rendered_revision": edit.get("revision"),
+        "deliverable_type": "video",
+        "settings": {"width": out_width, "height": out_height, "frame_rate": float(frame_rate), "background": background},
+        "clips": [
+            {
+                "track_id": track.get("id", ""),
+                "clip_id": item["clip"].get("id", ""),
+                "clip_type": item["clip"]["clip_type"],
+                "asset_id": item["asset"]["id"],
+                "start_ms": item["clip"]["start_ms"],
+                "duration_ms": item["clip"]["duration_ms"],
+                "source_in_ms": item["clip"].get("source_in_ms", 0) or 0,
+                "source_out_ms": item["clip"].get("source_out_ms"),
+            }
+            for item in prepared
+        ],
+        "audio_included": False,
+        "limitations": [
+            "Render timeline saat ini hanya menggabungkan clip visual berurutan.",
+            "Audio, transisi, keyframe, dan komposisi multi-track belum dijalankan.",
+        ],
+        "output": {
+            "asset_id": output_asset["id"],
+            "title": output_asset["title"],
+            "asset_type": output_asset["asset_type"],
+            "mime_type": output_asset.get("mime_type", ""),
+            "size_bytes": output_asset["size_bytes"],
+            "sha256": output_asset["sha256"],
+        },
+        "qc": qc,
+        "created_at": _now(),
+    }
+    _write_render_record(root, record)
+    return record
+
+
+def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -> dict[str, Any]:
+    from engine.editing import get_edit_project
+
+    normalized_id = _render_id(render_id)
+    root = _render_root(workspace_id, project_id)
+    record, _ = _read_render(root, normalized_id, kind=TIMELINE_RENDER_KIND)
+    if (
+        record.get("workspace_id") != workspace_id
+        or record.get("project_id") != project_id
+        or record.get("id") != normalized_id
+    ):
+        raise WorkspaceError("Render timeline tidak cocok dengan Project")
+    output = record.get("output") if isinstance(record.get("output"), dict) else {}
+    asset = get_asset(workspace_id, project_id, output.get("asset_id"), verify_file=True)
+    if asset.get("sha256") != output.get("sha256") or asset.get("size_bytes") != output.get("size_bytes"):
+        raise WorkspaceError("Checksum Media Asset hasil render timeline tidak cocok dengan catatan render")
+    qc = record.get("qc") if isinstance(record.get("qc"), dict) else {}
+    if qc.get("passed") is not True:
+        raise WorkspaceError("Catatan QC render timeline tidak valid")
+    rendered_revision = record.get("rendered_revision")
+    current_revision = None
+    try:
+        current = get_edit_project(workspace_id, project_id, record.get("edit_project_id"))
+        current_revision = current.get("revision")
+    except WorkspaceError:
+        current_revision = None
+    return {
+        "kind": "csnext_timeline_render_verification",
+        "id": normalized_id,
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "verified": True,
+        "operation": record.get("operation", ""),
+        "edit_project_id": record.get("edit_project_id", ""),
+        "rendered_revision": rendered_revision,
+        "current_revision": current_revision,
+        "stale": current_revision is not None and current_revision != rendered_revision,
+        "audio_included": False,
+        "output_asset_id": asset["id"],
+        "sha256": asset.get("sha256", ""),
+        "size_bytes": asset.get("size_bytes", 0),
+        "qc": {
+            "passed": True,
+            "width": qc.get("width"),
+            "height": qc.get("height"),
+            "duration_seconds": qc.get("duration_seconds"),
+            "clip_count": qc.get("clip_count", 0),
+            "video_codec": qc.get("video_codec", ""),
+            "stream_count": qc.get("stream_count", 0),
+        },
+    }
 
 
 def verify_render(workspace_id: str, project_id: str, render_id: Any) -> dict[str, Any]:
