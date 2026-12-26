@@ -67,25 +67,7 @@ Do not move comprehensive testing into the middle of development. Do not start t
 ## 6. Completion standard
 
 A task is complete only when its intended behavior is implemented, relevant focused checks have been performed where practical, the change is committed to the intended branch, and remaining limitations are stated accurately. The overall product is complete only against the approved product specification and its end-to-end acceptance outcomes—not merely because a subsystem or APK builds.
- 
 
-## Owner directive: five separately executed completion parts
+## Owner-mandated completion schedule
 
-The exact owner-approved completion schedule is defined in [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md). It is mandatory for every human and AI agent contributing to this repository.
-
-- The agreed baseline is **50% overall product completion**.
-- Complete the remaining 50% in **five separate execution batches**, not as five subtasks in one batch:
-  1. Part 1: 50% → 60%.
-  2. Part 2: 60% → 70%.
-  3. Part 3: 70% → 80%.
-  4. Part 4: 80% → 90%.
-  5. Part 5: 90% → 100%.
-- One part must be completed and reported before the next part starts. Do not combine, reorder, skip, or silently redefine the five parts.
-- Each part must deliver a coherent, working capability against the full approved product scope. Documentation, planning, issue creation, scaffolding, test-only work, placeholder UI, and isolated endpoints do not count as the required progress.
-- Re-inspect the latest `main` branch before each part and do not count existing functionality twice. The seven MCP timeline operations in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` are already delivered and are not new progress for Part 1.
-- The 10% target means **10 percentage points of overall product completion**, not 10% of the remaining work and not a percentage of a small task. Estimate against the complete approved product acceptance scope and state evidence. Never invent progress to hit a number.
-- If a real blocker prevents part of the outcome, mark only that part **SKIP**, record evidence and revisit conditions, and continue with another unblocked capability within the same execution part. Do not call the part complete until its intended overall increment is supported by delivered behavior, or report the shortfall transparently.
-- Every report must contain **Sudah** and **Belum**, exact commit(s), behavior delivered, verification evidence/status, remaining work, and the next part's target.
-- Do not claim 100% until all required product acceptance outcomes are satisfied.
-
-**Current position: 50% baseline. Part 1 is next: deliver 60%.** This schedule supersedes any earlier generic interpretation of "10% per batch". Agents must read the current guidance at the start of work; already-running agent sessions must reload repository instructions because a commit cannot update an existing session's loaded context.
+The five-part schedule is defined **only** in [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md), under **Owner directive — five separate completion increments**. Read and follow that section before selecting work. Do not copy, reinterpret, or create a competing schedule here. Current sequence begins at the agreed 50% baseline; Part 1 is the next separate execution and targets 60%. Already-running agents must reload repository guidance.
