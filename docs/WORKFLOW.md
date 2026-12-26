@@ -5,7 +5,7 @@ This document defines the mandatory day-to-day execution order for all contribut
 ## 1. Establish the current direction
 
 1. Work in `vinzhy80/CS-next`, on the canonical `main` branch unless a task explicitly requires an isolated branch.
-2. Read the authoritative product goal/specification and the current execution guidance. Check the current work inventory and status before choosing work.
+2. Read `docs/EXECUTION_CONTROL.md` (including its authoritative five-part completion schedule), the authoritative product goal/specification, and this workflow. Check the current work inventory and status before choosing work.
 3. Identify the next concrete, user-visible outcome that advances the product. Respect existing decisions and completed work; do not restart, duplicate, or broaden work without evidence.
 4. Keep the active task and its acceptance outcome explicit. Do not switch to unrelated cleanup, architecture exploration, optional integrations, or documentation work unless they are necessary to deliver that outcome.
 
@@ -69,17 +69,23 @@ Do not move comprehensive testing into the middle of development. Do not start t
 A task is complete only when its intended behavior is implemented, relevant focused checks have been performed where practical, the change is committed to the intended branch, and remaining limitations are stated accurately. The overall product is complete only against the approved product specification and its end-to-end acceptance outcomes—not merely because a subsystem or APK builds.
  
 
-## Owner directive: substantial increments and no stagnation
+## Owner directive: five separately executed completion parts
 
-The latest owner instruction sets a delivery target: every completed execution batch should aim to increase overall product completion by at least **10 percentage points**. This is measured against end-to-end product acceptance outcomes, not file count, code lines, test count, or documentation volume.
+The exact owner-approved completion schedule is defined in [docs/EXECUTION_CONTROL.md](EXECUTION_CONTROL.md). It is mandatory for every human and AI agent contributing to this repository.
 
-1. Choose a coherent vertical slice with enough scope to make a substantial difference to the usable product.
-2. Implement the behavior through the real user workflow; do not stop at a prompt, schema, endpoint, screen, mock, or scaffold.
-3. Bundle necessary small fixes into the same delivery batch. A small prerequisite commit is allowed, but it is not reported as a 10-point product improvement by itself.
-4. If the target cannot be reached due to a genuine external/hardware/authorization dependency, mark only that portion **SKIP**, document evidence and revisit conditions, and continue another independent high-value slice immediately.
-5. Do not use documentation-only work, repeated audits, test-only work, or build-only work to claim the 10-point target.
-6. Recalculate progress from newly satisfied acceptance outcomes. State the basis and uncertainty; never manufacture a 10-point gain.
-7. Do not allow routine device testing, release signing, public distribution, or optional paid integrations to stall implementation. Final comprehensive checks and APK build happen after implementation, as already specified above.
+- The agreed baseline is **50% overall product completion**.
+- Complete the remaining 50% in **five separate execution batches**, not as five subtasks in one batch:
+  1. Part 1: 50% → 60%.
+  2. Part 2: 60% → 70%.
+  3. Part 3: 70% → 80%.
+  4. Part 4: 80% → 90%.
+  5. Part 5: 90% → 100%.
+- One part must be completed and reported before the next part starts. Do not combine, reorder, skip, or silently redefine the five parts.
+- Each part must deliver a coherent, working capability against the full approved product scope. Documentation, planning, issue creation, scaffolding, test-only work, placeholder UI, and isolated endpoints do not count as the required progress.
+- Re-inspect the latest `main` branch before each part and do not count existing functionality twice. The seven MCP timeline operations in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` are already delivered and are not new progress for Part 1.
+- The 10% target means **10 percentage points of overall product completion**, not 10% of the remaining work and not a percentage of a small task. Estimate against the complete approved product acceptance scope and state evidence. Never invent progress to hit a number.
+- If a real blocker prevents part of the outcome, mark only that part **SKIP**, record evidence and revisit conditions, and continue with another unblocked capability within the same execution part. Do not call the part complete until its intended overall increment is supported by delivered behavior, or report the shortfall transparently.
+- Every report must contain **Sudah** and **Belum**, exact commit(s), behavior delivered, verification evidence/status, remaining work, and the next part's target.
+- Do not claim 100% until all required product acceptance outcomes are satisfied.
 
-The owner expects rapid delivery, not promises or repeated plans. Each batch must end with a concrete product change, an honest status, and the next unblocked action.
-
+**Current position: 50% baseline. Part 1 is next: deliver 60%.** This schedule supersedes any earlier generic interpretation of "10% per batch". Agents must read the current guidance at the start of work; already-running agent sessions must reload repository instructions because a commit cannot update an existing session's loaded context.
