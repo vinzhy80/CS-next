@@ -963,10 +963,15 @@ def render_edit_project(
                 if overlay_height % 2:
                     overlay_height += 1
                 overlay_height = max(2, min(out_height, overlay_height))
+                has_audio_stream = clip_type == "video" and any(
+                    isinstance(st, dict) and st.get("codec_type") == "audio"
+                    for st in probe.get("streams", [])
+                )
                 overlay_items.append({
                     "kind": "media", "clip_type": clip_type, "clip": clip,
                     "asset": asset, "path": input_path, "track_id": overlay_track.get("id", ""),
                     "start_ms": _map_timeline_time(int(start_ms)), "duration_ms": duration_ms, "source_in_ms": source_in_ms,
+                    "has_audio_stream": has_audio_stream,
                     "scale": scale, "x": x, "y": y, "opacity": opacity,
                     "overlay_width": overlay_width, "overlay_height": overlay_height,
                     "pixel_x": max(0, min(out_width - overlay_width, round(x * out_width))),
@@ -1126,6 +1131,25 @@ def render_edit_project(
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
                 "start_ms": mapped_start_ms, "duration_ms": clip["duration_ms"],
                 "source_in_ms": clip.get("source_in_ms", 0) or 0,
+                "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
+            })
+        for item in overlay_items:
+            if item.get("kind") != "media" or item.get("clip_type") != "video" or not item.get("has_audio_stream"):
+                continue
+            clip = item["clip"]
+            index = item["input_index"]
+            start_seconds = (item.get("source_in_ms", 0) or 0) / 1000.0
+            delay_ms = int(item.get("start_ms", 0) or 0)
+            filters.append(audio_chain(
+                index, item["duration_ms"] / 1000.0, start_seconds, delay_ms, clip
+            ))
+            gain, fade_in, fade_out = _clip_audio_params(clip, item["duration_ms"])
+            audio_labels.append(f"[a{index}]")
+            audio_sources.append({
+                "kind": "overlay_video_clip", "track_id": item["track_id"],
+                "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
+                "start_ms": delay_ms, "duration_ms": item["duration_ms"],
+                "source_in_ms": item.get("source_in_ms", 0) or 0,
                 "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
             })
         audio_expected = bool(audio_labels)

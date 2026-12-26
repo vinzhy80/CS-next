@@ -2,7 +2,7 @@
 
 **Canonical branch:** `main`  
 **Owner baseline:** 50%  
-**Active batch:** Part 1 only (50% → 60%)  
+**Active batch:** Part 3 (70% → 80%)  
 **Rule:** This file is the single concrete task assignment for the active batch. Root `AGENTS.md` is the entry point; this file defines what agents must actually deliver.
 
 ## How to execute
@@ -15,7 +15,7 @@
 6. Every task must produce a real update, fix, or addition. If a major blocker prevents one item, mark it **SKIP**, give evidence and a revisit condition, and continue with another useful item in this batch.
 7. Do not start Part 2 until Part 1 is complete, committed, verified to the stated boundary, and reported using **Sudah / Belum / Progres**.
 
-## Part 1 — Scene Media Readiness
+## Part 1 — Scene Media Readiness (completed in prior batches; see inventory)
 
 **Target:** 50% → 60%  
 **Outcome:** A user can move from a saved Project Scene Plan to scene-linked, rights-reviewed media assets inside the Android product app—not merely receive a backend manifest.
