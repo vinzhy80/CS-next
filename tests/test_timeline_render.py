@@ -111,7 +111,7 @@ class TimelineRenderTests(unittest.TestCase):
 
     def _probe_side_effect(self, *args, **kwargs):
         path = Path(args[0])
-        if path.name.startswith("clip"):
+        if path.name.startswith("clip") or path.name.startswith("overlay"):
             if path.suffix == ".png":
                 return json.loads(json.dumps(SOURCE_IMAGE_PROBE))
             return json.loads(json.dumps(SOURCE_VIDEO_PROBE))
@@ -198,7 +198,8 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertIn("scale=320:180:force_original_aspect_ratio=decrease", graph)
         self.assertIn("pad=320:180:(ow-iw)/2:(oh-ih)/2:color=black", graph)
         self.assertIn("fps=25,format=yuv420p,setsar=1", graph)
-        self.assertIn("[v0][v1]concat=n=2:v=1:a=0[out]", graph)
+        self.assertIn("[v0][v1]concat=n=2:v=1:a=0[basev]", graph)
+        self.assertIn("[basev]null[out]", graph)
         self.assertIn("[0:a]atrim=start=1.000:duration=5.000,asetpts=PTS-STARTPTS", graph)
         self.assertIn("adelay=0|0[a0]", graph)
         self.assertIn("[a0]apad,atrim=duration=7.000,asetpts=PTS-STARTPTS[aout]", graph)
@@ -245,16 +246,16 @@ class TimelineRenderTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkspaceError, "genap"):
             render_edit_project(self.ws, self.pr, edit["id"], width=321, height=180)
 
-        second_track = self._timeline()
-        second_track["tracks"].append({
-            "name": "Visual 2", "track_type": "video", "order": 1,
+        no_base = self._timeline()
+        no_base["tracks"] = [{
+            "name": "Teks", "track_type": "text", "order": 0,
             "clips": [{
-                "clip_type": "image", "asset_id": self.image["id"],
-                "start_ms": 0, "duration_ms": 1000,
+                "clip_type": "text", "start_ms": 0, "duration_ms": 1000,
+                "properties": {"text": "Halo"},
             }],
-        })
-        edit = create_edit_project(self.ws, self.pr, "Two tracks", second_track)
-        with self.assertRaisesRegex(WorkspaceError, "satu track visual"):
+        }]
+        edit = create_edit_project(self.ws, self.pr, "Text only", no_base)
+        with self.assertRaisesRegex(WorkspaceError, "clip visual"):
             render_edit_project(self.ws, self.pr, edit["id"])
 
         audio_only = {
@@ -474,8 +475,228 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertIn("render.timeline.verify", CAPABILITIES["domain_operations"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_sequence_video_render"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_mix"])
-        # Preview, transitions, and multi-track visual compositing remain unimplemented.
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_visual_compositing"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_text_overlays"])
+        # Preview, transitions, and keyframes remain unimplemented.
         self.assertTrue(CAPABILITIES["not_implemented"]["integrated_timeline_preview_and_render"])
+
+    def test_overlay_media_and_text_layers_are_composited(self):
+        from engine.render import _build_ass_document
+
+        data = self._timeline()
+        data["tracks"].append({
+            "name": "Logo", "track_type": "graphics", "order": 1,
+            "clips": [{
+                "clip_type": "image", "asset_id": self.image["id"],
+                "start_ms": 1000, "duration_ms": 2000,
+                "properties": {"scale": 0.5, "x": 0.25, "y": 0.1, "opacity": 0.8},
+            }],
+        })
+        data["tracks"].append({
+            "name": "Caption", "track_type": "captions", "order": 2,
+            "clips": [{
+                "clip_type": "text", "title": "Caption 1",
+                "start_ms": 500, "duration_ms": 3000,
+                "properties": {"text": "Halo\nDunia", "font_size": 24, "font_color": "#ff0000",
+                               "box": True, "box_color": "#0000ff", "align": "center",
+                               "x": 0.5, "y": 0.9, "opacity": 1.0},
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Layers", data)
+        commands = []
+
+        class Result:
+            returncode = 0
+            stderr = b"mean_volume: -18.0 dB\nmax_volume: -1.5 dB\n"
+
+        def fake_run(command, *, timeout):
+            commands.append(list(command))
+            if command[-1] != "-":
+                Path(command[-1]).write_bytes(b"overlay-output")
+            return Result()
+
+        with patch("engine.render._run", side_effect=fake_run), \
+                patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertEqual([item["kind"] for item in record["overlays"]], ["media", "text"])
+        self.assertEqual(record["overlay_count"], 1)
+        self.assertEqual(record["text_count"], 1)
+        self.assertEqual(record["visual_track_count"], 3)
+        self.assertEqual(record["qc"]["overlay_count"], 1)
+        self.assertEqual(record["qc"]["text_count"], 1)
+        media_overlay = record["overlays"][0]
+        self.assertEqual((media_overlay["width"], media_overlay["height"]), (160, 90))
+        self.assertEqual((media_overlay["pixel_x"], media_overlay["pixel_y"]), (80, 18))
+        self.assertEqual(media_overlay["opacity"], 0.8)
+        ffmpeg = commands[0]
+        graph = ffmpeg[ffmpeg.index("-filter_complex") + 1]
+        self.assertIn("[v0][v1]concat=n=2:v=1:a=0[basev]", graph)
+        # Inputs: two base clips, then the overlay image, then the audio track input.
+        self.assertEqual(ffmpeg.count("-loop"), 2)
+        self.assertIn(
+            "[2:v]setpts=PTS-STARTPTS,scale=160:90,format=rgba,colorchannelmixer=aa=0.800,"
+            "setpts=PTS-STARTPTS+1.000/TB[ov0]", graph,
+        )
+        self.assertIn(
+            "[basev][ov0]overlay=x=80:y=18:eof_action=pass:shortest=0:"
+            "enable='between(t,1.000,3.000)'[mix0]", graph,
+        )
+        self.assertIn("[mix0]ass=filename=", graph)
+        self.assertRegex(graph, r"\[out\](;|$)")
+        self.assertEqual(ffmpeg[ffmpeg.index("-map") + 1], "[out]")
+        verification = verify_timeline_render(self.ws, self.pr, record["id"])
+        self.assertEqual(verification["overlay_count"], 1)
+        self.assertEqual(verification["text_count"], 1)
+        self.assertEqual(verification["visual_track_count"], 3)
+        self.assertEqual(verification["qc"]["overlay_count"], 1)
+
+        document = _build_ass_document(320, 180, [{
+            "text": "Halo\nDunia", "font_size": 24, "font_color": "#ff0000", "box": True,
+            "box_color": "#0000ff", "align": "center", "x": 0.5, "y": 0.9, "opacity": 1.0,
+            "start_ms": 500, "duration_ms": 3000, "pixel_x": 160, "pixel_y": 162,
+        }])
+        self.assertIn("PlayResX: 320", document)
+        self.assertIn("PlayResY: 180", document)
+        self.assertIn("Style: T0,DejaVu Sans,24,&H000000FF,&H000000FF,&H40FF0000,&HFF000000,0,0,0,0,100,100,0,0,3,6,0,7,0,0,0,1", document)
+        self.assertIn("Dialogue: 0,0:00:00.50,0:00:03.50,T0,,0,0,0,,{\\an8\\pos(160,162)}Halo\\NDunia", document)
+
+    def test_overlay_validation_rejects_outside_timeline_and_missing_assets(self):
+        late = self._timeline()
+        late["tracks"].append({
+            "name": "Logo", "track_type": "graphics", "order": 1,
+            "clips": [{
+                "clip_type": "image", "asset_id": self.image["id"],
+                "start_ms": 6000, "duration_ms": 2000,
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Late overlay", late)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(WorkspaceError, "di luar durasi timeline"):
+                render_edit_project(self.ws, self.pr, edit["id"])
+
+        wrong_asset = self._timeline()
+        wrong_asset["tracks"].append({
+            "name": "Logo", "track_type": "image", "order": 1,
+            "clips": [{
+                "clip_type": "image", "asset_id": self.video["id"],
+                "start_ms": 0, "duration_ms": 1000,
+            }],
+        })
+        with self.assertRaisesRegex(WorkspaceError, "harus bertipe image"):
+            create_edit_project(self.ws, self.pr, "Wrong overlay asset", wrong_asset)
+
+        text_only = self._timeline()
+        text_only["tracks"].append({
+            "name": "Text", "track_type": "text", "order": 1,
+            "clips": [{"clip_type": "text", "start_ms": 0, "duration_ms": 1000, "properties": {}}],
+        })
+        with self.assertRaisesRegex(WorkspaceError, "wajib memiliki properti text"):
+            create_edit_project(self.ws, self.pr, "Missing text", text_only)
+
+    def test_real_ffmpeg_composites_image_overlay(self):
+        ffmpeg = shutil.which("ffmpeg")
+        ffprobe = shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg/FFprobe not available")
+        base_video = self.base / "red.mp4"
+        overlay_image = self.base / "blue.png"
+        for command in (
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+             "-i", "color=c=red:s=160x90:d=1:r=10", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(base_video)],
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+             "-i", "color=c=blue:s=80x40:d=0.1", "-frames:v", "1", str(overlay_image)],
+        ):
+            result = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        video = import_asset(self.ws, self.pr, str(base_video), "red.mp4", asset_type="video")
+        image = import_asset(self.ws, self.pr, str(overlay_image), "blue.png", asset_type="image")
+        edit = create_edit_project(self.ws, self.pr, "Real overlay", {
+            "deliverable_type": "video",
+            "settings": {"width": 160, "height": 90, "frame_rate": 10},
+            "tracks": [{
+                "name": "Visual", "track_type": "video",
+                "clips": [{"clip_type": "video", "asset_id": video["id"], "start_ms": 0, "duration_ms": 1000}],
+            }, {
+                "name": "Logo", "track_type": "graphics", "order": 1,
+                "clips": [{
+                    "clip_type": "image", "asset_id": image["id"],
+                    "start_ms": 200, "duration_ms": 600,
+                    "properties": {"scale": 0.5, "x": 0.5, "y": 0.5, "opacity": 1.0},
+                }],
+            }],
+        })
+        from engine.assets import open_asset_stream
+
+        with patch.dict(os.environ, {"CSNEXT_FFMPEG": ffmpeg, "CSNEXT_FFPROBE": ffprobe}):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+            output = get_asset(self.ws, self.pr, record["output"]["asset_id"], verify_file=True)
+            rendered_copy = self.base / "rendered-overlay.mp4"
+            stream, _record = open_asset_stream(self.ws, self.pr, output["id"])
+            try:
+                rendered_copy.write_bytes(stream.read())
+            finally:
+                stream.close()
+            frame = subprocess.run(
+                [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "0.5", "-i",
+                 str(rendered_copy), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                capture_output=True, check=False,
+            )
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["qc"]["overlay_count"], 1)
+        self.assertAlmostEqual(record["qc"]["duration_seconds"], 1.0, delta=0.35)
+        self.assertEqual(record["overlays"][0]["pixel_x"], 80)
+        self.assertEqual(record["overlays"][0]["pixel_y"], 45)
+        # The composited frame must contain blue overlay pixels and red base pixels.
+        blue_pixels = red_pixels = 0
+        data = frame.stdout
+        for offset in range(0, len(data) - 2, 3):
+            red, green, blue = data[offset], data[offset + 1], data[offset + 2]
+            if blue > 180 and red < 80:
+                blue_pixels += 1
+            elif red > 180 and blue < 80:
+                red_pixels += 1
+        self.assertGreater(blue_pixels, 1000)
+        self.assertGreater(red_pixels, 1000)
+
+    def test_real_ffmpeg_renders_text_overlay_when_fonts_are_available(self):
+        ffmpeg = shutil.which("ffmpeg")
+        ffprobe = shutil.which("ffprobe")
+        fc_match = shutil.which("fc-match")
+        font_ready = False
+        if fc_match:
+            probe = subprocess.run([fc_match, "sans"], capture_output=True, check=False)
+            font_ready = probe.returncode == 0 and bool(probe.stdout.strip())
+        if not ffmpeg or not ffprobe or not font_ready:
+            self.skipTest("FFmpeg with fontconfig fonts not available")
+        base_video = self.base / "caption-base.mp4"
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+             "-i", "color=c=navy:s=160x90:d=1:r=10", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(base_video)],
+            capture_output=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        video = import_asset(self.ws, self.pr, str(base_video), "navy.mp4", asset_type="video")
+        edit = create_edit_project(self.ws, self.pr, "Real text", {
+            "deliverable_type": "video",
+            "settings": {"width": 160, "height": 90, "frame_rate": 10},
+            "tracks": [{
+                "name": "Visual", "track_type": "video",
+                "clips": [{"clip_type": "video", "asset_id": video["id"], "start_ms": 0, "duration_ms": 1000}],
+            }, {
+                "name": "Caption", "track_type": "captions", "order": 1,
+                "clips": [{
+                    "clip_type": "text", "start_ms": 0, "duration_ms": 1000,
+                    "properties": {"text": "HALO", "font_size": 32, "font_color": "#ffffff",
+                                   "box": True, "box_color": "#000000", "x": 0.1, "y": 0.3},
+                }],
+            }],
+        })
+        with patch.dict(os.environ, {"CSNEXT_FFMPEG": ffmpeg, "CSNEXT_FFPROBE": ffprobe}):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["text_count"], 1)
+        self.assertEqual(record["overlays"][0]["kind"], "text")
+        self.assertAlmostEqual(record["qc"]["duration_seconds"], 1.0, delta=0.35)
 
     def test_real_ffmpeg_renders_contiguous_sequence_with_audio_mix(self):
         # setUp points CSNEXT_* at fake binaries; the real test needs system FFmpeg.

@@ -38,8 +38,9 @@ from engine.editing import (
     archive_edit_project, create_edit_project, get_edit_project,
     list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
     split_edit_clip, trim_edit_clip, move_edit_clip, remove_edit_clip,
-    add_edit_track, update_edit_track, update_edit_clip,
+    add_edit_clip, add_edit_track, update_edit_track, update_edit_clip,
 )
+from engine.render import render_edit_project, verify_timeline_render
 from engine.workspaces import WorkspaceError, get_workspace
 
 def _coverage_state_is_incomplete(modality: Any) -> bool:
@@ -96,7 +97,10 @@ TOOLS = [
     {"name":"cs.remove_edit_clip","description":"Remove a clip, optionally closing the gap. Source asset is retained.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"ripple":{"type":"boolean"}},"required":["workspace_id","project_id","edit_id","track_id","clip_id"],"additionalProperties":False}},
     {"name":"cs.add_edit_track","description":"Add an empty typed track to an Edit Project.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"name":{"type":"string","maxLength":120},"track_type":{"type":"string","enum":["video","audio","image","text","graphics","captions"]},"order":{"type":"integer","minimum":0,"maximum":31}},"required":["workspace_id","project_id","edit_id"],"additionalProperties":False}},
     {"name":"cs.update_edit_track","description":"Update track name, enabled, muted, or locked state.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"name":{"type":"string","maxLength":120},"enabled":{"type":"boolean"},"muted":{"type":"boolean"},"locked":{"type":"boolean"}},"required":["workspace_id","project_id","edit_id","track_id"],"additionalProperties":False}},
-    {"name":"cs.update_edit_clip","description":"Update clip title/notes and video/audio gain/fade properties.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"clip_id":{"type":"string"},"title":{"type":"string","maxLength":240},"notes":{"type":"string","maxLength":4000},"gain_db":{"type":"number","minimum":-60,"maximum":24},"fade_in_ms":{"type":"integer","minimum":0},"fade_out_ms":{"type":"integer","minimum":0}},"required":["workspace_id","project_id","edit_id","track_id","clip_id"],"additionalProperties":False}},
+        {"name": "cs.add_edit_clip", "description": "Add a clip to a compatible track of an Edit Project as a new revision: media clip (video/image/audio with asset_id) or timed text clip (properties.text and optional font_size, font_color #RRGGBB, box, box_color, align, x, y, opacity). Overlay media clips accept scale/x/y/opacity in properties. Does not render media.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "track_id": {"type": "string"}, "clip_type": {"type": "string", "enum": ["video", "image", "audio", "text", "graphic"]}, "asset_id": {"type": "string"}, "title": {"type": "string", "maxLength": 240}, "start_ms": {"type": "integer", "minimum": 0}, "duration_ms": {"type": "integer", "minimum": 1}, "source_in_ms": {"type": "integer", "minimum": 0}, "source_out_ms": {"type": "integer", "minimum": 1}, "properties": {"type": "object"}, "notes": {"type": "string", "maxLength": 2000}}, "required": ["workspace_id", "project_id", "edit_id", "track_id", "clip_type", "duration_ms"], "additionalProperties": False}},
+    {"name": "cs.update_edit_clip", "description": "Update clip title/notes, video/audio gain/fade, or visual/text properties (properties object: scale/x/y/opacity for media overlays; text, font_size, font_color, box, box_color, align, x, y, opacity for text clips). Creating a revision does not render media.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "track_id": {"type": "string"}, "clip_id": {"type": "string"}, "title": {"type": "string", "maxLength": 240}, "notes": {"type": "string", "maxLength": 4000}, "gain_db": {"type": "number", "minimum": -60, "maximum": 24}, "fade_in_ms": {"type": "integer", "minimum": 0}, "fade_out_ms": {"type": "integer", "minimum": 0}, "properties": {"type": "object"}}, "required": ["workspace_id", "project_id", "edit_id", "track_id", "clip_id"], "additionalProperties": False}},
+    {"name": "cs.render_edit_timeline", "description": "Render a video Edit Project into a real MP4 Media Asset: base video/image track in sequence, higher visual tracks as media overlays or timed text/caption layers, plus audio mix and peak QC. Returns the render record; verify with cs.verify_edit_timeline_render. Transitions, keyframes, and preview are not implemented.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "width": {"type": "integer", "minimum": 16, "maximum": 4096}, "height": {"type": "integer", "minimum": 16, "maximum": 4096}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
+    {"name": "cs.verify_edit_timeline_render", "description": "Verify a stored timeline render record and its output Media Asset checksum, QC fields, overlays, and revision staleness. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "render_id": {"type": "string", "maxLength": 128}}, "required": ["workspace_id", "project_id", "render_id"], "additionalProperties": False}},
 ]
 
 class MCPError(Exception):
@@ -145,7 +149,10 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.remove_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "ripple"},
         "cs.add_edit_track": {"workspace_id", "project_id", "edit_id", "name", "track_type", "order"},
         "cs.update_edit_track": {"workspace_id", "project_id", "edit_id", "track_id", "name", "enabled", "muted", "locked"},
-        "cs.update_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "title", "notes", "gain_db", "fade_in_ms", "fade_out_ms"},
+        "cs.add_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_type", "asset_id", "title", "start_ms", "duration_ms", "source_in_ms", "source_out_ms", "properties", "notes"},
+        "cs.update_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "title", "notes", "gain_db", "fade_in_ms", "fade_out_ms", "properties"},
+        "cs.render_edit_timeline": {"workspace_id", "project_id", "edit_id", "width", "height"},
+        "cs.verify_edit_timeline_render": {"workspace_id", "project_id", "render_id"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -419,14 +426,18 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         revision = args.get("revision")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
             raise MCPError("revision must be a positive integer")
-    edit_ops = {"cs.split_edit_clip", "cs.trim_edit_clip", "cs.move_edit_clip", "cs.remove_edit_clip", "cs.add_edit_track", "cs.update_edit_track", "cs.update_edit_clip"}
+    edit_ops = {"cs.split_edit_clip", "cs.trim_edit_clip", "cs.move_edit_clip", "cs.remove_edit_clip", "cs.add_edit_track", "cs.update_edit_track", "cs.add_edit_clip", "cs.update_edit_clip", "cs.render_edit_timeline"}
+    if name == "cs.verify_edit_timeline_render":
+        render_id = args.get("render_id")
+        if not isinstance(render_id, str) or not render_id.strip() or len(render_id) > 128:
+            raise MCPError("render_id must be a non-empty string of at most 128 characters")
     if name in edit_ops:
         edit_id = args.get("edit_id")
         if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128: raise MCPError("edit_id must be a non-empty string of at most 128 characters")
         for key in ("track_id", "clip_id", "target_track_id"):
             value = args.get(key)
             if key in args and (not isinstance(value, str) or not value.strip() or len(value) > 128): raise MCPError(f"{key} must be a non-empty string of at most 128 characters")
-        if name != "cs.add_edit_track" and not isinstance(args.get("track_id"), str): raise MCPError("track_id is required")
+        if name not in {"cs.add_edit_track", "cs.render_edit_timeline"} and not isinstance(args.get("track_id"), str): raise MCPError("track_id is required")
         if name in {"cs.split_edit_clip", "cs.trim_edit_clip", "cs.move_edit_clip", "cs.remove_edit_clip", "cs.update_edit_clip"} and not isinstance(args.get("clip_id"), str): raise MCPError("clip_id is required")
         if name == "cs.split_edit_clip" and (isinstance(args.get("at_ms"), bool) or not isinstance(args.get("at_ms"), int) or args["at_ms"] < 1): raise MCPError("at_ms must be a positive integer")
         if name == "cs.trim_edit_clip":
@@ -444,8 +455,21 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         if name == "cs.update_edit_track":
             if not any(key in args for key in ("name", "enabled", "muted", "locked")): raise MCPError("At least one track field must be supplied")
             if any(key in args and not isinstance(args[key], bool) for key in ("enabled", "muted", "locked")): raise MCPError("enabled, muted, and locked must be booleans")
+        if name == "cs.add_edit_clip":
+            if args.get("clip_type") not in {"video", "image", "audio", "text", "graphic"}: raise MCPError("Unsupported clip_type")
+            if args.get("clip_type") in {"video", "image", "audio"} and not isinstance(args.get("asset_id"), str): raise MCPError("asset_id is required for media clips")
+            if "properties" in args and not isinstance(args["properties"], dict): raise MCPError("properties must be an object")
+            for key, low in (("start_ms", 0), ("source_in_ms", 0), ("duration_ms", 1), ("source_out_ms", 1)):
+                value = args.get(key)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < low): raise MCPError(f"{key} must be an integer >= {low}")
+            if args.get("duration_ms") is None: raise MCPError("duration_ms is required")
+        if name == "cs.render_edit_timeline":
+            for key in ("width", "height"):
+                value = args.get(key)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not 16 <= value <= 4096): raise MCPError(f"{key} must be an integer from 16 to 4096")
         if name == "cs.update_edit_clip":
-            if not any(key in args for key in ("title", "notes", "gain_db", "fade_in_ms", "fade_out_ms")): raise MCPError("At least one clip field must be supplied")
+            if not any(key in args for key in ("title", "notes", "gain_db", "fade_in_ms", "fade_out_ms", "properties")): raise MCPError("At least one clip field must be supplied")
+            if "properties" in args and not isinstance(args["properties"], dict): raise MCPError("properties must be an object")
             if "gain_db" in args and (isinstance(args["gain_db"], bool) or not isinstance(args["gain_db"], (int, float)) or not -60 <= args["gain_db"] <= 24): raise MCPError("gain_db must be between -60 and 24")
             for key in ("fade_in_ms", "fade_out_ms"):
                 value = args.get(key)
@@ -593,7 +617,10 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     if name == "cs.remove_edit_clip": return remove_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], ripple=args.get("ripple", True))
     if name == "cs.add_edit_track": return add_edit_track(workspace_id, project_id, args["edit_id"], name=args.get("name"), track_type=args.get("track_type", "video"), order=args.get("order"))
     if name == "cs.update_edit_track": return update_edit_track(workspace_id, project_id, args["edit_id"], args["track_id"], name=args.get("name"), enabled=args.get("enabled"), muted=args.get("muted"), locked=args.get("locked"))
-    if name == "cs.update_edit_clip": return update_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], title=args.get("title"), notes=args.get("notes"), gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"), fade_out_ms=args.get("fade_out_ms"))
+    if name == "cs.add_edit_clip": return add_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], clip_type=args["clip_type"], asset_id=args.get("asset_id"), title=args.get("title", ""), start_ms=args.get("start_ms", 0), duration_ms=args["duration_ms"], source_in_ms=args.get("source_in_ms", 0), source_out_ms=args.get("source_out_ms"), properties=args.get("properties"), notes=args.get("notes", ""))
+    if name == "cs.update_edit_clip": return update_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], title=args.get("title"), notes=args.get("notes"), gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"), fade_out_ms=args.get("fade_out_ms"), properties=args.get("properties"))
+    if name == "cs.render_edit_timeline": return render_edit_project(workspace_id, project_id, args["edit_id"], width=args.get("width"), height=args.get("height"))
+    if name == "cs.verify_edit_timeline_render": return verify_timeline_render(workspace_id, project_id, args["render_id"])
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:

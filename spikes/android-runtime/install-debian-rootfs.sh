@@ -104,12 +104,12 @@ fi
 # The PRoot wrapper exports the Termux LD_LIBRARY_PATH for the host proot
 # process. Use isolated login so that prefix is not bound into the guest and
 # the guest's glibc dynamic linker cannot pick up the Bionic libraries.
-if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" || ! -x "$ROOTFS/usr/bin/python3" || ! -x "$ROOTFS/usr/bin/ffmpeg" || ! -x "$ROOTFS/usr/bin/ffprobe" ]]; then
+if [[ ! -x "$ROOTFS/usr/bin/curl" || ! -x "$ROOTFS/usr/bin/seq" || ! -x "$ROOTFS/usr/bin/od" || ! -x "$ROOTFS/usr/bin/jq" || ! -x "$ROOTFS/usr/bin/python3" || ! -x "$ROOTFS/usr/bin/ffmpeg" || ! -x "$ROOTFS/usr/bin/ffprobe" || ! -d "$ROOTFS/usr/share/fonts/truetype/dejavu" ]]; then
   PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login --isolated "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
   PYTHONHOME="$PREFIX" "$PD_PYTHON" "$PD_BIN" login --isolated "$CONTAINER_NAME" -- \
     /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends \
-      ca-certificates curl coreutils procps jq grep python3 ffmpeg
+      ca-certificates curl coreutils procps jq grep python3 ffmpeg fonts-dejavu-core
 fi
 
 for utility in bash curl env grep jq seq od tr mktemp sleep python3 ffmpeg ffprobe; do

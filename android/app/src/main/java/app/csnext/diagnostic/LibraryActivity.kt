@@ -137,6 +137,20 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editClipFadeIn by remember { mutableStateOf("") }
     var editClipFadeOut by remember { mutableStateOf("") }
     var editNewTrackType by remember { mutableStateOf("audio") }
+    var editOverlayStart by remember { mutableStateOf("") }
+    var editOverlayDuration by remember { mutableStateOf("") }
+    var editOverlayScale by remember { mutableStateOf("") }
+    var editOverlayX by remember { mutableStateOf("") }
+    var editOverlayY by remember { mutableStateOf("") }
+    var editOverlayOpacity by remember { mutableStateOf("") }
+    var editTextContent by remember { mutableStateOf("") }
+    var editTextStart by remember { mutableStateOf("") }
+    var editTextDuration by remember { mutableStateOf("") }
+    var editTextFontSize by remember { mutableStateOf("") }
+    var editTextColor by remember { mutableStateOf("") }
+    var editTextX by remember { mutableStateOf("") }
+    var editTextY by remember { mutableStateOf("") }
+    var editTextOpacity by remember { mutableStateOf("") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -456,6 +470,191 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         editClipGain = if (props.has("gain_db")) props.optDouble("gain_db").toString() else ""
         editClipFadeIn = if (props.has("fade_in_ms")) (props.optLong("fade_in_ms") / 1000.0).toString() else ""
         editClipFadeOut = if (props.has("fade_out_ms")) (props.optLong("fade_out_ms") / 1000.0).toString() else ""
+        editOverlayScale = if (props.has("scale")) props.optDouble("scale").toString() else ""
+        editOverlayX = if (props.has("x")) props.optDouble("x").toString() else ""
+        editOverlayY = if (props.has("y")) props.optDouble("y").toString() else ""
+        editOverlayOpacity = if (props.has("opacity")) props.optDouble("opacity").toString() else ""
+        editTextContent = props.optString("text")
+        editTextFontSize = if (props.has("font_size")) props.optInt("font_size").toString() else ""
+        editTextColor = props.optString("font_color")
+        editTextX = if (props.has("x")) props.optDouble("x").toString() else ""
+        editTextY = if (props.has("y")) props.optDouble("y").toString() else ""
+        editTextOpacity = if (props.has("opacity")) props.optDouble("opacity").toString() else ""
+    }
+    fun parseSecondsField(text: String, label: String, defaultSeconds: Double): Long? {
+        if (text.isBlank()) return (defaultSeconds * 1000.0).toLong()
+        val seconds = text.trim().toDoubleOrNull()
+        if (seconds == null || !seconds.isFinite() || seconds < 0.0 || seconds > 86400.0) {
+            editSummary = "$label harus berupa angka detik 0 sampai 86.400."
+            return null
+        }
+        return (seconds * 1000.0).toLong()
+    }
+    fun parseUnitField(text: String, label: String, minimum: Double, maximum: Double, default: Double): Double? {
+        if (text.isBlank()) return default
+        val value = text.trim().toDoubleOrNull()
+        if (value == null || !value.isFinite() || value < minimum || value > maximum) {
+            editSummary = "$label harus berupa angka $minimum sampai $maximum."
+            return null
+        }
+        return value
+    }
+    fun addEditTextLayer() {
+        val text = editTextContent.trim()
+        if (text.isEmpty() || text.length > 500 || text.any { it in "{}\\" }) {
+            editSummary = "Isi teks 1–500 karakter tanpa { } atau \\."
+            return
+        }
+        val startMs = parseSecondsField(editTextStart, "Waktu mulai teks", 0.0) ?: return
+        val durationMs = parseSecondsField(editTextDuration, "Durasi teks", 3.0) ?: return
+        if (durationMs < 1) { editSummary = "Durasi teks minimal 0,001 detik."; return }
+        val fontSize = if (editTextFontSize.isBlank()) 32 else editTextFontSize.trim().toIntOrNull()
+        if (fontSize == null || fontSize < 8 || fontSize > 300) { editSummary = "Ukuran font harus 8 sampai 300."; return }
+        val textColor = editTextColor.trim().ifBlank { "#ffffff" }
+        if (!Regex("^#[0-9a-fA-F]{6}$").matches(textColor)) { editSummary = "Warna teks harus #RRGGBB."; return }
+        val x = parseUnitField(editTextX, "Posisi X teks", 0.0, 1.0, 0.08) ?: return
+        val y = parseUnitField(editTextY, "Posisi Y teks", 0.0, 1.0, 0.8) ?: return
+        val opacity = parseUnitField(editTextOpacity, "Opacity teks", 0.0, 1.0, 1.0) ?: return
+        scope.launch {
+            loading = true; status = "Menambah teks ke timeline…"
+            try {
+                val (message, apply) = withContext(Dispatchers.IO) {
+                    val c = client()
+                    var record = c.execute("editing.project.get", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId).put("id", selectedEditId))
+                    val tracks = record.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                    var targetType = ""
+                    var targetId = ""
+                    for (i in 0 until tracks.length()) {
+                        val track = tracks.optJSONObject(i) ?: continue
+                        if (track.optString("track_type") in setOf("text", "captions")) {
+                            targetType = track.optString("track_type"); targetId = track.optString("id"); break
+                        }
+                    }
+                    if (targetId.isBlank()) {
+                        var maxOrder = -1
+                        for (i in 0 until tracks.length()) maxOrder = maxOf(maxOrder, tracks.optJSONObject(i)?.optInt("order", i) ?: i)
+                        val added = c.execute("editing.track.add", JSONObject()
+                            .put("workspace_id", workspaceId).put("project_id", projectId)
+                            .put("id", selectedEditId).put("name", "Teks overlay")
+                            .put("track_type", "text").put("order", maxOrder + 1))
+                        val addedTracks = added.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                        val track = addedTracks.optJSONObject(addedTracks.length() - 1)
+                            ?: throw IllegalStateException("Track teks baru tidak ditemukan.")
+                        targetType = track.optString("track_type"); targetId = track.optString("id")
+                        record = added
+                    }
+                    val props = JSONObject().put("text", text).put("font_size", fontSize)
+                        .put("font_color", textColor.lowercase()).put("box", true)
+                        .put("box_color", "#000000").put("align", "left")
+                        .put("x", x).put("y", y).put("opacity", opacity)
+                    val updated = c.execute("editing.clip.add", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)
+                        .put("id", selectedEditId).put("track_id", targetId)
+                        .put("clip_type", "text").put("title", text.take(40))
+                        .put("start_ms", startMs).put("duration_ms", durationMs)
+                        .put("properties", props))
+                    val source = c.execute("editing.project.list", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+                    val rows = mutableListOf<JSONObject>()
+                    if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+                    "Teks ditambahkan ke track $targetType." to {
+                        editProjects.clear(); editProjects.addAll(rows)
+                        selectedEditId = updated.optString("id")
+                        editTimeline = JSONObject(updated.toString()); editRevisions.clear()
+                    }
+                }
+                apply(); editSummary = "$message · revisi ${editTimeline?.optInt("revision") ?: 0}"
+            } catch (e: Exception) {
+                editSummary = "Gagal: ${e.message ?: e.javaClass.simpleName}"
+            } finally { loading = false }
+        }
+    }
+    fun addEditOverlayLayer() {
+        val asset = editAsset
+        if (asset == null || asset.kind !in setOf("video", "image")) {
+            editSummary = "Pilih media video atau gambar untuk overlay."
+            return
+        }
+        val startMs = parseSecondsField(editOverlayStart, "Waktu mulai overlay", 0.0) ?: return
+        val durationMs = parseSecondsField(editOverlayDuration, "Durasi overlay", 3.0) ?: return
+        if (durationMs < 1) { editSummary = "Durasi overlay minimal 0,001 detik."; return }
+        val scale = parseUnitField(editOverlayScale, "Skala overlay", 0.05, 1.0, 0.35) ?: return
+        val x = parseUnitField(editOverlayX, "Posisi X overlay", 0.0, 1.0, 0.6) ?: return
+        val y = parseUnitField(editOverlayY, "Posisi Y overlay", 0.0, 1.0, 0.6) ?: return
+        val opacity = parseUnitField(editOverlayOpacity, "Opacity overlay", 0.0, 1.0, 1.0) ?: return
+        scope.launch {
+            loading = true; status = "Menambah overlay media…"
+            try {
+                val (message, apply) = withContext(Dispatchers.IO) {
+                    val c = client()
+                    val record = c.execute("editing.project.get", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId).put("id", selectedEditId))
+                    val tracks = record.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                    var maxOrder = -1
+                    for (i in 0 until tracks.length()) maxOrder = maxOf(maxOrder, tracks.optJSONObject(i)?.optInt("order", i) ?: i)
+                    val trackType = if (asset.kind == "video") "video" else "graphics"
+                    val added = c.execute("editing.track.add", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)
+                        .put("id", selectedEditId).put("name", if (asset.kind == "video") "Overlay video" else "Overlay gambar")
+                        .put("track_type", trackType).put("order", maxOrder + 1))
+                    val addedTracks = added.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+                    val track = addedTracks.optJSONObject(addedTracks.length() - 1)
+                        ?: throw IllegalStateException("Track overlay baru tidak ditemukan.")
+                    val props = JSONObject().put("scale", scale).put("x", x).put("y", y).put("opacity", opacity)
+                    val updated = c.execute("editing.clip.add", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)
+                        .put("id", selectedEditId).put("track_id", track.optString("id"))
+                        .put("clip_type", asset.kind).put("asset_id", asset.id).put("title", asset.title)
+                        .put("start_ms", startMs).put("duration_ms", durationMs).put("source_in_ms", 0)
+                        .put("properties", props))
+                    val source = c.execute("editing.project.list", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+                    val rows = mutableListOf<JSONObject>()
+                    if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+                    "Overlay ${asset.kind} ditambahkan pada track $trackType." to {
+                        editProjects.clear(); editProjects.addAll(rows)
+                        selectedEditId = updated.optString("id")
+                        editTimeline = JSONObject(updated.toString()); editRevisions.clear()
+                    }
+                }
+                apply(); editSummary = "$message · revisi ${editTimeline?.optInt("revision") ?: 0}"
+            } catch (e: Exception) {
+                editSummary = "Gagal: ${e.message ?: e.javaClass.simpleName}"
+            } finally { loading = false }
+        }
+    }
+    fun updateEditVisualProps() {
+        val payload = JSONObject().put("id", selectedEditId)
+            .put("track_id", editSelectedTrackId).put("clip_id", editSelectedClipId)
+        val props = JSONObject()
+        if (editSelectedClipType == "text") {
+            val text = editTextContent.trim()
+            if (text.isEmpty() || text.length > 500 || text.any { it in "{}\\" }) {
+                editSummary = "Isi teks 1–500 karakter tanpa { } atau \\."; return
+            }
+            val fontSize = if (editTextFontSize.isBlank()) 32 else editTextFontSize.trim().toIntOrNull()
+            if (fontSize == null || fontSize < 8 || fontSize > 300) { editSummary = "Ukuran font harus 8 sampai 300."; return }
+            val textColor = editTextColor.trim().ifBlank { "#ffffff" }
+            if (!Regex("^#[0-9a-fA-F]{6}$").matches(textColor)) { editSummary = "Warna teks harus #RRGGBB."; return }
+            val x = parseUnitField(editTextX, "Posisi X teks", 0.0, 1.0, 0.08) ?: return
+            val y = parseUnitField(editTextY, "Posisi Y teks", 0.0, 1.0, 0.8) ?: return
+            val opacity = parseUnitField(editTextOpacity, "Opacity teks", 0.0, 1.0, 1.0) ?: return
+            props.put("text", text).put("font_size", fontSize).put("font_color", textColor.lowercase())
+                .put("x", x).put("y", y).put("opacity", opacity)
+        } else if (editSelectedClipType in setOf("video", "image", "graphic")) {
+            val scale = parseUnitField(editOverlayScale, "Skala overlay", 0.05, 1.0, 0.35) ?: return
+            val x = parseUnitField(editOverlayX, "Posisi X overlay", 0.0, 1.0, 0.6) ?: return
+            val y = parseUnitField(editOverlayY, "Posisi Y overlay", 0.0, 1.0, 0.6) ?: return
+            val opacity = parseUnitField(editOverlayOpacity, "Opacity overlay", 0.0, 1.0, 1.0) ?: return
+            props.put("scale", scale).put("x", x).put("y", y).put("opacity", opacity)
+        } else {
+            editSummary = "Properti visual hanya berlaku untuk clip video, gambar, grafis, atau teks."; return
+        }
+        payload.put("properties", props)
+        runEditOp("Memperbarui lapisan visual…", "editing.clip.update", payload) {
+            if (editSelectedClipType == "text") "Properti teks diperbarui." else "Properti overlay diperbarui."
+        }
     }
     fun updateEditClipAudio() {
         val payload = JSONObject().put("id", selectedEditId)
@@ -521,7 +720,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     val detail = "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
                         "${qc.optInt("width")}×${qc.optInt("height")} · ${qc.optLong("size_bytes")} bytes · " +
                         "durasi ${qc.optDouble("duration_seconds", 0.0)} dtk · " +
-                        "${qc.optInt("clip_count")} clip · $audioText · " +
+                        "${qc.optInt("clip_count")} clip · overlay ${qc.optInt("overlay_count", 0)} · " +
+                        "teks ${qc.optInt("text_count", 0)} · $audioText · " +
                         "verifikasi ${if (verification.optBoolean("verified")) "OK" else "gagal"} · " +
                         "media baru: ${output.optString("asset_id")}" +
                         (if (verification.optBoolean("stale")) " · revisi berubah setelah render" else "")
@@ -1016,7 +1216,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Editing Project", style = MaterialTheme.typography.titleMedium)
-                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan clip visual berurutan dan mencampur audio dari clip video serta track audio; preview belum ada.",
+                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, dan campuran audio; transisi, keyframe, dan preview belum ada.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
                     modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)
@@ -1122,7 +1322,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("video" to "Video", "audio" to "Audio", "image" to "Gambar", "graphics" to "Grafis").forEach { (type, label) ->
+                        listOf("video" to "Video", "audio" to "Audio", "image" to "Gambar", "graphics" to "Grafis", "text" to "Teks").forEach { (type, label) ->
                             TextButton(
                                 onClick = { editNewTrackType = type },
                                 enabled = !loading,
@@ -1135,6 +1335,100 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         enabled = !loading,
                         modifier = Modifier.testTag("editing_track_add")
                     ) { Text("Tambah track kosong") }
+                    Text("Lapisan teks / caption", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        editTextContent, { editTextContent = it },
+                        label = { Text("Teks overlay") },
+                        modifier = Modifier.fillMaxWidth().testTag("editing_text_content")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            editTextStart, { editTextStart = it },
+                            label = { Text("Mulai dtk (default 0)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_start"), singleLine = true
+                        )
+                        OutlinedTextField(
+                            editTextDuration, { editTextDuration = it },
+                            label = { Text("Durasi dtk (default 3)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_duration"), singleLine = true
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            editTextFontSize, { editTextFontSize = it },
+                            label = { Text("Font (default 32)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_font_size"), singleLine = true
+                        )
+                        OutlinedTextField(
+                            editTextColor, { editTextColor = it },
+                            label = { Text("Warna (default #ffffff)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_color"), singleLine = true
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            editTextX, { editTextX = it },
+                            label = { Text("X (default 0,08)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_x"), singleLine = true
+                        )
+                        OutlinedTextField(
+                            editTextY, { editTextY = it },
+                            label = { Text("Y (default 0,8)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_y"), singleLine = true
+                        )
+                        OutlinedTextField(
+                            editTextOpacity, { editTextOpacity = it },
+                            label = { Text("Opacity (default 1)") },
+                            modifier = Modifier.weight(1f).testTag("editing_text_opacity"), singleLine = true
+                        )
+                    }
+                    Button(
+                        onClick = { addEditTextLayer() },
+                        enabled = !loading && selectedEditId.isNotBlank(),
+                        modifier = Modifier.testTag("editing_add_text")
+                    ) { Text("Tambah teks ke timeline") }
+                    if (editAsset?.kind in setOf("video", "image")) {
+                        Text("Overlay media terpilih · ${editAsset?.title}", style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                editOverlayStart, { editOverlayStart = it },
+                                label = { Text("Mulai dtk (default 0)") },
+                                modifier = Modifier.weight(1f).testTag("editing_overlay_start"), singleLine = true
+                            )
+                            OutlinedTextField(
+                                editOverlayDuration, { editOverlayDuration = it },
+                                label = { Text("Durasi dtk (default 3)") },
+                                modifier = Modifier.weight(1f).testTag("editing_overlay_duration"), singleLine = true
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                editOverlayScale, { editOverlayScale = it },
+                                label = { Text("Skala (default 0,35)") },
+                                modifier = Modifier.weight(1f).testTag("editing_overlay_scale"), singleLine = true
+                            )
+                            OutlinedTextField(
+                                editOverlayX, { editOverlayX = it },
+                                label = { Text("X (default 0,6)") },
+                                modifier = Modifier.weight(1f).testTag("editing_overlay_x"), singleLine = true
+                            )
+                            OutlinedTextField(
+                                editOverlayY, { editOverlayY = it },
+                                label = { Text("Y (default 0,6)") },
+                                modifier = Modifier.weight(1f).testTag("editing_overlay_y"), singleLine = true
+                            )
+                        }
+                        OutlinedTextField(
+                            editOverlayOpacity, { editOverlayOpacity = it },
+                            label = { Text("Opacity overlay (default 1)") },
+                            modifier = Modifier.fillMaxWidth().testTag("editing_overlay_opacity"), singleLine = true
+                        )
+                        Button(
+                            onClick = { addEditOverlayLayer() },
+                            enabled = !loading && selectedEditId.isNotBlank(),
+                            modifier = Modifier.testTag("editing_add_overlay")
+                        ) { Text("Tambah overlay media") }
+                    }
                     if (editSelectedClipId.isNotBlank()) {
                         Text("Clip terpilih: ${editSelectedClipId.take(8)}…", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
@@ -1189,7 +1483,31 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                 modifier = Modifier.testTag("editing_clip_update")
                             ) { Text("Simpan audio clip") }
                         }
-                        Text("Split, potong, dan audio clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline tetap memakai satu track visual berurutan.",
+                        if (editSelectedClipType in setOf("video", "image", "graphic", "text")) {
+                            Text(
+                                if (editSelectedClipType == "text") "Properti teks terpilih" else "Properti overlay terpilih",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            if (editSelectedClipType == "text") {
+                                OutlinedTextField(
+                                    editTextContent, { editTextContent = it },
+                                    label = { Text("Teks") },
+                                    modifier = Modifier.fillMaxWidth().testTag("editing_visual_text")
+                                )
+                            } else {
+                                OutlinedTextField(
+                                    editOverlayScale, { editOverlayScale = it },
+                                    label = { Text("Skala (0,05–1)") },
+                                    modifier = Modifier.fillMaxWidth().testTag("editing_visual_scale"), singleLine = true
+                                )
+                            }
+                            Button(
+                                onClick = { updateEditVisualProps() },
+                                enabled = !loading && editSelectedTrackId.isNotBlank(),
+                                modifier = Modifier.testTag("editing_clip_update_visual")
+                            ) { Text("Simpan properti lapisan") }
+                        }
+                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, dan lapisan teks; transisi dan keyframe belum dijalankan.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

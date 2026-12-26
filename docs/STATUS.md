@@ -154,3 +154,25 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Added seven scoped MCP tools for split, trim/ripple, move/reorder, remove, add track, update track, and update clip audio/title/notes. They use existing revisioned Engine operations and enforce the explicit Workspace/Project allowlist.
 - Added schema/server-side validation and regression coverage for tool discovery, dispatch, and invalid split/gain inputs.
 - Commit: `423678335b45a28b46d6f59f13aea88151fa7977`. The first two CI attempts exposed and then narrowed integration defects; both were fixed. Core CI run `51955421641` passed for commit `7e3b675` (unit suite and Cybara smoke-harness syntax).
+
+## 26 December — Part 1 delivered: timeline visual compositing, text/caption layers, MCP render tools
+
+- Engine `editing.py`: validated visual property sets for media overlays (`scale` 0.05–1, `x`/`y`/`opacity` 0–1) and text clips (`text` required, `font_size` 8–300, `font_color`/`box_color` #RRGGBB, `box`, `align`, `x`, `y`, `opacity`); unknown/irrelevant properties per clip type are rejected. New revisioned `add_edit_clip` appends a clip to a compatible, unlocked track with overlap rejection. `update_edit_clip` accepts a `properties` patch (null removes a key, text cannot be removed).
+- Engine `render.py`: `render.timeline` now uses the lowest-order enabled video/image track as the contiguous base and composites higher enabled visual tracks: image/graphic/video overlay clips (scaled relative to output width, positioned by normalized x/y, alpha via opacity, timed by `start_ms`/`duration_ms`, video trimmed from `source_in_ms`) and text/caption clips rendered as timed ASS subtitles (per-clip font size/color/box/align/position/opacity, text limited to 500 characters without `{ } \`). Base video audio and audio tracks are mixed as before; overlay video audio is not mixed. QC and render records report `visual_track_count`, `overlay_count`, `text_count`, and per-layer `overlays` metadata; `render.timeline.verify` returns the same counts.
+- Bridge: `editing.clip.add` allowlisted and dispatched; `editing.clip.update` forwards `properties`; capabilities `timeline_visual_compositing` and `timeline_text_overlays` added. `integrated_timeline_preview_and_render` remains not implemented (no preview, transitions, or keyframes).
+- Scoped MCP: added `cs.add_edit_clip`, `cs.render_edit_timeline`, and `cs.verify_edit_timeline_render` (34 scoped tools total); `cs.update_edit_clip` accepts `properties`. Schemas and server-side validation cover clip types, media `asset_id`, durations, property objects, and render dimensions. Cybara MCP contract script expectation updated to 34 tools.
+- Android `LibraryActivity`: Editing Project timeline now has text/caption layer fields and "Tambah teks ke timeline", media overlay fields and "Tambah overlay media" (selected video/image), selected-clip visual/text property editing via "Simpan properti lapisan", and render status shows overlay/text counts. Robolectric fake-Bridge handler and a new UI test scenario were added. Runtime rootfs provisioning now installs `fonts-dejavu-core` so text rendering has fonts.
+- Local verification (this environment, Python standard library): `tests.test_editing`, `tests.test_timeline_render`, `tests.test_cs_mcp_server`, `tests.test_bridge`, `tests.test_cybara_extensions` — 89 tests pass; includes a real-FFmpeg composite render of a base video with an image overlay where blue overlay pixels and red base pixels are present in the output frame. Text ASS document generation and its filter-graph wiring are covered by tests; the real-FFmpeg text render test is skipped here because this VM has no fontconfig fonts. Shell syntax checks for the changed Cybara/rootfs scripts were not run separately.
+
+### Sudah (Part 1)
+- Multi-track timeline visual compositing with media overlays and timed text/caption layers in `render.timeline`, with QC counts and stored overlay metadata.
+- Revisioned clip add/update operations for overlay/text properties through Engine, Bridge, MCP (34 scoped tools), and Android Editing Project UI.
+- MCP tools for timeline render and verification.
+
+### Belum / SKIP (Part 1)
+- Transitions (`transition_in`/`transition_out`) and keyframe execution are still not rendered; preview does not exist.
+- Overlay video audio is not mixed.
+- Real-FFmpeg ASS text output was not executed in this VM (no system fonts); physical-device text rendering and Debian rootfs font provisioning are NOT VERIFIED.
+- Android Kotlin/Robolectric compile and UI test run were NOT RUN here (no JDK/Android SDK in this environment).
+- No CI run has been checked for these commits.
+- Next: Part 2 targets 70% overall completion.

@@ -221,14 +221,14 @@ for _ in $(seq 1 40); do
   curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/servers" >"$ROOT/mcp-servers.json" \
     || fail "GET /api/mcp/servers failed"
   if jq -e --arg id "$SERVER_ID" \
-    '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id and .status == "running" and .toolCount == 24)' \
+    '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id and .status == "running" and .toolCount == 34)' \
     "$ROOT/mcp-servers.json" >/dev/null; then
     READY=1
     break
   fi
   sleep 0.25
 done
-[[ "$READY" == "1" ]] || fail "MCP server did not reach status=running with toolCount=24"
+[[ "$READY" == "1" ]] || fail "MCP server did not reach status=running with toolCount=34"
 echo "PASS: MCP server running with toolCount=17"
 jq -c --arg id "$SERVER_ID" \
   '(if type == "array" then . else (.servers // .) end)[]? | select(.id == $id) | {id,name,status,toolCount,transport}' \
@@ -237,11 +237,11 @@ jq -c --arg id "$SERVER_ID" \
 curl --silent --show-error --fail "${AUTH[@]}" "$BASE/api/mcp/tools" >"$ROOT/mcp-tools.json" \
   || fail "GET /api/mcp/tools failed"
 TOOL_SURFIXES="$(jq -r '.[].name | sub("^mcp_[0-9a-f]{8}_"; "")' "$ROOT/mcp-tools.json" | sort | tr '\n' ' ')"
-EXPECTED="cs.add_research_evidence cs.analyze_reference_text cs.build_scene_media_manifest cs.capture_research_source cs.create_edit_project cs.create_research_claim cs.get_context cs.get_edit_project cs.inspect_reference_media cs.list_artifacts cs.list_edit_projects cs.list_edit_revisions cs.list_gallery cs.list_references cs.list_research cs.prepare_creative_pattern_synthesis cs.prepare_creative_treatment cs.restore_edit_revision cs.save_creative_artifact cs.save_creative_patterns cs.save_creative_treatment cs.save_reference_media_analysis cs.search_media cs.update_edit_project "
+EXPECTED="cs.add_edit_clip cs.add_edit_track cs.add_research_evidence cs.analyze_reference_text cs.build_scene_media_manifest cs.capture_research_source cs.create_edit_project cs.create_research_claim cs.get_context cs.get_edit_project cs.inspect_reference_media cs.list_artifacts cs.list_edit_projects cs.list_edit_revisions cs.list_gallery cs.list_references cs.list_research cs.move_edit_clip cs.prepare_creative_pattern_synthesis cs.prepare_creative_treatment cs.remove_edit_clip cs.render_edit_timeline cs.restore_edit_revision cs.save_creative_artifact cs.save_creative_patterns cs.save_creative_treatment cs.save_reference_media_analysis cs.search_media cs.split_edit_clip cs.trim_edit_clip cs.update_edit_clip cs.update_edit_project cs.update_edit_track cs.verify_edit_timeline_render "
 [[ "$TOOL_SURFIXES" == "$EXPECTED" ]] \
   || fail "unexpected MCP tool set: $TOOL_SURFIXES"
-[[ "$(jq 'length' "$ROOT/mcp-tools.json")" == "24" ]] || fail "expected exactly twenty-four MCP tools"
-echo "PASS: MCP discovery exposes all twenty-four scoped cs.* tools"
+[[ "$(jq 'length' "$ROOT/mcp-tools.json")" == "34" ]] || fail "expected exactly thirty-four MCP tools"
+echo "PASS: MCP discovery exposes all thirty-four scoped cs.* tools"
 jq -r '.[].name' "$ROOT/mcp-tools.json"
 
 call_mcp() {

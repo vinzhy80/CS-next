@@ -296,6 +296,20 @@ class LibraryScreenRobolectricTest {
                 }
                 found.first.put("clips", kept)
             }
+            "editing.clip.add" -> bumpEditing { current ->
+                val track = findTrack(current, data.optString("track_id"))
+                    ?: throw IllegalArgumentException("missing track")
+                val clips = track.optJSONArray("clips") ?: JSONArray()
+                clips.put(JSONObject().put("id", "clip-${track.optString("id")}-${clips.length() + 1}")
+                    .put("clip_type", data.optString("clip_type"))
+                    .put("asset_id", data.optString("asset_id"))
+                    .put("title", data.optString("title"))
+                    .put("start_ms", data.optLong("start_ms"))
+                    .put("duration_ms", data.optLong("duration_ms"))
+                    .put("source_in_ms", data.optLong("source_in_ms"))
+                    .put("properties", JSONObject((data.optJSONObject("properties") ?: JSONObject()).toString())))
+                track.put("clips", clips)
+            }
             "editing.clip.update" -> bumpEditing { current ->
                 val found = findClip(current, data.optString("clip_id"))
                     ?: throw IllegalArgumentException("missing clip")
@@ -303,13 +317,23 @@ class LibraryScreenRobolectricTest {
                 for (key in listOf("gain_db", "fade_in_ms", "fade_out_ms")) {
                     if (data.has(key)) props.put(key, data.opt(key))
                 }
+                val patch = data.optJSONObject("properties")
+                if (patch != null) {
+                    val keys = patch.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        props.put(key, patch.opt(key))
+                    }
+                }
                 found.second.put("properties", props)
             }
             "editing.track.add" -> bumpEditing { current ->
                 val tracks = current.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
-                tracks.put(JSONObject().put("id", "track-new")
-                    .put("name", "Track ${tracks.length() + 1}")
+                val trackId = if (tracks.length() == 1) "track-new" else "track-new-${tracks.length() + 1}"
+                tracks.put(JSONObject().put("id", trackId)
+                    .put("name", data.optString("name").ifBlank { "Track ${tracks.length() + 1}" })
                     .put("track_type", data.optString("track_type"))
+                    .put("order", data.optInt("order", tracks.length()))
                     .put("enabled", true).put("muted", false).put("locked", false)
                     .put("clips", JSONArray()))
                 current.optJSONObject("data")?.put("tracks", tracks)
@@ -522,6 +546,42 @@ class LibraryScreenRobolectricTest {
         assertTrue(recordedActions.any { it.first == "editing.clip.remove" })
         val added = recordedActions.last { it.first == "editing.track.add" }.second
         assertEquals("video", added.optString("track_type"))
+    }
+
+    @Test
+    fun editingTimelineAddsTextAndOverlayLayersThroughTheBridgeContract() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_create").performScrollTo().performClick()
+        waitForText("Edit Project tersimpan", substring = true)
+        compose.onNodeWithTag("editing_timeline_edit-1").performScrollTo().performClick()
+        waitForText("Timeline · revisi", substring = true)
+
+        compose.onNodeWithTag("editing_text_content").performScrollTo().performTextInput("Halo")
+        compose.onNodeWithTag("editing_add_text").performScrollTo().performClick()
+        waitForText("Teks ditambahkan", substring = true)
+        val textAdd = recordedActions.last { it.first == "editing.clip.add" }.second
+        assertEquals("text", textAdd.optString("clip_type"))
+        assertEquals("Halo", textAdd.optJSONObject("properties")?.optString("text"))
+        assertTrue(recordedActions.any { it.first == "editing.track.add" && it.second.optString("track_type") == "text" })
+
+        compose.onNodeWithTag("editing_overlay_scale").performScrollTo().performTextInput("0.5")
+        compose.onNodeWithTag("editing_add_overlay").performScrollTo().performClick()
+        waitForText("Overlay video ditambahkan", substring = true)
+        val overlayAdd = recordedActions.last { it.first == "editing.clip.add" }.second
+        assertEquals("video", overlayAdd.optString("clip_type"))
+        assertEquals(0.5, overlayAdd.optJSONObject("properties")?.optDouble("scale") ?: 0.0, 0.001)
+
+        compose.onNodeWithTag("editing_clip_clip-track-new-3-1").performScrollTo().performClick()
+        waitForText("Clip terpilih", substring = true)
+        compose.onNodeWithTag("editing_visual_scale").performScrollTo().performTextInput("0.25")
+        compose.onNodeWithTag("editing_clip_update_visual").performScrollTo().performClick()
+        waitForText("Properti overlay diperbarui", substring = true)
+        val visualUpdate = recordedActions.last { it.first == "editing.clip.update" }.second
+        assertEquals(0.25, visualUpdate.optJSONObject("properties")?.optDouble("scale") ?: 0.0, 0.001)
     }
 
     @Test

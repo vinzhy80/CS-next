@@ -61,6 +61,6 @@ Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) in order. Keep one clear task in foc
 - The target is **10 percentage points of total product completion per part**, not 10% of the remaining balance. Count only newly satisfied acceptance outcomes; do not double-count existing features or invent a percentage.
 - If blocked, mark only the blocked behavior **SKIP**, record evidence and revisit condition, and continue with other useful work within that same part.
 - Every report must include **Sudah** and **Belum**, exact commits, actual delivered behavior, verification status/evidence, remaining work, and next target.
-- Current position: **50% baseline; Part 1 is next and targets 60%.** Existing timeline MCP work in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` is already delivered and cannot be counted again.
+- Current position: **Part 1 delivered (60%); Part 2 is next and targets 70%.** Part 1 added timeline visual compositing (media overlay layers and timed text/caption layers), Bridge clip-add/update support, Android layer controls, and scoped MCP timeline render/verify tools. Existing timeline MCP work in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` was already delivered and was not counted again.
 
 If an agent is already running, its operator must reload these repository instructions into that session; GitHub commits do not automatically update an agent's loaded context.

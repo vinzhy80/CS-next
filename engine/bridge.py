@@ -58,7 +58,7 @@ from engine.export_package import (
 )
 from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
 from engine.editing import (
-    add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
+    add_edit_clip, add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
     get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
     update_edit_clip, update_edit_project, update_edit_track,
@@ -130,7 +130,7 @@ CAPABILITIES = {
         "editing.project.update", "editing.project.archive",
         "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
         "editing.clip.split", "editing.clip.trim", "editing.clip.move", "editing.clip.remove",
-        "editing.clip.update", "editing.track.add", "editing.track.update",
+        "editing.clip.add", "editing.clip.update", "editing.track.add", "editing.track.update",
         "workspace_account.create", "workspace_account.list", "workspace_account.get", "workspace_account.update",
         "workspace_account.performance.record", "workspace_account.performance.list", "workspace_account.performance.get", "workspace_account.performance.compare", "workspace_account.performance.trend", "workspace_account.performance.cohorts",
         "project.account.list", "project.account.link", "project.account.unlink", "agent.context",
@@ -198,6 +198,8 @@ CAPABILITIES = {
         "timeline_clip_operations": True,
         "timeline_track_management": True,
         "timeline_audio_gain_fade_qc": True,
+        "timeline_visual_compositing": True,
+        "timeline_text_overlays": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
@@ -771,11 +773,20 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, data.get("track_id"), data.get("clip_id"),
             ripple=data.get("ripple", True),
         )
+    if action == "editing.clip.add":
+        return add_edit_clip(
+            w, p, item, data.get("track_id"), clip_type=data.get("clip_type"),
+            asset_id=data.get("asset_id"), title=data.get("title", ""),
+            start_ms=data.get("start_ms", 0), duration_ms=data.get("duration_ms"),
+            source_in_ms=data.get("source_in_ms", 0), source_out_ms=data.get("source_out_ms"),
+            properties=data.get("properties"), notes=data.get("notes", ""),
+        )
     if action == "editing.clip.update":
         return update_edit_clip(
             w, p, item, data.get("track_id"), data.get("clip_id"),
             title=data.get("title"), notes=data.get("notes"), gain_db=data.get("gain_db"),
             fade_in_ms=data.get("fade_in_ms"), fade_out_ms=data.get("fade_out_ms"),
+            properties=data.get("properties"),
         )
     if action == "editing.track.add":
         return add_edit_track(

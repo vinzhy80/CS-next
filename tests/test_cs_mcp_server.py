@@ -129,6 +129,9 @@ class CSMCPServerTests(unittest.TestCase):
             ("cs.add_edit_track", {"edit_id": edit_id, "name": "Music", "track_type": "audio"}, "add_edit_track"),
             ("cs.update_edit_track", {"edit_id": edit_id, "track_id": track_id, "muted": True}, "update_edit_track"),
             ("cs.update_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_id": clip_id, "gain_db": -3, "fade_in_ms": 100}, "update_edit_clip"),
+            ("cs.add_edit_clip", {"edit_id": edit_id, "track_id": track_id, "clip_type": "text", "duration_ms": 1000, "properties": {"text": "Halo"}}, "add_edit_clip"),
+            ("cs.render_edit_timeline", {"edit_id": edit_id}, "render_edit_project"),
+            ("cs.verify_edit_timeline_render", {"render_id": "render-1"}, "verify_timeline_render"),
         ]
         names = {tool["name"] for tool in TOOLS}
         self.assertTrue({item[0] for item in operations}.issubset(names))
@@ -158,6 +161,24 @@ class CSMCPServerTests(unittest.TestCase):
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
         self.assertIn("gain_db must be between -60 and 24", response["result"]["content"][0]["text"])
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 100, "method": "tools/call",
+            "params": {"name": "cs.add_edit_clip", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "edit_id": "edit-1", "track_id": "track-1", "clip_type": "video", "duration_ms": 1000,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("asset_id is required", response["result"]["content"][0]["text"])
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 101, "method": "tools/call",
+            "params": {"name": "cs.render_edit_timeline", "arguments": {
+                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "edit_id": "edit-1", "width": 10,
+            }},
+        }, self.scopes)
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("width must be an integer from 16 to 4096", response["result"]["content"][0]["text"])
 
     def test_editing_tools_reject_unapproved_project_scope(self):
         response = handle_message({

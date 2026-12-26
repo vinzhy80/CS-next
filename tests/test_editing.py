@@ -7,7 +7,7 @@ from unittest.mock import patch
 from engine.assets import import_asset
 from engine.bridge import dispatch
 from engine.editing import (
-    add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
+    add_edit_clip, add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
     get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
     update_edit_clip, update_edit_project, update_edit_track,
@@ -390,6 +390,125 @@ class EditingProjectTests(unittest.TestCase):
         self.assertTrue(CAPABILITIES["implemented"]["timeline_clip_operations"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_track_management"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_gain_fade_qc"])
+
+    def test_add_clip_and_visual_text_properties_commit_revisions(self):
+        ws, pr = self.workspace["id"], self.project["id"]
+        record = create_edit_project(ws, pr, "Layers", self.timeline())
+        edit_id = record["id"]
+        visual = record["data"]["tracks"][0]
+        added_track = add_edit_track(ws, pr, edit_id, name="Caption", track_type="text")
+        text_track = next(track for track in added_track["data"]["tracks"] if track["name"] == "Caption")
+        added = add_edit_clip(
+            ws, pr, edit_id, text_track["id"], clip_type="text", title="Judul",
+            start_ms=500, duration_ms=1500,
+            properties={"text": "Halo dunia", "font_size": 32, "font_color": "#ffcc00",
+                        "box": True, "box_color": "#000000", "align": "center", "x": 0.1, "y": 0.8, "opacity": 0.9},
+        )
+        self.assertEqual(added["revision"], 3)
+        text_clip = next(track for track in added["data"]["tracks"] if track["id"] == text_track["id"])["clips"][0]
+        self.assertEqual(text_clip["properties"]["text"], "Halo dunia")
+        self.assertEqual(text_clip["properties"]["font_size"], 32)
+        self.assertEqual(text_clip["properties"]["align"], "center")
+
+        with self.assertRaisesRegex(WorkspaceError, "bertabrakan"):
+            add_edit_clip(ws, pr, edit_id, text_track["id"], clip_type="text",
+                          start_ms=1000, duration_ms=1000, properties={"text": "Bentrok"})
+        with self.assertRaisesRegex(WorkspaceError, "tidak cocok"):
+            add_edit_clip(ws, pr, edit_id, text_track["id"], clip_type="video",
+                          asset_id=self.video["id"], start_ms=0, duration_ms=1000)
+        with self.assertRaisesRegex(WorkspaceError, "wajib memiliki properti text"):
+            add_edit_clip(ws, pr, edit_id, text_track["id"], clip_type="text",
+                          start_ms=0, duration_ms=500, properties={})
+        with self.assertRaisesRegex(WorkspaceError, "font_size"):
+            add_edit_clip(ws, pr, edit_id, text_track["id"], clip_type="text",
+                          start_ms=0, duration_ms=500, properties={"text": "X", "font_size": 4})
+        with self.assertRaisesRegex(WorkspaceError, "#RRGGBB"):
+            add_edit_clip(ws, pr, edit_id, text_track["id"], clip_type="text",
+                          start_ms=0, duration_ms=500, properties={"text": "X", "font_color": "red"})
+        with self.assertRaisesRegex(WorkspaceError, "karakter"):
+            add_edit_clip(ws, pr, edit_id, text_track["id"], clip_type="text",
+                          start_ms=0, duration_ms=500, properties={"text": "{\\b1}X"})
+
+        updated = update_edit_clip(
+            ws, pr, edit_id, text_track["id"], text_clip["id"],
+            properties={"text": "Halo baru", "align": "right", "box": None},
+        )
+        changed = next(track for track in updated["data"]["tracks"] if track["id"] == text_track["id"])["clips"][0]
+        self.assertEqual(changed["properties"]["text"], "Halo baru")
+        self.assertEqual(changed["properties"]["align"], "right")
+        self.assertNotIn("box", changed["properties"])
+
+        overlay = update_edit_clip(
+            ws, pr, edit_id, visual["id"], visual["clips"][0]["id"],
+            properties={"scale": 0.4, "x": 0.55, "y": 0.1, "opacity": 0.8},
+        )
+        overlay_props = overlay["data"]["tracks"][0]["clips"][0]["properties"]
+        self.assertEqual(overlay_props["scale"], 0.4)
+        self.assertEqual(overlay_props["opacity"], 0.8)
+        with self.assertRaisesRegex(WorkspaceError, "scale"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], visual["clips"][0]["id"], properties={"scale": 2})
+        with self.assertRaisesRegex(WorkspaceError, "Properti teks"):
+            update_edit_clip(ws, pr, edit_id, visual["id"], visual["clips"][0]["id"], properties={"text": "no"})
+        with self.assertRaisesRegex(WorkspaceError, "Properti visual"):
+            update_edit_clip(ws, pr, edit_id, record["data"]["tracks"][1]["id"],
+                             record["data"]["tracks"][1]["clips"][0]["id"], properties={"opacity": 0.5})
+
+        added_overlay = add_edit_clip(
+            ws, pr, edit_id, visual["id"], clip_type="video", asset_id=self.video["id"],
+            start_ms=5000, duration_ms=2000, source_in_ms=0,
+            properties={"scale": 0.3, "x": 0.7, "y": 0.05, "opacity": 0.75},
+        )
+        visual_clips = added_overlay["data"]["tracks"][0]["clips"]
+        self.assertEqual(len(visual_clips), 2)
+        self.assertEqual(visual_clips[1]["properties"]["scale"], 0.3)
+
+    def test_bridge_exposes_clip_and_track_operations(self):
+        from engine.bridge import CAPABILITIES
+        ws, pr = self.workspace["id"], self.project["id"]
+        record = create_edit_project(ws, pr, "Bridge ops", self.timeline())
+        edit_id = record["id"]
+        track_id = record["data"]["tracks"][0]["id"]
+        clip_id = record["data"]["tracks"][0]["clips"][0]["id"]
+        base = {"workspace_id": ws, "project_id": pr, "id": edit_id, "track_id": track_id, "clip_id": clip_id}
+        split = dispatch("editing.clip.split", {**base, "at_ms": 3000})
+        self.assertEqual(len(split["data"]["tracks"][0]["clips"]), 2)
+        trimmed = dispatch("editing.clip.trim", {**base, "duration_ms": 1500})
+        self.assertEqual(trimmed["data"]["tracks"][0]["clips"][0]["duration_ms"], 1500)
+        clip_updated = dispatch("editing.clip.update", {**base, "title": "Cut 1", "gain_db": -3,
+                                                         "fade_in_ms": 500, "fade_out_ms": 250,
+                                                         "properties": {"scale": 0.5, "x": 0.2, "y": 0.3, "opacity": 0.9}})
+        props = clip_updated["data"]["tracks"][0]["clips"][0]["properties"]
+        self.assertEqual(props["gain_db"], -3.0)
+        self.assertEqual(props["fade_in_ms"], 500)
+        self.assertEqual(props["fade_out_ms"], 250)
+        self.assertEqual(props["scale"], 0.5)
+        added_text = dispatch("editing.track.add", {"workspace_id": ws, "project_id": pr, "id": edit_id,
+                                                  "name": "Caption", "track_type": "captions"})
+        captions = next(track for track in added_text["data"]["tracks"] if track["name"] == "Caption")
+        with_clip = dispatch("editing.clip.add", {"workspace_id": ws, "project_id": pr, "id": edit_id,
+                                                "track_id": captions["id"], "clip_type": "text",
+                                                "start_ms": 0, "duration_ms": 2000,
+                                                "properties": {"text": "Subtitle satu"}})
+        caption_clip = next(track for track in with_clip["data"]["tracks"] if track["id"] == captions["id"])["clips"][0]
+        self.assertEqual(caption_clip["properties"]["text"], "Subtitle satu")
+        moved = dispatch("editing.clip.move", {**base, "position": 1})
+        self.assertEqual(moved["data"]["tracks"][0]["clips"][1]["id"], clip_id)
+        removed = dispatch("editing.clip.remove", base)
+        self.assertEqual(len(removed["data"]["tracks"][0]["clips"]), 1)
+        added = dispatch("editing.track.add", {"workspace_id": ws, "project_id": pr, "id": edit_id,
+                                              "name": "VO", "track_type": "audio"})
+        voice = next(track for track in added["data"]["tracks"] if track["name"] == "VO")
+        updated = dispatch("editing.track.update", {"workspace_id": ws, "project_id": pr, "id": edit_id,
+                                                     "track_id": voice["id"], "muted": True})
+        self.assertTrue(next(track for track in updated["data"]["tracks"] if track["id"] == voice["id"])["muted"])
+        for action in ("editing.clip.split", "editing.clip.trim", "editing.clip.move", "editing.clip.remove",
+                       "editing.clip.add", "editing.clip.update", "editing.track.add", "editing.track.update"):
+            self.assertIn(action, CAPABILITIES["domain_operations"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_clip_operations"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_track_management"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_gain_fade_qc"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_visual_compositing"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_text_overlays"])
 
     def test_bridge_exposes_edit_project_lifecycle(self):
         record = dispatch("editing.project.create", {
