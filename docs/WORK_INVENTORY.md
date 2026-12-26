@@ -343,6 +343,6 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Commits: see the batch commit on `main` that adds these files.
 
 ### Belum
-- Android compile/Robolectric run for the new screen test — NOT RUN in this VM (no JDK/Gradle/Android SDK).
+- Android compile/Robolectric run: done in a fresh toolchain (JDK 17, SDK 34, Gradle 8.7); 6/6 tests OK. Physical-device run still open.
 - Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
 - Editing preview, transitions/keyframes, multi-track compositing, playhead/snap/drag, ducking, loudness targets, keyframed audio, and MCP tools for timeline render/build remain open.
