@@ -396,6 +396,74 @@ def save_creative_pattern_knowledge(
     }
 
 
+def get_creative_workflow(workspace_id: str, project_id: str) -> dict[str, Any]:
+    """Return a resumable, user-reviewable snapshot of a Project's creative workflow.
+
+    Aggregates Workspace DNA, Project metadata, linked references, Project media
+    assets, and the latest Concept/Script/Scene Plan artifacts so an agent or
+    Android screen can resume work without re-discovering each record.
+    """
+    from engine.artifacts import list_artifacts
+    from engine.projects import get_project
+    from engine.references import list_references
+    from engine.workspace_library import list_project_reference_links, list_workspace_references
+    from engine.workspaces import get_workspace
+
+    workspace = get_workspace(workspace_id)
+    project = get_project(workspace_id, project_id)
+    workspace_refs = list_workspace_references(workspace_id)
+    linked_ids = {item.get("reference_id") for item in list_project_reference_links(workspace_id, project_id)}
+    linked_refs = [ref for ref in workspace_refs if ref.get("id") in linked_ids]
+    # Fall back to project-scoped references when no explicit links exist.
+    if not linked_refs:
+        try:
+            linked_refs = list_references(workspace_id, project_id)
+        except Exception:
+            linked_refs = []
+
+    artifacts = list_artifacts(workspace_id, project_id)
+    by_type: dict[str, list[dict[str, Any]]] = {}
+    for record in artifacts:
+        by_type.setdefault(str(record.get("artifact_type", "")), []).append(record)
+
+    def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
+        return items[0] if items else None
+
+    concept = _latest(by_type.get("concept", []))
+    script = _latest(by_type.get("script", []))
+    scene_plan = _latest(by_type.get("scene_plan", []))
+
+    treatment = None
+    if isinstance(concept, dict):
+        data = concept.get("data", {})
+        custom = data.get("custom_fields", {}) if isinstance(data, dict) else {}
+        if isinstance(custom, dict):
+            treatment = custom.get("creative_treatment")
+
+    return {
+        "workspace": {
+            "id": workspace.get("id"),
+            "name": workspace.get("name"),
+            "dna": workspace.get("dna", {}),
+        },
+        "project": project,
+        "references": linked_refs,
+        "artifacts": {
+            "concept": concept,
+            "script": script,
+            "scene_plan": scene_plan,
+            "all": artifacts,
+        },
+        "creative_treatment": treatment,
+        "stage_summary": {
+            "has_concept": concept is not None,
+            "has_treatment": treatment is not None,
+            "has_script": script is not None,
+            "has_scene_plan": scene_plan is not None,
+        },
+    }
+
+
 def build_scene_media_manifest(
     workspace_id: str, project_id: str, concept_id: str,
 ) -> dict[str, Any]:

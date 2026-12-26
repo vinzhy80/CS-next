@@ -27,7 +27,7 @@ from engine.gallery import list_gallery_items
 from engine.references import get_reference, list_references, update_reference
 from engine.mcp_media import reference_media_content
 from engine.reference_intelligence import analyze_reference_text, build_reference_analysis_prompt
-from engine.creative_intelligence import build_adaptive_treatment_prompt, save_adaptive_treatment, build_scene_media_manifest
+from engine.creative_intelligence import build_adaptive_treatment_prompt, save_adaptive_treatment, build_scene_media_manifest, get_creative_workflow
 from engine.research_discovery import search_media_sources
 from engine.research import (
     list_research_items, create_research_item, capture_research_source,
@@ -85,6 +85,7 @@ TOOLS = [
     {"name":"cs.prepare_creative_pattern_synthesis","description":"Prepare a cross-reference creative pattern analysis prompt. Analyze each reference independently, distinguish shared/unique/incompatible techniques, and require source IDs plus evidence locators. Returns a prompt only; does not run the model or save knowledge.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"references":{"type":"array","items":{"type":"object"},"minItems":2,"maxItems":20},"objective":{"type":"string","maxLength":2000}},"required":["workspace_id","project_id","references"],"additionalProperties": False}},
     {"name":"cs.save_creative_patterns","description":"Save evidence-linked transferable techniques as candidate Workspace Knowledge. Each technique requires source reference IDs and evidence locators. All records remain candidate_unreviewed; this does not mutate Creative DNA or mark knowledge accepted.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"patterns":{"type":"object"}},"required":["workspace_id","project_id","patterns"],"additionalProperties": False}},
     {"name":"cs.build_scene_media_manifest","description":"Build a scene-by-scene asset readiness manifest from a saved Concept treatment. Matches Project-visible media conservatively, reports missing assets and rights review, and never auto-assigns assets.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"concept_id":{"type":"string","maxLength":128}},"required":["workspace_id","project_id","concept_id"],"additionalProperties": False}},
+    {"name":"cs.get_creative_workflow","description":"Return a resumable, user-reviewable snapshot of a Project creative workflow: Workspace DNA, Project metadata, linked references, and latest Concept/Script/Scene Plan artifacts with stage summary. Does not generate or approve content.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"}},"required":["workspace_id","project_id"],"additionalProperties": False}},
     {"name":"cs.save_creative_artifact","description":"Create a versioned Project Script or Scene Plan artifact linked to the saved Concept and Script. Use only when the content format needs that artifact. A Scene Plan must reference the exact Script version. This does not approve or publish the work.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"artifact_type":{"type":"string","enum":["script","scene_plan"]},"title":{"type":"string","maxLength":240},"data":{"type":"array"},"concept_id":{"type":"string"},"script_id":{"type":"string"},"script_version":{"type":"integer","minimum":1}},"required":["workspace_id","project_id","artifact_type","title","data"],"additionalProperties": False}},
     {"name":"cs.create_edit_project","description":"Create a Project-scoped, non-destructive edit sequence for a supported deliverable. Store source asset references and edit decisions only; this does not render or modify source media.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"title":{"type":"string","maxLength":240},"data":{"type":"object"}},"required":["workspace_id","project_id","title","data"],"additionalProperties": False}},
     {"name":"cs.list_edit_projects","description":"List saved edit projects for the active Project. Read-only.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"}},"required":["workspace_id","project_id"],"additionalProperties": False}},
@@ -138,6 +139,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.save_creative_patterns": {"workspace_id", "project_id", "patterns"},
         "cs.save_creative_artifact": {"workspace_id", "project_id", "artifact_type", "title", "data", "concept_id", "script_id", "script_version"},
         "cs.build_scene_media_manifest": {"workspace_id", "project_id", "concept_id"},
+        "cs.get_creative_workflow": {"workspace_id", "project_id"},
         "cs.create_edit_project": {"workspace_id", "project_id", "title", "data"},
         "cs.list_edit_projects": {"workspace_id", "project_id"},
         "cs.get_edit_project": {"workspace_id", "project_id", "edit_id"},
@@ -583,6 +585,8 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         return save_adaptive_treatment(workspace_id, project_id, args["treatment"], concept_id=args.get("concept_id"))
     if name == "cs.build_scene_media_manifest":
         return build_scene_media_manifest(workspace_id, project_id, args["concept_id"])
+    if name == "cs.get_creative_workflow":
+        return get_creative_workflow(workspace_id, project_id)
     if name == "cs.prepare_creative_pattern_synthesis":
         return build_creative_pattern_synthesis_prompt(
             workspace_id, project_id, references=args["references"], objective=args.get("objective", ""),
