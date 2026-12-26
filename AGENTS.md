@@ -35,14 +35,15 @@ Only treat "part/section 3" as a product artifact when the surrounding instructi
 
 **Do not ask the owner for `workspace_id`, `project_id`, `label`, `text`, or `notes` merely because the phrase "Bagian 3" appears.** First identify whether the request refers to the owner-mandated progress schedule. For the current schedule, Part 3 is 70% → 80%, and it is not the active part yet.
 
-## Where the detailed rules live
+## Single active task assignment
 
-- `docs/EXECUTION_CONTROL.md`: product direction, priorities, and engineering constraints.
-- `docs/WORKFLOW.md`: how to execute and report work.
-- `docs/PRODUCT_GOAL.md` and `docs/PRODUCT_SPECIFICATION.md`: approved product outcome and acceptance scope.
-- `docs/WORK_INVENTORY.md` and `docs/STATUS.md`: current implementation evidence and unfinished work.
+- `docs/ACTIVE_BATCH.md` is the **only** document that defines the concrete scope, deliverables, acceptance criteria, and five-batch outcome map. Read it before choosing or starting implementation work.
+- `docs/PRODUCT_SPECIFICATION.md` defines the complete product requirements; it outranks any narrow batch example.
+- `docs/WORK_INVENTORY.md` records implementation evidence and remaining gaps. Inspect current source before trusting historical notes.
+- `docs/EXECUTION_CONTROL.md` contains engineering and cost boundaries. `docs/WORKFLOW.md` contains execution/reporting conventions.
+- `docs/STATUS.md` and `docs/SESSION_STATE.md` are evidence/handoff records; they do not create or override task assignments.
 
-Read the relevant product and workflow references after this file. They are supporting references; **they do not change the five-part order above**. If any old note or task conflicts with this owner instruction, follow this file and the latest owner decision.
+If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, follow the latter and correct the stale note when it materially misdirects agents. Do not create another competing task plan.
 
 ## Non-negotiable product boundaries
 
