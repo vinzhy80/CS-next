@@ -115,3 +115,24 @@ The owner's latest instruction is to finish CS-next as soon as reasonably possib
 - Keep the work inventory current after each completed batch. Every report must show **Sudah** and **Belum**, exact commits, delivered behavior, evidence, and remaining blockers.
 - Do not claim a percentage increase from code volume. Recalculate against weighted acceptance outcomes and count only newly working behavior.
 
+
+
+## Owner directive — five separate completion increments (authoritative, 2026-12-26)
+
+The owner has clarified the completion target. This section supersedes any earlier wording that describes the target as "10 percentage points", "10% of remaining work", or otherwise interprets it differently.
+
+- The agreed starting baseline is **50% overall product completion**.
+- The remaining **50%** must be delivered as **five separately executed work parts**, each targeting a **10 percentage-point increase in overall product completion**:
+  1. Part 1: 50% → 60%.
+  2. Part 2: 60% → 70%.
+  3. Part 3: 70% → 80%.
+  4. Part 4: 80% → 90%.
+  5. Part 5: 90% → 100%.
+- **One part is one distinct execution batch.** Do not combine all five parts into one batch, and do not treat five subtasks inside one batch as satisfying the owner's instruction. Complete and report one part before starting the next.
+- Each part must deliver a coherent, working product capability or vertical slice against the approved product scope. Documentation, planning, issue creation, scaffolding, test-only changes, placeholder UI, and isolated endpoints do not count as the required progress.
+- Before each part, inspect the current `main` branch and evidence. Reuse completed work; do not redo features already implemented. Select and finish the highest-value deliverable that fits that part.
+- The percentages are overall product-completion estimates against the full approved product acceptance scope, not percentages of the remaining balance, a single subsystem, or code volume. Recalculate honestly from newly satisfied acceptance outcomes. Do not force a 10% claim if evidence does not support it; explain the gap and continue work within the same part until the intended outcome is delivered, or mark a genuine blocker **SKIP** with evidence and revisit condition.
+- Keep the part sequence and current baseline visible to every agent in its active instructions. Agents must read this file and `docs/WORKFLOW.md` before acting. If an agent session is already running, its operator must reload the repository guidance; a Git commit cannot update an already-loaded context.
+- Every part's report must contain **Sudah** and **Belum**, delivered behavior, exact commit(s), verification evidence/status, remaining work, and the next part's target. Never claim 100% while any required product acceptance outcome remains incomplete.
+
+**Current execution position:** baseline 50%; Part 1 is next and targets 60%. The timeline MCP tools added in commit `7e3b6759044de54a021cc3646f254a5ff6ecd3f0` are existing work and must not be counted again as progress for Part 1.
