@@ -21,6 +21,20 @@ Every part must be reported with these exact headings:
 - **Belum** — unfinished, unverified, or SKIP items.
 - **Progres** — baseline, completed part, evidence-based current estimate, and next part.
 
+## Critical terminology — do not confuse progress parts with product data
+
+In owner instructions and progress discussions, **"Bagian 1", "Bagian 2", "Bagian 3", "Bagian 4", and "Bagian 5" mean only the five overall product-completion stages listed above**. They do not mean:
+- an item/section/row in a script, storyboard, scene list, plan, document, or UI;
+- a field or record such as `label`, `text`, or `notes`;
+- a function, module, endpoint, database object, workspace, or project;
+- a third implementation subtask inside a feature.
+
+The active owner instruction is **Part 1 (50% → 60%)**. Therefore, if the owner or coordinator says "work on the next part", "Bagian 1", or refers to one of the five numbered completion parts without explicitly naming a product artifact, treat it as the overall completion stage. Do not reinterpret it as a script section or code object because a matching name appears in the source.
+
+Only treat "part/section 3" as a product artifact when the surrounding instruction explicitly identifies that artifact—for example, "scene 3 in this storyboard" or "third section of the script". If the context is genuinely insufficient, ask one concise clarification; do not invent field values or request workspace/project IDs that are not required for the identified task.
+
+**Do not ask the owner for `workspace_id`, `project_id`, `label`, `text`, or `notes` merely because the phrase "Bagian 3" appears.** First identify whether the request refers to the owner-mandated progress schedule. For the current schedule, Part 3 is 70% → 80%, and it is not the active part yet.
+
 ## Where the detailed rules live
 
 - `docs/EXECUTION_CONTROL.md`: product direction, priorities, and engineering constraints.
