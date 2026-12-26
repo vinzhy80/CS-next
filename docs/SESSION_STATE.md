@@ -1990,3 +1990,17 @@ Append a dated entry containing:
 - **Tests/build:** Robolectric test added but **NOT RUN**. Python Editing tests remain **NOT RUN**. No Kotlin compile, full suite, APK build, or physical-device check.
 - **Remaining:** interactive clip position editing (split/trim/reorder/ripple), track management, preview/render integration, audio mixing, and full editing QC remain open. The current UI supports sequential append only and explicitly discloses that no timeline preview/render exists.
 - **Next action:** review and harden timeline append semantics (track ordering, maximum duration, media-type compatibility) with focused tests before expanding editing controls.
+
+### 2026-12-26 — Android screen test scroll fix; JVM suite and product debug APK verified locally
+
+- **Task:** find and fix the failing Robolectric screen test that blocked the Android workflow at `main` head `b5cf282`.
+- **Cause:** `LibraryScreenRobolectricTest.galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` clicked `render_button_asset-image-1` without scrolling. After the Performa akun card was added, the Media Project card is below the viewport, so the click did not land and `waitForText("Render gambar (ubah ukuran)")` timed out. Reproduced locally (`AssertionError: Text not found within 15000ms: Render gambar (ubah ukuran)`).
+- **Changes:** test-only. Added `performScrollTo()` before the Job row click, the Render button click, and the render width input in `LibraryScreenRobolectricTest.kt`. No production UI behavior changed.
+- **Evidence (local, JDK 17, Android SDK platform 34, Gradle 8.7, product flags):**
+  - Baseline `:app:testDebugUnitTest`: 7 tests, 1 failed (the timeout above).
+  - After fix `:app:testDebugUnitTest --tests LibraryScreenRobolectricTest`: 4 passed.
+  - Full `:app:testDebugUnitTest`: Library 4 + ProductShell 1 + StudioFlow 2 = 7 tests, 0 failures.
+  - `:app:assembleDebug` with `-PproductBuild=true`: PASS, `app-debug.apk` 39,855,350 bytes, SHA-256 `cbb1d2759a3bfdd6cfbf75d535570ffda1491c90e6fd890b009628b2658da040`. Debug-signed, not installed on a device.
+- **Commit:** not committed yet (working tree change only).
+- **Remaining:** CI rerun on `main` after push; physical-device acceptance, owner-signed release, live multimodal semantic acceptance, and integrated timeline editing/preview/render remain open.
+- **Next action:** commit and push the test fix so the Android workflow can rebuild the current source.

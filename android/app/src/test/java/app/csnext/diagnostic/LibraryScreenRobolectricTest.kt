@@ -359,13 +359,13 @@ class LibraryScreenRobolectricTest {
         waitForText("Riset kopi")
 
         // Jobs detail is loaded when a Job row is clicked.
-        compose.onNodeWithText("Riset kopi").performClick()
+        compose.onNodeWithText("Riset kopi").performScrollTo().performClick()
         waitForText("Detail Job dimuat.")
 
         // Open the render form for the image asset and request a 320px scale.
-        compose.onNodeWithTag("render_button_asset-image-1").performClick()
+        compose.onNodeWithTag("render_button_asset-image-1").performScrollTo().performClick()
         waitForText("Render gambar (ubah ukuran)")
-        compose.onNodeWithTag("render_width").performTextInput("320")
+        compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
         compose.onNodeWithText("Render sekarang").performScrollTo().performClick()
         waitForText("QC lulus", substring = true)
         waitForText("verifikasi OK", substring = true)
