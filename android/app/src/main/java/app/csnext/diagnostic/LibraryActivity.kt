@@ -151,6 +151,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editTextX by remember { mutableStateOf("") }
     var editTextY by remember { mutableStateOf("") }
     var editTextOpacity by remember { mutableStateOf("") }
+    var editTransitionType by remember { mutableStateOf("fade") }
+    var editTransitionDuration by remember { mutableStateOf("") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -480,6 +482,9 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         editTextX = if (props.has("x")) props.optDouble("x").toString() else ""
         editTextY = if (props.has("y")) props.optDouble("y").toString() else ""
         editTextOpacity = if (props.has("opacity")) props.optDouble("opacity").toString() else ""
+        val transition = clip.optJSONObject("transition_out")
+        editTransitionType = transition?.optString("type")?.ifBlank { "fade" } ?: "fade"
+        editTransitionDuration = transition?.optInt("duration_ms", 0)?.takeIf { it > 0 }?.toString() ?: ""
     }
     fun parseSecondsField(text: String, label: String, defaultSeconds: Double): Long? {
         if (text.isBlank()) return (defaultSeconds * 1000.0).toLong()
@@ -655,6 +660,23 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         runEditOp("Memperbarui lapisan visual…", "editing.clip.update", payload) {
             if (editSelectedClipType == "text") "Properti teks diperbarui." else "Properti overlay diperbarui."
         }
+    }
+    fun updateEditTransition() {
+        if (editSelectedTrackId.isBlank() || editSelectedClipId.isBlank()) { editSummary = "Pilih clip terlebih dahulu."; return }
+        val payload = JSONObject().put("id", selectedEditId)
+            .put("track_id", editSelectedTrackId).put("clip_id", editSelectedClipId)
+        val durationMs = if (editTransitionDuration.isBlank()) 0 else {
+            val seconds = editTransitionDuration.trim().toDoubleOrNull()
+            if (seconds == null || !seconds.isFinite() || seconds < 0.0) { editSummary = "Durasi transisi harus angka detik 0 atau lebih."; return }
+            (seconds * 1000).toLong()
+        }
+        if (durationMs <= 0) {
+            payload.put("transition_out", JSONObject.NULL)
+        } else {
+            payload.put("transition_out", JSONObject().put("type", editTransitionType.ifBlank { "fade" })
+                .put("duration_ms", durationMs).put("alignment", "center"))
+        }
+        runEditOp("Memperbarui transisi…", "editing.clip.update", payload) { "Transisi diperbarui." }
     }
     fun updateEditClipAudio() {
         val payload = JSONObject().put("id", selectedEditId)
@@ -1216,7 +1238,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Editing Project", style = MaterialTheme.typography.titleMedium)
-                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, dan campuran audio; transisi, keyframe, dan preview belum ada.",
+                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, transisi xfade, dan campuran audio; keyframe dan preview belum ada.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
                     modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)
@@ -1506,8 +1528,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                 enabled = !loading && editSelectedTrackId.isNotBlank(),
                                 modifier = Modifier.testTag("editing_clip_update_visual")
                             ) { Text("Simpan properti lapisan") }
+                            Text("Transisi ke clip berikutnya", style = MaterialTheme.typography.labelMedium)
+                            OutlinedTextField(
+                                editTransitionDuration, { editTransitionDuration = it },
+                                label = { Text("Durasi transisi (detik, 0 = hapus)") },
+                                modifier = Modifier.fillMaxWidth().testTag("editing_transition_duration"), singleLine = true
+                            )
+                            Button(
+                                onClick = { updateEditTransition() },
+                                enabled = !loading && editSelectedTrackId.isNotBlank(),
+                                modifier = Modifier.testTag("editing_clip_update_transition")
+                            ) { Text("Simpan transisi") }
                         }
-                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, dan lapisan teks; transisi dan keyframe belum dijalankan.",
+                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, lapisan teks, dan transisi xfade; keyframe belum dijalankan.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

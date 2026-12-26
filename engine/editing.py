@@ -34,6 +34,16 @@ VISUAL_CLIP_PROPERTIES = frozenset({"x", "y", "scale", "opacity"})
 TEXT_CLIP_PROPERTIES = frozenset({"text", "font_size", "font_color", "box", "box_color", "align"})
 HEX_COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_TEXT_LENGTH = 500
+_UNSET = object()
+TRANSITION_TYPES = frozenset({
+    "fade", "fadeblack", "fadewhite", "distance", "wipeleft", "wiperight",
+    "wipeup", "wipedown", "slideleft", "slideright", "slideup", "slidedown",
+    "circlecrop", "rectcrop", "circleopen", "circleclose", "dissolve",
+    "pixelize", "diagtl", "diagtr", "diagbl", "diagbr", "hlslice", "hrslice",
+    "vuslice", "vdslice", "hblur", "fadegrays", "squeezeh", "squeezev",
+    "zoomin", "hlwind", "hrwind", "vuwind", "vdwind", "coverleft", "coverright",
+    "coverup", "coverdown", "revealleft", "revealright", "revealup", "revealdown",
+})
 CLIP_COMPATIBILITY = {
     "video": {"video", "image", "graphic"},
     "audio": {"audio"},
@@ -186,6 +196,33 @@ def _normalize_visual_properties(properties: dict[str, Any], clip_type: str) -> 
         properties[key] = number
 
 
+def _normalize_transition_value(value: Any, field: str, duration_ms: int) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise WorkspaceError(f"{field} harus berupa objek JSON")
+    allowed = {"type", "duration_ms", "properties", "alignment"}
+    if set(value) - allowed:
+        raise WorkspaceError(f"{field} berisi field yang tidak dikenal")
+    if "duration_ms" not in value:
+        raise WorkspaceError(f"Durasi {field} wajib diisi")
+    transition_type = _text(value.get("type", "fade"), f"Jenis {field}", 80, required=True)
+    if transition_type not in TRANSITION_TYPES:
+        raise WorkspaceError(f"Jenis transisi {transition_type} tidak didukung")
+    transition_duration = _integer(value.get("duration_ms"), f"Durasi {field}", 1, duration_ms)
+    alignment = value.get("alignment", "center")
+    if not isinstance(alignment, str) or alignment not in {"center", "start", "end"}:
+        raise WorkspaceError(f"alignment {field} harus center, start, atau end")
+    props = value.get("properties", {})
+    if props is None:
+        props = {}
+    props = _json_object(props, f"Properti {field}", 8_000)
+    return {
+        "type": transition_type, "duration_ms": transition_duration,
+        "alignment": alignment, "properties": props,
+    }
+
+
 def _clamp_clip_fades(clip: dict[str, Any]) -> None:
     properties = clip.get("properties")
     if not isinstance(properties, dict):
@@ -296,12 +333,18 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
             for key in ("transition_in", "transition_out"):
                 transition = raw_clip.get(key)
                 if transition is not None:
-                    if not isinstance(transition, dict) or set(transition) - {"type", "duration_ms", "properties"}:
+                    if not isinstance(transition, dict) or set(transition) - {"type", "duration_ms", "properties", "alignment"}:
                         raise WorkspaceError(f"{key} tidak valid")
                     transition_type = _text(transition.get("type"), "Jenis transisi", 80, required=True)
+                    if transition_type not in TRANSITION_TYPES:
+                        raise WorkspaceError(f"Jenis transisi {transition_type} tidak didukung")
                     transition_duration = _integer(transition.get("duration_ms"), "Durasi transisi", 1, duration)
+                    alignment = transition.get("alignment", "center")
+                    if not isinstance(alignment, str) or alignment not in {"center", "start", "end"}:
+                        raise WorkspaceError("alignment transisi harus center, start, atau end")
                     transitions[key] = {
                         "type": transition_type, "duration_ms": transition_duration,
+                        "alignment": alignment,
                         "properties": _json_object(transition.get("properties", {}), "Properti transisi", 8_000),
                     }
                 else:
@@ -744,6 +787,7 @@ def add_edit_clip(
     clip_type: Any, asset_id: Any = None, title: Any = "", start_ms: Any = 0,
     duration_ms: Any, source_in_ms: Any = 0, source_out_ms: Any = None,
     properties: Any = None, notes: Any = "",
+    transition_in: Any = None, transition_out: Any = None,
 ) -> dict[str, Any]:
     path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
     if track.get("locked"):
@@ -760,12 +804,16 @@ def add_edit_clip(
         if start < other["start_ms"] + other["duration_ms"] and other["start_ms"] < start + duration:
             raise WorkspaceError("Clip bertabrakan dengan clip lain pada track yang sama")
     props = {} if properties is None else _json_object(properties, "Properti Clip", 24_000)
+    _normalize_audio_properties(props, duration, clip_type)
+    _normalize_visual_properties(props, clip_type)
+    normalized_in = _normalize_transition_value(transition_in, "transition_in", duration)
+    normalized_out = _normalize_transition_value(transition_out, "transition_out", duration)
     clip = {
         "id": str(uuid.uuid4()), "clip_type": clip_type, "asset_id": asset_id,
         "title": title, "start_ms": start, "duration_ms": duration,
         "source_in_ms": source_in_ms, "source_out_ms": source_out_ms,
-        "properties": props, "keyframes": [], "transition_in": None,
-        "transition_out": None, "notes": notes,
+        "properties": props, "keyframes": [], "transition_in": normalized_in,
+        "transition_out": normalized_out, "notes": notes,
     }
     track.setdefault("clips", []).append(clip)
     return _commit_data(path, record, workspace_id, project_id, data)
@@ -776,8 +824,9 @@ def update_edit_clip(
     workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
     title: Any = None, notes: Any = None, gain_db: Any = None,
     fade_in_ms: Any = None, fade_out_ms: Any = None, properties: Any = None,
+    transition_in: Any = _UNSET, transition_out: Any = _UNSET,
 ) -> dict[str, Any]:
-    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms, properties)):
+    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms, properties)) and transition_in is _UNSET and transition_out is _UNSET:
         raise WorkspaceError("Tidak ada perubahan clip yang diminta")
     path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
     if track.get("locked"):
@@ -803,6 +852,10 @@ def update_edit_clip(
                 merged[key] = value
     if not merged:
         clip["properties"] = {}
+    if transition_in is not _UNSET:
+        clip["transition_in"] = _normalize_transition_value(transition_in, "transition_in", clip["duration_ms"])
+    if transition_out is not _UNSET:
+        clip["transition_out"] = _normalize_transition_value(transition_out, "transition_out", clip["duration_ms"])
     return _commit_data(path, record, workspace_id, project_id, data)
 
 

@@ -531,6 +531,23 @@ class EditingProjectTests(unittest.TestCase):
         })
         self.assertEqual([item["revision"] for item in revisions["revisions"]], [2, 1])
 
+    def test_transition_type_validation_and_update(self):
+        ws, pr = self.workspace["id"], self.project["id"]
+        record = create_edit_project(ws, pr, "Transitions", self.timeline())
+        edit_id = record["id"]
+        track = record["data"]["tracks"][0]
+        clip_id = track["clips"][0]["id"]
+        with self.assertRaisesRegex(WorkspaceError, "tidak didukung"):
+            update_edit_clip(ws, pr, edit_id, track["id"], clip_id,
+                             transition_out={"type": "not-a-real-xfade", "duration_ms": 500})
+        updated = update_edit_clip(ws, pr, edit_id, track["id"], clip_id,
+                                   transition_out={"type": "wipeleft", "duration_ms": 700})
+        clip = updated["data"]["tracks"][0]["clips"][0]
+        self.assertEqual(clip["transition_out"]["type"], "wipeleft")
+        self.assertEqual(clip["transition_out"]["duration_ms"], 700)
+        cleared = update_edit_clip(ws, pr, edit_id, track["id"], clip_id, transition_out=None)
+        self.assertIsNone(cleared["data"]["tracks"][0]["clips"][0]["transition_out"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -577,7 +578,7 @@ class LibraryScreenRobolectricTest {
 
         compose.onNodeWithTag("editing_clip_clip-track-new-3-1").performScrollTo().performClick()
         waitForText("Clip terpilih", substring = true)
-        compose.onNodeWithTag("editing_visual_scale").performScrollTo().performTextInput("0.25")
+        compose.onNodeWithTag("editing_visual_scale").performScrollTo().performTextReplacement("0.25")
         compose.onNodeWithTag("editing_clip_update_visual").performScrollTo().performClick()
         waitForText("Properti overlay diperbarui", substring = true)
         val visualUpdate = recordedActions.last { it.first == "editing.clip.update" }.second

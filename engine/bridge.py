@@ -62,6 +62,7 @@ from engine.editing import (
     get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
     update_edit_clip, update_edit_project, update_edit_track,
+    _UNSET,
 )
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
@@ -780,6 +781,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             start_ms=data.get("start_ms", 0), duration_ms=data.get("duration_ms"),
             source_in_ms=data.get("source_in_ms", 0), source_out_ms=data.get("source_out_ms"),
             properties=data.get("properties"), notes=data.get("notes", ""),
+            transition_in=data.get("transition_in"),
+            transition_out=data.get("transition_out"),
         )
     if action == "editing.clip.update":
         return update_edit_clip(
@@ -787,6 +790,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             title=data.get("title"), notes=data.get("notes"), gain_db=data.get("gain_db"),
             fade_in_ms=data.get("fade_in_ms"), fade_out_ms=data.get("fade_out_ms"),
             properties=data.get("properties"),
+            transition_in=data.get("transition_in", _UNSET) if "transition_in" in data else _UNSET,
+            transition_out=data.get("transition_out", _UNSET) if "transition_out" in data else _UNSET,
         )
     if action == "editing.track.add":
         return add_edit_track(

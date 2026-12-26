@@ -176,3 +176,14 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android Kotlin/Robolectric compile and UI test run were NOT RUN here (no JDK/Android SDK in this environment).
 - No CI run has been checked for these commits.
 - Next: Part 2 targets 70% overall completion.
+
+## 26 December — Part 2 delivered: timeline transitions
+
+- `engine/editing.py`: transition model already present (`transition_in`/`transition_out` with type, duration_ms, alignment, properties); normalized and validated. `add_edit_clip` and `update_edit_clip` now accept `transition_in`/`transition_out` (sentinel-aware for updates).
+- `engine/bridge.py`: `editing.clip.add`/`editing.clip.update` forward transition fields (absent keys do not clear).
+- `engine/cs_mcp_server.py`: `cs.add_edit_clip` and `cs.update_edit_clip` expose `transition_in`/`transition_out`.
+- `engine/render.py`: `render.timeline` detects per-boundary transitions and renders xfade crossfades (video) with duration accounting; base audio delays remapped; QC/record/verify include `transition_count`. No transitions → unchanged concat path.
+- Android `LibraryActivity`: transition duration field + save button on selected clip; render status text updated.
+- Docs: current position updated to Part 2 delivered (70%).
+- Verification: py_compile OK; `tests.test_editing`, `tests.test_timeline_render`, `tests.test_bridge`, `tests.test_cs_mcp_server` pass; Android compile + Robolectric pass; manual real-FFmpeg transition render produced transition_count=1, duration 1.7s and verify OK.
+- Still open: keyframes, preview, video-overlay audio, drag/snapping, device acceptance.

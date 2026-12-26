@@ -661,13 +661,8 @@ class TimelineRenderTests(unittest.TestCase):
     def test_real_ffmpeg_renders_text_overlay_when_fonts_are_available(self):
         ffmpeg = shutil.which("ffmpeg")
         ffprobe = shutil.which("ffprobe")
-        fc_match = shutil.which("fc-match")
-        font_ready = False
-        if fc_match:
-            probe = subprocess.run([fc_match, "sans"], capture_output=True, check=False)
-            font_ready = probe.returncode == 0 and bool(probe.stdout.strip())
-        if not ffmpeg or not ffprobe or not font_ready:
-            self.skipTest("FFmpeg with fontconfig fonts not available")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg/FFprobe not available")
         base_video = self.base / "caption-base.mp4"
         result = subprocess.run(
             [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
@@ -768,6 +763,40 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(verification["audio_included"])
         self.assertTrue(verification["qc"]["has_audio"])
         self.assertEqual(verification["qc"]["audio_codec"], "aac")
+
+    def test_real_ffmpeg_renders_transition_with_duration_accounting(self):
+        ffmpeg = shutil.which("ffmpeg")
+        ffprobe = shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg/FFprobe not available")
+        assets = []
+        for name, color in (("red.mp4", "red"), ("blue.mp4", "blue")):
+            target = self.base / name
+            command = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                "-i", f"color=c={color}:s=160x90:d=1:r=10",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", str(target),
+            ]
+            result = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+            assets.append(import_asset(self.ws, self.pr, str(target), name, asset_type="video"))
+        edit = create_edit_project(self.ws, self.pr, "Real transition", {
+            "deliverable_type": "video",
+            "settings": {"width": 160, "height": 90, "frame_rate": 10},
+            "tracks": [{"name": "Visual", "track_type": "video", "clips": [
+                {"clip_type": "video", "asset_id": assets[0]["id"], "start_ms": 0,
+                 "duration_ms": 1000, "transition_out": {"type": "fade", "duration_ms": 300}},
+                {"clip_type": "video", "asset_id": assets[1]["id"], "start_ms": 1000,
+                 "duration_ms": 1000},
+            ]}],
+        })
+        with patch.dict(os.environ, {"CSNEXT_FFMPEG": ffmpeg, "CSNEXT_FFPROBE": ffprobe}):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+            verification = verify_timeline_render(self.ws, self.pr, record["id"])
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["qc"]["transition_count"], 1)
+        self.assertAlmostEqual(record["qc"]["duration_seconds"], 1.7, delta=0.35)
+        self.assertTrue(verification["verified"])
 
 
 if __name__ == "__main__":
