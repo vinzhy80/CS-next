@@ -1409,45 +1409,63 @@ class StudioActivity : Activity() {
                 var claimText = claim
                 var angleText = angle
                 var scriptText = draftScript
+                var offlineFallback = false
+                var offlineNotice = ""
                 if (refTitle.isEmpty() || refUrl.isEmpty() || claimText.isEmpty()
                     || angleText.isEmpty() || scriptText.isEmpty()
                 ) {
                     val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
                     val gatewayUrl = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269").orEmpty().trim().trimEnd('/')
                     val gatewayKey = providerPrefs.getString("gateway_api_key", "").orEmpty().trim()
-                    check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) && gatewayKey.isNotBlank()) {
-                        "Mulai AI agent dan simpan provider, atau isi kolom sumber, klaim, sudut pandang, dan draf naskah."
-                    }
+                    val agentReady = Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) &&
+                        gatewayKey.isNotBlank()
                     val supplied = JSONObject()
                         .put("reference_title", refTitle).put("reference_url", refUrl)
                         .put("claim", claimText).put("angle", angleText).put("script", scriptText)
-                    val prepared = client.execute("creative.workflow.prepare_starter", JSONObject()
-                        .put("workspace_id", workspaceId)
-                        .put("project_id", projectId)
-                        .put("supplied", supplied))
-                    check(prepared.optString("prompt").isNotBlank()) { "Langkah starter tidak membutuhkan agent." }
-                    val reply = askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prepared.optString("prompt"))
-                    val filled = parseAgentJson(reply) as? JSONObject
-                        ?: throw IllegalStateException("Respons agent bukan objek JSON")
-                    val filledRef = filled.optJSONObject("reference") ?: JSONObject()
-                    if (refTitle.isBlank()) refTitle = filledRef.optString("title").ifBlank { filled.optString("reference_title") }
-                    if (refUrl.isBlank()) refUrl = filledRef.optString("source_url").ifBlank { filled.optString("reference_url") }
-                    if (claimText.isBlank()) claimText = filled.optString("claim")
-                    if (angleText.isBlank()) angleText = filled.optString("angle")
-                    if (scriptText.isBlank()) {
-                        scriptText = when (val scriptValue = filled.opt("script")) {
-                            is String -> scriptValue
-                            is JSONArray -> (0 until scriptValue.length()).joinToString("\n\n") { index ->
-                                scriptValue.optJSONObject(index)?.optString("text") ?: scriptValue.optString(index)
+                    if (agentReady) {
+                        val prepared = client.execute("creative.workflow.prepare_starter", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("supplied", supplied))
+                        check(prepared.optString("prompt").isNotBlank()) { "Langkah starter tidak membutuhkan agent." }
+                        val reply = askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prepared.optString("prompt"))
+                        val filled = parseAgentJson(reply) as? JSONObject
+                            ?: throw IllegalStateException("Respons agent bukan objek JSON")
+                        val filledRef = filled.optJSONObject("reference") ?: JSONObject()
+                        if (refTitle.isBlank()) refTitle = filledRef.optString("title").ifBlank { filled.optString("reference_title") }
+                        if (refUrl.isBlank()) refUrl = filledRef.optString("source_url").ifBlank { filled.optString("reference_url") }
+                        if (claimText.isBlank()) claimText = filled.optString("claim")
+                        if (angleText.isBlank()) angleText = filled.optString("angle")
+                        if (scriptText.isBlank()) {
+                            scriptText = when (val scriptValue = filled.opt("script")) {
+                                is String -> scriptValue
+                                is JSONArray -> (0 until scriptValue.length()).joinToString("\n\n") { index ->
+                                    scriptValue.optJSONObject(index)?.optString("text") ?: scriptValue.optString(index)
+                                }
+                                else -> ""
                             }
-                            else -> ""
                         }
+                        appendLog("INFO starter fields prepared by agent")
+                    } else {
+                        val fallback = client.execute("creative.workflow.starter_fallback", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("supplied", supplied))
+                        if (refTitle.isBlank()) refTitle = fallback.optString("reference_title")
+                        if (refUrl.isBlank()) refUrl = fallback.optString("reference_url")
+                        if (claimText.isBlank()) claimText = fallback.optString("claim")
+                        if (angleText.isBlank()) angleText = fallback.optString("angle")
+                        if (scriptText.isBlank()) scriptText = fallback.optString("script")
+                        offlineFallback = fallback.optBoolean("offline", false)
+                        offlineNotice = fallback.optString("notice")
+                        appendLog("INFO starter offline fallback used")
                     }
-                    appendLog("INFO starter fields prepared by agent")
                 }
                 if (refTitle.isBlank()) refTitle = projectTitle
                 check(claimText.isNotBlank()) { "Klaim riset belum ada; isi kolom klaim atau mulai agent." }
-                check(refUrl.isNotBlank()) { "URL sumber belum ada; isi Tautan sumber publik atau mulai agent." }
+                if (!offlineFallback) {
+                    check(refUrl.isNotBlank()) { "URL sumber belum ada; isi Tautan sumber publik atau mulai agent." }
+                }
                 if (angleText.isBlank()) angleText = brief.take(300)
                 if (scriptText.isBlank()) scriptText = brief
                 val referenceInput = JSONObject()
@@ -1455,6 +1473,10 @@ class StudioActivity : Activity() {
                     .put("project_id", projectId)
                     .put("title", refTitle)
                     .put("source_url", refUrl)
+                if (offlineFallback) {
+                    referenceInput.put("source_type", "other")
+                    referenceInput.put("notes", "Catatan brief offline; belum ada sumber eksternal.")
+                }
                 val existingReferenceId = studioPrefs.getString("reference_id", "").orEmpty()
                 val reference = if (existingReferenceId.isNotBlank()) {
                     referenceInput.put("id", existingReferenceId)
@@ -1505,30 +1527,44 @@ class StudioActivity : Activity() {
                     mediaFailure = mediaError.message ?: mediaError.javaClass.simpleName
                     appendLog("INFO direct media path unavailable; trying bounded text capture: $mediaFailure")
                 }
-                if (!mediaPrepared) {
-                    val capture = client.execute("research.capture_source", JSONObject()
-                        .put("workspace_id", workspaceId)
-                        .put("project_id", projectId)
-                        .put("id", researchId)
-                        .put("reference_id", referenceId))
-                    check(capture.optString("capture_state") == "captured") {
-                        "Text capture did not complete; media path: $mediaFailure"
-                    }
-                    var excerptQuote = evidenceExcerpt
-                    if (excerptQuote.isBlank()) {
-                        val captures = capture.optJSONArray("captures")
-                        val capturedText = captures?.optJSONObject(0)?.optString("text").orEmpty()
-                        if (capturedText.isNotBlank()) excerptQuote = capturedText.trim().take(300)
-                    }
-                    if (excerptQuote.isNotBlank()) {
-                        client.execute("research.evidence.add", JSONObject()
+                if (!mediaPrepared && refUrl.isNotBlank()) {
+                    var capture: JSONObject? = null
+                    try {
+                        val response = client.execute("research.capture_source", JSONObject()
                             .put("workspace_id", workspaceId)
                             .put("project_id", projectId)
                             .put("id", researchId)
-                            .put("reference_id", referenceId)
-                            .put("quote", excerptQuote)
-                            .put("relation", "context"))
+                            .put("reference_id", referenceId))
+                        if (response.optString("capture_state") == "captured") {
+                            capture = response
+                        } else if (!offlineFallback) {
+                            throw IllegalStateException("Text capture did not complete; media path: $mediaFailure")
+                        } else {
+                            appendLog("INFO offline starter continues without captured source text")
+                        }
+                    } catch (e: Exception) {
+                        if (!offlineFallback) throw e
+                        appendLog("INFO offline starter capture skipped: ${e.message ?: e.javaClass.simpleName}")
                     }
+                    if (capture != null) {
+                        var excerptQuote = evidenceExcerpt
+                        if (excerptQuote.isBlank()) {
+                            val captures = capture.optJSONArray("captures")
+                            val capturedText = captures?.optJSONObject(0)?.optString("text").orEmpty()
+                            if (capturedText.isNotBlank()) excerptQuote = capturedText.trim().take(300)
+                        }
+                        if (excerptQuote.isNotBlank()) {
+                            client.execute("research.evidence.add", JSONObject()
+                                .put("workspace_id", workspaceId)
+                                .put("project_id", projectId)
+                                .put("id", researchId)
+                                .put("reference_id", referenceId)
+                                .put("quote", excerptQuote)
+                                .put("relation", "context"))
+                        }
+                    }
+                } else if (!mediaPrepared) {
+                    appendLog("INFO offline starter: no source URL; claim is saved without evidence")
                 }
                 client.execute("planning.save", JSONObject()
                     .put("workspace_id", workspaceId)
@@ -1549,15 +1585,19 @@ class StudioActivity : Activity() {
                     .putBoolean("workflow_in_progress", false)
                     .commit()) { "Cannot save draft status in private storage" }
                 runOnUiThread {
-                    workflowStatus.text = if (mediaPrepared) {
-                        "Draf tersimpan. File media aktual berhasil diunduh dan frame/audio disiapkan. Analisis AI visual/audio masih menunggu agent multimodal."
-                    } else {
-                        "Draf tersimpan. Halaman teks berhasil ditangkap; visual/audio video belum diperiksa. Klaim tetap belum diverifikasi."
+                    workflowStatus.text = when {
+                        offlineFallback -> "Draf tersimpan tanpa AI agent. Sumber berupa catatan brief dan klaim belum punya bukti eksternal; lengkapi sumber sebelum review riset."
+                        mediaPrepared -> "Draf tersimpan. File media aktual berhasil diunduh dan frame/audio disiapkan. Analisis AI visual/audio masih menunggu agent multimodal."
+                        else -> "Draf tersimpan. Halaman teks berhasil ditangkap; visual/audio video belum diperiksa. Klaim tetap belum diverifikasi."
                     }
                     createStarterButton.text = "Simpan riset dan draf baru"
                 }
                 appendLog("PASS saved source-backed draft: workspace=$workspaceId project=$projectId reference=$referenceId")
-                workflowNotice = "Starter selesai; jalankan langkah berikutnya."
+                workflowNotice = if (offlineFallback) {
+                    offlineNotice.ifBlank { "Fallback offline dipakai; lengkapi sumber sebelum review riset." }
+                } else {
+                    "Starter selesai; jalankan langkah berikutnya."
+                }
                 loadCreativeWorkflow()
             } catch (e: Exception) {
                 runOnUiThread {

@@ -424,3 +424,13 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 
 ### Belum
 - The auto-resume does not retry by itself when the Bridge starts later; the user must tap "Muat Creative Workflow" in that case. JSON text editor, production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+
+## 2026-12-27 — Part 3: offline starter fallback without a configured agent
+
+### Sudah
+- `engine/creative_intelligence.py` `build_starter_workflow_fallback` derives missing starter values only from the Project brief and title: reference title from the user or Project title, empty source URL, claim and angle from brief sentences, script draft from the brief text, plus an explicit notice that the claim has no external evidence yet. It never calls a model and never invents a URL or fact. `engine/bridge.py` exposes `creative.workflow.starter_fallback`.
+- Android starter flow now uses this fallback when a starter field is missing and the agent/provider is not configured, instead of failing. The fallback reference is saved as a local brief note (`source_type: other`, offline note, empty URL); capture is skipped when there is no URL, and in fallback mode a failed capture no longer stops the draft. The status says the draft was saved without an AI agent and that the claim has no external evidence; the workflow note tells the user to complete the source before the research review.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 62 OK; Robolectric `StudioFlowRobolectricTest` — 5/5 OK, including the new `starterFallsBackOfflineWithoutAgent` (no `prepare_starter` call, no capture or evidence call, offline note reference, claim/angle/Concept filled from the brief).
+
+### Belum
+- Offline fallback has no external evidence, so the research stage stays unverified until the user adds a real source URL and captures it. JSON text editor, production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.

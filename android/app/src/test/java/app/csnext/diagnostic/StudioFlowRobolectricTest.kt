@@ -210,6 +210,14 @@ class StudioFlowRobolectricTest {
                 .put("missing_fields", JSONArray().put("reference_title").put("reference_url")
                     .put("claim").put("angle").put("script"))
                 .put("prompt", "STARTER_JSON_RETURN: prepare the starter fields from the brief.")
+            "creative.workflow.starter_fallback" -> JSONObject().put("offline", true)
+                .put("reference_title", data.optJSONObject("supplied")?.optString("reference_title").orEmpty()
+                    .ifBlank { "Proyek Kopi" })
+                .put("reference_url", data.optJSONObject("supplied")?.optString("reference_url").orEmpty())
+                .put("claim", "Panduan kopi tubruk.")
+                .put("angle", "Panduan kopi tubruk.")
+                .put("script", "Panduan kopi tubruk")
+                .put("notice", "Fallback offline dipakai: sumber berupa catatan brief, klaim diambil dari brief, dan belum ada bukti eksternal. Lengkapi sumber sebelum review riset.")
             "research.evidence.add" -> JSONObject().put("id", "13131313-1313-1313-1313-131313131313")
             "planning.save" -> JSONObject().put("id", "14141414-1414-1414-1414-141414141414")
             "planning.get" -> JSONObject()
@@ -429,6 +437,38 @@ class StudioFlowRobolectricTest {
         assertTrue(hasText("Creative workflow loaded: concept=15151515-1515-1515-1515-151515151515"))
         assertTrue(button("Jalankan langkah berikutnya").isEnabled)
         assertTrue(button("Muat Script ke editor").isEnabled)
+    }
+
+    @Test
+    fun starterFallsBackOfflineWithoutAgent() {
+        waitFor("CS-next Studio")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
+            .remove("gateway_api_key").commit()
+        field("Nama proyek").setText("Proyek Kopi")
+        field("Ide: apa yang ingin dibuat?").setText("Panduan kopi tubruk")
+        click("Simpan riset dan draf baru")
+        waitFor("PASS saved source-backed draft")
+        waitFor("Draf tersimpan tanpa AI agent.")
+        waitFor("Catatan: Fallback offline dipakai")
+
+        assertTrue(actions.none { it.first == "creative.workflow.prepare_starter" })
+        assertTrue(actions.any { it.first == "creative.workflow.starter_fallback" })
+        assertTrue(actions.none { it.first == "research.capture_source" })
+        assertTrue(actions.none { it.first == "research.evidence.add" })
+        val reference = actions.first { it.first == "reference.create" }.second
+        assertEquals("Proyek Kopi", reference.optString("title"))
+        assertEquals("", reference.optString("source_url"))
+        assertEquals("other", reference.optString("source_type"))
+        assertTrue(reference.optString("notes").contains("offline"))
+        assertEquals("Panduan kopi tubruk.", actions.first { it.first == "research.create" }.second.optString("claim"))
+        val plan = actions.first { it.first == "planning.save" }.second
+        assertEquals("Panduan kopi tubruk.", plan.optJSONObject("concept")?.optString("angle"))
+        assertEquals("Panduan kopi tubruk", plan.optJSONArray("script")?.optJSONObject(0)?.optString("text"))
+        val concept = actions.first {
+            it.first == "artifact.create" && it.second.optString("artifact_type") == "concept"
+        }.second
+        assertEquals("Panduan kopi tubruk.", concept.optJSONObject("data")?.optString("angle"))
     }
 
     @Test

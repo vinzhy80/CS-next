@@ -235,3 +235,10 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android Studio now loads the saved Workspace/Project workflow automatically on launch when preferences hold both IDs, and loads the workflow snapshot after the starter saves its draft with the note "Starter selesai; jalankan langkah berikutnya.".
 - Checks: Robolectric `StudioFlowRobolectricTest` — 4/4 OK, including `studioResumesSavedWorkflowOnLaunch`.
 - Still open: no automatic retry if the local Bridge becomes ready after launch; JSON draft editor only; production/render/preview gaps, device checks, live provider checks, and release signing remain open or SKIP.
+
+## 27 December — Part 3: offline starter fallback without a configured agent
+
+- `creative.workflow.starter_fallback` derives missing starter fields from the Project brief and title only: local brief-note reference (empty URL), claim and angle from brief sentences, script draft from the brief, with a notice that no external evidence exists yet.
+- Android starter uses the fallback when the agent/provider is not configured: it skips source capture without a URL, tolerates capture failure in fallback mode, and tells the user in the status and workflow note that the claim has no external evidence yet.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 62 OK; Robolectric `StudioFlowRobolectricTest` — 5/5 OK.
+- Still open: offline fallback has no external evidence (research stays unverified until a real source is added); JSON draft editor only; production/render/preview gaps, device/live-provider checks, and release signing remain open or SKIP.

@@ -252,6 +252,26 @@ class CreativeWorkflowTests(unittest.TestCase):
         self.assertIn("Edukasi santai", partial["prompt"])
         self.assertIn("never invent a URL", partial["prompt"])
 
+    def test_starter_fallback_fills_fields_from_brief_without_agent(self):
+        self.assertIn("creative.workflow.starter_fallback", CAPABILITIES["domain_operations"])
+        from engine.projects import update_project
+        update_project(self.ws, self.pr, brief="Panduan kopi tubruk untuk pemula. Seduh dengan air mendidih.")
+        fallback = dispatch("creative.workflow.starter_fallback", {
+            "workspace_id": self.ws, "project_id": self.pr,
+            "supplied": {"reference_title": "Judul dari pengguna", "angle": ""},
+        })
+        self.assertTrue(fallback["offline"])
+        self.assertEqual(fallback["reference_title"], "Judul dari pengguna")
+        self.assertEqual(fallback["reference_url"], "")
+        self.assertEqual(fallback["claim"], "Panduan kopi tubruk untuk pemula.")
+        self.assertEqual(fallback["angle"], "Panduan kopi tubruk untuk pemula.")
+        self.assertEqual(fallback["script"], "Panduan kopi tubruk untuk pemula. Seduh dengan air mendidih.")
+        self.assertIn("belum ada bukti eksternal", fallback["notice"])
+        default_title = dispatch("creative.workflow.starter_fallback", {
+            "workspace_id": self.ws, "project_id": self.pr,
+        })
+        self.assertEqual(default_title["reference_title"], "Workflow Project")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -778,6 +778,56 @@ def build_starter_workflow_prompt(
     return {**result, "prompt": prompt}
 
 
+def _starter_sentence(text: str, limit: int) -> str:
+    clean = " ".join(str(text or "").split())
+    if not clean:
+        return ""
+    cut = clean[:limit]
+    for separator in (". ", "! ", "? "):
+        index = cut.find(separator)
+        if index > 0:
+            return cut[:index + 1]
+    return cut.rstrip()
+
+
+def build_starter_workflow_fallback(
+    workspace_id: str, project_id: str, supplied: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Offline starter values derived only from the Project brief and title.
+
+    No model is called and no external source is invented: the reference is a
+    local brief note with an empty URL, the claim and angle are sentences taken
+    from the brief, and the script draft is the brief text. The notice says the
+    claim has no external evidence yet. User-supplied values are kept.
+    """
+    from engine.projects import get_project
+
+    supplied = supplied if isinstance(supplied, dict) else {}
+
+    def _supplied(key: str) -> str:
+        value = supplied.get(key)
+        return value.strip() if isinstance(value, str) else ""
+
+    project = get_project(workspace_id, project_id)
+    title = str(project.get("title") or "").strip()
+    brief = str(project.get("brief") or "").strip()
+    claim = _supplied("claim") or _starter_sentence(brief, 280)
+    angle = _supplied("angle") or _starter_sentence(brief, 160)
+    script = _supplied("script") or brief[:4_000]
+    return {
+        "offline": True,
+        "reference_title": _supplied("reference_title") or title,
+        "reference_url": _supplied("reference_url"),
+        "claim": claim,
+        "angle": angle,
+        "script": script,
+        "notice": (
+            "Fallback offline dipakai: sumber berupa catatan brief, klaim diambil dari brief, "
+            "dan belum ada bukti eksternal. Lengkapi sumber sebelum review riset."
+        ),
+    }
+
+
 def build_scene_media_manifest(
     workspace_id: str, project_id: str, concept_id: str,
 ) -> dict[str, Any]:
