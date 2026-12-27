@@ -15,7 +15,13 @@ from typing import Any
 from engine.assets import get_asset, open_asset_stream
 from engine.content import get_content
 from engine.projects import _project_dir, get_project
+from engine.publication_package import prepare_manual_publication
 from engine.workspaces import WorkspaceError, _now
+
+_ID_PATTERN = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I,
+)
+_HANDOFF_FILES = {"handoff.md", "handoff.json", "handoff.zip"}
 
 
 def _export_root(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
@@ -189,7 +195,7 @@ def open_export_file(
         re.I,
     ):
         raise WorkspaceError("ID export tidak valid")
-    if file_name not in {"content.md", "manifest.json", "archive.zip"}:
+    if file_name not in {"content.md", "manifest.json", "archive.zip"} | _HANDOFF_FILES:
         raise WorkspaceError("File export tidak valid")
     root = _export_root(workspace_id, project_id)
     directory = root / export_id.lower()
@@ -464,6 +470,287 @@ def verify_archive_export(workspace_id: str, project_id: str, export_id: str) ->
         },
         "files": verified_files,
         "media_checksum_count": media_count,
+    }
+
+
+def _handoff_markdown(handoff: dict[str, Any], media: list[dict[str, Any]]) -> bytes:
+    copy = handoff.get("copy", {})
+    lines = [
+        f"# {handoff.get('content_title') or 'Publication handoff'}", "",
+        f"Platform: {handoff.get('platform', '')}",
+        f"Format: {handoff.get('format', '')}",
+    ]
+    account = handoff.get("account")
+    if isinstance(account, dict):
+        label = " ".join(part for part in (account.get("display_name", ""), account.get("handle", "")) if part)
+        if label:
+            lines.append(f"Account: {label}")
+    lines.extend(["", "## Copy"])
+    for key, label in (
+        ("title", "Title"), ("caption", "Caption"), ("body", "Body"),
+        ("hashtags", "Hashtags"), ("call_to_action", "Call to action"), ("alt_text", "Alt text"),
+    ):
+        value = str(copy.get(key) or "").strip()
+        if value:
+            lines.extend(["", f"**{label}:**", "", value])
+    warnings = handoff.get("warnings", [])
+    if warnings:
+        lines.extend(["", "## Warnings"])
+        for warning in warnings:
+            lines.append(f"- {warning}")
+    if media:
+        lines.extend(["", "## Media"])
+        for item in media:
+            lines.extend([
+                "",
+                f"- {item['title'] or item['file_name']}",
+                f"  - asset_id: `{item['id']}`",
+                f"  - archive_path: `{item['archive_path']}`",
+                f"  - sha256: `{item['sha256']}`",
+                f"  - source_scope: `{item['source_scope']}`",
+            ])
+    lines.extend([
+        "", "## Delivery", "",
+        "Manual handoff only. The user uploads and posts. No upload or schedule was performed.",
+    ])
+    return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+
+
+def create_handoff_export(
+    workspace_id: str, project_id: str, content_id: str, *,
+    platform: str, account_id: str | None = None, format: str = "",
+) -> dict[str, Any]:
+    if not isinstance(content_id, str) or not _ID_PATTERN.fullmatch(content_id):
+        raise WorkspaceError("ID Content tidak valid")
+    content = get_content(workspace_id, project_id, content_id)
+    if content.get("status") != "approved":
+        raise WorkspaceError("Content harus berstatus approved sebelum paket handoff dibuat")
+    handoff = prepare_manual_publication(
+        workspace_id, project_id, content_id,
+        platform=platform, account_id=account_id, format=format,
+    )
+    media = []
+    for item in handoff.get("media", []):
+        asset = get_asset(workspace_id, project_id, item["id"], verify_file=True)
+        if asset.get("sha256") != item.get("sha256"):
+            raise WorkspaceError("Checksum Media Asset berubah saat menyiapkan paket handoff")
+        suffix = Path(str(asset.get("file_name", ""))).suffix.lower()
+        if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
+            suffix = ".bin"
+        media.append({
+            "id": asset["id"],
+            "title": asset.get("title", ""),
+            "asset_type": asset.get("asset_type", ""),
+            "file_name": asset.get("file_name", ""),
+            "mime_type": asset.get("mime_type", "application/octet-stream"),
+            "size_bytes": asset.get("size_bytes", 0),
+            "sha256": asset.get("sha256", ""),
+            "source_scope": asset.get("source_scope", "project"),
+            "archive_path": f"media/{asset['id']}{suffix}",
+        })
+
+    root = _export_root(workspace_id, project_id, create=True)
+    export_id = str(uuid.uuid4())
+    directory = root / export_id
+    if directory.exists():
+        raise WorkspaceError("ID export sudah digunakan")
+    directory.mkdir(mode=0o700)
+    try:
+        now = _now()
+        handoff_payload = dict(handoff)
+        handoff_payload["media"] = media
+        handoff_markdown = _handoff_markdown(handoff, media)
+        handoff_json = (
+            json.dumps(handoff_payload, ensure_ascii=False, indent=2) + "\n"
+        ).encode("utf-8")
+        md_sha = _atomic_write(directory, directory / "handoff.md", handoff_markdown)
+        json_sha = _atomic_write(directory, directory / "handoff.json", handoff_json)
+        files = [
+            {"name": "handoff.md", "mime_type": "text/markdown",
+             "size_bytes": len(handoff_markdown), "sha256": md_sha},
+            {"name": "handoff.json", "mime_type": "application/json",
+             "size_bytes": len(handoff_json), "sha256": json_sha},
+        ]
+        for item in media:
+            files.append({
+                "name": item["archive_path"], "mime_type": item["mime_type"],
+                "size_bytes": item["size_bytes"], "sha256": item["sha256"],
+                "asset_id": item["id"],
+            })
+        archive_name = "handoff.zip"
+        archive_path = directory / archive_name
+        temporary = directory / f".{archive_name}.tmp"
+        digest = hashlib.sha256()
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            _zip_file(zf, "handoff.md", data=handoff_markdown)
+            _zip_file(zf, "handoff.json", data=handoff_json)
+            for item in media:
+                stream, _ = open_asset_stream(workspace_id, project_id, item["id"])
+                with stream:
+                    _zip_file(zf, item["archive_path"], stream=stream)
+        with open(temporary, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        archive_size = temporary.stat().st_size
+        archive_sha = digest.hexdigest()
+        os.replace(temporary, archive_path)
+        manifest = {
+            "schema_version": 1,
+            "kind": "csnext_publication_handoff_export",
+            "id": export_id,
+            "workspace_id": workspace_id,
+            "project_id": project_id,
+            "content_id": content["id"],
+            "content_title": handoff.get("content_title", ""),
+            "content_status": content.get("status", ""),
+            "platform": handoff.get("platform", ""),
+            "format": handoff.get("format", ""),
+            "account": handoff.get("account"),
+            "copy": handoff.get("copy", {}),
+            "warnings": handoff.get("warnings", []),
+            "created_at": now,
+            "files": files,
+            "media": media,
+            "archive": {
+                "name": archive_name, "size_bytes": archive_size, "sha256": archive_sha,
+            },
+            "qc": {
+                "content_approved": True,
+                "media_checksums_verified": True,
+                "media_file_count": len(media),
+                "warnings_count": len(handoff.get("warnings", [])),
+            },
+            "delivery": {
+                "mode": "manual_handoff_package",
+                "user_approval_required": True,
+                "upload_performed": False,
+                "schedule_created": False,
+                "media_files_included": True,
+            },
+        }
+        manifest_data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        _atomic_write(directory, directory / "manifest.json", manifest_data)
+    except Exception:
+        for child in directory.iterdir() if directory.exists() else []:
+            try:
+                child.unlink()
+            except OSError:
+                pass
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+        raise
+    return manifest
+
+
+def verify_handoff_export(workspace_id: str, project_id: str, export_id: str) -> dict[str, Any]:
+    if not isinstance(export_id, str) or not _ID_PATTERN.fullmatch(export_id):
+        raise WorkspaceError("ID export tidak valid")
+    root = _export_root(workspace_id, project_id)
+    directory = root / export_id.lower()
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.resolve(strict=True).parent != root
+    ):
+        raise WorkspaceError("Export tidak ditemukan atau tidak aman")
+    manifest_path = directory / "manifest.json"
+    archive_path = directory / "handoff.zip"
+    if (
+        manifest_path.is_symlink() or archive_path.is_symlink()
+        or not manifest_path.is_file() or not archive_path.is_file()
+    ):
+        raise WorkspaceError("Manifest atau paket handoff tidak ditemukan")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WorkspaceError("Paket handoff tidak dapat diverifikasi") from exc
+    if not isinstance(manifest, dict) or manifest.get("kind") != "csnext_publication_handoff_export":
+        raise WorkspaceError("Manifest paket handoff tidak valid")
+    if (
+        manifest.get("workspace_id") != workspace_id
+        or manifest.get("project_id") != project_id
+        or manifest.get("id") != export_id.lower()
+    ):
+        raise WorkspaceError("Manifest paket handoff tidak cocok dengan Project")
+    archive = manifest.get("archive")
+    files = manifest.get("files")
+    if not isinstance(archive, dict) or not isinstance(files, list) or not files:
+        raise WorkspaceError("Manifest paket handoff tidak lengkap")
+    expected_archive_sha = archive.get("sha256")
+    if not isinstance(expected_archive_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_archive_sha):
+        raise WorkspaceError("Checksum paket handoff tidak valid")
+    archive_bytes = archive_path.read_bytes()
+    if hashlib.sha256(archive_bytes).hexdigest() != expected_archive_sha:
+        raise WorkspaceError("Checksum paket handoff tidak cocok")
+    verified_files = []
+    embedded_handoff = None
+    try:
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            names = zf.namelist()
+            if len(names) != len(set(names)):
+                raise WorkspaceError("Paket handoff memuat nama file duplikat")
+            for item in files:
+                if not isinstance(item, dict):
+                    raise WorkspaceError("Entri manifest handoff tidak valid")
+                name = item.get("name")
+                expected = item.get("sha256")
+                if name not in names or not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                    raise WorkspaceError("Entri manifest handoff tidak ditemukan di dalam paket")
+                data = zf.read(name)
+                actual = hashlib.sha256(data).hexdigest()
+                if actual != expected:
+                    raise WorkspaceError("Checksum file di dalam paket handoff tidak cocok")
+                if name == "handoff.json":
+                    try:
+                        embedded_handoff = json.loads(data.decode("utf-8"))
+                    except (UnicodeError, json.JSONDecodeError) as exc:
+                        raise WorkspaceError("handoff.json di dalam paket tidak valid") from exc
+                verified_files.append({
+                    "name": name, "size_bytes": item.get("size_bytes", 0),
+                    "sha256": actual, "verified": True,
+                })
+    except zipfile.BadZipFile as exc:
+        raise WorkspaceError("Paket handoff rusak") from exc
+    if not isinstance(embedded_handoff, dict) or embedded_handoff.get("kind") != "manual_publication_handoff":
+        raise WorkspaceError("handoff.json di dalam paket tidak cocok")
+    if (
+        embedded_handoff.get("workspace_id") != workspace_id
+        or embedded_handoff.get("project_id") != project_id
+        or embedded_handoff.get("content_id") != manifest.get("content_id")
+        or embedded_handoff.get("platform") != manifest.get("platform")
+        or embedded_handoff.get("format") != manifest.get("format")
+    ):
+        raise WorkspaceError("Isi handoff.json tidak cocok dengan manifest")
+    media_count = 0
+    for item in manifest.get("media", []):
+        asset_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(asset_id, str):
+            raise WorkspaceError("Referensi media handoff tidak valid")
+        asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
+        if asset.get("sha256") != item.get("sha256"):
+            raise WorkspaceError("Checksum Media Asset berubah setelah paket handoff dibuat")
+        media_count += 1
+    return {
+        "kind": "csnext_publication_handoff_export_verification",
+        "id": export_id.lower(),
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "content_id": manifest.get("content_id"),
+        "platform": manifest.get("platform"),
+        "format": manifest.get("format"),
+        "verified": True,
+        "warnings": manifest.get("warnings", []),
+        "archive": {
+            "name": archive.get("name", "handoff.zip"),
+            "size_bytes": len(archive_bytes),
+            "sha256": expected_archive_sha,
+            "verified": True,
+        },
+        "files": verified_files,
+        "media_checksum_count": media_count,
+        "delivery": manifest.get("delivery", {}),
     }
 
 

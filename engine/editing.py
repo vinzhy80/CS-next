@@ -1445,3 +1445,359 @@ def archive_edit_project(workspace_id: str, project_id: str, edit_id: Any) -> di
     record["updated_at"] = _now()
     _write(path.parent, path, record)
     return record
+
+
+CLIP_COMPARE_FIELDS = (
+    "clip_type", "asset_id", "title", "start_ms", "duration_ms", "source_in_ms",
+    "source_out_ms", "properties", "keyframes", "transition_in", "transition_out", "notes",
+)
+TRACK_COMPARE_FIELDS = ("name", "track_type", "enabled", "muted", "locked", "order")
+
+
+def _clip_index(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    index: dict[str, dict[str, Any]] = {}
+    for track in data.get("tracks", []):
+        if not isinstance(track, dict):
+            continue
+        for clip in track.get("clips", []):
+            if isinstance(clip, dict) and clip.get("id"):
+                index[clip["id"]] = {"track_id": track.get("id", ""), "clip": clip}
+    return index
+
+
+def _track_index(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {
+        track["id"]: track for track in data.get("tracks", [])
+        if isinstance(track, dict) and track.get("id")
+    }
+
+
+def compare_edit_revisions(
+    workspace_id: str, project_id: str, edit_id: Any, from_revision: Any, to_revision: Any,
+) -> dict[str, Any]:
+    """Describe what changed between two revisions of one Edit Project.
+
+    Read-only: compares stored snapshots, reports added/removed/changed tracks,
+    clips, and settings. It never changes the Edit Project.
+    """
+    before = get_edit_revision(workspace_id, project_id, edit_id, from_revision)
+    after = get_edit_revision(workspace_id, project_id, edit_id, to_revision)
+    before_data = before.get("data") if isinstance(before.get("data"), dict) else {}
+    after_data = after.get("data") if isinstance(after.get("data"), dict) else {}
+    before_tracks = _track_index(before_data)
+    after_tracks = _track_index(after_data)
+    tracks_added = [
+        {"track_id": tid, "name": track.get("name", ""), "track_type": track.get("track_type", ""),
+         "clip_count": len(track.get("clips", []))}
+        for tid, track in after_tracks.items() if tid not in before_tracks
+    ]
+    tracks_removed = [
+        {"track_id": tid, "name": track.get("name", ""), "track_type": track.get("track_type", ""),
+         "clip_count": len(track.get("clips", []))}
+        for tid, track in before_tracks.items() if tid not in after_tracks
+    ]
+    tracks_changed = []
+    for tid, after_track in after_tracks.items():
+        before_track = before_tracks.get(tid)
+        if before_track is None:
+            continue
+        changes = [
+            {"field": field, "from": before_track.get(field), "to": after_track.get(field)}
+            for field in TRACK_COMPARE_FIELDS
+            if before_track.get(field) != after_track.get(field)
+        ]
+        if changes:
+            tracks_changed.append({
+                "track_id": tid, "name": after_track.get("name", ""),
+                "track_type": after_track.get("track_type", ""), "changes": changes,
+            })
+    before_clips = _clip_index(before_data)
+    after_clips = _clip_index(after_data)
+    clips_added = [
+        {"clip_id": cid, "track_id": entry["track_id"], "title": entry["clip"].get("title", ""),
+         "clip_type": entry["clip"].get("clip_type", "")}
+        for cid, entry in after_clips.items() if cid not in before_clips
+    ]
+    clips_removed = [
+        {"clip_id": cid, "track_id": entry["track_id"], "title": entry["clip"].get("title", ""),
+         "clip_type": entry["clip"].get("clip_type", "")}
+        for cid, entry in before_clips.items() if cid not in after_clips
+    ]
+    clips_changed = []
+    for cid, after_entry in after_clips.items():
+        before_entry = before_clips.get(cid)
+        if before_entry is None:
+            continue
+        before_clip = before_entry["clip"]
+        after_clip = after_entry["clip"]
+        changes = [
+            {"field": field, "from": before_clip.get(field), "to": after_clip.get(field)}
+            for field in CLIP_COMPARE_FIELDS
+            if before_clip.get(field) != after_clip.get(field)
+        ]
+        moved = before_entry["track_id"] != after_entry["track_id"]
+        if moved:
+            changes.insert(0, {
+                "field": "track_id", "from": before_entry["track_id"], "to": after_entry["track_id"],
+            })
+        if changes:
+            clips_changed.append({
+                "clip_id": cid, "track_id": after_entry["track_id"],
+                "title": after_clip.get("title", ""), "clip_type": after_clip.get("clip_type", ""),
+                "changes": changes,
+            })
+    before_settings = before_data.get("settings") if isinstance(before_data.get("settings"), dict) else {}
+    after_settings = after_data.get("settings") if isinstance(after_data.get("settings"), dict) else {}
+    settings_changes = [
+        {"key": key, "from": before_settings.get(key), "to": after_settings.get(key)}
+        for key in sorted(set(before_settings) | set(after_settings))
+        if before_settings.get(key) != after_settings.get(key)
+    ]
+    before_duration = before_data.get("duration_ms", 0) or 0
+    after_duration = after_data.get("duration_ms", 0) or 0
+    totals = {
+        "tracks_added": len(tracks_added), "tracks_removed": len(tracks_removed),
+        "tracks_changed": len(tracks_changed), "clips_added": len(clips_added),
+        "clips_removed": len(clips_removed), "clips_changed": len(clips_changed),
+        "settings_changed": len(settings_changes),
+    }
+    changed = bool(
+        any(totals.values())
+        or before.get("title") != after.get("title")
+        or before_data.get("deliverable_type", "video") != after_data.get("deliverable_type", "video")
+        or before_duration != after_duration
+    )
+    return {
+        "kind": "csnext_edit_revision_comparison",
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "edit_project_id": _uuid(edit_id, "ID Edit Project"),
+        "from_revision": before.get("revision"),
+        "to_revision": after.get("revision"),
+        "changed": changed,
+        "title": {"from": before.get("title", ""), "to": after.get("title", ""),
+                   "changed": before.get("title") != after.get("title")},
+        "deliverable_type": {
+            "from": before_data.get("deliverable_type", "video"),
+            "to": after_data.get("deliverable_type", "video"),
+            "changed": before_data.get("deliverable_type", "video") != after_data.get("deliverable_type", "video"),
+        },
+        "duration": {
+            "from_ms": before_duration, "to_ms": after_duration,
+            "delta_ms": after_duration - before_duration,
+        },
+        "settings_changes": settings_changes,
+        "tracks": {"added": tracks_added, "removed": tracks_removed, "changed": tracks_changed},
+        "clips": {"added": clips_added, "removed": clips_removed, "changed": clips_changed},
+        "totals": totals,
+        "notes": ["Perbandingan bersifat read-only; Edit Project tidak diubah."],
+    }
+
+
+ADAPTIVE_DELIVERABLES = frozenset({"video", "audio", "image", "carousel", "document"})
+ASPECT_RATIO_DIMENSIONS = {
+    "16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080),
+    "4:5": (1080, 1350), "4:3": (1440, 1080), "3:4": (1080, 1440),
+}
+DEFAULT_LOUDNESS_TARGET_LUFS = -14.0
+DELIVERABLE_KEYWORDS = (
+    ("audio", ("audio", "podcast", "musik", "music", "lagu", "voice")),
+    ("carousel", ("carousel", "karousel", "slide", "swipe")),
+    ("document", ("document", "dokumen", "artikel", "article", "blog", "newsletter", "laporan", "report")),
+    ("image", ("image", "gambar", "foto", "poster", "thumbnail", "still", "infografis")),
+    ("video", ("video", "reel", "shorts", "film", "vlog")),
+)
+
+
+def _latest_content_type(workspace_id: str, project_id: str) -> str:
+    from engine.artifacts import list_artifacts
+
+    for artifact in list_artifacts(workspace_id, project_id, artifact_type="concept"):
+        data = artifact.get("data") if isinstance(artifact.get("data"), dict) else {}
+        custom = data.get("custom_fields") if isinstance(data.get("custom_fields"), dict) else {}
+        treatment = custom.get("creative_treatment") if isinstance(custom.get("creative_treatment"), dict) else {}
+        value = str(treatment.get("content_type") or "").strip()
+        if not value:
+            value = str(data.get("format") or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _deliverable_from_content_type(value: str) -> str | None:
+    lowered = value.casefold()
+    for deliverable, keywords in DELIVERABLE_KEYWORDS:
+        if any(keyword in lowered for keyword in keywords):
+            return deliverable
+    return None
+
+
+def plan_adaptive_edit(
+    workspace_id: str,
+    project_id: str,
+    *,
+    deliverable_type: Any = None,
+    aspect_ratio: Any = None,
+    platform: Any = None,
+    target_duration_seconds: Any = None,
+    title: Any = None,
+    notes: Any = None,
+) -> dict[str, Any]:
+    """Propose an Edit Project payload adapted to the Project's content and brief.
+
+    The plan is derived from the current Scene Plan (scene order, durations,
+    linked or suggested Project media), the latest Concept/treatment content
+    type, and optional format inputs. It is a proposal only: nothing is saved
+    and no asset is changed. The user reviews it and saves it explicitly with
+    editing.project.create.
+    """
+    from engine.planning import get_plan
+
+    project = get_project(workspace_id, project_id)
+    if platform is not None:
+        platform = _text(platform, "Platform", 80)
+    if aspect_ratio is not None:
+        aspect_ratio = _text(aspect_ratio, "Rasio aspek", 12)
+        if aspect_ratio not in ASPECT_RATIO_DIMENSIONS:
+            raise WorkspaceError(
+                "Rasio aspek harus salah satu dari: " + ", ".join(sorted(ASPECT_RATIO_DIMENSIONS))
+            )
+    content_type = _latest_content_type(workspace_id, project_id)
+    rationale: list[str] = []
+    if deliverable_type is not None:
+        if not isinstance(deliverable_type, str) or deliverable_type not in ADAPTIVE_DELIVERABLES:
+            raise WorkspaceError(
+                "Deliverable rencana edit harus salah satu dari: "
+                + ", ".join(sorted(ADAPTIVE_DELIVERABLES))
+            )
+        deliverable = deliverable_type
+        rationale.append(f"Deliverable '{deliverable}' dipilih oleh pengguna.")
+    else:
+        derived = _deliverable_from_content_type(content_type)
+        if derived is not None:
+            deliverable = derived
+            rationale.append(
+                f"Deliverable '{deliverable}' diturunkan dari jenis konten Concept/treatment: '{content_type}'."
+            )
+        else:
+            deliverable = "video"
+            rationale.append(
+                "Deliverable default 'video' karena jenis konten Concept/treatment belum ada atau tidak dikenali"
+                + (f" ('{content_type}')" if content_type else "")
+                + "."
+            )
+    if aspect_ratio is None:
+        lowered_platform = (platform or "").casefold()
+        if any(token in lowered_platform for token in ("tiktok", "reel", "short", "instagram", "story", "shorts")):
+            aspect_ratio = "9:16"
+            rationale.append("Rasio aspek default 9:16 dari platform " + platform + ".")
+        else:
+            aspect_ratio = "16:9"
+            rationale.append("Rasio aspek default 16:9 dipilih karena rasio aspek tidak diberikan.")
+    else:
+        rationale.append(f"Rasio aspek {aspect_ratio} dipilih oleh pengguna.")
+    width, height = ASPECT_RATIO_DIMENSIONS[aspect_ratio]
+    settings: dict[str, Any] = {"width": width, "height": height}
+    if deliverable != "image":
+        settings["frame_rate"] = 30.0
+    if deliverable in {"video", "audio"}:
+        settings["loudness_target_lufs"] = DEFAULT_LOUDNESS_TARGET_LUFS
+        rationale.append(
+            f"Target loudness {DEFAULT_LOUDNESS_TARGET_LUFS:g} LUFS adalah nilai awal umum untuk streaming; "
+            "bukan aturan resmi platform. Sesuaikan sebelum render final."
+        )
+    clean_notes = _text(notes, "Catatan rencana", 8_000) if notes is not None else ""
+    current_revision = _plan_revision(workspace_id, project_id)
+    scenes = _plan_scenes(workspace_id, project_id)
+    data, requests, evidence_rows = _build_edit_payload_from_scenes(
+        workspace_id, project_id, scenes, settings,
+    )
+    data["deliverable_type"] = deliverable
+    if deliverable == "audio":
+        audio_tracks = [track for track in data["tracks"] if track.get("track_type") == "audio"]
+        if not audio_tracks:
+            raise WorkspaceError(
+                "Rencana audio tidak dapat dibuat: Scene Plan belum memiliki Media Asset audio yang dapat dipakai."
+            )
+        data["tracks"] = audio_tracks
+    if clean_notes:
+        data["notes"] = clean_notes
+    normalized = _normalize_payload(workspace_id, project_id, data)
+    planned_ms = normalized.get("duration_ms", 0) or 0
+    # The proposal payload must be directly saveable by editing.project.create.
+    payload = {key: value for key, value in normalized.items() if key != "duration_ms"}
+    gaps: list[str] = []
+    rejected_rows = [row for row in evidence_rows if not row.get("usable_for_edit")]
+    for row in rejected_rows[:20]:
+        blocking = "; ".join(str(item) for item in row.get("blocking", [])) or "media tidak dapat dipakai"
+        gaps.append(f"Scene {int(row.get('scene_index', 0)) + 1} ({row.get('scene_title', '')}): {blocking}.")
+    pending_rights = sum(
+        1 for row in evidence_rows
+        if row.get("usable_for_edit") and row.get("rights_state") == "unknown"
+    )
+    if pending_rights:
+        gaps.append(
+            f"{pending_rights} media dipakai dari metadata tanpa status hak yang jelas; tinjau hak sebelum publikasi."
+        )
+    has_audio_track = any(track.get("track_type") == "audio" for track in payload.get("tracks", []))
+    if not has_audio_track and deliverable in {"video", "audio"}:
+        gaps.append("Scene Plan tidak memiliki audio yang tertaut; rencana tidak memuat track audio.")
+    duration_delta_ms = None
+    if target_duration_seconds is not None:
+        if isinstance(target_duration_seconds, bool) or not isinstance(target_duration_seconds, (int, float)):
+            raise WorkspaceError("target_duration_seconds harus berupa angka")
+        if target_duration_seconds != target_duration_seconds or not 1 <= float(target_duration_seconds) <= 86_400:
+            raise WorkspaceError("target_duration_seconds harus di antara 1 dan 86400 detik")
+        target_ms = int(round(float(target_duration_seconds) * 1000))
+        duration_delta_ms = planned_ms - target_ms
+        if abs(duration_delta_ms) > 1000:
+            gaps.append(
+                f"Durasi rencana {planned_ms} ms berbeda {abs(duration_delta_ms)} ms dari target {target_ms} ms; "
+                "sesuaikan durasi clip atau Scene Plan secara manual."
+            )
+        else:
+            rationale.append(f"Durasi rencana {planned_ms} ms sesuai target {target_ms} ms.")
+    rationale.append(
+        f"Urutan dan durasi klip mengikuti Scene Plan revisi {current_revision}: "
+        f"{len(scenes)} scene, {len(requests)} klip visual dibangun; media hanya ditautkan."
+    )
+    clean_title = _text(title, "Judul Edit Project", 240) if title is not None else ""
+    if not clean_title:
+        base_title = str(project.get("title") or "").strip() or "Edit Project"
+        clean_title = f"Rencana {deliverable} · {base_title}"[:240]
+    return {
+        "kind": "csnext_adaptive_edit_plan",
+        "workspace_id": workspace_id,
+        "project_id": project_id,
+        "title": clean_title,
+        "deliverable_type": deliverable,
+        "aspect_ratio": aspect_ratio,
+        "platform": platform or "",
+        "settings": payload.get("settings", {}),
+        "plan": payload,
+        "source": {
+            "scene_plan_revision": current_revision,
+            "content_type": content_type,
+            "scene_count": len(scenes),
+            "visual_clip_count": len(requests),
+            "planned_duration_ms": planned_ms,
+            "accepted_media": sum(1 for row in evidence_rows if row.get("usable_for_edit")),
+            "rejected_media": len(rejected_rows),
+            "pending_rights_media": pending_rights,
+            "target_duration_ms": (
+                int(round(float(target_duration_seconds) * 1000))
+                if target_duration_seconds is not None else None
+            ),
+            "duration_delta_ms": duration_delta_ms,
+            "tracks": len(payload.get("tracks", [])),
+        },
+        "rationale": rationale,
+        "gaps": gaps,
+        "limitations": [
+            "Rencana tidak disimpan otomatis; simpan sebagai Edit Project baru setelah ditinjau.",
+            "Rencana tidak mengarang teks, transisi, atau keyframe yang tidak ada di Scene Plan.",
+            "Status hak media dan perubahan Scene Plan setelah rencana dibuat tetap perlu ditinjau ulang.",
+        ],
+        "saved": False,
+        "next": "Tinjau rencana lalu simpan lewat editing.project.create.",
+    }

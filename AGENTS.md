@@ -54,6 +54,6 @@ If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, fol
 - Work on the canonical `main` branch unless isolation is genuinely required.
 - Never claim work, tests, commits, or verification that did not happen.
 
-**Active position: baseline 50%; Part 1 delivered (60%); Part 2 delivered (70%); Part 3 delivered (80%); Part 4 is the active batch; target 90%.**
+**Active position: baseline 50%; Part 1 delivered (60%); Part 2 delivered (70%); Part 3 delivered (80%); Part 4 delivered (90%); Part 5 delivered (100%) on 27 December 2026. Owner instruction excludes large/full tests and the product APK build from the 100% definition; those remain separate final acceptance evidence, together with physical-device acceptance, live provider/model runs, and owner-signed release APK (SKIP).**
 
 If your agent session was already running before this instruction changed, reload this file and stop any work that conflicts with the active part.

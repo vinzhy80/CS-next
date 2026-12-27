@@ -53,14 +53,14 @@ from engine.content import (
 )
 from engine.publication_package import prepare_manual_publication
 from engine.export_package import (
-    create_archive_export, create_text_export, open_export_file,
-    verify_archive_export, verify_text_export,
+    create_archive_export, create_handoff_export, create_text_export, open_export_file,
+    verify_archive_export, verify_handoff_export, verify_text_export,
 )
 from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
 from engine.editing import (
-    add_edit_clip, add_edit_track, archive_edit_project, create_edit_project, get_edit_project,
-    get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
-    build_edit_project_from_plan, list_scene_plan_builds,
+    add_edit_clip, add_edit_track, archive_edit_project, compare_edit_revisions, create_edit_project,
+    get_edit_project, get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
+    build_edit_project_from_plan, list_scene_plan_builds, plan_adaptive_edit,
     remove_edit_clip, restore_edit_revision, split_edit_clip, trim_edit_clip,
     update_edit_clip, update_edit_project, update_edit_track,
     _UNSET,
@@ -126,6 +126,8 @@ CAPABILITIES = {
         "export.verify",
         "export.create_archive",
         "export.verify_archive",
+        "publication.export_handoff",
+        "export.verify_handoff",
         "render.create",
         "render.verify",
         "render.timeline",
@@ -133,6 +135,7 @@ CAPABILITIES = {
         "editing.project.create", "editing.project.list", "editing.project.get",
         "editing.project.update", "editing.project.archive",
         "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
+        "editing.revisions.compare", "editing.project.plan_adaptive",
         "editing.clip.split", "editing.clip.trim", "editing.clip.move", "editing.clip.remove",
         "editing.clip.add", "editing.clip.update", "editing.track.add", "editing.track.update",
         "editing.project.from_scene_plan", "editing.project.builds.list",
@@ -195,6 +198,7 @@ CAPABILITIES = {
         "text_export_verification": True,
         "binary_media_export": True,
         "binary_media_export_verification": True,
+        "handoff_package_export": True,
         "media_rendering_and_editing": True,
         "revisioned_non_destructive_edit_project_model": True,
         "media_render_qc": True,
@@ -211,6 +215,9 @@ CAPABILITIES = {
         "timeline_preview_render": True,
         "timeline_keyframes": True,
         "timeline_audio_ducking_loudness": True,
+        "timeline_revision_comparison": True,
+        "adaptive_edit_planning": True,
+        "still_carousel_document_timeline_render": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
@@ -744,6 +751,13 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return create_archive_export(w, p, item)
     if action == "export.verify_archive":
         return verify_archive_export(w, p, item)
+    if action == "publication.export_handoff":
+        return create_handoff_export(
+            w, p, item, platform=data.get("platform"),
+            account_id=data.get("account_id"), format=data.get("format", ""),
+        )
+    if action == "export.verify_handoff":
+        return verify_handoff_export(w, p, item)
     if action == "render.create":
         return render_media(
             w, p, data.get("asset_id"),
@@ -762,6 +776,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             width=data.get("width"), height=data.get("height"),
             preview=data.get("preview", False),
             preview_duration_ms=data.get("preview_duration_ms"),
+            still_time_ms=data.get("still_time_ms"),
         )
     if action == "render.timeline.verify":
         return verify_timeline_render(w, p, item)
@@ -789,6 +804,20 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return archive_edit_project(w, p, item)
     if action == "editing.revisions.list":
         return {"revisions": list_edit_revisions(w, p, item)}
+    if action == "editing.revisions.compare":
+        return compare_edit_revisions(
+            w, p, item, data.get("from_revision"), data.get("to_revision"),
+        )
+    if action == "editing.project.plan_adaptive":
+        return plan_adaptive_edit(
+            w, p,
+            deliverable_type=data.get("deliverable_type"),
+            aspect_ratio=data.get("aspect_ratio"),
+            platform=data.get("platform"),
+            target_duration_seconds=data.get("target_duration_seconds"),
+            title=data.get("edit_title") or data.get("title"),
+            notes=data.get("notes"),
+        )
     if action == "editing.revision.get":
         return get_edit_revision(w, p, item, data.get("revision"))
     if action == "editing.revision.restore":
