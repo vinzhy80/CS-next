@@ -42,18 +42,7 @@ internal object RuntimeSetup {
         }
     }
 
-    fun isRuntimeReady(context: Context): Boolean {
-        val files = context.filesDir
-        val prefix = File(files, "usr")
-        val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
-        return File(files, READY_MARKER).isFile &&
-            File(prefix, "bin/bash").canExecute() &&
-            File(prefix, "bin/proot").canExecute() &&
-            File(prefix, "libexec/proot/loader").exists() &&
-            File(rootfs, "etc/os-release").isFile &&
-            File(files, "csengine/engine/bridge.py").isFile &&
-            File(files, "cybara/cybara").isFile
-    }
+    fun isRuntimeReady(context: Context): Boolean = RuntimeRecovery.isRuntimeReady(context)
 
     /** Provisions the local runtime once and records a marker for later starts. */
     fun ensureRuntime(context: Context, log: (String) -> Unit) {

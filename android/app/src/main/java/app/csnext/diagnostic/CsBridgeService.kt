@@ -50,7 +50,8 @@ class CsBridgeService : Service() {
             stopBridge()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, buildNotification("Starting CS-next Bridge…"))
+        startForeground(NOTIFICATION_ID, buildNotification("Menyiapkan layanan data lokal…"))
+        RuntimeStatusStore.writeBridge(this, "starting", "Menyiapkan layanan data lokal")
         startSupervisor()
         return START_STICKY
     }
@@ -69,12 +70,12 @@ class CsBridgeService : Service() {
             RuntimeProvisioner.ensureCsEngine(this) { log(it) }
         } catch (e: Exception) {
             log("FAIL: cannot extract bundled CS engine: ${e.javaClass.simpleName}: ${e.message}")
-            stopBridge()
+            stopBridge("failed", "Mesin CS tidak dapat diekstrak")
             return
         }
         if (!File(engine, "engine/bridge.py").isFile) {
             log("FAIL: CS engine is missing under ${engine.absolutePath}; provide filesDir/csengine/engine/bridge.py")
-            stopBridge()
+            stopBridge("failed", "Berkas Bridge tidak ditemukan")
             return
         }
         val dataDir = File(filesDir, "csdata").apply { mkdirs() }
@@ -83,7 +84,7 @@ class CsBridgeService : Service() {
             extractBridgeScript()
         } catch (e: Exception) {
             log("FAIL: cannot extract Bridge script: ${e.javaClass.simpleName}: ${e.message}")
-            stopBridge()
+            stopBridge("failed", "Skrip Bridge tidak dapat diekstrak")
             return
         }
 
@@ -95,12 +96,12 @@ class CsBridgeService : Service() {
             val port = prefs.getInt("bridge_port", 8765)
             if (token.length < 32) {
                 log("FAIL: Bridge token is missing or shorter than 32 characters")
-                stopBridge()
+                stopBridge("failed", "Token layanan lokal hilang atau kurang dari 32 karakter")
                 return
             }
             if (port !in 1024..65535) {
                 log("FAIL: Bridge port is invalid: $port")
-                stopBridge()
+                stopBridge("failed", "Port layanan lokal tidak valid: $port")
                 return
             }
             val process = try {
@@ -135,23 +136,31 @@ class CsBridgeService : Service() {
             } catch (e: Exception) {
                 if (stopping) break
                 log("bridge start failed: ${e.javaClass.simpleName}: ${e.message}")
+                RuntimeStatusStore.writeBridge(this, "restarting", "Proses Bridge gagal dimulai: ${e.message ?: e.javaClass.simpleName}")
+                updateNotification("Layanan gagal dimulai; mencoba lagi…")
                 sleepBeforeRestart()
                 continue
             }
             currentProcess = process
             log("started CS-next Bridge process on 127.0.0.1:$port")
+            RuntimeStatusStore.writeBridge(this, "running", "127.0.0.1:$port")
+            updateNotification("Bridge aktif di 127.0.0.1:$port")
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { appendLog(it) }
                 }
                 val code = process.waitFor()
                 log("bridge exited with code $code")
+                RuntimeStatusStore.writeBridge(this, "restarting", "Proses Bridge berhenti dengan kode $code")
             } catch (e: Exception) {
                 if (!stopping) log("bridge stream error: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 currentProcess = null
             }
-            if (!stopping) sleepBeforeRestart()
+            if (!stopping) {
+                updateNotification("Bridge berhenti; memulai ulang…")
+                sleepBeforeRestart()
+            }
         }
         isRunning = false
     }
@@ -166,13 +175,23 @@ class CsBridgeService : Service() {
         }
     }
 
-    private fun stopBridge() {
+    private fun stopBridge(status: String = "stopped", detail: String = "") {
         stopping = true
         isRunning = false
+        RuntimeStatusStore.writeBridge(this, status, detail)
         currentProcess?.destroy()
         currentProcess = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun updateNotification(text: String) {
+        try {
+            getSystemService(NotificationManager::class.java)
+                .notify(NOTIFICATION_ID, buildNotification(text))
+        } catch (_: Exception) {
+            // A notification update failure must not stop the supervisor.
+        }
     }
 
     private fun extractBridgeScript(): File {
@@ -244,6 +263,10 @@ class CsBridgeService : Service() {
         isRunning = false
         currentProcess?.destroy()
         currentProcess = null
+        val previous = RuntimeStatusStore.readBridge(this).first
+        if (previous == "running" || previous == "starting" || previous == "restarting") {
+            RuntimeStatusStore.writeBridge(this, "stopped", "Layanan data lokal dihentikan")
+        }
         supervisor?.interrupt()
         supervisor = null
         super.onDestroy()
