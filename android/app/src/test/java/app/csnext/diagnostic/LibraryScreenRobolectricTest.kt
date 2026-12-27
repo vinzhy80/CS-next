@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -463,6 +464,19 @@ class LibraryScreenRobolectricTest {
         compose.waitForIdle()
     }
 
+    private fun studioPrefs() = ApplicationProvider.getApplicationContext<Context>()
+        .getSharedPreferences("studio-settings", Context.MODE_PRIVATE)
+
+    private fun launchLibrary() {
+        scenario?.close()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = Intent(context, LibraryActivity::class.java)
+            .putExtra("workspace_id", "ws-1")
+            .putExtra("project_id", "pr-1")
+        scenario = ActivityScenario.launch(intent)
+        compose.waitForIdle()
+    }
+
     @After
     fun tearDown() {
         scenario?.close()
@@ -681,6 +695,45 @@ class LibraryScreenRobolectricTest {
         waitForText("Properti overlay diperbarui", substring = true)
         val visualUpdate = recordedActions.last { it.first == "editing.clip.update" }.second
         assertEquals(0.25, visualUpdate.optJSONObject("properties")?.optDouble("scale") ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun libraryRecoversSavedEditProjectAndRenderedOutputAfterRestart() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_create").performScrollTo().performClick()
+        waitForText("Edit Project tersimpan", substring = true)
+        compose.onNodeWithTag("editing_render_edit-1").performScrollTo().performClick()
+        waitForText("verifikasi OK", substring = true)
+        assertEquals("edit-1", studioPrefs().getString("edit_project_id", ""))
+        assertEquals("asset-render-1", studioPrefs().getString("edit_output_asset_id_pr-1", ""))
+        assertEquals("video/mp4", studioPrefs().getString("edit_output_mime_pr-1", ""))
+
+        recordedActions.clear()
+        launchLibrary()
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithTag("editing_load").performScrollTo().performClick()
+        waitForText("Timeline · revisi", substring = true)
+        assertTrue(recordedActions.any { it.first == "editing.project.get" && it.second.optString("id") == "edit-1" })
+        compose.onNodeWithTag("editing_play_output").performScrollTo().assertIsEnabled()
+        assertEquals("edit-1", studioPrefs().getString("edit_project_id", ""))
+        assertEquals("asset-render-1", studioPrefs().getString("edit_output_asset_id_pr-1", ""))
+    }
+
+    @Test
+    fun libraryClearsStaleSavedEditProjectWhenItNoLongerExists() {
+        studioPrefs().edit().putString("edit_project_id", "edit-missing").commit()
+        launchLibrary()
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithTag("editing_load").performScrollTo().performClick()
+        waitForText("0 Edit Project.")
+        assertEquals("", studioPrefs().getString("edit_project_id", ""))
+        assertTrue(recordedActions.none {
+            it.first == "editing.project.get" && it.second.optString("id") == "edit-missing"
+        })
     }
 
     @Test

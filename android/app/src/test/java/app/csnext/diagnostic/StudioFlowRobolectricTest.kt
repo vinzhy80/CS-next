@@ -123,6 +123,7 @@ class StudioFlowRobolectricTest {
                         val body = when {
                             path.endsWith("x") -> ByteArray(0) // never reached; keeps branches explicit
                             requestLine.contains("file=archive.zip") -> "PK-fake-archive".toByteArray(Charsets.UTF_8)
+                            requestLine.contains("file=handoff.zip") -> "PK-fake-handoff".toByteArray(Charsets.UTF_8)
                             requestLine.contains("file=manifest.json") -> "{}\n".toByteArray(Charsets.UTF_8)
                             else -> "# Panduan kopi tubruk\n".toByteArray(Charsets.UTF_8)
                         }
@@ -473,6 +474,41 @@ class StudioFlowRobolectricTest {
         waitFor("Brief: Panduan kopi tubruk")
         waitFor("Langkah berikutnya: Siapkan creative treatment (Creative treatment belum disimpan.)")
         waitFor("Creative workflow loaded: concept=15151515-1515-1515-1515-151515151515")
+    }
+
+    @Test
+    fun studioBuildsVerifiedHandoffPackageFromSavedContent() {
+        waitFor("CS-next Studio")
+        scenario?.close()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit()
+            .putString("workspace_id", workspaceId)
+            .putString("project_id", projectId)
+            .putString("content_id", contentId)
+            .commit()
+        scenario = ActivityScenario.launch(Intent(context, StudioActivity::class.java))
+        scenario!!.onActivity { activity = it }
+        idle()
+        waitFor("Brief: Panduan kopi tubruk")
+
+        assertEquals(contentId, field("Content ID yang sudah approved").text.toString())
+        field("Platform publikasi").setText("tiktok")
+        field("Format/variant platform").setText("video")
+        click("Buat paket handoff (ZIP)")
+        waitFor("QC lulus · Paket handoff siap")
+
+        val handoffCall = actions.last { it.first == "publication.export_handoff" }.second
+        assertEquals(workspaceId, handoffCall.optString("workspace_id"))
+        assertEquals(projectId, handoffCall.optString("project_id"))
+        assertEquals(contentId, handoffCall.optString("id"))
+        assertEquals("tiktok", handoffCall.optString("platform"))
+        assertEquals("video", handoffCall.optString("format"))
+        val verifyCall = actions.last { it.first == "export.verify_handoff" }.second
+        assertEquals(archiveId, verifyCall.optString("id"))
+        val archive = File(context.cacheDir, "exports/$archiveId/handoff.zip")
+        assertTrue(archive.isFile)
+        assertEquals("PK-fake-handoff", archive.readText())
+        assertTrue(button("Bagikan paket handoff").isEnabled)
     }
 
     @Test
