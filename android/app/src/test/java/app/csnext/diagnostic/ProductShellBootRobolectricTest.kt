@@ -48,7 +48,7 @@ class ProductShellBootRobolectricTest {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { return it.localPort }
     }
 
-    private fun waitFor(predicate: () -> Boolean, timeoutMs: Long = 15_000): Boolean {
+    private fun waitFor(timeoutMs: Long = 15_000, predicate: () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
