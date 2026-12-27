@@ -412,6 +412,26 @@ class StudioFlowRobolectricTest {
     }
 
     @Test
+    fun studioResumesSavedWorkflowOnLaunch() {
+        waitFor("CS-next Studio")
+        scenario?.close()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit()
+            .putString("workspace_id", workspaceId)
+            .putString("project_id", projectId)
+            .commit()
+        scenario = ActivityScenario.launch(Intent(context, StudioActivity::class.java))
+        scenario!!.onActivity { activity = it }
+        idle()
+
+        waitFor("Brief: Panduan kopi tubruk")
+        waitFor("Langkah berikutnya: Siapkan creative treatment (Creative treatment belum disimpan.)")
+        assertTrue(hasText("Creative workflow loaded: concept=15151515-1515-1515-1515-151515151515"))
+        assertTrue(button("Jalankan langkah berikutnya").isEnabled)
+        assertTrue(button("Muat Script ke editor").isEnabled)
+    }
+
+    @Test
     fun starterPrepsSourceClaimAndConceptWithAgent() {
         waitFor("CS-next Studio")
         field("Nama proyek").setText("Proyek Kopi")

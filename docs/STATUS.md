@@ -229,3 +229,9 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android Studio workflow panel adds an inline JSON draft editor: load the latest Concept, Script, or Scene Plan data from the snapshot, edit it, and save through `artifact.update`. Local checks reject invalid JSON or wrong shape (Concept object, Script/Scene Plan list) before the Bridge call.
 - Checks: Robolectric `StudioFlowRobolectricTest` — 3/3 OK, including Script and Scene Plan edits and the rejected invalid edit.
 - Still open: JSON text editor only (no field-by-field form); production/render/preview gaps, physical-device checks, live provider checks, and release signing remain open or SKIP.
+
+## 27 December — Part 3: resume the saved workflow on Studio launch and after the starter
+
+- Android Studio now loads the saved Workspace/Project workflow automatically on launch when preferences hold both IDs, and loads the workflow snapshot after the starter saves its draft with the note "Starter selesai; jalankan langkah berikutnya.".
+- Checks: Robolectric `StudioFlowRobolectricTest` — 4/4 OK, including `studioResumesSavedWorkflowOnLaunch`.
+- Still open: no automatic retry if the local Bridge becomes ready after launch; JSON draft editor only; production/render/preview gaps, device checks, live provider checks, and release signing remain open or SKIP.

@@ -757,6 +757,11 @@ class StudioActivity : Activity() {
                 .commit()) { "Cannot save selected Workspace/Project" }
             createStarterButton.text = "Lanjutkan penyusunan konten"
             reloadStudio()
+        } else if (studioPrefs.getString("workspace_id", "").orEmpty().isNotBlank() &&
+            studioPrefs.getString("project_id", "").orEmpty().isNotBlank()
+        ) {
+            // Resume the saved Workspace/Project workflow on launch.
+            loadCreativeWorkflow()
         }
         if (BuildConfig.PRODUCT_BUILD && RuntimeSetup.isRuntimeReady(this)) {
             if (!CsBridgeService.isRunning) startBridge()
@@ -1552,6 +1557,8 @@ class StudioActivity : Activity() {
                     createStarterButton.text = "Simpan riset dan draf baru"
                 }
                 appendLog("PASS saved source-backed draft: workspace=$workspaceId project=$projectId reference=$referenceId")
+                workflowNotice = "Starter selesai; jalankan langkah berikutnya."
+                loadCreativeWorkflow()
             } catch (e: Exception) {
                 runOnUiThread {
                     workflowStatus.text = "Belum selesai: ${e.message ?: e.javaClass.simpleName}"

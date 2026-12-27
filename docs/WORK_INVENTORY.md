@@ -414,3 +414,13 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 
 ### Belum
 - The inline editor uses JSON text, not a field-by-field form. Script/Scene Plan approval still uses the existing status buttons after saving. Production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+
+## 2026-12-27 — Part 3: resume the saved workflow on Studio launch and after the starter
+
+### Sudah
+- Android `StudioActivity` now resumes the saved Workspace/Project workflow automatically when Studio opens with a saved Workspace and Project, without a manual "Muat Creative Workflow" tap. If the local Bridge is not ready yet, the load fails visibly and the existing load button stays available for retry.
+- After the starter finishes saving the source-backed draft, it now loads the workflow snapshot automatically and shows the note "Starter selesai; jalankan langkah berikutnya." so the next step is visible at once.
+- Checks: Robolectric `StudioFlowRobolectricTest` — 4/4 OK, including the new `studioResumesSavedWorkflowOnLaunch` (saved Workspace/Project in preferences, relaunch, snapshot text appears, next-step and editor buttons enabled).
+
+### Belum
+- The auto-resume does not retry by itself when the Bridge starts later; the user must tap "Muat Creative Workflow" in that case. JSON text editor, production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
