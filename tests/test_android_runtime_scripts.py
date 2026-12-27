@@ -13,6 +13,8 @@ PRODUCT_SHELL = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "cs
 STUDIO_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "StudioActivity.kt"
 RESEARCH_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ResearchActivity.kt"
 ANDROID_MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+RUNTIME_RECOVERY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "RuntimeRecovery.kt"
+RUNTIME_SERVICE = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "RuntimeProvisioningService.kt"
 
 
 class StudioExportTests(unittest.TestCase):
@@ -100,7 +102,10 @@ class ProductShellTests(unittest.TestCase):
         source = PRODUCT_SHELL.read_text(encoding="utf-8")
         self.assertIn("CsBridgeService.ACTION_START", source)
         self.assertIn("client().health()", source)
-        self.assertIn("Layanan lokal belum merespons. Coba lagi.", source)
+        self.assertIn("RuntimeProvisioningService.requestStart(context)", source)
+        self.assertIn("RuntimeRecovery.bridgeFailureText(this@ProductShellActivity, url, port, token)", source)
+        recovery = RUNTIME_RECOVERY.read_text(encoding="utf-8")
+        self.assertIn('append("Layanan lokal belum merespons di $url.")', recovery)
 
     def test_product_shell_persists_active_project_selection(self):
         source = PRODUCT_SHELL.read_text(encoding="utf-8")
@@ -160,8 +165,14 @@ class ProductWorkflowTests(unittest.TestCase):
 
     def test_product_shell_provisions_runtime_from_shared_setup(self):
         shell = PRODUCT_SHELL.read_text(encoding="utf-8")
-        self.assertIn("RuntimeSetup.ensureRuntime(this@ProductShellActivity)", shell)
-        self.assertIn("Menyiapkan ruang kerja pertama kali", shell)
+        self.assertIn("RuntimeProvisioningService.requestStart(context)", shell)
+        self.assertIn('bootMessage = "Menyiapkan ruang kerja"', shell)
+        self.assertIn("Penyiapan tetap berjalan bila layar ini ditinggalkan.", shell)
+        service = RUNTIME_SERVICE.read_text(encoding="utf-8")
+        self.assertIn("RuntimeSetup.ensureRuntime(context, log)", service)
+        self.assertIn("startForeground(NOTIFICATION_ID", service)
+        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
+        self.assertIn('.RuntimeProvisioningService"', manifest)
         main = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn("RuntimeSetup.provision(this, ::appendLog)", main)
         setup = self.RUNTIME_SETUP.read_text(encoding="utf-8")
