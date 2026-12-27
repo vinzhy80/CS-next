@@ -27,6 +27,10 @@ MAX_TIMELINE_CLIPS = 100
 MAX_DIMENSION = 4096
 MIN_DIMENSION = 16
 MAX_DURATION_SECONDS = 3600.0
+PREVIEW_DEFAULT_DURATION_MS = 5_000
+PREVIEW_MAX_DURATION_MS = 15_000
+PREVIEW_MIN_DURATION_MS = 500
+PREVIEW_MAX_DIMENSION = 640
 RENDER_TIMEOUT_SECONDS = 300
 BACKGROUND_PATTERN = re.compile(r"^(?:[a-z]{3,12}|#[0-9a-fA-F]{6})$")
 COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -518,6 +522,101 @@ def _resolve_timeline_dimensions(
     return _even_dimension(raw_width, "Lebar"), _even_dimension(raw_height, "Tinggi")
 
 
+def _preview_duration(value: Any) -> int:
+    if value is None:
+        return PREVIEW_DEFAULT_DURATION_MS
+    if (
+        isinstance(value, bool) or not isinstance(value, int)
+        or not PREVIEW_MIN_DURATION_MS <= value <= PREVIEW_MAX_DURATION_MS
+    ):
+        raise WorkspaceError(
+            f"Durasi preview harus bilangan bulat {PREVIEW_MIN_DURATION_MS}-{PREVIEW_MAX_DURATION_MS} ms"
+        )
+    return value
+
+
+def _preview_timeline_data(data: dict[str, Any], limit_ms: int) -> dict[str, Any]:
+    """Copy edit data with every track trimmed to the preview prefix.
+
+    Clips that start at or after the limit are dropped. The clip that crosses
+    the limit is shortened, its fades and source range are clamped, boundary
+    transitions are clamped to the shortened clips, and the last kept clip
+    loses its outgoing transition because no next clip follows it.
+    """
+    copy = json.loads(json.dumps(data))
+    tracks = copy.get("tracks")
+    if not isinstance(tracks, list):
+        return copy
+    for track in tracks:
+        if not isinstance(track, dict) or not isinstance(track.get("clips"), list):
+            continue
+        kept: list[dict[str, Any]] = []
+        for raw in track["clips"]:
+            if not isinstance(raw, dict):
+                continue
+            clip = raw
+            start = clip.get("start_ms")
+            duration = clip.get("duration_ms")
+            if isinstance(start, bool) or not isinstance(start, int) or start < 0:
+                kept.append(clip)
+                continue
+            if start >= limit_ms:
+                continue
+            if isinstance(duration, int) and not isinstance(duration, bool):
+                new_duration = min(duration, limit_ms - start)
+                if new_duration < 1:
+                    continue
+                if new_duration != duration:
+                    clip["duration_ms"] = new_duration
+                    source_in = clip.get("source_in_ms", 0) or 0
+                    source_out = clip.get("source_out_ms")
+                    if (
+                        isinstance(source_in, int) and not isinstance(source_in, bool)
+                        and isinstance(source_out, int) and not isinstance(source_out, bool)
+                        and source_in + new_duration < source_out
+                    ):
+                        clip["source_out_ms"] = source_in + new_duration
+                    props = clip.get("properties")
+                    if isinstance(props, dict):
+                        for key in ("fade_in_ms", "fade_out_ms"):
+                            fade = props.get(key)
+                            if isinstance(fade, int) and not isinstance(fade, bool) and fade > new_duration:
+                                props[key] = new_duration
+                        fade_in = props.get("fade_in_ms", 0)
+                        fade_out = props.get("fade_out_ms", 0)
+                        if (
+                            isinstance(fade_in, int) and not isinstance(fade_in, bool)
+                            and isinstance(fade_out, int) and not isinstance(fade_out, bool)
+                            and fade_in + fade_out > new_duration
+                        ):
+                            props["fade_out_ms"] = max(0, new_duration - fade_in)
+            kept.append(clip)
+        for index in range(len(kept) - 1):
+            left, right = kept[index], kept[index + 1]
+            transition = None
+            if isinstance(left.get("transition_out"), dict):
+                transition = left.get("transition_out")
+            elif isinstance(right.get("transition_in"), dict):
+                transition = right.get("transition_in")
+            if not isinstance(transition, dict):
+                continue
+            raw_td = transition.get("duration_ms")
+            left_d = left.get("duration_ms")
+            right_d = right.get("duration_ms")
+            if (
+                isinstance(raw_td, int) and not isinstance(raw_td, bool)
+                and isinstance(left_d, int) and not isinstance(left_d, bool)
+                and isinstance(right_d, int) and not isinstance(right_d, bool)
+            ):
+                cap = min(left_d, right_d)
+                if raw_td > cap:
+                    transition["duration_ms"] = max(1, cap)
+        if kept and isinstance(kept[-1].get("transition_out"), dict):
+            kept[-1].pop("transition_out", None)
+        track["clips"] = kept
+    return copy
+
+
 def _measure_audio_levels(path: Path) -> tuple[float, float]:
     result = _run(
         [
@@ -784,6 +883,7 @@ def _evaluate_timeline_qc(
 
 def render_edit_project(
     workspace_id: str, project_id: str, edit_id: Any, *, width: Any = None, height: Any = None,
+    preview: bool = False, preview_duration_ms: Any = None,
 ) -> dict[str, Any]:
     """Render one Edit Project timeline to a new asset.
 
@@ -801,6 +901,11 @@ def render_edit_project(
     if edit.get("status") == "archived":
         raise WorkspaceError("Edit Project yang diarsipkan tidak dapat dirender")
     data = edit.get("data") if isinstance(edit.get("data"), dict) else {}
+    if not isinstance(preview, bool):
+        raise WorkspaceError("preview harus berupa boolean")
+    preview_ms = _preview_duration(preview_duration_ms) if preview else None
+    if preview:
+        data = _preview_timeline_data(data, preview_ms)
     deliverable = data.get("deliverable_type", "video")
     if deliverable not in {"video", "audio"}:
         raise WorkspaceError("Render timeline hanya mendukung deliverable video atau audio")
@@ -877,11 +982,18 @@ def render_edit_project(
                 clip_count=len(audio_clips), probe=probe, audio_expected=True,
                 audio_source_count=len(audio_clips),
             )
+            asset_title = (
+                f"Preview Audio {edit.get('title', 'Edit Project')}" if preview
+                else f"Audio {edit.get('title', 'Edit Project')}"
+            )
             asset = import_asset(
                 workspace_id, project_id, str(output_path),
-                f"Audio {edit.get('title', 'Edit Project')}"[:240],
+                asset_title[:240],
                 asset_type="audio",
-                description=f"Hasil render audio Edit Project {edit['id']} revisi {edit.get('revision')}",
+                description=(
+                    f"Preview audio {preview_ms} ms Edit Project {edit['id']} revisi {edit.get('revision')}"
+                    if preview else f"Hasil render audio Edit Project {edit['id']} revisi {edit.get('revision')}"
+                ),
             )
         record = {
             "schema_version": 1,
@@ -910,10 +1022,12 @@ def render_edit_project(
             ],
             "audio_included": True,
             "audio_source_count": len(audio_clips),
+            "preview": bool(preview),
+            "preview_duration_ms": preview_ms,
             "limitations": [
                 "Render audio hanya memisahkan stream audio dan tidak menghasilkan stream video.",
                 "Transisi, keyframe, dan compositing visual belum dijalankan.",
-            ],
+            ] + (["Preview dibatasi durasi dan kualitas draf; bukan hasil final."] if preview else []),
             "output": {
                 "asset_id": asset["id"],
                 "title": asset["title"],
@@ -1073,6 +1187,10 @@ def render_edit_project(
         out_width, out_height = _resolve_timeline_dimensions(
             width, height, settings, prepared[0]["probe"]
         )
+        if preview and (out_width > PREVIEW_MAX_DIMENSION or out_height > PREVIEW_MAX_DIMENSION):
+            scale = min(PREVIEW_MAX_DIMENSION / out_width, PREVIEW_MAX_DIMENSION / out_height)
+            out_width = max(2, (int(out_width * scale) // 2) * 2)
+            out_height = max(2, (int(out_height * scale) // 2) * 2)
         overlay_items: list[dict[str, Any]] = []
         for overlay_track in overlay_tracks:
             overlay_clips = sorted(
@@ -1357,10 +1475,16 @@ def render_edit_project(
             overlay_count=media_overlay_count, text_count=text_overlay_count,
             visual_track_count=visual_track_count, transition_count=transition_count,
         )
-        output_title = f"Timeline {edit.get('title', 'Edit Project')}"[:240]
+        output_title = (
+            f"Preview {edit.get('title', 'Edit Project')}" if preview
+            else f"Timeline {edit.get('title', 'Edit Project')}"
+        )[:240]
         output_asset = import_asset(
             workspace_id, project_id, str(output_path), output_title, asset_type="video",
-            description=f"Hasil render timeline Edit Project {edit['id']} revisi {edit.get('revision')}",
+            description=(
+                f"Preview {preview_ms} ms Edit Project {edit['id']} revisi {edit.get('revision')}"
+                if preview else f"Hasil render timeline Edit Project {edit['id']} revisi {edit.get('revision')}"
+            ),
         )
     record = {
         "schema_version": 1,
@@ -1373,6 +1497,8 @@ def render_edit_project(
         "edit_title": edit.get("title", ""),
         "rendered_revision": edit.get("revision"),
         "deliverable_type": "video",
+        "preview": bool(preview),
+        "preview_duration_ms": preview_ms,
         "settings": {"width": out_width, "height": out_height, "frame_rate": float(frame_rate), "background": background},
         "visual_track_count": visual_track_count,
         "overlay_count": media_overlay_count,
@@ -1399,7 +1525,7 @@ def render_edit_project(
             "Track visual di atasnya dikomposisikan sebagai overlay media (skala, posisi, opacity) atau lapisan teks/caption berbasis waktu.",
             "Audio dari clip video track dasar dan track audio yang tidak di-mute dicampur ke output dengan gain dan fade per clip; audio clip overlay video belum dicampur.",
             "Transisi dan properti ber-keyframe belum dijalankan.",
-        ],
+        ] + (["Preview dibatasi durasi dan kualitas draf; bukan hasil final."] if preview else []),
         "output": {
             "asset_id": output_asset["id"],
             "title": output_asset["title"],

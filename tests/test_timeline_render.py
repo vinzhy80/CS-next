@@ -119,6 +119,8 @@ class TimelineRenderTests(unittest.TestCase):
             return json.loads(json.dumps(SOURCE_AUDIO_PROBE))
         if path.name.startswith("output"):
             return json.loads(json.dumps(output_probe(
+                width=getattr(self, "output_width", 320),
+                height=getattr(self, "output_height", 180),
                 duration=getattr(self, "output_duration", "7.0"),
                 audio=getattr(self, "output_has_audio", True),
             )))
@@ -486,8 +488,41 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_mix"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_visual_compositing"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_text_overlays"])
-        # Preview, transitions, and keyframes remain unimplemented.
-        self.assertTrue(CAPABILITIES["not_implemented"]["integrated_timeline_preview_and_render"])
+        # Preview is implemented now; keyframes remain unimplemented.
+        self.assertFalse(CAPABILITIES["not_implemented"]["integrated_timeline_preview_and_render"])
+
+    def test_preview_render_truncates_duration_caps_resolution_and_flags_record(self):
+        data = self._timeline()
+        data["settings"] = {"width": 1280, "height": 720, "frame_rate": 25}
+        data["tracks"][0]["clips"][0]["properties"] = {"fade_in_ms": 1000, "fade_out_ms": 1000}
+        data["tracks"][0]["clips"][0]["transition_out"] = {"type": "fade", "duration_ms": 1000}
+        edit = create_edit_project(self.ws, self.pr, "Preview", data)
+        self.output_duration = "3.0"
+        self.output_width = 640
+        self.output_height = 360
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = dispatch("render.timeline", {
+                "workspace_id": self.ws, "project_id": self.pr, "edit_project_id": edit["id"],
+                "preview": True, "preview_duration_ms": 3000,
+            })
+        self.assertTrue(record["preview"])
+        self.assertEqual(record["preview_duration_ms"], 3000)
+        self.assertEqual(record["settings"]["width"], 640)
+        self.assertEqual(record["settings"]["height"], 360)
+        self.assertEqual(len(record["clips"]), 1)
+        self.assertEqual(record["clips"][0]["duration_ms"], 3000)
+        self.assertEqual(record["clips"][0]["source_out_ms"], 4000)
+        self.assertEqual(record["qc"]["expected_duration_seconds"], 3.0)
+        self.assertEqual(record["qc"]["width"], 640)
+        self.assertEqual(record["qc"]["height"], 360)
+        self.assertIn("Preview dibatasi durasi dan kualitas draf; bukan hasil final.", record["limitations"])
+        self.assertTrue(record["output"]["title"].startswith("Preview "))
+        verification = verify_timeline_render(self.ws, self.pr, record["id"])
+        self.assertTrue(verification["verified"])
+        self.assertFalse(verification["stale"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_preview_render"])
+        with self.assertRaises(WorkspaceError):
+            render_edit_project(self.ws, self.pr, edit["id"], preview=True, preview_duration_ms=100)
 
     def test_overlay_media_and_text_layers_are_composited(self):
         from engine.render import _build_ass_document

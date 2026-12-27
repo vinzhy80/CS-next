@@ -208,12 +208,13 @@ CAPABILITIES = {
         "scene_plan_media_manifest": True,
         "timeline_visual_compositing": True,
         "timeline_text_overlays": True,
+        "timeline_preview_render": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
     },
     "not_implemented": {
-        "integrated_timeline_preview_and_render": True,
+        "integrated_timeline_preview_and_render": False,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
@@ -757,6 +758,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return render_edit_project(
             w, p, data.get("edit_project_id"),
             width=data.get("width"), height=data.get("height"),
+            preview=data.get("preview", False),
+            preview_duration_ms=data.get("preview_duration_ms"),
         )
     if action == "render.timeline.verify":
         return verify_timeline_render(w, p, item)

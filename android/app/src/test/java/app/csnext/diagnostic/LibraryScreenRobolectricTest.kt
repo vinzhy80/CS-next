@@ -512,6 +512,14 @@ class LibraryScreenRobolectricTest {
         val timelineCall = recordedActions.last { it.first == "render.timeline" }
         assertEquals("edit-1", timelineCall.second.optString("edit_project_id"))
         assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
+
+        // Preview uses the same renderer with preview flag and bounded duration.
+        compose.onNodeWithTag("editing_preview_edit-1").performScrollTo().performClick()
+        waitForText("Preview 5 dtk", substring = true)
+        val previewCall = recordedActions.last { it.first == "render.timeline" }.second
+        assertEquals("edit-1", previewCall.optString("edit_project_id"))
+        assertTrue(previewCall.optBoolean("preview"))
+        assertEquals(5000, previewCall.optInt("preview_duration_ms"))
     }
 
     @Test

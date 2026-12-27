@@ -819,14 +819,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
-    fun renderEditTimeline(id: String) {
+    fun renderEditTimeline(id: String, preview: Boolean = false) {
         if (workspaceId.isBlank() || projectId.isBlank()) {
             editRenderStatus = "Workspace atau Project belum dipilih."
             return
         }
         scope.launch {
             editRendering = true
-            editRenderStatus = "Merender timeline…"
+            editRenderStatus = if (preview) "Membuat preview timeline…" else "Merender timeline…"
             try {
                 val (detail, fresh, output) = withContext(Dispatchers.IO) {
                     val c = client()
@@ -837,6 +837,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         .put("workspace_id", workspaceId).put("project_id", projectId)
                         .put("edit_project_id", id)
                     if (deliverable == "audio") payload.put("output_kind", "audio")
+                    if (preview) payload.put("preview", true).put("preview_duration_ms", 5000)
                     val record = c.execute("render.timeline", payload)
                     val renderId = record.optString("id")
                     check(renderId.isNotBlank()) { "Bridge tidak mengembalikan ID render" }
@@ -850,7 +851,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             (if (qc.has("audio_peak_dbfs")) " · puncak ${qc.optDouble("audio_peak_dbfs")} dBFS" else "")
                     } else "tanpa audio"
                     val formatText = if (audioOnly) "audio-only" else "${qc.optInt("width")}×${qc.optInt("height")}"
-                    val detail = "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
+                    val detail = (if (preview) "Preview 5 dtk · " else "") +
+                        "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
                         "$formatText · ${qc.optLong("size_bytes")} bytes · " +
                         "durasi ${qc.optDouble("duration_seconds", 0.0)} dtk · " +
                         "${qc.optInt("clip_count")} clip · overlay ${qc.optInt("overlay_count", 0)} · " +
@@ -870,7 +872,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 }
                 editOutputStatus = ""
             } catch (e: Exception) {
-                editRenderStatus = "Gagal render timeline: ${e.message ?: e.javaClass.simpleName}"
+                editRenderStatus = if (preview) "Gagal preview timeline: ${e.message ?: e.javaClass.simpleName}"
+                    else "Gagal render timeline: ${e.message ?: e.javaClass.simpleName}"
             } finally { editRendering = false }
         }
     }
@@ -1354,7 +1357,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Editing Project", style = MaterialTheme.typography.titleMedium)
-                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, transisi xfade, dan campuran audio; keyframe dan preview belum ada.",
+                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, transisi xfade, dan campuran audio. Preview 5 detik memakai batas durasi dan resolusi 640 px; keyframe belum ada.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
                     modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)
@@ -1396,6 +1399,11 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         TextButton(onClick = { renderEditTimeline(id) }, enabled = !loading && !editRendering && !rendering,
                             modifier = Modifier.testTag("editing_render_${id}")) {
                             Text(if (editRendering) "Merender timeline…" else "Render timeline")
+                        }
+                        TextButton(onClick = { renderEditTimeline(id, preview = true) },
+                            enabled = !loading && !editRendering && !rendering,
+                            modifier = Modifier.testTag("editing_preview_${id}")) {
+                            Text("Preview 5 dtk")
                         }
                     }
                 }
@@ -1664,7 +1672,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                 modifier = Modifier.testTag("editing_clip_update_transition")
                             ) { Text("Simpan transisi") }
                         }
-                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, lapisan teks, dan transisi xfade; keyframe belum dijalankan.",
+                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, lapisan teks, dan transisi xfade. Preview 5 detik membatasi durasi dan resolusi 640 px; keyframe belum dijalankan.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

@@ -249,3 +249,11 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Checks: Robolectric `StudioFlowRobolectricTest` — 6/6 OK (new `resumeRetriesWhenBridgeHealthBecomesReady`); Python `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 62 OK.
 - Current position: baseline 50%; Part 1 delivered (60%); Part 2 delivered (70%); Part 3 delivered (80%). Next authorized batch: Part 4 (80% → 90%). Evidence is the code and focused tests above plus CI `unit` success; it is not physical-device, live-provider, or owner-signed release acceptance.
 - Residual limits: JSON draft editor only; Script/Scene Plan stages are always listed even when a content type may omit an artifact; offline fallback has no external evidence. SKIP: physical-device acceptance (no device), live provider/model acceptance (no credentials), owner-signed release APK (no signing secrets). Full-suite final checks and product APK build stay in the final Part 5 pass.
+
+## 27 December — Part 4 (in progress): bounded timeline draft preview
+
+- `render.timeline` now accepts `preview` and `preview_duration_ms` (default 5000 ms, range 500–15000 ms): it trims a copy of the timeline to the prefix, clamps source ranges, fades, and transitions, caps video dimension at 640 px, labels the asset and record as preview, and still runs QC and verification. Audio deliverables use the same preview path.
+- Bridge capability `timeline_preview_render` is implemented; `integrated_timeline_preview_and_render` is no longer marked not implemented. MCP `cs.render_edit_timeline` exposes `preview` and `preview_duration_ms`.
+- Android Library adds "Preview 5 dtk" per Edit Project; status shows "Preview 5 dtk · QC … · verifikasi …" and the preview asset becomes the output for "Putar hasil render".
+- Checks: `tests.test_timeline_render tests.test_bridge tests.test_cs_mcp_server` — 73 OK; Robolectric `LibraryScreenRobolectricTest` — 7/7 OK.
+- Current position: Part 4 in progress (80% overall, target 90%). Still open: full interactive preview, keyframes, ducking/loudness targets, drag/snapping/playhead, device/live-provider/signing SKIP.
