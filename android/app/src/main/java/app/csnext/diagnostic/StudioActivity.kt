@@ -78,6 +78,14 @@ class StudioActivity : Activity() {
     private lateinit var conceptAngleInput: EditText
     private lateinit var draftScriptInput: EditText
     private lateinit var workflowStatus: TextView
+    private lateinit var creativeWorkflowStatus: TextView
+    private lateinit var loadCreativeWorkflowButton: Button
+    private lateinit var approveConceptButton: Button
+    private lateinit var approveScriptButton: Button
+    private lateinit var approveScenePlanButton: Button
+    private var latestConceptId: String = ""
+    private var latestScriptId: String = ""
+    private var latestScenePlanId: String = ""
     private lateinit var createStarterButton: Button
     private lateinit var saveBriefButton: Button
     private lateinit var reloadButton: Button
@@ -327,6 +335,31 @@ class StudioActivity : Activity() {
                 createStarterWorkflow()
             }
         }
+
+        creativeWorkflowStatus = TextView(this).apply {
+            text = "Muat Creative Workflow untuk meninjau Concept, Script, dan Scene Plan."
+            textSize = 12f
+            setPadding(0, 4, 0, 8)
+        }
+        loadCreativeWorkflowButton = Button(this).apply {
+            text = "Muat Creative Workflow"
+            setOnClickListener { loadCreativeWorkflow() }
+        }
+        approveConceptButton = Button(this).apply {
+            text = "Setujui Concept (selected)"
+            isEnabled = false
+            setOnClickListener { approveArtifact(latestConceptId, "selected") }
+        }
+        approveScriptButton = Button(this).apply {
+            text = "Setujui Script (approved)"
+            isEnabled = false
+            setOnClickListener { approveArtifact(latestScriptId, "approved") }
+        }
+        approveScenePlanButton = Button(this).apply {
+            text = "Setujui Scene Plan (ready)"
+            isEnabled = false
+            setOnClickListener { approveArtifact(latestScenePlanId, "ready") }
+        }
         saveBriefButton = Button(this).apply {
             text = "Simpan perubahan ide"
             setOnClickListener { saveBrief() }
@@ -572,6 +605,12 @@ class StudioActivity : Activity() {
             addView(conceptAngleInput)
             addView(draftScriptInput)
             addView(createStarterButton)
+            addView(sectionLabel("Creative Workflow (review & resume)"))
+            addView(creativeWorkflowStatus)
+            addView(loadCreativeWorkflowButton)
+            addView(approveConceptButton)
+            addView(approveScriptButton)
+            addView(approveScenePlanButton)
             addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
@@ -739,6 +778,86 @@ class StudioActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread { bridgeStatus.text = "Bridge: unavailable" }
                 appendLog("FAIL health: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    private fun loadCreativeWorkflow() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        loadCreativeWorkflowButton.isEnabled = false
+        worker.execute {
+            try {
+                check(workspaceId.isNotBlank() && projectId.isNotBlank()) {
+                    "Buat atau pilih Workspace dan Project terlebih dahulu."
+                }
+                val client = bridgeClient(url)
+                val data = client.execute("creative.workflow.get", org.json.JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId))
+                val artifacts = data.optJSONObject("artifacts")
+                val concept = artifacts?.optJSONObject("concept")
+                val script = artifacts?.optJSONObject("script")
+                val scenePlan = artifacts?.optJSONObject("scene_plan")
+                val summary = data.optJSONObject("stage_summary")
+                latestConceptId = concept?.optString("id").orEmpty()
+                latestScriptId = script?.optString("id").orEmpty()
+                latestScenePlanId = scenePlan?.optString("id").orEmpty()
+                val lines = mutableListOf<String>()
+                lines.add("Concept: " + (concept?.optString("title")?.ifBlank { latestConceptId } ?: "belum ada") +
+                    " [" + (concept?.optString("status") ?: "") + "]")
+                lines.add("Script: " + (script?.optString("title")?.ifBlank { latestScriptId } ?: "belum ada") +
+                    " [" + (script?.optString("status") ?: "") + "]")
+                lines.add("Scene Plan: " + (scenePlan?.optString("title")?.ifBlank { latestScenePlanId } ?: "belum ada") +
+                    " [" + (scenePlan?.optString("status") ?: "") + "]")
+                lines.add("Tahap: concept=" + (summary?.optBoolean("has_concept") == true) +
+                    " treatment=" + (summary?.optBoolean("has_treatment") == true) +
+                    " script=" + (summary?.optBoolean("has_script") == true) +
+                    " scene_plan=" + (summary?.optBoolean("has_scene_plan") == true))
+                runOnUiThread {
+                    creativeWorkflowStatus.text = lines.joinToString("\n")
+                    approveConceptButton.isEnabled = latestConceptId.isNotBlank()
+                    approveScriptButton.isEnabled = latestScriptId.isNotBlank()
+                    approveScenePlanButton.isEnabled = latestScenePlanId.isNotBlank()
+                }
+                appendLog("Creative workflow loaded: concept=$latestConceptId script=$latestScriptId scene_plan=$latestScenePlanId")
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal memuat Creative Workflow: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL creative workflow: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { loadCreativeWorkflowButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun approveArtifact(artifactId: String, status: String) {
+        if (artifactId.isBlank()) return
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        worker.execute {
+            try {
+                val client = bridgeClient(url)
+                client.execute("artifact.transition", org.json.JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", artifactId)
+                    .put("status", status))
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Artifact $artifactId -> $status"
+                }
+                appendLog("PASS artifact transition: $artifactId -> $status")
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal menyetujui: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL artifact transition: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
     }

@@ -1,8 +1,7 @@
 # CS-next — Shared Session State
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
-**Last reconciled:** 2026-12-25
-**Current source snapshot inspected:** `07e91791807f4c596eb35d5c383eff5d88fd3d4e` · later commits add focused Python/Robolectric tests and documentation updates; the Editing UI source is not yet compiled or runtime-verified.
+**Historical handoff last reconciled:** 2026-12-25. This header and older session-log entries are historical, not current execution authority. For current tasks read `AGENTS.md` → `docs/ACTIVE_BATCH.md`; for current implementation evidence read `docs/WORK_INVENTORY.md` and `docs/STATUS.md`.
 
 ## Current authority — read this before the historical log
 
@@ -25,11 +24,11 @@
 - Research assessment is evidence-aware but must not be described as absolute truth verification. A verdict label alone is not proof.
 - Integrated editing remains OPEN: the available image/video render operations are not a complete non-destructive multi-track editor. See PRODUCT_SPECIFICATION §11, PRODUCT_ACCEPTANCE §5, and WORK_INVENTORY B5.
 - Live provider-backed semantic audiovisual inspection and full physical-device product acceptance must be stated according to the latest evidence; synthetic payload/transport tests are not proof of semantic perception.
-- The previous documentation-reconciliation task had no tests/builds. The resumed Editing task added focused Python and Robolectric tests but has not executed them; the Android UI has not been compiled, built, or device-verified. Small focused tests are permitted during implementation under the owner's 25 Dec correction.
+- The Editing implementation has since advanced beyond this historical note. The 26 December `WORK_INVENTORY.md` entry records focused Python and Android JVM/Robolectric checks passing for the editing/timeline work. Do not reuse this older paragraph as current test status; consult the exact latest evidence in `WORK_INVENTORY.md` and `STATUS.md`.
 
-## Active work
+## Active work — superseded by the current batch assignment
 
-**Current task:** continue closing real product gaps from WORK_INVENTORY, beginning with the Editing vertical slice. The repository-wide Markdown reconciliation is complete as documentation work only; it is not product completion. Inspect implementation and remaining work, then make focused source changes. Keep the product scope broad and adaptive.
+**Current task:** execute **Part 1 only (50% → 60%)** as defined in [docs/ACTIVE_BATCH.md](ACTIVE_BATCH.md): complete the Scene Media Readiness user workflow in the Android product app, building on the existing scene media manifest. Do not continue treating the older “Editing vertical slice” note in this file as the active assignment; the editing foundation and its latest checks are recorded in `WORK_INVENTORY.md`. Do not start Part 2 until Part 1 is delivered, committed, checked, and reported.
 
 ## Session log
 

@@ -30,6 +30,20 @@ MAX_TIMELINE_MS = 24 * 60 * 60 * 1000
 MIN_GAIN_DB = -60.0
 MAX_GAIN_DB = 24.0
 CLIP_AUDIO_PROPERTIES = frozenset({"gain_db", "fade_in_ms", "fade_out_ms"})
+VISUAL_CLIP_PROPERTIES = frozenset({"x", "y", "scale", "opacity"})
+TEXT_CLIP_PROPERTIES = frozenset({"text", "font_size", "font_color", "box", "box_color", "align"})
+HEX_COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
+MAX_TEXT_LENGTH = 500
+_UNSET = object()
+TRANSITION_TYPES = frozenset({
+    "fade", "fadeblack", "fadewhite", "distance", "wipeleft", "wiperight",
+    "wipeup", "wipedown", "slideleft", "slideright", "slideup", "slidedown",
+    "circlecrop", "rectcrop", "circleopen", "circleclose", "dissolve",
+    "pixelize", "diagtl", "diagtr", "diagbl", "diagbr", "hlslice", "hrslice",
+    "vuslice", "vdslice", "hblur", "fadegrays", "squeezeh", "squeezev",
+    "zoomin", "hlwind", "hrwind", "vuwind", "vdwind", "coverleft", "coverright",
+    "coverup", "coverdown", "revealleft", "revealright", "revealup", "revealdown",
+})
 CLIP_COMPATIBILITY = {
     "video": {"video", "image", "graphic"},
     "audio": {"audio"},
@@ -137,6 +151,76 @@ def _normalize_audio_properties(properties: dict[str, Any], duration_ms: int, cl
             properties[key] = _integer(properties[key], key, 0, duration_ms)
     if properties.get("fade_in_ms", 0) + properties.get("fade_out_ms", 0) > duration_ms:
         raise WorkspaceError("Total fade melebihi durasi clip")
+
+
+def _normalize_visual_properties(properties: dict[str, Any], clip_type: str) -> None:
+    visual_keys = VISUAL_CLIP_PROPERTIES & set(properties)
+    text_keys = TEXT_CLIP_PROPERTIES & set(properties)
+    if clip_type == "audio":
+        if visual_keys or text_keys:
+            raise WorkspaceError("Properti visual atau teks hanya berlaku untuk clip visual atau teks")
+        return
+    if clip_type != "text" and text_keys:
+        raise WorkspaceError("Properti teks hanya berlaku untuk clip teks")
+    if clip_type == "text":
+        if "scale" in properties:
+            raise WorkspaceError("scale hanya berlaku untuk clip media visual")
+        text = properties.get("text")
+        if not isinstance(text, str):
+            raise WorkspaceError("Clip teks wajib memiliki properti text")
+        if not text.strip() or len(text) > MAX_TEXT_LENGTH:
+            raise WorkspaceError("Properti text clip teks harus 1–500 karakter")
+        if any(ord(c) < 32 and c not in "\n\t" for c in text) or any(c in "{}\\" for c in text):
+            raise WorkspaceError("Properti text clip teks berisi karakter yang tidak didukung")
+        if "font_size" in properties:
+            properties["font_size"] = _integer(properties["font_size"], "font_size", 8, 300)
+        for key in ("font_color", "box_color"):
+            if key in properties:
+                color = properties[key]
+                if not isinstance(color, str) or not HEX_COLOR_PATTERN.match(color):
+                    raise WorkspaceError(f"{key} harus berupa warna heksadesimal #RRGGBB")
+        if "box" in properties and not isinstance(properties["box"], bool):
+            raise WorkspaceError("box harus boolean")
+        if "align" in properties and properties["align"] not in {"left", "center", "right"}:
+            raise WorkspaceError("align harus left, center, atau right")
+    for key in visual_keys:
+        value = properties[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise WorkspaceError(f"{key} harus berupa angka")
+        number = float(value)
+        if number != number:
+            raise WorkspaceError(f"{key} harus berupa angka")
+        low, high = ((0.05, 1.0) if key == "scale" else (0.0, 1.0))
+        if not low <= number <= high:
+            raise WorkspaceError(f"{key} harus di antara {low:g} dan {high:g}")
+        properties[key] = number
+
+
+def _normalize_transition_value(value: Any, field: str, duration_ms: int) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise WorkspaceError(f"{field} harus berupa objek JSON")
+    allowed = {"type", "duration_ms", "properties", "alignment"}
+    if set(value) - allowed:
+        raise WorkspaceError(f"{field} berisi field yang tidak dikenal")
+    if "duration_ms" not in value:
+        raise WorkspaceError(f"Durasi {field} wajib diisi")
+    transition_type = _text(value.get("type", "fade"), f"Jenis {field}", 80, required=True)
+    if transition_type not in TRANSITION_TYPES:
+        raise WorkspaceError(f"Jenis transisi {transition_type} tidak didukung")
+    transition_duration = _integer(value.get("duration_ms"), f"Durasi {field}", 1, duration_ms)
+    alignment = value.get("alignment", "center")
+    if not isinstance(alignment, str) or alignment not in {"center", "start", "end"}:
+        raise WorkspaceError(f"alignment {field} harus center, start, atau end")
+    props = value.get("properties", {})
+    if props is None:
+        props = {}
+    props = _json_object(props, f"Properti {field}", 8_000)
+    return {
+        "type": transition_type, "duration_ms": transition_duration,
+        "alignment": alignment, "properties": props,
+    }
 
 
 def _clamp_clip_fades(clip: dict[str, Any]) -> None:
@@ -728,6 +812,7 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
                     raise WorkspaceError("Rentang sumber clip tidak valid")
             properties = _json_object(raw_clip.get("properties", {}), "Properti Clip", 24_000)
             _normalize_audio_properties(properties, duration, clip_type)
+            _normalize_visual_properties(properties, clip_type)
             keyframes = raw_clip.get("keyframes", [])
             if not isinstance(keyframes, list) or len(keyframes) > 200:
                 raise WorkspaceError("Setiap Clip maksimal memiliki 200 keyframe")
@@ -752,12 +837,18 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
             for key in ("transition_in", "transition_out"):
                 transition = raw_clip.get(key)
                 if transition is not None:
-                    if not isinstance(transition, dict) or set(transition) - {"type", "duration_ms", "properties"}:
+                    if not isinstance(transition, dict) or set(transition) - {"type", "duration_ms", "properties", "alignment"}:
                         raise WorkspaceError(f"{key} tidak valid")
                     transition_type = _text(transition.get("type"), "Jenis transisi", 80, required=True)
+                    if transition_type not in TRANSITION_TYPES:
+                        raise WorkspaceError(f"Jenis transisi {transition_type} tidak didukung")
                     transition_duration = _integer(transition.get("duration_ms"), "Durasi transisi", 1, duration)
+                    alignment = transition.get("alignment", "center")
+                    if not isinstance(alignment, str) or alignment not in {"center", "start", "end"}:
+                        raise WorkspaceError("alignment transisi harus center, start, atau end")
                     transitions[key] = {
                         "type": transition_type, "duration_ms": transition_duration,
+                        "alignment": alignment,
                         "properties": _json_object(transition.get("properties", {}), "Properti transisi", 8_000),
                     }
                 else:
@@ -1195,12 +1286,51 @@ def update_edit_track(
 
 
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
+def add_edit_clip(
+    workspace_id: str, project_id: str, edit_id: Any, track_id: Any, *,
+    clip_type: Any, asset_id: Any = None, title: Any = "", start_ms: Any = 0,
+    duration_ms: Any, source_in_ms: Any = 0, source_out_ms: Any = None,
+    properties: Any = None, notes: Any = "",
+    transition_in: Any = None, transition_out: Any = None,
+) -> dict[str, Any]:
+    path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
+    if track.get("locked"):
+        raise WorkspaceError("Track terkunci tidak dapat diubah")
+    if not isinstance(clip_type, str) or clip_type not in CLIP_TYPES:
+        raise WorkspaceError("Jenis clip tidak didukung")
+    if clip_type not in CLIP_COMPATIBILITY[track["track_type"]]:
+        raise WorkspaceError(f"Clip {clip_type} tidak cocok dengan track {track['track_type']}")
+    start = _integer(start_ms, "start_ms", 0, MAX_TIMELINE_MS)
+    duration = _integer(duration_ms, "duration_ms", 1, MAX_TIMELINE_MS)
+    if start + duration > MAX_TIMELINE_MS:
+        raise WorkspaceError("Clip melewati batas durasi timeline 24 jam")
+    for other in track.get("clips", []):
+        if start < other["start_ms"] + other["duration_ms"] and other["start_ms"] < start + duration:
+            raise WorkspaceError("Clip bertabrakan dengan clip lain pada track yang sama")
+    props = {} if properties is None else _json_object(properties, "Properti Clip", 24_000)
+    _normalize_audio_properties(props, duration, clip_type)
+    _normalize_visual_properties(props, clip_type)
+    normalized_in = _normalize_transition_value(transition_in, "transition_in", duration)
+    normalized_out = _normalize_transition_value(transition_out, "transition_out", duration)
+    clip = {
+        "id": str(uuid.uuid4()), "clip_type": clip_type, "asset_id": asset_id,
+        "title": title, "start_ms": start, "duration_ms": duration,
+        "source_in_ms": source_in_ms, "source_out_ms": source_out_ms,
+        "properties": props, "keyframes": [], "transition_in": normalized_in,
+        "transition_out": normalized_out, "notes": notes,
+    }
+    track.setdefault("clips", []).append(clip)
+    return _commit_data(path, record, workspace_id, project_id, data)
+
+
+@serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
 def update_edit_clip(
     workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
     title: Any = None, notes: Any = None, gain_db: Any = None,
-    fade_in_ms: Any = None, fade_out_ms: Any = None,
+    fade_in_ms: Any = None, fade_out_ms: Any = None, properties: Any = None,
+    transition_in: Any = _UNSET, transition_out: Any = _UNSET,
 ) -> dict[str, Any]:
-    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms)):
+    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms, properties)) and transition_in is _UNSET and transition_out is _UNSET:
         raise WorkspaceError("Tidak ada perubahan clip yang diminta")
     path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
     if track.get("locked"):
@@ -1210,13 +1340,26 @@ def update_edit_clip(
         clip["title"] = _text(title, "Judul Clip", 240)
     if notes is not None:
         clip["notes"] = _text(notes, "Catatan Clip", 2_000)
-    properties = clip.setdefault("properties", {})
+    merged = clip.setdefault("properties", {})
     if gain_db is not None:
-        properties["gain_db"] = gain_db
+        merged["gain_db"] = gain_db
     if fade_in_ms is not None:
-        properties["fade_in_ms"] = fade_in_ms
+        merged["fade_in_ms"] = fade_in_ms
     if fade_out_ms is not None:
-        properties["fade_out_ms"] = fade_out_ms
+        merged["fade_out_ms"] = fade_out_ms
+    if properties is not None:
+        patch = _json_object(properties, "Properti Clip", 24_000)
+        for key, value in patch.items():
+            if value is None:
+                merged.pop(key, None)
+            else:
+                merged[key] = value
+    if not merged:
+        clip["properties"] = {}
+    if transition_in is not _UNSET:
+        clip["transition_in"] = _normalize_transition_value(transition_in, "transition_in", clip["duration_ms"])
+    if transition_out is not _UNSET:
+        clip["transition_out"] = _normalize_transition_value(transition_out, "transition_out", clip["duration_ms"])
     return _commit_data(path, record, workspace_id, project_id, data)
 
 

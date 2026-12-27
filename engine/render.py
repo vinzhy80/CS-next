@@ -29,6 +29,7 @@ MIN_DIMENSION = 16
 MAX_DURATION_SECONDS = 3600.0
 RENDER_TIMEOUT_SECONDS = 300
 BACKGROUND_PATTERN = re.compile(r"^(?:[a-z]{3,12}|#[0-9a-fA-F]{6})$")
+COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 FFMPEG_ENV = "CSNEXT_FFMPEG"
 FFPROBE_ENV = "CSNEXT_FFPROBE"
 AUDIO_PEAK_CEILING_DBFS = -0.1
@@ -618,9 +619,108 @@ def _prepare_audio_clip(
     return {"clip": raw_clip, "asset": asset, "path": input_path, "probe": probe}
 
 
+def _overlay_params(clip: dict[str, Any]) -> tuple[float, float, float, float]:
+    properties = clip.get("properties") if isinstance(clip.get("properties"), dict) else {}
+    defaults = {"scale": 0.35, "x": 0.6, "y": 0.6, "opacity": 1.0}
+    values: dict[str, float] = {}
+    for key, default in defaults.items():
+        value = properties.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise WorkspaceError(f"{key} clip overlay tidak valid")
+        number = float(value)
+        low, high = ((0.05, 1.0) if key == "scale" else (0.0, 1.0))
+        if number != number or not low <= number <= high:
+            raise WorkspaceError(f"{key} clip overlay tidak valid")
+        values[key] = number
+    return values["scale"], values["x"], values["y"], values["opacity"]
+
+
+def _text_overlay_params(clip: dict[str, Any], out_height: int) -> dict[str, Any]:
+    properties = clip.get("properties") if isinstance(clip.get("properties"), dict) else {}
+    text = properties.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 500:
+        raise WorkspaceError("Teks clip overlay tidak valid")
+    font_size = properties.get("font_size", max(12, min(300, round(out_height * 0.07))))
+    if isinstance(font_size, bool) or not isinstance(font_size, int) or not 8 <= font_size <= 300:
+        raise WorkspaceError("font_size clip teks tidak valid")
+    result: dict[str, Any] = {"text": text, "font_size": font_size, "font_color": "#ffffff",
+                              "box": False, "box_color": "#000000", "align": "left"}
+    for key in ("font_color", "box_color"):
+        if key in properties:
+            value = properties[key]
+            if not isinstance(value, str) or not COLOR_PATTERN.match(value):
+                raise WorkspaceError(f"{key} clip teks tidak valid")
+            result[key] = value.lower()
+    if "box" in properties:
+        if not isinstance(properties["box"], bool):
+            raise WorkspaceError("box clip teks tidak valid")
+        result["box"] = properties["box"]
+    if "align" in properties:
+        if properties["align"] not in {"left", "center", "right"}:
+            raise WorkspaceError("align clip teks tidak valid")
+        result["align"] = properties["align"]
+    for key in ("x", "y", "opacity"):
+        value = properties.get(key, 0.8 if key == "y" else (0.0 if key == "x" else 1.0))
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise WorkspaceError(f"{key} clip teks tidak valid")
+        number = float(value)
+        if number != number or not 0.0 <= number <= 1.0:
+            raise WorkspaceError(f"{key} clip teks tidak valid")
+        result[key] = number
+    return result
+
+
+def _ass_time(ms: int) -> str:
+    centis = max(0, ms // 10)
+    hours, rest = divmod(centis, 360000)
+    minutes, rest = divmod(rest, 6000)
+    seconds, centis = divmod(rest, 100)
+    return f"{hours}:{minutes:02d}:{seconds:02d}.{centis:02d}"
+
+
+def _ass_color(color: str, opacity: float = 1.0) -> str:
+    alpha = max(0, min(255, round((1.0 - opacity) * 255)))
+    red, green, blue = color[1:3], color[3:5], color[5:7]
+    return f"&H{alpha:02X}{blue.upper()}{green.upper()}{red.upper()}"
+
+
+def _build_ass_document(out_width: int, out_height: int, items: list[dict[str, Any]]) -> str:
+    lines = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {out_width}", f"PlayResY: {out_height}",
+        "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
+        "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    ]
+    events: list[str] = []
+    for index, item in enumerate(items):
+        style = f"T{index}"
+        border_style = 3 if item["box"] else 1
+        outline = max(2, round(item["font_size"] * 0.25)) if item["box"] else max(1, round(item["font_size"] * 0.06))
+        primary = _ass_color(item["font_color"], item["opacity"])
+        outline_color = _ass_color(item["box_color"], item["opacity"] * 0.75 if item["box"] else item["opacity"])
+        back = _ass_color("#000000", 0.0)
+        lines.append(
+            f"Style: {style},DejaVu Sans,{item['font_size']},{primary},{primary},{outline_color},{back},"
+            f"0,0,0,0,100,100,0,0,{border_style},{outline},0,7,0,0,0,1"
+        )
+        alignment = {"left": 7, "center": 8, "right": 9}[item["align"]]
+        text = item["text"].replace("\n", "\\N")
+        events.append(
+            f"Dialogue: 0,{_ass_time(item['start_ms'])},{_ass_time(item['start_ms'] + item['duration_ms'])},"
+            f"{style},,0,0,0,,{{\\an{alignment}\\pos({item['pixel_x']},{item['pixel_y']})}}{text}"
+        )
+    lines.extend(["", "[Events]",
+                  "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *events, ""])
+    return "\n".join(lines)
+
+
 def _evaluate_timeline_qc(
     path: Path, *, width: int, height: int, expected_duration: float, clip_count: int,
     probe: dict[str, Any], audio_expected: bool = False, audio_source_count: int = 0,
+    overlay_count: int = 0, text_count: int = 0, visual_track_count: int = 1,
+    transition_count: int = 0,
 ) -> dict[str, Any]:
     size = path.stat().st_size
     if size <= 0:
@@ -665,6 +765,10 @@ def _evaluate_timeline_qc(
         "duration_seconds": duration,
         "expected_duration_seconds": expected_duration,
         "clip_count": clip_count,
+        "overlay_count": overlay_count,
+        "text_count": text_count,
+        "visual_track_count": visual_track_count,
+        "transition_count": transition_count,
         "has_audio": bool(audio_streams),
         "audio_expected": audio_expected,
         "audio_source_count": audio_source_count,
@@ -683,9 +787,13 @@ def render_edit_project(
 ) -> dict[str, Any]:
     """Render one Edit Project timeline to a new asset.
 
-    Video deliverables use one enabled video/image track cut in order, with
-    optional audio mixing, to one MP4. Audio deliverables mix the enabled audio
-    track to one AAC file. Output is imported as a new asset.
+    Video deliverables use one contiguous video/image base track rendered in
+    sequence. Adjacent base clips may use transition_out/transition_in for xfade
+    crossfades. Higher enabled visual tracks are composited as overlays
+    (images/graphics/video) or timed text/caption layers. Base video audio and
+    audio tracks are mixed. Audio deliverables mix the enabled audio tracks to
+    one AAC file. Keyframed properties are not executed yet. Output is imported
+    as a new asset.
     """
     from engine.editing import get_edit_project
 
@@ -697,11 +805,6 @@ def render_edit_project(
     if deliverable not in {"video", "audio"}:
         raise WorkspaceError("Render timeline hanya mendukung deliverable video atau audio")
     tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
-    visual_tracks = [
-        track for track in tracks
-        if isinstance(track, dict) and track.get("track_type") in {"video", "image"}
-        and track.get("enabled", True) and track.get("clips")
-    ]
     if deliverable == "audio":
         audio_tracks = [
             track for track in tracks
@@ -825,18 +928,31 @@ def render_edit_project(
         _write_render_record(root, record)
         return record
 
-    if not visual_tracks:
+    visual_types = {"video", "image"}
+    overlay_types = {"video", "image", "graphics", "text", "captions"}
+    base_candidates = [
+        track for track in tracks
+        if isinstance(track, dict) and track.get("track_type") in visual_types
+        and track.get("enabled", True) and track.get("clips")
+    ]
+    if not base_candidates:
         raise WorkspaceError("Edit Project belum memiliki clip visual untuk dirender")
-
-    if len(visual_tracks) > 1:
-        raise WorkspaceError("Render timeline saat ini hanya mendukung satu track visual aktif")
-    track = visual_tracks[0]
+    base_candidates.sort(key=lambda item: item.get("order", 0))
+    track = base_candidates[0]
+    overlay_tracks = [
+        item for item in tracks
+        if isinstance(item, dict) and item is not track and item.get("track_type") in overlay_types
+        and item.get("enabled", True) and item.get("clips")
+    ]
+    overlay_tracks.sort(key=lambda item: (item.get("order", 0), str(item.get("id", ""))))
     clips = sorted(
-        [clip for clip in track["clips"] if isinstance(clip, dict) and clip.get("clip_type") in {"video", "image"}],
+        [clip for clip in track["clips"] if isinstance(clip, dict)],
         key=lambda clip: clip.get("start_ms", 0),
     )
     if not clips:
         raise WorkspaceError("Track visual tidak memiliki clip video atau gambar")
+    if any(clip.get("clip_type") not in {"video", "image"} for clip in clips):
+        raise WorkspaceError("Track visual dasar hanya mendukung clip video atau gambar")
     if len(clips) > MAX_TIMELINE_CLIPS:
         raise WorkspaceError(f"Render timeline maksimal {MAX_TIMELINE_CLIPS} clip")
     cursor = 0
@@ -847,7 +963,46 @@ def render_edit_project(
         if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
             raise WorkspaceError("Durasi clip timeline tidak valid")
         cursor += duration_ms
-    expected_duration = cursor / 1000.0
+    # Detect per-boundary transitions between base clips.
+    boundary_transitions: list[float] = []
+    for i in range(len(clips) - 1):
+        transition = None
+        if isinstance(clips[i].get("transition_out"), dict):
+            transition = clips[i].get("transition_out")
+        elif isinstance(clips[i + 1].get("transition_in"), dict):
+            transition = clips[i + 1].get("transition_in")
+        td = 0.0
+        if isinstance(transition, dict):
+            raw_td = transition.get("duration_ms", 0)
+            if isinstance(raw_td, bool) or not isinstance(raw_td, int) or raw_td < 1:
+                raise WorkspaceError("Durasi transisi tidak valid")
+            td = raw_td / 1000.0
+            if td > clips[i]["duration_ms"] / 1000.0 or td > clips[i + 1]["duration_ms"] / 1000.0:
+                raise WorkspaceError("Durasi transisi melebihi durasi clip")
+        boundary_transitions.append(td)
+    has_transitions = any(td > 0 for td in boundary_transitions)
+    transition_count = sum(1 for td in boundary_transitions if td > 0)
+    base_new_start_ms: list[int] = [0]
+    for i in range(1, len(clips)):
+        td_ms = int(round(boundary_transitions[i - 1] * 1000.0))
+        base_new_start_ms.append(base_new_start_ms[-1] + clips[i - 1]["duration_ms"] - td_ms)
+    orig_start_ms: list[int] = [0]
+    for i in range(1, len(clips)):
+        orig_start_ms.append(orig_start_ms[-1] + clips[i - 1]["duration_ms"])
+
+    def _map_timeline_time(value_ms: int) -> int:
+        if not clips:
+            return value_ms
+        for i in range(len(clips)):
+            o_start = orig_start_ms[i]
+            o_end = o_start + clips[i]["duration_ms"]
+            if value_ms < o_end or i == len(clips) - 1:
+                return base_new_start_ms[i] + (value_ms - o_start)
+        return base_new_start_ms[-1] + clips[-1]["duration_ms"]
+    transition_total_ms = int(round(sum(boundary_transitions) * 1000.0))
+    expected_duration = (cursor - transition_total_ms) / 1000.0
+    if expected_duration <= 0:
+        raise WorkspaceError("Durasi timeline setelah transisi tidak valid")
     if expected_duration > MAX_DURATION_SECONDS:
         raise WorkspaceError("Durasi timeline melebihi batas render")
     settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
@@ -918,6 +1073,82 @@ def render_edit_project(
         out_width, out_height = _resolve_timeline_dimensions(
             width, height, settings, prepared[0]["probe"]
         )
+        overlay_items: list[dict[str, Any]] = []
+        for overlay_track in overlay_tracks:
+            overlay_clips = sorted(
+                [clip for clip in overlay_track.get("clips", []) if isinstance(clip, dict)],
+                key=lambda clip: clip.get("start_ms", 0),
+            )
+            for clip in overlay_clips:
+                clip_type = clip.get("clip_type")
+                start_ms = clip.get("start_ms")
+                duration_ms = clip.get("duration_ms")
+                if isinstance(start_ms, bool) or not isinstance(start_ms, int) or start_ms < 0:
+                    raise WorkspaceError("Posisi awal clip overlay tidak valid")
+                if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
+                    raise WorkspaceError("Durasi clip overlay tidak valid")
+                if start_ms + duration_ms > cursor:
+                    raise WorkspaceError("Clip overlay berada di luar durasi timeline")
+                if clip_type == "text":
+                    params = _text_overlay_params(clip, out_height)
+                    pixel_x = max(0, min(out_width - 1, round(params["x"] * out_width)))
+                    pixel_y = max(0, min(out_height - 1, round(params["y"] * out_height)))
+                    overlay_items.append({
+                        "kind": "text", "clip": clip, "track_id": overlay_track.get("id", ""),
+                        "start_ms": _map_timeline_time(int(start_ms)), "duration_ms": duration_ms,
+                        **params, "pixel_x": pixel_x, "pixel_y": pixel_y,
+                    })
+                    continue
+                if clip_type not in {"video", "image", "graphic"}:
+                    raise WorkspaceError(f"Jenis clip overlay {clip_type} tidak didukung untuk render")
+                if clip.get("asset_id") is None:
+                    raise WorkspaceError("Clip overlay media wajib terhubung ke Media Asset")
+                asset = get_asset(workspace_id, project_id, clip.get("asset_id"), verify_file=True)
+                expected_type = "video" if clip_type == "video" else "image"
+                if asset.get("asset_type") != expected_type:
+                    raise WorkspaceError(f"Asset clip overlay harus bertipe {expected_type}")
+                index = len(prepared) + len(overlay_items)
+                suffix = Path(str(asset.get("file_name", "input"))).suffix.lower()
+                input_path = tmp_dir / f"overlay{index}{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+                _copy_asset_input(workspace_id, project_id, asset, input_path)
+                probe = _probe(input_path)
+                source_width, source_height = _probe_dimensions(probe)
+                source_in_ms = clip.get("source_in_ms", 0) or 0
+                if clip_type == "video":
+                    source_duration = _probe_duration(probe)
+                    if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                        raise WorkspaceError("Durasi sumber video clip overlay tidak valid")
+                    if source_in_ms / 1000.0 + duration_ms / 1000.0 > source_duration + 0.05:
+                        raise WorkspaceError("Rentang sumber clip overlay melebihi durasi Media Asset")
+                    source_out_ms = clip.get("source_out_ms")
+                    if source_out_ms is not None and source_in_ms + duration_ms > source_out_ms:
+                        raise WorkspaceError("Durasi clip overlay melebihi rentang sumber clip")
+                scale, x, y, opacity = _overlay_params(clip)
+                overlay_width = int(round(out_width * scale))
+                if overlay_width % 2:
+                    overlay_width += 1
+                overlay_width = max(2, min(out_width, overlay_width))
+                overlay_height = int(round(overlay_width * source_height / source_width))
+                if overlay_height % 2:
+                    overlay_height += 1
+                overlay_height = max(2, min(out_height, overlay_height))
+                has_audio_stream = clip_type == "video" and any(
+                    isinstance(st, dict) and st.get("codec_type") == "audio"
+                    for st in probe.get("streams", [])
+                )
+                overlay_items.append({
+                    "kind": "media", "clip_type": clip_type, "clip": clip,
+                    "asset": asset, "path": input_path, "track_id": overlay_track.get("id", ""),
+                    "start_ms": _map_timeline_time(int(start_ms)), "duration_ms": duration_ms, "source_in_ms": source_in_ms,
+                    "has_audio_stream": has_audio_stream,
+                    "scale": scale, "x": x, "y": y, "opacity": opacity,
+                    "overlay_width": overlay_width, "overlay_height": overlay_height,
+                    "pixel_x": max(0, min(out_width - overlay_width, round(x * out_width))),
+                    "pixel_y": max(0, min(out_height - overlay_height, round(y * out_height))),
+                })
+        if len(overlay_items) > MAX_TIMELINE_CLIPS:
+            raise WorkspaceError(f"Render timeline maksimal {MAX_TIMELINE_CLIPS} clip overlay")
+
         command = [
             _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
         ]
@@ -940,7 +1171,80 @@ def render_edit_project(
             )
             filters.append(f"[{index}:v]{chain}[v{index}]")
             concat_inputs += f"[v{index}]"
-        filters.append(f"{concat_inputs}concat=n={len(prepared)}:v=1:a=0[out]")
+        if has_transitions:
+            current = "[v0]"
+            cumulative = clips[0]["duration_ms"] / 1000.0
+            for i in range(1, len(prepared)):
+                td = boundary_transitions[i - 1]
+                xfade_name = "fade"
+                transition_obj = None
+                if isinstance(clips[i - 1].get("transition_out"), dict):
+                    transition_obj = clips[i - 1].get("transition_out")
+                elif isinstance(clips[i].get("transition_in"), dict):
+                    transition_obj = clips[i].get("transition_in")
+                if isinstance(transition_obj, dict):
+                    xfade_name = str(transition_obj.get("type", "fade"))
+                offset = cumulative - td
+                if offset < 0:
+                    offset = 0.0
+                filters.append(
+                    f"{current}[v{i}]xfade=transition={xfade_name}:duration={td:.3f}:offset={offset:.3f}[xf{i}]"
+                )
+                current = f"[xf{i}]"
+                cumulative = cumulative + clips[i]["duration_ms"] / 1000.0 - td
+            filters.append(f"{current}null[basev]" if False else f"{current}copy[basev]")
+        else:
+            filters.append(f"{concat_inputs}concat=n={len(prepared)}:v=1:a=0[basev]")
+        next_input = len(prepared)
+        for item in overlay_items:
+            if item["kind"] != "media":
+                continue
+            item["input_index"] = next_input
+            next_input += 1
+            dur_seconds = item["duration_ms"] / 1000.0
+            if item["clip_type"] == "image":
+                command.extend(["-loop", "1", "-t", f"{dur_seconds:.3f}", "-i", str(item["path"])])
+            else:
+                command.extend(["-i", str(item["path"])])
+        current_label = "basev"
+        mix_index = 0
+        for item in overlay_items:
+            if item["kind"] != "media":
+                continue
+            index = item["input_index"]
+            dur_seconds = item["duration_ms"] / 1000.0
+            start_seconds = item["start_ms"] / 1000.0
+            end_seconds = start_seconds + dur_seconds
+            if item["clip_type"] == "image":
+                chain = "setpts=PTS-STARTPTS"
+            else:
+                source_start = (item.get("source_in_ms", 0) or 0) / 1000.0
+                chain = f"trim=start={source_start:.3f}:duration={dur_seconds:.3f},setpts=PTS-STARTPTS"
+            chain += (
+                f",scale={item['overlay_width']}:{item['overlay_height']},format=rgba,"
+                f"colorchannelmixer=aa={item['opacity']:.3f},"
+                f"setpts=PTS-STARTPTS+{start_seconds:.3f}/TB"
+            )
+            filters.append(f"[{index}:v]{chain}[ov{mix_index}]")
+            filters.append(
+                f"[{current_label}][ov{mix_index}]overlay=x={item['pixel_x']}:y={item['pixel_y']}:"
+                f"eof_action=pass:shortest=0:enable='between(t,{start_seconds:.3f},{end_seconds:.3f})'[mix{mix_index}]"
+            )
+            current_label = f"mix{mix_index}"
+            mix_index += 1
+        text_items = [item for item in overlay_items if item["kind"] == "text"]
+        if text_items:
+            ass_path = tmp_dir / "overlays.ass"
+            ass_path.write_text(_build_ass_document(out_width, out_height, text_items), encoding="utf-8")
+            ass_filter_path = str(ass_path).replace("\\", "\\\\").replace(":", "\\:")
+            fonts_dir = os.environ.get("CSNEXT_FONTS_DIR", "").strip()
+            ass_options = f"filename={ass_filter_path}"
+            if fonts_dir:
+                escaped_fonts = fonts_dir.replace("\\", "\\\\").replace(":", "\\:")
+                ass_options += f":fontsdir={escaped_fonts}"
+            filters.append(f"[{current_label}]ass={ass_options}[out]")
+        else:
+            filters.append(f"[{current_label}]null[out]")
         audio_labels: list[str] = []
         audio_sources: list[dict[str, Any]] = []
 
@@ -949,8 +1253,9 @@ def render_edit_project(
                 continue
             clip = item["clip"]
             start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
+            clip_start_ms = base_new_start_ms[index]
             audio_filters_chain = _audio_chain(
-                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"], clip
+                index, clip["duration_ms"] / 1000.0, start_seconds, clip_start_ms, clip
             )
             gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
             filters.append(audio_filters_chain)
@@ -958,25 +1263,45 @@ def render_edit_project(
             audio_sources.append({
                 "kind": "video_clip", "track_id": track.get("id", ""),
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
-                "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+                "start_ms": clip_start_ms, "duration_ms": clip["duration_ms"],
                 "source_in_ms": clip.get("source_in_ms", 0) or 0,
                 "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
             })
         for offset, item in enumerate(prepared_audio):
-            index = len(prepared) + offset
+            index = next_input + offset
             command.extend(["-i", str(item["path"])])
             clip = item["clip"]
             start_seconds = (clip.get("source_in_ms", 0) or 0) / 1000.0
+            mapped_start_ms = _map_timeline_time(int(clip.get("start_ms", 0) or 0))
             filters.append(_audio_chain(
-                index, clip["duration_ms"] / 1000.0, start_seconds, clip["start_ms"], clip
+                index, clip["duration_ms"] / 1000.0, start_seconds, mapped_start_ms, clip
             ))
             gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
             audio_labels.append(f"[a{index}]")
             audio_sources.append({
                 "kind": "audio_clip", "track_id": item["track_id"],
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
-                "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+                "start_ms": mapped_start_ms, "duration_ms": clip["duration_ms"],
                 "source_in_ms": clip.get("source_in_ms", 0) or 0,
+                "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
+            })
+        for item in overlay_items:
+            if item.get("kind") != "media" or item.get("clip_type") != "video" or not item.get("has_audio_stream"):
+                continue
+            clip = item["clip"]
+            index = item["input_index"]
+            start_seconds = (item.get("source_in_ms", 0) or 0) / 1000.0
+            delay_ms = int(item.get("start_ms", 0) or 0)
+            filters.append(_audio_chain(
+                index, item["duration_ms"] / 1000.0, start_seconds, delay_ms, clip
+            ))
+            gain, fade_in, fade_out = _clip_audio_params(clip, item["duration_ms"])
+            audio_labels.append(f"[a{index}]")
+            audio_sources.append({
+                "kind": "overlay_video_clip", "track_id": item["track_id"],
+                "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
+                "start_ms": delay_ms, "duration_ms": item["duration_ms"],
+                "source_in_ms": item.get("source_in_ms", 0) or 0,
                 "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
             })
         audio_expected = bool(audio_labels)
@@ -998,10 +1323,39 @@ def render_edit_project(
         if result.returncode != 0 or not output_path.is_file():
             raise WorkspaceError("FFmpeg gagal merender timeline")
         probe = _probe(output_path)
+        overlay_records = []
+        for item in overlay_items:
+            clip = item["clip"]
+            base_record = {
+                "track_id": item["track_id"], "clip_id": clip.get("id", ""),
+                "start_ms": item["start_ms"], "duration_ms": item["duration_ms"],
+            }
+            if item["kind"] == "text":
+                overlay_records.append({
+                    **base_record, "kind": "text", "text": item["text"],
+                    "font_size": item["font_size"], "font_color": item["font_color"],
+                    "box": item["box"], "box_color": item["box_color"], "align": item["align"],
+                    "x": item["x"], "y": item["y"], "opacity": item["opacity"],
+                    "pixel_x": item["pixel_x"], "pixel_y": item["pixel_y"],
+                })
+            else:
+                overlay_records.append({
+                    **base_record, "kind": "media", "clip_type": item["clip_type"],
+                    "asset_id": item["asset"]["id"], "source_in_ms": item["source_in_ms"],
+                    "scale": item["scale"], "x": item["x"], "y": item["y"],
+                    "opacity": item["opacity"], "width": item["overlay_width"],
+                    "height": item["overlay_height"], "pixel_x": item["pixel_x"],
+                    "pixel_y": item["pixel_y"],
+                })
+        media_overlay_count = sum(1 for item in overlay_items if item["kind"] == "media")
+        text_overlay_count = len(overlay_items) - media_overlay_count
+        visual_track_count = 1 + sum(1 for item in overlay_tracks if item.get("clips"))
         qc = _evaluate_timeline_qc(
             output_path, width=out_width, height=out_height,
             expected_duration=expected_duration, clip_count=len(prepared), probe=probe,
             audio_expected=audio_expected, audio_source_count=len(audio_sources),
+            overlay_count=media_overlay_count, text_count=text_overlay_count,
+            visual_track_count=visual_track_count, transition_count=transition_count,
         )
         output_title = f"Timeline {edit.get('title', 'Edit Project')}"[:240]
         output_asset = import_asset(
@@ -1020,6 +1374,11 @@ def render_edit_project(
         "rendered_revision": edit.get("revision"),
         "deliverable_type": "video",
         "settings": {"width": out_width, "height": out_height, "frame_rate": float(frame_rate), "background": background},
+        "visual_track_count": visual_track_count,
+        "overlay_count": media_overlay_count,
+        "text_count": text_overlay_count,
+        "transition_count": transition_count,
+        "overlays": overlay_records,
         "clips": [
             {
                 "track_id": track.get("id", ""),
@@ -1036,9 +1395,10 @@ def render_edit_project(
         "audio_included": bool(audio_expected and qc.get("has_audio")),
         "audio_sources": audio_sources,
         "limitations": [
-            "Render timeline menggabungkan satu track visual berurutan.",
-            "Audio dari clip video dan track audio yang tidak di-mute dicampur ke output dengan gain dan fade per clip.",
-            "Transisi, keyframe, dan komposisi visual multi-track belum dijalankan.",
+            "Render timeline menggabungkan satu track visual dasar berurutan.",
+            "Track visual di atasnya dikomposisikan sebagai overlay media (skala, posisi, opacity) atau lapisan teks/caption berbasis waktu.",
+            "Audio dari clip video track dasar dan track audio yang tidak di-mute dicampur ke output dengan gain dan fade per clip; audio clip overlay video belum dicampur.",
+            "Transisi dan properti ber-keyframe belum dijalankan.",
         ],
         "output": {
             "asset_id": output_asset["id"],
@@ -1092,7 +1452,12 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
         "rendered_revision": rendered_revision,
         "current_revision": current_revision,
         "stale": current_revision is not None and current_revision != rendered_revision,
+        "deliverable_type": record.get("deliverable_type", "video"),
         "audio_included": bool(record.get("audio_included")),
+        "overlay_count": int(record.get("overlay_count", 0)),
+        "text_count": int(record.get("text_count", 0)),
+        "visual_track_count": int(record.get("visual_track_count", 1)),
+        "transition_count": int(record.get("transition_count", 0)),
         "output_asset_id": asset["id"],
         "sha256": asset.get("sha256", ""),
         "size_bytes": asset.get("size_bytes", 0),
@@ -1102,6 +1467,10 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
             "height": qc.get("height"),
             "duration_seconds": qc.get("duration_seconds"),
             "clip_count": qc.get("clip_count", 0),
+            "overlay_count": qc.get("overlay_count", 0),
+            "text_count": qc.get("text_count", 0),
+            "visual_track_count": qc.get("visual_track_count", 1),
+            "transition_count": qc.get("transition_count", 0),
             "has_audio": bool(qc.get("has_audio")),
             "audio_expected": bool(qc.get("audio_expected")),
             "audio_source_count": qc.get("audio_source_count", 0),
@@ -1109,7 +1478,6 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
             "audio_mean_dbfs": qc.get("audio_mean_dbfs"),
             "audio_peak_dbfs": qc.get("audio_peak_dbfs"),
             "audio_clipping": bool(qc.get("audio_clipping", False)),
-            "deliverable_type": record.get("deliverable_type", "video"),
             "video_codec": qc.get("video_codec", ""),
             "stream_count": qc.get("stream_count", 0),
         },
