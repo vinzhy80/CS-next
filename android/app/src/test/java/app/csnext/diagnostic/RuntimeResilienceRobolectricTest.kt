@@ -144,8 +144,10 @@ class RuntimeResilienceRobolectricTest {
             assertTrue(RuntimeProvisioningService.isRunning)
             val running = RuntimeStatusStore.read(context)
             assertEquals(RuntimeStatusStore.Phase.RUNNING, running.phase)
-            val notification = shadowOf(service).lastForegroundNotification
-            assertNotNull("foreground notification was not posted", notification)
+            assertNotNull("foreground notification was not posted", shadowOf(service).lastForegroundNotification)
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            val notification = shadowOf(manager).getNotification(RuntimeProvisioningService.NOTIFICATION_ID)
+            assertNotNull("progress notification was not updated", notification)
             val notificationText = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
             assertTrue("notification text was: $notificationText", notificationText.contains("Memasang sistem Debian ARM64"))
 

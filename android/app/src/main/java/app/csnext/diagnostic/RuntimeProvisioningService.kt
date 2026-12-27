@@ -23,7 +23,7 @@ class RuntimeProvisioningService : Service() {
         const val ACTION_START = "app.csnext.diagnostic.action.START_RUNTIME"
         const val ACTION_STOP = "app.csnext.diagnostic.action.STOP_RUNTIME"
         private const val CHANNEL_ID = "csnext-runtime"
-        private const val NOTIFICATION_ID = 8764
+        const val NOTIFICATION_ID = 8764
 
         @Volatile
         var isRunning: Boolean = false
