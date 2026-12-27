@@ -590,6 +590,15 @@ def _preview_timeline_data(data: dict[str, Any], limit_ms: int) -> dict[str, Any
                             and fade_in + fade_out > new_duration
                         ):
                             props["fade_out_ms"] = max(0, new_duration - fade_in)
+                    keyframes = clip.get("keyframes")
+                    if isinstance(keyframes, list):
+                        clip["keyframes"] = [
+                            frame for frame in keyframes
+                            if isinstance(frame, dict)
+                            and isinstance(frame.get("time_ms"), int)
+                            and not isinstance(frame.get("time_ms"), bool)
+                            and 0 <= frame["time_ms"] <= new_duration
+                        ]
             kept.append(clip)
         for index in range(len(kept) - 1):
             left, right = kept[index], kept[index + 1]
@@ -617,6 +626,85 @@ def _preview_timeline_data(data: dict[str, Any], limit_ms: int) -> dict[str, Any
     return copy
 
 
+def _clip_keyframes(
+    clip: dict[str, Any], allowed: dict[str, tuple[float, float]], duration_ms: int,
+) -> dict[str, list[dict[str, Any]]]:
+    """Validate and group clip keyframes by the properties this render can execute."""
+    frames = clip.get("keyframes")
+    if not frames:
+        return {}
+    if not isinstance(frames, list):
+        raise WorkspaceError("Keyframe clip tidak valid")
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for frame in frames:
+        if not isinstance(frame, dict):
+            raise WorkspaceError("Keyframe clip tidak valid")
+        prop = frame.get("property")
+        if not isinstance(prop, str) or prop not in allowed:
+            raise WorkspaceError(
+                f"Keyframe properti {prop} belum didukung untuk clip {clip.get('clip_type')} pada render timeline"
+            )
+        time_ms = frame.get("time_ms")
+        if isinstance(time_ms, bool) or not isinstance(time_ms, int) or not 0 <= time_ms <= duration_ms:
+            raise WorkspaceError("Waktu keyframe clip tidak valid")
+        value = frame.get("value")
+        low, high = allowed[prop]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or not low <= float(value) <= high:
+            raise WorkspaceError(f"Nilai keyframe {prop} tidak valid")
+        interpolation = frame.get("interpolation", "linear")
+        if interpolation not in {"hold", "linear", "ease_in", "ease_out", "ease_in_out"}:
+            raise WorkspaceError("Interpolasi keyframe tidak didukung")
+        grouped.setdefault(prop, []).append(
+            {"time_ms": time_ms, "value": float(value), "interpolation": interpolation}
+        )
+    for frames_list in grouped.values():
+        frames_list.sort(key=lambda item: item["time_ms"])
+    return grouped
+
+
+def _keyframe_expr(frames: list[dict[str, Any]], offset_seconds: float, variable: str = "t") -> str:
+    """Build an FFmpeg expression for one keyframed numeric property.
+
+    Each keyframe's interpolation describes the segment from that keyframe to
+    the next one. Before the first keyframe the first value holds; after the
+    last keyframe the last value holds.
+    """
+    def fmt(value: float) -> str:
+        return f"{value:.4f}"
+
+    expr = fmt(frames[-1]["value"])
+    for index in range(len(frames) - 2, -1, -1):
+        current = frames[index]
+        following = frames[index + 1]
+        t0 = offset_seconds + current["time_ms"] / 1000.0
+        t1 = offset_seconds + following["time_ms"] / 1000.0
+        span = t1 - t0
+        if span <= 0:
+            segment = fmt(following["value"])
+        else:
+            progress = f"clip(({variable}-{t0:.4f})/{span:.4f},0,1)"
+            mode = current["interpolation"]
+            if mode == "hold":
+                eased = None
+            elif mode == "ease_in":
+                eased = f"pow({progress},2)"
+            elif mode == "ease_out":
+                eased = f"(1-pow(1-{progress},2))"
+            elif mode == "ease_in_out":
+                eased = f"if(lt({progress},0.5),2*pow({progress},2),1-2*pow(1-{progress},2))"
+            else:
+                eased = progress
+            if eased is None:
+                segment = fmt(current["value"])
+            else:
+                segment = (
+                    f"({fmt(current['value'])}+({fmt(following['value'])}-{fmt(current['value'])})*{eased})"
+                )
+        expr = f"if(lt({variable},{t1:.4f}),{segment},{expr})"
+    first_seconds = offset_seconds + frames[0]["time_ms"] / 1000.0
+    return f"if(lt({variable},{first_seconds:.4f}),{fmt(frames[0]['value'])},{expr})"
+
+
 def _measure_audio_levels(path: Path) -> tuple[float, float]:
     result = _run(
         [
@@ -631,6 +719,21 @@ def _measure_audio_levels(path: Path) -> tuple[float, float]:
     if result.returncode != 0 or not mean or not peak:
         raise WorkspaceError("QC timeline gagal: level audio hasil render tidak dapat diukur")
     return float(mean.group(1)), float(peak.group(1))
+
+
+def _measure_integrated_loudness(path: Path) -> float:
+    result = _run(
+        [
+            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-nostdin", "-i", str(path),
+            "-af", "loudnorm=print_format=json", "-f", "null", "-",
+        ],
+        timeout=60,
+    )
+    text = result.stderr.decode("utf-8", errors="replace")
+    match = re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"', text)
+    if result.returncode != 0 or not match:
+        raise WorkspaceError("QC timeline gagal: loudness audio hasil render tidak dapat diukur")
+    return float(match.group(1))
 
 
 def _clip_audio_params(clip: dict[str, Any], duration_ms: int) -> tuple[float, int, int]:
@@ -655,7 +758,13 @@ def _audio_chain(
     """Build the trim, gain, fade, and delay filter chain for one audio clip."""
     gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
     adjust = ""
-    if gain:
+    gain_keyframes = _clip_keyframes(
+        clip, {"gain_db": (-60.0, 24.0)}, clip["duration_ms"]
+    ).get("gain_db")
+    if gain_keyframes:
+        db_expr = _keyframe_expr(gain_keyframes, 0.0, "t")
+        adjust += f",volume=volume='pow(10,({db_expr})/20)':eval=frame"
+    elif gain:
         adjust += f",volume={gain:g}dB"
     if fade_in:
         adjust += f",afade=t=in:st=0:d={fade_in / 1000.0:.3f}"
@@ -669,14 +778,74 @@ def _audio_chain(
     )
 
 
-def _audio_mix_tail(labels: list[str], expected_duration: float) -> str:
+def _audio_tail(mix_prefix: str, expected_duration: float, loudness_target: float | None = None) -> str:
+    tail = f"{mix_prefix}apad,atrim=duration={expected_duration:.3f}"
+    if loudness_target is not None:
+        tail += f",loudnorm=I={loudness_target:g}:TP=-1.5:LRA=11,aresample=48000"
+    return f"{tail},asetpts=PTS-STARTPTS[aout]"
+
+
+def _audio_mix_tail(
+    labels: list[str], expected_duration: float, loudness_target: float | None = None,
+) -> str:
     """Mix audio labels when there is more than one, then pad and trim to the timeline."""
     mix = (
         f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:"
         f"dropout_transition=0:normalize=0,"
-        if len(labels) > 1 else ''.join(labels)
+        if len(labels) > 1 else f"{labels[0]}"
     )
-    return f"{mix}apad,atrim=duration={expected_duration:.3f},asetpts=PTS-STARTPTS[aout]"
+    return _audio_tail(mix, expected_duration, loudness_target)
+
+
+def _mix_audio_entries(
+    entries: list[dict[str, str]], expected_duration: float, ducking: dict[str, Any] | None,
+    loudness_target: float | None, filters: list[str],
+) -> dict[str, Any]:
+    """Mix audio labels, optionally ducking music tracks under the other sources."""
+    labels = [f"[{entry['label']}]" for entry in entries]
+    info: dict[str, Any] = {"enabled": bool(ducking and ducking.get("enabled")), "applied": False}
+    if info["enabled"] and isinstance(ducking, dict):
+        music_ids = set(ducking.get("music_track_ids") or [])
+        music = [f"[{entry['label']}]" for entry in entries if entry.get("track_id") in music_ids]
+        talk = [f"[{entry['label']}]" for entry in entries if entry.get("track_id") not in music_ids]
+        info.update({"music_track_ids": sorted(music_ids)})
+        if music and talk:
+            def _submix(group: list[str], out: str) -> str:
+                if len(group) > 1:
+                    filters.append(
+                        f"{''.join(group)}amix=inputs={len(group)}:duration=longest:"
+                        f"dropout_transition=0:normalize=0[{out}]"
+                    )
+                else:
+                    filters.append(f"{group[0]}anull[{out}]")
+                return f"[{out}]"
+
+            music_label = _submix(music, "duckmusic")
+            talk_label = _submix(talk, "dtalk")
+            filters.append(f"{talk_label}asplit=2[duck_key][duck_mix]")
+            filters.append(
+                f"{music_label}[duck_key]sidechaincompress="
+                f"threshold={ducking.get('threshold', 0.05):g}:ratio={ducking.get('ratio', 8.0):g}:"
+                f"attack={ducking.get('attack_ms', 20.0):g}:release={ducking.get('release_ms', 300.0):g}:"
+                f"makeup={ducking.get('makeup', 1.0):g}[ducked]"
+            )
+            mix = (
+                "[duck_mix][ducked]amix=inputs=2:duration=longest:"
+                "dropout_transition=0:normalize=0,"
+            )
+            filters.append(_audio_tail(mix, expected_duration, loudness_target))
+            info.update({
+                "applied": True, "threshold": ducking.get("threshold", 0.05),
+                "ratio": ducking.get("ratio", 8.0), "attack_ms": ducking.get("attack_ms", 20.0),
+                "release_ms": ducking.get("release_ms", 300.0), "makeup": ducking.get("makeup", 1.0),
+            })
+            return info
+        info["skipped_reason"] = (
+            "Tidak ada sumber audio pada track musik yang dikonfigurasi" if not music
+            else "Tidak ada sumber audio lain untuk memicu ducking"
+        )
+    filters.append(_audio_mix_tail(labels, expected_duration, loudness_target))
+    return info
 
 
 def _prepare_audio_clip(
@@ -819,7 +988,7 @@ def _evaluate_timeline_qc(
     path: Path, *, width: int, height: int, expected_duration: float, clip_count: int,
     probe: dict[str, Any], audio_expected: bool = False, audio_source_count: int = 0,
     overlay_count: int = 0, text_count: int = 0, visual_track_count: int = 1,
-    transition_count: int = 0,
+    transition_count: int = 0, loudness_target_lufs: float | None = None,
 ) -> dict[str, Any]:
     size = path.stat().st_size
     if size <= 0:
@@ -847,6 +1016,7 @@ def _evaluate_timeline_qc(
     audio_mean = None
     audio_peak = None
     audio_clipping = False
+    audio_integrated = None
     if audio_streams:
         audio_mean, audio_peak = _measure_audio_levels(path)
         audio_clipping = audio_peak > AUDIO_PEAK_CEILING_DBFS
@@ -854,6 +1024,15 @@ def _evaluate_timeline_qc(
             raise WorkspaceError(
                 f"QC timeline gagal: audio clipping terdeteksi (puncak {audio_peak:.1f} dBFS)"
             )
+        if loudness_target_lufs is not None:
+            audio_integrated = _measure_integrated_loudness(path)
+            if abs(audio_integrated - loudness_target_lufs) > 3.0:
+                raise WorkspaceError(
+                    f"QC timeline gagal: loudness {audio_integrated:.1f} LUFS di luar target "
+                    f"{loudness_target_lufs:g} LUFS"
+                )
+    elif loudness_target_lufs is not None:
+        raise WorkspaceError("QC timeline gagal: target loudness diminta tetapi audio hasil render tidak ditemukan")
     fmt = probe.get("format") if isinstance(probe.get("format"), dict) else {}
     return {
         "passed": True,
@@ -875,6 +1054,8 @@ def _evaluate_timeline_qc(
         "audio_mean_dbfs": audio_mean,
         "audio_peak_dbfs": audio_peak,
         "audio_clipping": audio_clipping,
+        "audio_integrated_lufs": audio_integrated,
+        "audio_loudness_target_lufs": loudness_target_lufs,
         "video_codec": stream.get("codec_name", ""),
         "format_name": fmt.get("format_name", ""),
         "stream_count": len(streams),
@@ -924,22 +1105,29 @@ def render_edit_project(
             for track in tracks
         ):
             raise WorkspaceError("Timeline audio tidak boleh memuat track visual aktif")
-        audio_clips = sorted(
-            [clip for audio_track in audio_tracks for clip in audio_track.get("clips", [])
-             if isinstance(clip, dict) and clip.get("clip_type") == "audio"],
-            key=lambda clip: clip.get("start_ms", 0),
-        )
-        if not audio_clips:
+        audio_specs: list[tuple[dict[str, Any], str]] = []
+        timeline_end_ms = 0
+        for audio_track in audio_tracks:
+            track_clips = sorted(
+                [clip for clip in audio_track.get("clips", []) if isinstance(clip, dict)],
+                key=lambda clip: clip.get("start_ms", 0),
+            )
+            cursor_ms = 0
+            for clip in track_clips:
+                if clip.get("clip_type") != "audio":
+                    raise WorkspaceError("Track audio hanya boleh berisi clip audio untuk render timeline")
+                if clip.get("start_ms") != cursor_ms:
+                    raise WorkspaceError("Timeline audio harus kontigu mulai 0 detik pada setiap track")
+                duration_ms = clip.get("duration_ms")
+                if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
+                    raise WorkspaceError("Durasi clip timeline tidak valid")
+                cursor_ms += duration_ms
+                audio_specs.append((clip, audio_track.get("id", "")))
+            timeline_end_ms = max(timeline_end_ms, cursor_ms)
+        if not audio_specs:
             raise WorkspaceError("Track audio tidak memiliki clip audio")
-        cursor = 0
-        for clip in audio_clips:
-            if clip.get("start_ms") != cursor:
-                raise WorkspaceError("Timeline audio harus kontigu mulai 0 detik")
-            duration_ms = clip.get("duration_ms")
-            if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
-                raise WorkspaceError("Durasi clip timeline tidak valid")
-            cursor += duration_ms
-        expected_duration = cursor / 1000.0
+        audio_clips = [clip for clip, _track_id in audio_specs]
+        expected_duration = timeline_end_ms / 1000.0
         if expected_duration > MAX_DURATION_SECONDS:
             raise WorkspaceError("Durasi timeline melebihi batas render")
         if len(audio_clips) > MAX_TIMELINE_CLIPS:
@@ -947,24 +1135,44 @@ def render_edit_project(
         settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
         if "frame_rate" in settings:
             raise WorkspaceError("Edit Project audio tidak boleh memakai frame_rate")
+        loudness_target = settings.get("loudness_target_lufs")
+        if loudness_target is not None:
+            if (
+                isinstance(loudness_target, bool) or not isinstance(loudness_target, (int, float))
+                or loudness_target != loudness_target or not -40.0 <= float(loudness_target) <= -5.0
+            ):
+                raise WorkspaceError("loudness_target_lufs timeline tidak valid")
+            loudness_target = float(loudness_target)
+        ducking = settings.get("ducking") if isinstance(settings.get("ducking"), dict) else None
+        clip_track_ids: dict[str, str] = {}
+        for audio_track in audio_tracks:
+            for raw_clip in audio_track.get("clips", []):
+                if isinstance(raw_clip, dict):
+                    clip_track_ids[raw_clip.get("id")] = audio_track.get("id", "")
         root = _render_root(workspace_id, project_id, create=True)
         render_id = str(uuid.uuid4())
         with tempfile.TemporaryDirectory(prefix="csnext-audio-") as tmp:
             tmp_dir = Path(tmp)
             prepared_audio = [
-                _prepare_audio_clip(workspace_id, project_id, clip, tmp_dir, index)
-                for index, clip in enumerate(audio_clips)
+                _prepare_audio_clip(
+                    workspace_id, project_id, clip, tmp_dir, index, limit_ms=timeline_end_ms,
+                )
+                for index, (clip, _track_id) in enumerate(audio_specs)
             ]
             filters: list[str] = []
-            labels: list[str] = []
+            entries: list[dict[str, str]] = []
             for index, item in enumerate(prepared_audio):
                 clip = item["clip"]
                 filters.append(_audio_chain(
                     index, clip["duration_ms"] / 1000.0,
                     (clip.get("source_in_ms", 0) or 0) / 1000.0, clip["start_ms"], clip,
                 ))
-                labels.append(f"[a{index}]")
-            filters.append(_audio_mix_tail(labels, expected_duration))
+                entries.append({
+                    "label": f"a{index}", "track_id": audio_specs[index][1],
+                })
+            ducking_info = _mix_audio_entries(
+                entries, expected_duration, ducking, loudness_target, filters,
+            )
             command = [_binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
             for item in prepared_audio:
                 command.extend(["-i", str(item["path"])])
@@ -980,7 +1188,7 @@ def render_edit_project(
             qc = _evaluate_timeline_qc(
                 output_path, width=0, height=0, expected_duration=expected_duration,
                 clip_count=len(audio_clips), probe=probe, audio_expected=True,
-                audio_source_count=len(audio_clips),
+                audio_source_count=len(audio_clips), loudness_target_lufs=loudness_target,
             )
             asset_title = (
                 f"Preview Audio {edit.get('title', 'Edit Project')}" if preview
@@ -1013,8 +1221,8 @@ def render_edit_project(
             "transition_count": 0,
             "overlays": [],
             "clips": [
-                {"track_id": "", "clip_id": clip.get("id", ""), "clip_type": "audio",
-                 "asset_id": "", "start_ms": clip.get("start_ms", 0),
+                {"track_id": clip_track_ids.get(clip.get("id"), ""), "clip_id": clip.get("id", ""),
+                 "clip_type": "audio", "asset_id": "", "start_ms": clip.get("start_ms", 0),
                  "duration_ms": clip.get("duration_ms", 0),
                  "source_in_ms": clip.get("source_in_ms", 0) or 0,
                  "source_out_ms": clip.get("source_out_ms")}
@@ -1022,11 +1230,12 @@ def render_edit_project(
             ],
             "audio_included": True,
             "audio_source_count": len(audio_clips),
+            "audio_mix": {"ducking": ducking_info, "loudness_target_lufs": loudness_target},
             "preview": bool(preview),
             "preview_duration_ms": preview_ms,
             "limitations": [
                 "Render audio hanya memisahkan stream audio dan tidak menghasilkan stream video.",
-                "Transisi, keyframe, dan compositing visual belum dijalankan.",
+                "Keyframe gain_db per clip dijalankan; transisi dan compositing visual tidak berlaku untuk audio.",
             ] + (["Preview dibatasi durasi dan kualitas draf; bukan hasil final."] if preview else []),
             "output": {
                 "asset_id": asset["id"],
@@ -1126,6 +1335,15 @@ def render_edit_project(
     background = settings.get("background", "black")
     if not isinstance(background, str) or not BACKGROUND_PATTERN.match(background):
         raise WorkspaceError("Warna latar timeline tidak valid")
+    loudness_target = settings.get("loudness_target_lufs")
+    if loudness_target is not None:
+        if (
+            isinstance(loudness_target, bool) or not isinstance(loudness_target, (int, float))
+            or loudness_target != loudness_target or not -40.0 <= float(loudness_target) <= -5.0
+        ):
+            raise WorkspaceError("loudness_target_lufs timeline tidak valid")
+        loudness_target = float(loudness_target)
+    ducking = settings.get("ducking") if isinstance(settings.get("ducking"), dict) else None
     requested_width = width if width is not None else settings.get("width")
     requested_height = height if height is not None else settings.get("height")
     if requested_width is not None:
@@ -1208,6 +1426,7 @@ def render_edit_project(
                 if start_ms + duration_ms > cursor:
                     raise WorkspaceError("Clip overlay berada di luar durasi timeline")
                 if clip_type == "text":
+                    _clip_keyframes(clip, {}, duration_ms)
                     params = _text_overlay_params(clip, out_height)
                     pixel_x = max(0, min(out_width - 1, round(params["x"] * out_width)))
                     pixel_y = max(0, min(out_height - 1, round(params["y"] * out_height)))
@@ -1242,6 +1461,9 @@ def render_edit_project(
                     if source_out_ms is not None and source_in_ms + duration_ms > source_out_ms:
                         raise WorkspaceError("Durasi clip overlay melebihi rentang sumber clip")
                 scale, x, y, opacity = _overlay_params(clip)
+                overlay_keyframes = _clip_keyframes(
+                    clip, {"x": (0.0, 1.0), "y": (0.0, 1.0), "opacity": (0.0, 1.0)}, duration_ms,
+                )
                 overlay_width = int(round(out_width * scale))
                 if overlay_width % 2:
                     overlay_width += 1
@@ -1260,6 +1482,7 @@ def render_edit_project(
                     "start_ms": _map_timeline_time(int(start_ms)), "duration_ms": duration_ms, "source_in_ms": source_in_ms,
                     "has_audio_stream": has_audio_stream,
                     "scale": scale, "x": x, "y": y, "opacity": opacity,
+                    "keyframes": overlay_keyframes,
                     "overlay_width": overlay_width, "overlay_height": overlay_height,
                     "pixel_x": max(0, min(out_width - overlay_width, round(x * out_width))),
                     "pixel_y": max(0, min(out_height - overlay_height, round(y * out_height))),
@@ -1338,16 +1561,37 @@ def render_edit_project(
             else:
                 source_start = (item.get("source_in_ms", 0) or 0) / 1000.0
                 chain = f"trim=start={source_start:.3f}:duration={dur_seconds:.3f},setpts=PTS-STARTPTS"
+            overlay_keyframes = item.get("keyframes") or {}
+            opacity_frames = overlay_keyframes.get("opacity")
+            if opacity_frames:
+                opacity_expr = _keyframe_expr(opacity_frames, 0.0, "T")
+                opacity_filter = (
+                    f"geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*({opacity_expr})'"
+                )
+            else:
+                opacity_filter = f"colorchannelmixer=aa={item['opacity']:.3f}"
             chain += (
                 f",scale={item['overlay_width']}:{item['overlay_height']},format=rgba,"
-                f"colorchannelmixer=aa={item['opacity']:.3f},"
+                f"{opacity_filter},"
                 f"setpts=PTS-STARTPTS+{start_seconds:.3f}/TB"
             )
             filters.append(f"[{index}:v]{chain}[ov{mix_index}]")
-            filters.append(
-                f"[{current_label}][ov{mix_index}]overlay=x={item['pixel_x']}:y={item['pixel_y']}:"
-                f"eof_action=pass:shortest=0:enable='between(t,{start_seconds:.3f},{end_seconds:.3f})'[mix{mix_index}]"
-            )
+            x_frames = overlay_keyframes.get("x")
+            y_frames = overlay_keyframes.get("y")
+            if x_frames or y_frames:
+                x_value = _keyframe_expr(x_frames, start_seconds, "t") if x_frames else f"{item['x']:.4f}"
+                y_value = _keyframe_expr(y_frames, start_seconds, "t") if y_frames else f"{item['y']:.4f}"
+                x_arg = f"max(0,min({out_width}-{item['overlay_width']},({x_value})*{out_width}))"
+                y_arg = f"max(0,min({out_height}-{item['overlay_height']},({y_value})*{out_height}))"
+                filters.append(
+                    f"[{current_label}][ov{mix_index}]overlay=x='{x_arg}':y='{y_arg}':"
+                    f"eof_action=pass:shortest=0:enable='between(t,{start_seconds:.3f},{end_seconds:.3f})'[mix{mix_index}]"
+                )
+            else:
+                filters.append(
+                    f"[{current_label}][ov{mix_index}]overlay=x={item['pixel_x']}:y={item['pixel_y']}:"
+                    f"eof_action=pass:shortest=0:enable='between(t,{start_seconds:.3f},{end_seconds:.3f})'[mix{mix_index}]"
+                )
             current_label = f"mix{mix_index}"
             mix_index += 1
         text_items = [item for item in overlay_items if item["kind"] == "text"]
@@ -1364,6 +1608,7 @@ def render_edit_project(
         else:
             filters.append(f"[{current_label}]null[out]")
         audio_labels: list[str] = []
+        audio_entries: list[dict[str, str]] = []
         audio_sources: list[dict[str, Any]] = []
 
         for index, item in enumerate(prepared):
@@ -1378,6 +1623,7 @@ def render_edit_project(
             gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
             filters.append(audio_filters_chain)
             audio_labels.append(f"[a{index}]")
+            audio_entries.append({"label": f"a{index}", "track_id": track.get("id", "")})
             audio_sources.append({
                 "kind": "video_clip", "track_id": track.get("id", ""),
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
@@ -1396,6 +1642,7 @@ def render_edit_project(
             ))
             gain, fade_in, fade_out = _clip_audio_params(clip, clip["duration_ms"])
             audio_labels.append(f"[a{index}]")
+            audio_entries.append({"label": f"a{index}", "track_id": item["track_id"]})
             audio_sources.append({
                 "kind": "audio_clip", "track_id": item["track_id"],
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
@@ -1415,6 +1662,7 @@ def render_edit_project(
             ))
             gain, fade_in, fade_out = _clip_audio_params(clip, item["duration_ms"])
             audio_labels.append(f"[a{index}]")
+            audio_entries.append({"label": f"a{index}", "track_id": item["track_id"]})
             audio_sources.append({
                 "kind": "overlay_video_clip", "track_id": item["track_id"],
                 "clip_id": clip.get("id", ""), "asset_id": item["asset"]["id"],
@@ -1423,8 +1671,11 @@ def render_edit_project(
                 "gain_db": gain, "fade_in_ms": fade_in, "fade_out_ms": fade_out,
             })
         audio_expected = bool(audio_labels)
+        ducking_info = {"enabled": bool(ducking and ducking.get("enabled")), "applied": False}
         if audio_expected:
-            filters.append(_audio_mix_tail(audio_labels, expected_duration))
+            ducking_info = _mix_audio_entries(
+                audio_entries, expected_duration, ducking, loudness_target, filters,
+            )
         output_path = tmp_dir / "output.mp4"
         command.extend(["-filter_complex", ";".join(filters), "-map", "[out]"])
         if audio_expected:
@@ -1464,6 +1715,10 @@ def render_edit_project(
                     "opacity": item["opacity"], "width": item["overlay_width"],
                     "height": item["overlay_height"], "pixel_x": item["pixel_x"],
                     "pixel_y": item["pixel_y"],
+                    "keyframed_properties": sorted(key for key in (item.get("keyframes") or {})),
+                    "keyframe_count": sum(
+                        len(frames) for frames in (item.get("keyframes") or {}).values()
+                    ),
                 })
         media_overlay_count = sum(1 for item in overlay_items if item["kind"] == "media")
         text_overlay_count = len(overlay_items) - media_overlay_count
@@ -1474,6 +1729,7 @@ def render_edit_project(
             audio_expected=audio_expected, audio_source_count=len(audio_sources),
             overlay_count=media_overlay_count, text_count=text_overlay_count,
             visual_track_count=visual_track_count, transition_count=transition_count,
+            loudness_target_lufs=loudness_target,
         )
         output_title = (
             f"Preview {edit.get('title', 'Edit Project')}" if preview
@@ -1520,11 +1776,12 @@ def render_edit_project(
         ],
         "audio_included": bool(audio_expected and qc.get("has_audio")),
         "audio_sources": audio_sources,
+        "audio_mix": {"ducking": ducking_info, "loudness_target_lufs": loudness_target},
         "limitations": [
             "Render timeline menggabungkan satu track visual dasar berurutan.",
             "Track visual di atasnya dikomposisikan sebagai overlay media (skala, posisi, opacity) atau lapisan teks/caption berbasis waktu.",
-            "Audio dari clip video track dasar dan track audio yang tidak di-mute dicampur ke output dengan gain dan fade per clip; audio clip overlay video belum dicampur.",
-            "Transisi dan properti ber-keyframe belum dijalankan.",
+            "Audio dari clip video (termasuk overlay video) dan track audio yang tidak di-mute dicampur ke output dengan gain dan fade per clip; ducking dan target loudness mengikuti pengaturan edit.",
+            "Keyframe dijalankan untuk x, y, dan opacity overlay media serta gain_db clip audio/video; keyframe scale dan teks belum dijalankan.",
         ] + (["Preview dibatasi durasi dan kualitas draf; bukan hasil final."] if preview else []),
         "output": {
             "asset_id": output_asset["id"],

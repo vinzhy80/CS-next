@@ -52,6 +52,9 @@ class TimelineRenderTests(unittest.TestCase):
         self.ffmpeg.write_text(
             "#!/bin/sh\n"
             "case \"$*\" in\n"
+            "  *print_format=json*)\n"
+            "    printf '{\"input_i\" : \"%s\"}%s' \"${FAKE_LOUDNESS_I:--15.5}\" '\n' >&2\n"
+            "    exit 0 ;;\n"
             "  *volumedetect*)\n"
             "    printf 'mean_volume: -18.0 dB\\nmax_volume: %s dB\\n' \"${FAKE_AUDIO_PEAK:--1.5}\" >&2\n"
             "    exit 0 ;;\n"
@@ -78,6 +81,7 @@ class TimelineRenderTests(unittest.TestCase):
         self.pr = self.project["id"]
         self.video = self._asset("clip.mp4", b"source-video-bytes", "video")
         self.image = self._asset("still.png", b"source-image-bytes", "image")
+        self.audio = self._asset("voice.wav", b"source-audio-bytes", "audio")
 
     def tearDown(self):
         self.env.stop()
@@ -808,6 +812,229 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(verification["qc"]["has_audio"])
         self.assertEqual(verification["qc"]["audio_codec"], "aac")
 
+    def test_overlay_keyframes_render_motion_and_opacity_expressions(self):
+        data = self._timeline()
+        data["tracks"].append({
+            "name": "Logo", "track_type": "graphics", "order": 1,
+            "clips": [{
+                "clip_type": "image", "asset_id": self.image["id"],
+                "start_ms": 500, "duration_ms": 2000,
+                "properties": {"scale": 0.5, "x": 0.1, "y": 0.1, "opacity": 1.0},
+                "keyframes": [
+                    {"property": "x", "time_ms": 0, "value": 0.0, "interpolation": "linear"},
+                    {"property": "x", "time_ms": 2000, "value": 0.6, "interpolation": "linear"},
+                    {"property": "opacity", "time_ms": 0, "value": 0.2, "interpolation": "ease_in"},
+                    {"property": "opacity", "time_ms": 1000, "value": 1.0, "interpolation": "hold"},
+                    {"property": "opacity", "time_ms": 2000, "value": 0.5, "interpolation": "linear"},
+                ],
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Keyframed overlay", data)
+        commands: list[list[str]] = []
+
+        def fake_run(command, *, timeout):
+            commands.append(list(command))
+            if command[-1] != "-":
+                Path(command[-1]).write_bytes(b"graph-output")
+            return type("Result", (), {
+                "returncode": 0, "stderr": b"mean_volume: -18.0 dB\nmax_volume: -1.5 dB\n",
+            })()
+
+        with patch("engine.render._run", side_effect=fake_run), \
+                patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        ffmpeg = commands[0]
+        graph = ffmpeg[ffmpeg.index("-filter_complex") + 1]
+        self.assertIn("overlay=x='max(0,min(320-160,", graph)
+        self.assertIn("if(lt(t,2.5000)", graph)
+        self.assertIn("geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(", graph)
+        self.assertIn("pow(clip((T-0.0000)/1.0000,0,1),2)", graph)
+        self.assertTrue(record["qc"]["passed"])
+        overlay = record["overlays"][0]
+        self.assertEqual(overlay["keyframed_properties"], ["opacity", "x"])
+        self.assertEqual(overlay["keyframe_count"], 5)
+        self.assertEqual(record["limitations"][3], "Keyframe dijalankan untuk x, y, dan opacity overlay media serta gain_db clip audio/video; keyframe scale dan teks belum dijalankan.")
+
+    def test_overlay_keyframes_reject_unsupported_properties(self):
+        data = self._timeline()
+        data["tracks"].append({
+            "name": "Logo", "track_type": "graphics", "order": 1,
+            "clips": [{
+                "clip_type": "image", "asset_id": self.image["id"],
+                "start_ms": 0, "duration_ms": 1000,
+                "properties": {"scale": 0.5},
+                "keyframes": [{"property": "scale", "time_ms": 0, "value": 0.5}],
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Scale keyframe", data)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(WorkspaceError, "Keyframe properti scale belum didukung"):
+                render_edit_project(self.ws, self.pr, edit["id"])
+        text_data = self._timeline()
+        text_data["tracks"].append({
+            "name": "Caption", "track_type": "captions", "order": 1,
+            "clips": [{
+                "clip_type": "text", "start_ms": 0, "duration_ms": 1000,
+                "properties": {"text": "HALO"},
+                "keyframes": [{"property": "x", "time_ms": 0, "value": 0.1}],
+            }],
+        })
+        text_edit = create_edit_project(self.ws, self.pr, "Text keyframe", text_data)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            with self.assertRaisesRegex(WorkspaceError, "Keyframe properti x belum didukung untuk clip text"):
+                render_edit_project(self.ws, self.pr, text_edit["id"])
+
+    def test_audio_gain_keyframe_ducking_and_loudness_target(self):
+        music_track = "11111111-1111-1111-1111-111111111111"
+        data = self._timeline()
+        data["settings"].update({
+            "loudness_target_lufs": -16,
+            "ducking": {"enabled": True, "music_track_ids": [music_track]},
+        })
+        data["tracks"].append({
+            "id": music_track, "name": "Music", "track_type": "audio", "order": 1,
+            "clips": [{
+                "clip_type": "audio", "asset_id": self.audio["id"],
+                "start_ms": 0, "duration_ms": 5000,
+                "properties": {"gain_db": 0.0},
+                "keyframes": [
+                    {"property": "gain_db", "time_ms": 0, "value": 0.0, "interpolation": "linear"},
+                    {"property": "gain_db", "time_ms": 4000, "value": -12.0, "interpolation": "linear"},
+                ],
+            }],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Ducking mix", data)
+        commands: list[list[str]] = []
+
+        def fake_run(command, *, timeout):
+            commands.append(list(command))
+            joined = " ".join(command)
+            if "print_format=json" in joined:
+                stderr = b'{"input_i" : "-15.5"}'
+            else:
+                stderr = b"mean_volume: -18.0 dB\nmax_volume: -1.5 dB\n"
+                if command[-1] != "-":
+                    Path(command[-1]).write_bytes(b"graph-output")
+            return type("Result", (), {"returncode": 0, "stderr": stderr})()
+
+        with patch("engine.render._run", side_effect=fake_run), \
+                patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        ffmpeg = commands[0]
+        graph = ffmpeg[ffmpeg.index("-filter_complex") + 1]
+        self.assertIn("volume=volume='pow(10,(", graph)
+        self.assertIn(":eval=frame", graph)
+        self.assertIn("asplit=2[duck_key][duck_mix]", graph)
+        self.assertIn("sidechaincompress=threshold=0.05:ratio=8:attack=20:release=300:makeup=1", graph)
+        self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000", graph)
+        self.assertTrue(record["audio_mix"]["ducking"]["applied"])
+        self.assertEqual(record["audio_mix"]["ducking"]["music_track_ids"], [music_track])
+        self.assertEqual(record["audio_mix"]["loudness_target_lufs"], -16.0)
+        self.assertEqual(record["qc"]["audio_integrated_lufs"], -15.5)
+        self.assertEqual(record["qc"]["audio_loudness_target_lufs"], -16.0)
+        self.assertTrue(record["qc"]["passed"])
+
+    def test_loudness_outside_tolerance_fails_qc(self):
+        data = self._timeline()
+        data["settings"]["loudness_target_lufs"] = -16
+        edit = create_edit_project(self.ws, self.pr, "Loudness fail", data)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect), \
+                patch.dict(os.environ, {"FAKE_LOUDNESS_I": "-5.0"}):
+            with self.assertRaisesRegex(WorkspaceError, "loudness -5.0 LUFS di luar target -16 LUFS"):
+                render_edit_project(self.ws, self.pr, edit["id"])
+
+    def test_bridge_update_clip_persists_keyframes(self):
+        edit = create_edit_project(self.ws, self.pr, "Bridge keyframes", self._timeline())
+        track_id = edit["data"]["tracks"][0]["id"]
+        clip_id = edit["data"]["tracks"][0]["clips"][0]["id"]
+        updated = dispatch("editing.clip.update", {
+            "workspace_id": self.ws, "project_id": self.pr, "id": edit["id"],
+            "track_id": track_id, "clip_id": clip_id,
+            "keyframes": [{"property": "gain_db", "time_ms": 0, "value": 0.0,
+                           "interpolation": "ease_out"}],
+        })
+        self.assertEqual(updated["revision"], 2)
+        self.assertEqual(updated["data"]["tracks"][0]["clips"][0]["keyframes"][0]["interpolation"], "ease_out")
+        cleared = dispatch("editing.clip.update", {
+            "workspace_id": self.ws, "project_id": self.pr, "id": edit["id"],
+            "track_id": track_id, "clip_id": clip_id, "keyframes": [],
+        })
+        self.assertEqual(cleared["data"]["tracks"][0]["clips"][0]["keyframes"], [])
+        with self.assertRaisesRegex(WorkspaceError, "Nilai Keyframe opacity harus berupa angka"):
+            dispatch("editing.clip.update", {
+                "workspace_id": self.ws, "project_id": self.pr, "id": edit["id"],
+                "track_id": track_id, "clip_id": clip_id,
+                "keyframes": [{"property": "opacity", "time_ms": 0, "value": 2.0}],
+            })
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_keyframes"])
+        self.assertTrue(CAPABILITIES["implemented"]["timeline_audio_ducking_loudness"])
+
+    def test_real_ffmpeg_renders_keyframed_overlay_motion(self):
+        ffmpeg = shutil.which("ffmpeg")
+        ffprobe = shutil.which("ffprobe")
+        if not ffmpeg or not ffprobe:
+            self.skipTest("FFmpeg/FFprobe not available")
+        base_video = self.base / "red-kf.mp4"
+        overlay_image = self.base / "blue-kf.png"
+        for command in (
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+             "-i", "color=c=red:s=160x90:d=1:r=10", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(base_video)],
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+             "-i", "color=c=blue:s=80x40:d=0.1", "-frames:v", "1", str(overlay_image)],
+        ):
+            result = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        video = import_asset(self.ws, self.pr, str(base_video), "red-kf.mp4", asset_type="video")
+        image = import_asset(self.ws, self.pr, str(overlay_image), "blue-kf.png", asset_type="image")
+        edit = create_edit_project(self.ws, self.pr, "Real keyframes", {
+            "deliverable_type": "video",
+            "settings": {"width": 160, "height": 90, "frame_rate": 10},
+            "tracks": [{
+                "name": "Visual", "track_type": "video",
+                "clips": [{"clip_type": "video", "asset_id": video["id"], "start_ms": 0, "duration_ms": 1000}],
+            }, {
+                "name": "Logo", "track_type": "graphics", "order": 1,
+                "clips": [{
+                    "clip_type": "image", "asset_id": image["id"],
+                    "start_ms": 0, "duration_ms": 1000,
+                    "properties": {"scale": 0.5, "x": 0.0, "y": 0.2, "opacity": 0.2},
+                    "keyframes": [
+                        {"property": "x", "time_ms": 0, "value": 0.0, "interpolation": "linear"},
+                        {"property": "x", "time_ms": 1000, "value": 0.6, "interpolation": "linear"},
+                        {"property": "opacity", "time_ms": 0, "value": 0.0, "interpolation": "linear"},
+                        {"property": "opacity", "time_ms": 1000, "value": 1.0, "interpolation": "linear"},
+                    ],
+                }],
+            }],
+        })
+        from engine.assets import open_asset_stream
+
+        def blue_count(seconds: float) -> int:
+            frame = subprocess.run(
+                [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", f"{seconds}", "-i",
+                 str(rendered_copy), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                capture_output=True, check=False,
+            )
+            data = frame.stdout
+            return sum(1 for offset in range(0, len(data) - 2, 3)
+                       if data[offset + 2] > 60 and data[offset + 2] > data[offset] + 20)
+
+        with patch.dict(os.environ, {"CSNEXT_FFMPEG": ffmpeg, "CSNEXT_FFPROBE": ffprobe}):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+            output = get_asset(self.ws, self.pr, record["output"]["asset_id"], verify_file=True)
+            rendered_copy = self.base / "rendered-keyframes.mp4"
+            stream, _record = open_asset_stream(self.ws, self.pr, output["id"])
+            try:
+                rendered_copy.write_bytes(stream.read())
+            finally:
+                stream.close()
+            early_blue = blue_count(0.1)
+            late_blue = blue_count(0.8)
+        self.assertTrue(record["qc"]["passed"])
+        self.assertEqual(record["overlays"][0]["keyframed_properties"], ["opacity", "x"])
+        self.assertGreater(late_blue, 1000)
+        self.assertGreater(late_blue, early_blue)
+
     def test_real_ffmpeg_renders_transition_with_duration_accounting(self):
         ffmpeg = shutil.which("ffmpeg")
         ffprobe = shutil.which("ffprobe")
@@ -975,6 +1202,39 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError) as raised:
             render_edit_project(self.ws, self.pr, edit["id"])
         self.assertIn("kontigu", str(raised.exception))
+
+    def test_audio_only_render_ducking_loudness_target_and_gain_keyframes(self):
+        talk = self._tone("talk.wav", 2.0, 440)
+        music = self._tone("music.wav", 2.0, 220)
+        music_track = "22222222-2222-2222-2222-222222222222"
+        edit = create_edit_project(self.ws, self.pr, "Duck and loudness", {
+            "deliverable_type": "audio",
+            "settings": {
+                "loudness_target_lufs": -16,
+                "ducking": {"enabled": True, "music_track_ids": [music_track]},
+            },
+            "tracks": [
+                {"name": "Voice", "track_type": "audio", "order": 0, "clips": [
+                    {"clip_type": "audio", "asset_id": talk["id"],
+                     "start_ms": 0, "duration_ms": 2000},
+                ]},
+                {"id": music_track, "name": "Music", "track_type": "audio", "order": 1,
+                 "clips": [
+                     {"clip_type": "audio", "asset_id": music["id"],
+                      "start_ms": 0, "duration_ms": 2000,
+                      "keyframes": [
+                          {"property": "gain_db", "time_ms": 0, "value": 0.0},
+                          {"property": "gain_db", "time_ms": 2000, "value": -6.0},
+                      ]},
+                 ]},
+            ],
+        })
+        record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertTrue(record["qc"]["passed"])
+        self.assertTrue(record["audio_mix"]["ducking"]["applied"])
+        self.assertEqual(record["audio_mix"]["loudness_target_lufs"], -16.0)
+        self.assertIsNotNone(record["qc"]["audio_integrated_lufs"])
+        self.assertLess(abs(record["qc"]["audio_integrated_lufs"] + 16.0), 3.0)
 
     def test_audio_only_render_accepts_gain_and_fade(self):
         first = self._tone("tone-f.wav", 2.0, 440)

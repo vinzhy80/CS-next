@@ -33,6 +33,10 @@ CLIP_AUDIO_PROPERTIES = frozenset({"gain_db", "fade_in_ms", "fade_out_ms"})
 VISUAL_CLIP_PROPERTIES = frozenset({"x", "y", "scale", "opacity"})
 TEXT_CLIP_PROPERTIES = frozenset({"text", "font_size", "font_color", "box", "box_color", "align"})
 HEX_COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
+KEYFRAME_VALUE_RANGES = {
+    "x": (0.0, 1.0), "y": (0.0, 1.0), "opacity": (0.0, 1.0),
+    "scale": (0.05, 1.0), "gain_db": (MIN_GAIN_DB, MAX_GAIN_DB),
+}
 MAX_TEXT_LENGTH = 500
 _UNSET = object()
 TRANSITION_TYPES = frozenset({
@@ -112,7 +116,10 @@ def _normalize_settings(value: Any) -> dict[str, Any]:
     if value is None:
         value = {}
     settings = _json_object(value, "Pengaturan edit", 12_000)
-    allowed = {"width", "height", "frame_rate", "sample_rate", "channels", "aspect_ratio", "background"}
+    allowed = {
+        "width", "height", "frame_rate", "sample_rate", "channels", "aspect_ratio", "background",
+        "loudness_target_lufs", "ducking",
+    }
     if set(settings) - allowed:
         raise WorkspaceError("Pengaturan edit berisi field yang tidak dikenal")
     for key in ("width", "height"):
@@ -130,7 +137,52 @@ def _normalize_settings(value: Any) -> dict[str, Any]:
     for key in ("aspect_ratio", "background"):
         if key in settings:
             settings[key] = _text(settings[key], key, 80)
+    if "loudness_target_lufs" in settings:
+        target = settings["loudness_target_lufs"]
+        if (
+            isinstance(target, bool) or not isinstance(target, (int, float))
+            or target != target or not -40.0 <= float(target) <= -5.0
+        ):
+            raise WorkspaceError("loudness_target_lufs harus berupa angka -40 sampai -5")
+        settings["loudness_target_lufs"] = float(target)
+    if "ducking" in settings:
+        settings["ducking"] = _normalize_ducking(settings["ducking"])
     return settings
+
+
+def _normalize_ducking(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise WorkspaceError("ducking harus berupa objek JSON")
+    allowed = {"enabled", "music_track_ids", "threshold", "ratio", "attack_ms", "release_ms", "makeup"}
+    if set(value) - allowed:
+        raise WorkspaceError("ducking berisi field yang tidak dikenal")
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise WorkspaceError("ducking.enabled harus boolean")
+    raw_ids = value.get("music_track_ids", [])
+    if not isinstance(raw_ids, list) or len(raw_ids) > 32:
+        raise WorkspaceError("ducking.music_track_ids harus berupa daftar maksimal 32 ID track")
+    track_ids = [_uuid(item, "ID track ducking") for item in raw_ids]
+    result: dict[str, Any] = {
+        "enabled": enabled, "music_track_ids": track_ids,
+        "threshold": 0.05, "ratio": 8.0, "attack_ms": 20.0, "release_ms": 300.0, "makeup": 1.0,
+    }
+    limits = {
+        "threshold": (0.001, 1.0), "ratio": (1.0, 20.0), "attack_ms": (0.01, 2000.0),
+        "release_ms": (0.01, 9000.0), "makeup": (1.0, 10.0),
+    }
+    for key, (low, high) in limits.items():
+        if key in value:
+            number = value[key]
+            if isinstance(number, bool) or not isinstance(number, (int, float)):
+                raise WorkspaceError(f"ducking.{key} harus berupa angka")
+            number = float(number)
+            if number != number or not low <= number <= high:
+                raise WorkspaceError(f"ducking.{key} harus di antara {low:g} dan {high:g}")
+            result[key] = number
+    if enabled and not track_ids:
+        raise WorkspaceError("ducking.enabled membutuhkan music_track_ids")
+    return result
 
 
 def _normalize_audio_properties(properties: dict[str, Any], duration_ms: int, clip_type: str) -> None:
@@ -826,12 +878,23 @@ def _normalize_tracks(workspace_id: str, project_id: str, value: Any) -> tuple[l
                 if not isinstance(interpolation, str) or interpolation not in {"hold", "linear", "ease_in", "ease_out", "ease_in_out"}:
                     raise WorkspaceError("Interpolasi Keyframe tidak didukung")
                 try:
-                    json.dumps(frame.get("value"), ensure_ascii=False, allow_nan=False)
+                    encoded_value = json.dumps(frame.get("value"), ensure_ascii=False, allow_nan=False)
                 except (TypeError, ValueError, RecursionError) as exc:
                     raise WorkspaceError("Nilai Keyframe harus JSON valid") from exc
+                frame_value = json.loads(encoded_value)
+                if property_name in KEYFRAME_VALUE_RANGES:
+                    low, high = KEYFRAME_VALUE_RANGES[property_name]
+                    if (
+                        isinstance(frame_value, bool) or not isinstance(frame_value, (int, float))
+                        or frame_value != frame_value or not low <= float(frame_value) <= high
+                    ):
+                        raise WorkspaceError(
+                            f"Nilai Keyframe {property_name} harus berupa angka {low:g} sampai {high:g}"
+                        )
+                    frame_value = float(frame_value)
                 normalized_keyframes.append({
                     "property": property_name, "time_ms": time_ms,
-                    "value": frame.get("value"), "interpolation": interpolation,
+                    "value": frame_value, "interpolation": interpolation,
                 })
             transitions = {}
             for key in ("transition_in", "transition_out"):
@@ -1290,7 +1353,7 @@ def add_edit_clip(
     workspace_id: str, project_id: str, edit_id: Any, track_id: Any, *,
     clip_type: Any, asset_id: Any = None, title: Any = "", start_ms: Any = 0,
     duration_ms: Any, source_in_ms: Any = 0, source_out_ms: Any = None,
-    properties: Any = None, notes: Any = "",
+    properties: Any = None, notes: Any = "", keyframes: Any = None,
     transition_in: Any = None, transition_out: Any = None,
 ) -> dict[str, Any]:
     path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
@@ -1312,12 +1375,14 @@ def add_edit_clip(
     _normalize_visual_properties(props, clip_type)
     normalized_in = _normalize_transition_value(transition_in, "transition_in", duration)
     normalized_out = _normalize_transition_value(transition_out, "transition_out", duration)
+    if keyframes is not None and not isinstance(keyframes, list):
+        raise WorkspaceError("keyframes harus berupa daftar")
     clip = {
         "id": str(uuid.uuid4()), "clip_type": clip_type, "asset_id": asset_id,
         "title": title, "start_ms": start, "duration_ms": duration,
         "source_in_ms": source_in_ms, "source_out_ms": source_out_ms,
-        "properties": props, "keyframes": [], "transition_in": normalized_in,
-        "transition_out": normalized_out, "notes": notes,
+        "properties": props, "keyframes": [] if keyframes is None else keyframes,
+        "transition_in": normalized_in, "transition_out": normalized_out, "notes": notes,
     }
     track.setdefault("clips", []).append(clip)
     return _commit_data(path, record, workspace_id, project_id, data)
@@ -1328,9 +1393,10 @@ def update_edit_clip(
     workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
     title: Any = None, notes: Any = None, gain_db: Any = None,
     fade_in_ms: Any = None, fade_out_ms: Any = None, properties: Any = None,
+    keyframes: Any = None,
     transition_in: Any = _UNSET, transition_out: Any = _UNSET,
 ) -> dict[str, Any]:
-    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms, properties)) and transition_in is _UNSET and transition_out is _UNSET:
+    if all(value is None for value in (title, notes, gain_db, fade_in_ms, fade_out_ms, properties, keyframes)) and transition_in is _UNSET and transition_out is _UNSET:
         raise WorkspaceError("Tidak ada perubahan clip yang diminta")
     path, record, data, track = _editable_track(workspace_id, project_id, edit_id, track_id)
     if track.get("locked"):
@@ -1356,6 +1422,10 @@ def update_edit_clip(
                 merged[key] = value
     if not merged:
         clip["properties"] = {}
+    if keyframes is not None:
+        if not isinstance(keyframes, list):
+            raise WorkspaceError("keyframes harus berupa daftar")
+        clip["keyframes"] = keyframes
     if transition_in is not _UNSET:
         clip["transition_in"] = _normalize_transition_value(transition_in, "transition_in", clip["duration_ms"])
     if transition_out is not _UNSET:

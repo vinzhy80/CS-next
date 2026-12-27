@@ -361,6 +361,9 @@ class LibraryScreenRobolectricTest {
                     }
                 }
                 found.second.put("properties", props)
+                if (data.has("keyframes")) {
+                    found.second.put("keyframes", JSONArray(data.optJSONArray("keyframes")?.toString() ?: "[]"))
+                }
             }
             "editing.track.add" -> bumpEditing { current ->
                 val tracks = current.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
@@ -419,7 +422,10 @@ class LibraryScreenRobolectricTest {
                         .put("size_bytes", 4000).put("duration_seconds", 2.0).put("clip_count", 2)
                         .put("has_audio", true).put("audio_expected", true)
                         .put("audio_source_count", 2).put("audio_codec", "aac")
-                        .put("audio_peak_dbfs", -1.5).put("audio_clipping", false))
+                        .put("audio_peak_dbfs", -1.5).put("audio_clipping", false)
+                        .put("audio_integrated_lufs", -15.8).put("audio_loudness_target_lufs", -16.0))
+                    .put("audio_mix", JSONObject().put("loudness_target_lufs", -16.0)
+                        .put("ducking", JSONObject().put("applied", true)))
                     .put("output", JSONObject().put("asset_id", "asset-render-1")
                         .put("title", "Timeline Edit Project").put("asset_type", "video"))
             }
@@ -509,13 +515,15 @@ class LibraryScreenRobolectricTest {
         waitForText("media baru: asset-render-1", substring = true)
         waitForText("audio aac dari 2 sumber", substring = true)
         waitForText("puncak -1.5 dBFS", substring = true)
+        waitForText("loudness -15.8 LUFS (target -16.0 LUFS)", substring = true)
+        waitForText("ducking aktif", substring = true)
         val timelineCall = recordedActions.last { it.first == "render.timeline" }
         assertEquals("edit-1", timelineCall.second.optString("edit_project_id"))
         assertTrue(recordedActions.any { it.first == "render.timeline.verify" })
 
         // Preview uses the same renderer with preview flag and bounded duration.
         compose.onNodeWithTag("editing_preview_edit-1").performScrollTo().performClick()
-        waitForText("Preview 5 dtk", substring = true)
+        waitForText("Preview 5 dtk · QC lulus", substring = true)
         val previewCall = recordedActions.last { it.first == "render.timeline" }.second
         assertEquals("edit-1", previewCall.optString("edit_project_id"))
         assertTrue(previewCall.optBoolean("preview"))
@@ -565,6 +573,29 @@ class LibraryScreenRobolectricTest {
         assertEquals(-6.0, clipUpdate.optDouble("gain_db"), 0.001)
         assertEquals(500, clipUpdate.optLong("fade_in_ms"))
         assertEquals(250, clipUpdate.optLong("fade_out_ms"))
+
+        // Add a gain_db keyframe to the selected clip through editing.clip.update.
+        compose.onNodeWithTag("editing_keyframe_prop_gain_db").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_keyframe_time").performScrollTo().performTextInput("0.5")
+        compose.onNodeWithTag("editing_keyframe_value").performScrollTo().performTextInput("-3")
+        compose.onNodeWithTag("editing_keyframe_interpolation").performScrollTo().performTextReplacement("ease_in")
+        compose.onNodeWithTag("editing_add_keyframe").performScrollTo().performClick()
+        waitForText("Keyframe gain_db ditambahkan pada 500 ms", substring = true)
+        val keyframeUpdate = recordedActions.last { it.first == "editing.clip.update" }.second
+        val keyframes = keyframeUpdate.optJSONArray("keyframes")
+        assertEquals(1, keyframes?.length())
+        assertEquals("gain_db", keyframes?.optJSONObject(0)?.optString("property"))
+        assertEquals(500, keyframes?.optJSONObject(0)?.optInt("time_ms"))
+        assertEquals(-3.0, keyframes?.optJSONObject(0)?.optDouble("value") ?: 0.0, 0.001)
+        assertEquals("ease_in", keyframes?.optJSONObject(0)?.optString("interpolation"))
+
+        // Save a loudness target into the edit settings as a new revision.
+        compose.onNodeWithTag("editing_loudness_target").performScrollTo().performTextInput("-16")
+        compose.onNodeWithTag("editing_apply_loudness").performScrollTo().performClick()
+        waitForText("Target loudness -16.0 LUFS disimpan", substring = true)
+        val loudnessUpdate = recordedActions.last { it.first == "editing.project.update" }.second
+        assertEquals(-16.0, loudnessUpdate.optJSONObject("data")?.optJSONObject("settings")
+            ?.optDouble("loudness_target_lufs") ?: 0.0, 0.001)
 
         // Reorder the selected clip upward (later) in its track.
         compose.onNodeWithTag("editing_clip_later_clip-1-1").performScrollTo().performClick()

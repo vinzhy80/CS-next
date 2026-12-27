@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -165,6 +166,11 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editTextOpacity by remember { mutableStateOf("") }
     var editTransitionType by remember { mutableStateOf("fade") }
     var editTransitionDuration by remember { mutableStateOf("") }
+    var editKeyframeProperty by remember { mutableStateOf("x") }
+    var editKeyframeTime by remember { mutableStateOf("") }
+    var editKeyframeValue by remember { mutableStateOf("") }
+    var editKeyframeInterpolation by remember { mutableStateOf("linear") }
+    var editLoudnessTarget by remember { mutableStateOf("") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -726,6 +732,94 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 "fade masuk ${payload.optLong("fade_in_ms")} ms, fade keluar ${payload.optLong("fade_out_ms")} ms."
         }
     }
+    fun addEditKeyframe() {
+        if (editSelectedTrackId.isBlank() || editSelectedClipId.isBlank()) {
+            editSummary = "Pilih clip terlebih dahulu."; return
+        }
+        val property = editKeyframeProperty.trim()
+        if (property !in setOf("x", "y", "opacity", "gain_db")) {
+            editSummary = "Properti keyframe harus x, y, opacity, atau gain_db."; return
+        }
+        if (editSelectedClipType !in setOf("video", "audio", "image", "graphic")) {
+            editSummary = "Keyframe hanya untuk clip media atau audio, bukan teks."; return
+        }
+        if (property == "gain_db" && editSelectedClipType !in setOf("video", "audio")) {
+            editSummary = "Keyframe gain_db hanya untuk clip video atau audio."; return
+        }
+        val seconds = editKeyframeTime.trim().toDoubleOrNull()
+        if (seconds == null || !seconds.isFinite() || seconds < 0.0) {
+            editSummary = "Waktu keyframe harus berupa angka detik 0 atau lebih."; return
+        }
+        val timeMs = (seconds * 1000).toLong()
+        val value = editKeyframeValue.trim().toDoubleOrNull()
+        if (value == null || !value.isFinite()) {
+            editSummary = "Nilai keyframe harus berupa angka."; return
+        }
+        val low = if (property == "gain_db") -60.0 else 0.0
+        val high = if (property == "gain_db") 24.0 else 1.0
+        if (value < low || value > high) {
+            editSummary = "Nilai $property harus $low sampai $high."; return
+        }
+        val interpolation = editKeyframeInterpolation.trim().ifBlank { "linear" }
+        if (interpolation !in setOf("hold", "linear", "ease_in", "ease_out", "ease_in_out")) {
+            editSummary = "Interpolasi harus hold, linear, ease_in, ease_out, atau ease_in_out."; return
+        }
+        val tracks = editTimeline?.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
+        val frames = JSONArray()
+        for (ti in 0 until tracks.length()) {
+            val track = tracks.optJSONObject(ti) ?: continue
+            if (track.optString("id") != editSelectedTrackId) continue
+            val clips = track.optJSONArray("clips") ?: JSONArray()
+            for (ci in 0 until clips.length()) {
+                val clip = clips.optJSONObject(ci) ?: continue
+                if (clip.optString("id") != editSelectedClipId) continue
+                val existing = clip.optJSONArray("keyframes") ?: JSONArray()
+                for (fi in 0 until existing.length()) {
+                    existing.optJSONObject(fi)?.let { frames.put(JSONObject(it.toString())) }
+                }
+            }
+        }
+        frames.put(
+            JSONObject().put("property", property).put("time_ms", timeMs)
+                .put("value", value).put("interpolation", interpolation)
+        )
+        runEditOp(
+            "Menambah keyframe…", "editing.clip.update",
+            JSONObject().put("id", selectedEditId).put("track_id", editSelectedTrackId)
+                .put("clip_id", editSelectedClipId).put("keyframes", frames),
+        ) { "Keyframe $property ditambahkan pada $timeMs ms; total ${frames.length()} keyframe." }
+    }
+    fun applyEditLoudnessTarget() {
+        val target = editLoudnessTarget.trim().toDoubleOrNull()
+        if (target == null || !target.isFinite() || target < -40.0 || target > -5.0) {
+            editSummary = "Target loudness harus angka -40 sampai -5 LUFS."; return
+        }
+        if (selectedEditId.isBlank()) {
+            editSummary = "Muat Edit Project terlebih dahulu."; return
+        }
+        runAsync("Menyimpan target loudness…") { c ->
+            val record = c.execute("editing.project.get", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId).put("id", selectedEditId))
+            val data = record.optJSONObject("data") ?: throw IllegalStateException("Data timeline tidak ditemukan.")
+            val settings = data.optJSONObject("settings") ?: JSONObject()
+            settings.put("loudness_target_lufs", target)
+            data.put("settings", settings)
+            val updated = c.execute("editing.project.update", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("id", selectedEditId).put("data", data))
+            val source = c.execute("editing.project.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+            val rows = mutableListOf<JSONObject>()
+            if (source != null) for (i in 0 until source.length()) {
+                source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+            }
+            val message = "Target loudness $target LUFS disimpan pada revisi ${updated.optInt("revision")}."
+            message to {
+                editProjects.clear(); editProjects.addAll(rows)
+                editTimeline = JSONObject(updated.toString()); editRevisions.clear()
+            }
+        }
+    }
 
     fun buildEditFromScenePlan() {
         if (workspaceId.isBlank() || projectId.isBlank()) {
@@ -848,7 +942,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     val audioOnly = record.optString("deliverable_type") == "audio" || deliverable == "audio"
                     val audioText = if (qc.optBoolean("has_audio")) {
                         "audio ${qc.optString("audio_codec", "ada")} dari ${qc.optInt("audio_source_count")} sumber" +
-                            (if (qc.has("audio_peak_dbfs")) " · puncak ${qc.optDouble("audio_peak_dbfs")} dBFS" else "")
+                            (if (qc.has("audio_peak_dbfs")) " · puncak ${qc.optDouble("audio_peak_dbfs")} dBFS" else "") +
+                            (if (qc.has("audio_integrated_lufs") && !qc.isNull("audio_integrated_lufs"))
+                                " · loudness ${qc.optDouble("audio_integrated_lufs")} LUFS" +
+                                    (if (qc.has("audio_loudness_target_lufs") && !qc.isNull("audio_loudness_target_lufs"))
+                                        " (target ${qc.optDouble("audio_loudness_target_lufs")} LUFS)" else "")
+                            else "") +
+                            (if (record.optJSONObject("audio_mix")?.optJSONObject("ducking")?.optBoolean("applied") == true)
+                                " · ducking aktif" else "")
                     } else "tanpa audio"
                     val formatText = if (audioOnly) "audio-only" else "${qc.optInt("width")}×${qc.optInt("height")}"
                     val detail = (if (preview) "Preview 5 dtk · " else "") +
@@ -1357,7 +1458,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Editing Project", style = MaterialTheme.typography.titleMedium)
-                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, transisi xfade, dan campuran audio. Preview 5 detik memakai batas durasi dan resolusi 640 px; keyframe belum ada.",
+                Text("Simpan struktur edit non-destruktif dari satu media. Render timeline menggabungkan track visual dasar, overlay media, lapisan teks/caption, transisi xfade, campuran audio dengan ducking dan target loudness. Preview 5 detik memakai batas durasi dan resolusi 640 px. Keyframe dijalankan untuk x, y, opacity overlay dan gain audio clip.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Nama Edit Project") },
                     modifier = Modifier.fillMaxWidth().testTag("editing_title"), singleLine = true)
@@ -1489,6 +1590,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                         enabled = !loading,
                         modifier = Modifier.testTag("editing_track_add")
                     ) { Text("Tambah track kosong") }
+                    Text("Target loudness campuran (LUFS, -40 sampai -5)", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            editLoudnessTarget, { editLoudnessTarget = it },
+                            label = { Text("Contoh: -16") },
+                            modifier = Modifier.weight(1f).testTag("editing_loudness_target"), singleLine = true
+                        )
+                        Button(
+                            onClick = { applyEditLoudnessTarget() },
+                            enabled = !loading && selectedEditId.isNotBlank(),
+                            modifier = Modifier.testTag("editing_apply_loudness")
+                        ) { Text("Simpan") }
+                    }
                     Text("Lapisan teks / caption", style = MaterialTheme.typography.labelMedium)
                     OutlinedTextField(
                         editTextContent, { editTextContent = it },
@@ -1672,7 +1786,41 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                                 modifier = Modifier.testTag("editing_clip_update_transition")
                             ) { Text("Simpan transisi") }
                         }
-                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, lapisan teks, dan transisi xfade. Preview 5 detik membatasi durasi dan resolusi 640 px; keyframe belum dijalankan.",
+                        if (editSelectedClipType in setOf("video", "audio", "image", "graphic")) {
+                            Text("Keyframe properti", style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("x" to "X", "y" to "Y", "opacity" to "Opacity", "gain_db" to "Gain dB").forEach { (property, label) ->
+                                    TextButton(
+                                        onClick = { editKeyframeProperty = property },
+                                        enabled = !loading,
+                                        modifier = Modifier.testTag("editing_keyframe_prop_$property")
+                                    ) { Text(if (editKeyframeProperty == property) "• $label" else label) }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(
+                                    editKeyframeTime, { editKeyframeTime = it },
+                                    label = { Text("Waktu (dtk)") },
+                                    modifier = Modifier.weight(1f).testTag("editing_keyframe_time"), singleLine = true
+                                )
+                                OutlinedTextField(
+                                    editKeyframeValue, { editKeyframeValue = it },
+                                    label = { Text("Nilai") },
+                                    modifier = Modifier.weight(1f).testTag("editing_keyframe_value"), singleLine = true
+                                )
+                            }
+                            OutlinedTextField(
+                                editKeyframeInterpolation, { editKeyframeInterpolation = it },
+                                label = { Text("Interpolasi (linear/hold/ease_in/ease_out/ease_in_out)") },
+                                modifier = Modifier.fillMaxWidth().testTag("editing_keyframe_interpolation"), singleLine = true
+                            )
+                            Button(
+                                onClick = { addEditKeyframe() },
+                                enabled = !loading && editSelectedTrackId.isNotBlank(),
+                                modifier = Modifier.testTag("editing_add_keyframe")
+                            ) { Text("Tambah keyframe") }
+                        }
+                        Text("Split, potong, dan properti clip menyimpan revisi baru; clip setelahnya dirapatkan. Render timeline memakai track visual dasar berurutan, overlay media, lapisan teks, dan transisi xfade. Preview 5 detik membatasi durasi dan resolusi 640 px. Keyframe dijalankan untuk x, y, opacity overlay media dan gain_db clip audio/video; keyframe scale, teks, dan ducking UI belum ada (ducking tersedia lewat Bridge/MCP).",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

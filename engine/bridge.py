@@ -209,6 +209,8 @@ CAPABILITIES = {
         "timeline_visual_compositing": True,
         "timeline_text_overlays": True,
         "timeline_preview_render": True,
+        "timeline_keyframes": True,
+        "timeline_audio_ducking_loudness": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
@@ -816,6 +818,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             start_ms=data.get("start_ms", 0), duration_ms=data.get("duration_ms"),
             source_in_ms=data.get("source_in_ms", 0), source_out_ms=data.get("source_out_ms"),
             properties=data.get("properties"), notes=data.get("notes", ""),
+            keyframes=data.get("keyframes"),
             transition_in=data.get("transition_in"),
             transition_out=data.get("transition_out"),
         )
@@ -824,7 +827,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             w, p, item, data.get("track_id"), data.get("clip_id"),
             title=data.get("title"), notes=data.get("notes"), gain_db=data.get("gain_db"),
             fade_in_ms=data.get("fade_in_ms"), fade_out_ms=data.get("fade_out_ms"),
-            properties=data.get("properties"),
+            properties=data.get("properties"), keyframes=data.get("keyframes"),
             transition_in=data.get("transition_in", _UNSET) if "transition_in" in data else _UNSET,
             transition_out=data.get("transition_out", _UNSET) if "transition_out" in data else _UNSET,
         )
