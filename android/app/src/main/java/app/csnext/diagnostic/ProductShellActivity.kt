@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -67,6 +68,13 @@ class ProductShellActivity : ComponentActivity() {
         private const val DEFAULT_URL = "http://127.0.0.1:8765"
         private const val DEFAULT_PORT = 8765
         private const val STUDIO_PREFS = "studio-settings"
+    }
+
+    private var resumeTick by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        resumeTick++
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,7 +110,7 @@ class ProductShellActivity : ComponentActivity() {
                 )
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    ProductShell(url, token, savedWorkspaceId, savedProjectId)
+                    ProductShell(url, token, savedWorkspaceId, savedProjectId, resumeTick)
                 }
             }
         }
@@ -157,6 +165,7 @@ class ProductShellActivity : ComponentActivity() {
         token: String,
         savedWorkspaceId: String,
         savedProjectId: String,
+        resumeTick: Int,
     ) {
         var runtimeReady by remember { mutableStateOf(false) }
         var bootAttempt by remember { mutableIntStateOf(0) }
@@ -410,6 +419,74 @@ class ProductShellActivity : ComponentActivity() {
             }
         }
 
+        suspend fun awaitBridgeHealth(timeoutMs: Long): Boolean = withContext(Dispatchers.IO) {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            var healthy = false
+            while (System.currentTimeMillis() < deadline && !healthy) {
+                healthy = try {
+                    client().health().optBoolean("bridge_ready")
+                } catch (_: Exception) {
+                    false
+                }
+                if (!healthy) Thread.sleep(1000)
+            }
+            healthy
+        }
+
+        fun bridgeFailure(): String {
+            val bridgePrefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
+            val port = bridgePrefs.getInt("bridge_port", DEFAULT_PORT)
+            return RuntimeRecovery.bridgeFailureText(this@ProductShellActivity, url, port, token)
+        }
+
+        /**
+         * Runs provisioning in a foreground service so it survives leaving the
+         * screen, then follows the durable progress state written by that service.
+         */
+        suspend fun provisionWithService() = withContext(Dispatchers.IO) {
+            val context = this@ProductShellActivity
+            RuntimeProvisioningService.requestStart(context)
+            val started = System.currentTimeMillis()
+            var sawService = false
+            while (true) {
+                val snapshot = RuntimeStatusStore.read(context)
+                val serviceRunning = RuntimeProvisioningService.isRunning
+                if (serviceRunning) sawService = true
+                if (snapshot.message.isNotBlank()) {
+                    withContext(Dispatchers.Main) { runtimeDetail = snapshot.message }
+                }
+                when (snapshot.phase) {
+                    RuntimeStatusStore.Phase.READY -> {
+                        if (!RuntimeSetup.isRuntimeReady(context)) {
+                            throw IllegalStateException(
+                                RuntimeRecovery.provisioningFailureText(
+                                    context, "Runtime lokal belum lengkap setelah penyiapan."
+                                )
+                            )
+                        }
+                        return@withContext
+                    }
+                    RuntimeStatusStore.Phase.FAILED -> throw IllegalStateException(
+                        RuntimeRecovery.provisioningFailureText(
+                            context, snapshot.error.ifBlank { snapshot.message }
+                        )
+                    )
+                    RuntimeStatusStore.Phase.RUNNING -> {
+                        if (!serviceRunning && (sawService || System.currentTimeMillis() - started > 3000)) {
+                            throw IllegalStateException(RuntimeRecovery.interruptedProvisioningText(context))
+                        }
+                    }
+                    null -> {
+                        if (!serviceRunning && System.currentTimeMillis() - started > 5000) {
+                            throw IllegalStateException(RuntimeRecovery.interruptedProvisioningText(context))
+                        }
+                    }
+                }
+                if (RuntimeSetup.isRuntimeReady(context)) return@withContext
+                delay(400)
+            }
+        }
+
         fun provisionOrStartRuntime() {
             scope.launch {
                 runtimeReady = false
@@ -422,36 +499,54 @@ class ProductShellActivity : ComponentActivity() {
                             RuntimeSetup.isRuntimeReady(this@ProductShellActivity)
                         }
                         if (!ready) {
-                            bootMessage = "Menyiapkan ruang kerja pertama kali"
-                            runtimeDetail = "Pemasangan komponen lokal bisa memerlukan beberapa menit."
-                            withContext(Dispatchers.IO) {
-                                RuntimeSetup.ensureRuntime(this@ProductShellActivity) { line ->
-                                    Log.i("CsNextRuntime", line)
-                                    runtimeDetail = line
-                                }
-                            }
+                            bootMessage = "Menyiapkan ruang kerja"
+                            runtimeDetail = "Komponen lokal dipasang sekali pada pemakaian pertama. Penyiapan tetap berjalan bila layar ini ditinggalkan."
+                            provisionWithService()
                         }
                         bootMessage = "Menyalakan layanan lokal…"
                         runtimeDetail = ""
                         startBridgeService()
-                        var healthy = false
-                        val deadline = System.currentTimeMillis() + 120_000
-                        while (System.currentTimeMillis() < deadline && !healthy) {
-                            healthy = bridgeHealthy()
-                            if (!healthy) withContext(Dispatchers.IO) { Thread.sleep(1000) }
-                        }
-                        check(healthy) { "Layanan lokal belum merespons. Coba lagi." }
+                        val healthy = awaitBridgeHealth(120_000)
+                        if (!healthy) throw IllegalStateException(bridgeFailure())
                     }
                     runtimeReady = true
                     loadAndResume()
                 } catch (e: Exception) {
                     bootError = e.message ?: e.javaClass.simpleName
                     bootMessage = "Ruang kerja belum siap"
+                    runtimeDetail = ""
                 }
             }
         }
 
-        LaunchedEffect(bootAttempt) { provisionOrStartRuntime() }
+        var bootStarted by remember { mutableStateOf(false) }
+        var lastHandledResume by remember { mutableIntStateOf(resumeTick) }
+        LaunchedEffect(bootAttempt) {
+            bootStarted = true
+            provisionOrStartRuntime()
+        }
+
+        // Returning to the screen picks up provisioning or Bridge state again.
+        LaunchedEffect(resumeTick) {
+            if (resumeTick == lastHandledResume) return@LaunchedEffect
+            lastHandledResume = resumeTick
+            if (!bootStarted) return@LaunchedEffect
+            if (!runtimeReady) {
+                if (bootError == null) bootAttempt++
+                return@LaunchedEffect
+            }
+            if (!bridgeHealthy()) {
+                status = "Menghubungkan ulang layanan lokal…"
+                startBridgeService()
+                val recovered = awaitBridgeHealth(60_000)
+                if (recovered) {
+                    status = "Layanan lokal tersambung kembali."
+                    loadAndResume()
+                } else {
+                    status = bridgeFailure()
+                }
+            }
+        }
 
         if (!runtimeReady) {
             Column(

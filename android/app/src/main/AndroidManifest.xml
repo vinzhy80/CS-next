@@ -21,6 +21,9 @@
             android:name=".CybaraGatewayService"
             android:exported="false" />
         <service
+            android:name=".RuntimeProvisioningService"
+            android:exported="false" />
+        <service
             android:name=".CsBridgeService"
             android:exported="false" />
         <activity
