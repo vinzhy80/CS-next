@@ -328,7 +328,7 @@ class StudioActivity : Activity() {
         conceptAngleInput = textField("Sudut pandang naskah", "")
         draftScriptInput = textField("Tulis draf naskah", "")
         workflowStatus = TextView(this).apply {
-            text = "Masukkan sumber, kutipan persis, dan draf. Kutipan akan disimpan sebagai konteks; klaim tidak otomatis dianggap benar."
+            text = "Cukup isi nama studio, nama proyek, dan ide proyek. Sumber, klaim, sudut pandang, dan draf boleh kosong agar AI agent mengisinya. Klaim tidak otomatis dianggap benar."
             textSize = 14f
             setPadding(0, 4, 0, 12)
         }
@@ -1223,12 +1223,9 @@ class StudioActivity : Activity() {
         val draftScript = draftScriptInput.text.toString().trim()
         val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
         val resumeProject = studioPrefs.getBoolean("workflow_in_progress", false)
-        if (workspaceName.isEmpty() || projectTitle.isEmpty() || brief.isEmpty()
-            || referenceTitle.isEmpty() || referenceUrl.isEmpty() || claim.isEmpty()
-            || angle.isEmpty() || draftScript.isEmpty()
-        ) {
-            workflowStatus.text = "Lengkapi ide, sumber, klaim, kutipan, sudut pandang, dan draf naskah."
-            appendLog("FAIL: all project, source, claim, excerpt, angle, and script fields are required.")
+        if (workspaceName.isEmpty() || projectTitle.isEmpty() || brief.isEmpty()) {
+            workflowStatus.text = "Lengkapi nama studio, nama proyek, dan ide proyek. AI agent dapat mengisi sumber, klaim, dan Concept awal."
+            appendLog("FAIL: studio, project title, and project brief are required.")
             createStarterButton.isEnabled = true
             return
         }
@@ -1275,11 +1272,57 @@ class StudioActivity : Activity() {
                     check(projectId.isNotBlank()) { "Bridge did not return a project ID" }
                     saveWorkflowValue("project_id", projectId)
                 }
+                var refTitle = referenceTitle
+                var refUrl = referenceUrl
+                var claimText = claim
+                var angleText = angle
+                var scriptText = draftScript
+                if (refTitle.isEmpty() || refUrl.isEmpty() || claimText.isEmpty()
+                    || angleText.isEmpty() || scriptText.isEmpty()
+                ) {
+                    val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+                    val gatewayUrl = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269").orEmpty().trim().trimEnd('/')
+                    val gatewayKey = providerPrefs.getString("gateway_api_key", "").orEmpty().trim()
+                    check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) && gatewayKey.isNotBlank()) {
+                        "Mulai AI agent dan simpan provider, atau isi kolom sumber, klaim, sudut pandang, dan draf naskah."
+                    }
+                    val supplied = JSONObject()
+                        .put("reference_title", refTitle).put("reference_url", refUrl)
+                        .put("claim", claimText).put("angle", angleText).put("script", scriptText)
+                    val prepared = client.execute("creative.workflow.prepare_starter", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId)
+                        .put("supplied", supplied))
+                    check(prepared.optString("prompt").isNotBlank()) { "Langkah starter tidak membutuhkan agent." }
+                    val reply = askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prepared.optString("prompt"))
+                    val filled = parseAgentJson(reply) as? JSONObject
+                        ?: throw IllegalStateException("Respons agent bukan objek JSON")
+                    val filledRef = filled.optJSONObject("reference") ?: JSONObject()
+                    if (refTitle.isBlank()) refTitle = filledRef.optString("title").ifBlank { filled.optString("reference_title") }
+                    if (refUrl.isBlank()) refUrl = filledRef.optString("source_url").ifBlank { filled.optString("reference_url") }
+                    if (claimText.isBlank()) claimText = filled.optString("claim")
+                    if (angleText.isBlank()) angleText = filled.optString("angle")
+                    if (scriptText.isBlank()) {
+                        scriptText = when (val scriptValue = filled.opt("script")) {
+                            is String -> scriptValue
+                            is JSONArray -> (0 until scriptValue.length()).joinToString("\n\n") { index ->
+                                scriptValue.optJSONObject(index)?.optString("text") ?: scriptValue.optString(index)
+                            }
+                            else -> ""
+                        }
+                    }
+                    appendLog("INFO starter fields prepared by agent")
+                }
+                if (refTitle.isBlank()) refTitle = projectTitle
+                check(claimText.isNotBlank()) { "Klaim riset belum ada; isi kolom klaim atau mulai agent." }
+                check(refUrl.isNotBlank()) { "URL sumber belum ada; isi Tautan sumber publik atau mulai agent." }
+                if (angleText.isBlank()) angleText = brief.take(300)
+                if (scriptText.isBlank()) scriptText = brief
                 val referenceInput = JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
-                    .put("title", referenceTitle)
-                    .put("source_url", referenceUrl)
+                    .put("title", refTitle)
+                    .put("source_url", refUrl)
                 val existingReferenceId = studioPrefs.getString("reference_id", "").orEmpty()
                 val reference = if (existingReferenceId.isNotBlank()) {
                     referenceInput.put("id", existingReferenceId)
@@ -1293,7 +1336,7 @@ class StudioActivity : Activity() {
                 val researchInput = JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
-                    .put("claim", claim)
+                    .put("claim", claimText)
                     .put("reference_ids", JSONArray().put(referenceId))
                     .put("verdict", "unverified")
                 val existingResearchId = studioPrefs.getString("research_id", "").orEmpty()
@@ -1339,24 +1382,36 @@ class StudioActivity : Activity() {
                     check(capture.optString("capture_state") == "captured") {
                         "Text capture did not complete; media path: $mediaFailure"
                     }
-                    if (evidenceExcerpt.isNotBlank()) {
+                    var excerptQuote = evidenceExcerpt
+                    if (excerptQuote.isBlank()) {
+                        val captures = capture.optJSONArray("captures")
+                        val capturedText = captures?.optJSONObject(0)?.optString("text").orEmpty()
+                        if (capturedText.isNotBlank()) excerptQuote = capturedText.trim().take(300)
+                    }
+                    if (excerptQuote.isNotBlank()) {
                         client.execute("research.evidence.add", JSONObject()
                             .put("workspace_id", workspaceId)
                             .put("project_id", projectId)
                             .put("id", researchId)
                             .put("reference_id", referenceId)
-                            .put("quote", evidenceExcerpt)
+                            .put("quote", excerptQuote)
                             .put("relation", "context"))
                     }
                 }
                 client.execute("planning.save", JSONObject()
                     .put("workspace_id", workspaceId)
                     .put("project_id", projectId)
-                    .put("concept", JSONObject().put("angle", angle))
+                    .put("concept", JSONObject().put("angle", angleText))
                     .put("script", JSONArray().put(JSONObject()
                         .put("label", "Draft")
-                        .put("text", draftScript)))
+                        .put("text", scriptText)))
                     .put("scenes", JSONArray()))
+                client.execute("artifact.create", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("artifact_type", "concept")
+                    .put("title", projectTitle)
+                    .put("data", JSONObject().put("angle", angleText).put("brief", brief)))
                 check(getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE).edit()
                     .putBoolean("plan_saved", true)
                     .putBoolean("workflow_in_progress", false)

@@ -75,7 +75,8 @@ from engine.reference_intelligence import analyze_reference_text, build_referenc
 from engine.creative_intelligence import (
     build_adaptive_treatment_prompt, validate_adaptive_treatment, save_adaptive_treatment,
     build_creative_pattern_synthesis_prompt, save_creative_pattern_knowledge,
-    build_creative_workflow_step_prompt, build_scene_media_manifest, get_creative_workflow,
+    build_creative_workflow_step_prompt, build_scene_media_manifest, build_starter_workflow_prompt,
+    get_creative_workflow,
 )
 from engine.media_source_capture import capture_reference_media
 from engine.workspace_library import (
@@ -110,7 +111,7 @@ CAPABILITIES = {
         "planning.get", "planning.create", "planning.update", "planning.save",
         "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
         "creative.patterns.prepare", "creative.patterns.save", "creative.media_manifest", "creative.workflow.get",
-        "creative.workflow.prepare_step",
+        "creative.workflow.prepare_step", "creative.workflow.prepare_starter",
         "planning.revisions.list", "planning.revision.get", "planning.revision.restore",
         "artifact.create", "artifact.list", "artifact.get", "artifact.update",
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
@@ -271,6 +272,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return get_creative_workflow(w, p)
     if action == "creative.workflow.prepare_step":
         return build_creative_workflow_step_prompt(w, p)
+    if action == "creative.workflow.prepare_starter":
+        return build_starter_workflow_prompt(w, p, data.get("supplied"))
 
     if action == "job.create":
         return create_job(

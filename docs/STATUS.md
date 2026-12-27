@@ -216,3 +216,10 @@ The current render implementation is a bounded set of operations (image scale/cr
 - `loadCreativeWorkflow` now updates the workflow button from the UI thread, fixing a reload failure after actions.
 - Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 60 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK.
 - Still open: the starter flow does not yet create the first sources/claims/concept automatically, inline review of Script/Scene Plan is not editable, and device/live-provider checks and release signing remain SKIP (no device/credentials/secrets).
+
+## 27 December — Part 3: starter flow prepares source, claim, and initial Concept with the agent
+
+- `creative.workflow.prepare_starter` (`build_starter_workflow_prompt`) lists missing starter fields (reference title/URL, claim, angle, script) and builds one bounded agent prompt from Workspace DNA, Project title, brief, and supplied values; it says not to invent URLs, quotes, or facts.
+- Android starter flow now needs only studio name, project title, and project brief. One agent call fills empty source/claim/angle/script fields; the starter then creates the reference, claim, evidence quote (first 300 characters of captured text when no excerpt is typed), legacy planning draft, and an initial Concept artifact.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 61 OK; Robolectric `StudioFlowRobolectricTest` — 3/3 OK.
+- Still open: no offline fallback when the agent is not configured; inline Script/Scene Plan review editing, device/live-provider checks, and release signing remain open or SKIP.

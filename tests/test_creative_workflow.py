@@ -8,7 +8,8 @@ from unittest.mock import patch
 from engine.artifacts import create_artifact, transition_artifact
 from engine.bridge import CAPABILITIES, dispatch
 from engine.creative_intelligence import (
-    build_creative_workflow_step_prompt, get_creative_workflow, save_adaptive_treatment,
+    build_creative_workflow_step_prompt, build_starter_workflow_prompt,
+    get_creative_workflow, save_adaptive_treatment,
 )
 from engine.jobs import create_job
 from engine.projects import create_project
@@ -225,6 +226,31 @@ class CreativeWorkflowTests(unittest.TestCase):
         self.assertEqual(step["stage"], "production")
         self.assertTrue(step["requires_user"])
         self.assertEqual(step["prompt"], "")
+
+    def test_starter_prompt_asks_only_for_missing_fields(self):
+        self.assertIn("creative.workflow.prepare_starter", CAPABILITIES["domain_operations"])
+        complete = build_starter_workflow_prompt(self.ws, self.pr, {
+            "reference_title": "Sumber", "reference_url": "https://example.org/a",
+            "claim": "Klaim", "angle": "Sudut", "script": "Naskah",
+        })
+        self.assertFalse(complete["requires_agent"])
+        self.assertEqual(complete["missing_fields"], [])
+        self.assertEqual(complete["prompt"], "")
+
+        from engine.projects import update_project
+        from engine.workspaces import update_workspace_dna
+        update_project(self.ws, self.pr, brief="Panduan kopi tubruk untuk pemula")
+        update_workspace_dna(self.ws, {"identity": "Studio kopi rumahan"})
+        partial = dispatch("creative.workflow.prepare_starter", {
+            "workspace_id": self.ws, "project_id": self.pr,
+            "supplied": {"angle": "Edukasi santai"},
+        })
+        self.assertTrue(partial["requires_agent"])
+        self.assertEqual(partial["missing_fields"], ["reference_title", "reference_url", "claim", "script"])
+        self.assertIn("Panduan kopi tubruk untuk pemula", partial["prompt"])
+        self.assertIn("Studio kopi rumahan", partial["prompt"])
+        self.assertIn("Edukasi santai", partial["prompt"])
+        self.assertIn("never invent a URL", partial["prompt"])
 
 
 if __name__ == "__main__":

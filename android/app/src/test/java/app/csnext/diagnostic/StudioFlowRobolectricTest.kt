@@ -160,6 +160,13 @@ class StudioFlowRobolectricTest {
                             message.contains("SCENE_PLAN_JSON_RETURN") -> JSONArray()
                                 .put(JSONObject().put("title", "Persiapan").put("duration_seconds", 30))
                                 .toString()
+                            message.contains("STARTER_JSON_RETURN") -> JSONObject()
+                                .put("reference", JSONObject().put("title", "Sumber kopi")
+                                    .put("source_url", "https://example.org/kopi"))
+                                .put("claim", "Kopi tubruk diseduh dengan air mendidih.")
+                                .put("angle", "Edukasi santai")
+                                .put("script", "Naskah kopi tubruk dari agent")
+                                .toString()
                             else -> "Halo dari agent uji"
                         }
                         json(output, 200, JSONObject().put("sessionId", "session-1").put("content", content))
@@ -197,6 +204,12 @@ class StudioFlowRobolectricTest {
             "research.create", "research.update" -> JSONObject().put("id", "12121212-1212-1212-1212-121212121212")
                 .put("claim", data.optString("claim"))
             "research.capture_source" -> JSONObject().put("capture_state", "captured")
+                .put("captures", JSONArray().put(JSONObject()
+                    .put("text", "Kopi tubruk diseduh dengan air mendidih. Air harus mendidih.")))
+            "creative.workflow.prepare_starter" -> JSONObject().put("requires_agent", true)
+                .put("missing_fields", JSONArray().put("reference_title").put("reference_url")
+                    .put("claim").put("angle").put("script"))
+                .put("prompt", "STARTER_JSON_RETURN: prepare the starter fields from the brief.")
             "research.evidence.add" -> JSONObject().put("id", "13131313-1313-1313-1313-131313131313")
             "planning.save" -> JSONObject().put("id", "14141414-1414-1414-1414-141414141414")
             "planning.get" -> JSONObject()
@@ -278,8 +291,11 @@ class StudioFlowRobolectricTest {
             "artifact.transition" -> JSONObject().put("id", data.optString("id"))
                 .put("status", data.optString("status"))
             "artifact.create" -> JSONObject()
-                .put("id", if (data.optString("artifact_type") == "script")
-                    "20202020-2020-2020-2020-202020202020" else "21212121-2121-2121-2121-212121212121")
+                .put("id", when (data.optString("artifact_type")) {
+                    "concept" -> "22222222-2222-2222-2222-222222222222"
+                    "script" -> "20202020-2020-2020-2020-202020202020"
+                    else -> "21212121-2121-2121-2121-212121212121"
+                })
                 .put("artifact_type", data.optString("artifact_type"))
                 .put("title", data.optString("title"))
             "workspace.update_dna" -> JSONObject().put("id", workspaceId)
@@ -389,6 +405,38 @@ class StudioFlowRobolectricTest {
     }
 
     @Test
+    fun starterPrepsSourceClaimAndConceptWithAgent() {
+        waitFor("CS-next Studio")
+        field("Nama proyek").setText("Proyek Kopi")
+        field("Ide: apa yang ingin dibuat?").setText("Panduan kopi tubruk")
+        click("Simpan riset dan draf baru")
+        waitFor("PASS saved source-backed draft")
+        waitFor("Draf tersimpan.")
+
+        val starter = actions.firstOrNull { it.first == "creative.workflow.prepare_starter" }
+            ?: throw AssertionError("prepare_starter was not called")
+        val supplied = starter.second.optJSONObject("supplied") ?: JSONObject()
+        assertEquals("", supplied.optString("reference_title"))
+        assertEquals("", supplied.optString("claim"))
+        val reference = actions.first { it.first == "reference.create" }.second
+        assertEquals("Sumber kopi", reference.optString("title"))
+        assertEquals("https://example.org/kopi", reference.optString("source_url"))
+        val research = actions.first { it.first == "research.create" }.second
+        assertEquals("Kopi tubruk diseduh dengan air mendidih.", research.optString("claim"))
+        val evidence = actions.first { it.first == "research.evidence.add" }.second
+        assertEquals("Kopi tubruk diseduh dengan air mendidih. Air harus mendidih.", evidence.optString("quote"))
+        val plan = actions.first { it.first == "planning.save" }.second
+        assertEquals("Edukasi santai", plan.optJSONObject("concept")?.optString("angle"))
+        assertEquals("Naskah kopi tubruk dari agent",
+            plan.optJSONArray("script")?.optJSONObject(0)?.optString("text"))
+        val concept = actions.first {
+            it.first == "artifact.create" && it.second.optString("artifact_type") == "concept"
+        }.second
+        assertEquals("Proyek Kopi", concept.optString("title"))
+        assertEquals("Edukasi santai", concept.optJSONObject("data")?.optString("angle"))
+    }
+
+    @Test
     fun studioFlowPersistsDraftApprovesContentExportsArchiveChatsAndChecksMcp() {
         waitFor("CS-next Studio")
 
@@ -455,7 +503,9 @@ class StudioFlowRobolectricTest {
             .optJSONObject("treatment") ?: JSONObject()
         assertEquals("Treatment kopi", savedTreatment.optString("title"))
         assertEquals(30, savedTreatment.optJSONArray("scenes")?.optJSONObject(0)?.optInt("duration_seconds"))
-        val createdArtifacts = actions.filter { it.first == "artifact.create" }
+        val createdArtifacts = actions.filter {
+            it.first == "artifact.create" && it.second.optString("artifact_type") != "concept"
+        }
         assertEquals(listOf("script", "scene_plan"), createdArtifacts.map { it.second.optString("artifact_type") })
         assertEquals("19191919-1919-1919-1919-191919191919",
             createdArtifacts[0].second.optString("concept_id"))

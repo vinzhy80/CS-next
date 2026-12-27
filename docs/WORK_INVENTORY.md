@@ -393,3 +393,14 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 ### Belum
 - Part 3 remains open end to end: the starter flow still requires the user to create the initial sources/claims/concept before the chain runs, inline review/approval of Script and Scene Plan artifacts is still button-based rather than editable, and production/render/preview gaps remain outside this slice.
 - Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+
+## 2026-12-27 — Part 3: starter flow prepares source, claim, and initial Concept with the agent
+
+### Sudah
+- `engine/creative_intelligence.py` `build_starter_workflow_prompt` checks the five starter fields (reference title, reference URL, claim, angle, script draft), lists the missing ones, and builds one bounded model prompt from Workspace DNA, Project title, Project brief, and user-supplied values. It returns `requires_agent: false` with no prompt when everything is supplied, and the prompt tells the model to use only real public source URLs and never invent URLs, quotes, or facts. `engine/bridge.py` exposes `creative.workflow.prepare_starter`.
+- Android starter flow ("Simpan riset dan draf baru") now requires only studio name, project title, and project brief. Empty source, claim, angle, and script fields are filled by one agent call through `creative.workflow.prepare_starter`; user-entered values win, user-entered titles/angles/scripts are kept, and missing URL/claim fail with an explicit message. Without an agent or provider, the message tells the user to start the agent or fill the fields.
+- If no exact excerpt is typed, the starter takes the first 300 characters of the captured source text as the evidence quote and adds it through `research.evidence.add`, so the claim gets a real source-backed excerpt. The starter also creates an initial Concept artifact (`artifact.create`, type `concept`) with the angle and brief beside the legacy planning draft.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 61 OK; Robolectric `StudioFlowRobolectricTest` — 3/3 OK (new `starterPrepsSourceClaimAndConceptWithAgent` covers the minimal-input starter through the fake Bridge and gateway).
+
+### Belum
+- The starter still needs a configured agent for missing fields; there is no offline fallback. Inline review editing of Script/Scene Plan, production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
