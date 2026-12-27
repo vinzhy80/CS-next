@@ -802,16 +802,59 @@ class StudioActivity : Activity() {
                 val script = artifacts?.optJSONObject("script")
                 val scenePlan = artifacts?.optJSONObject("scene_plan")
                 val summary = data.optJSONObject("stage_summary")
+                val workspace = data.optJSONObject("workspace")
+                val project = data.optJSONObject("project")
+                val research = data.optJSONObject("research")
+                val totals = research?.optJSONObject("totals")
+                val content = data.optJSONObject("content")
+                val workflow = data.optJSONObject("workflow")
+                val nextStep = workflow?.optJSONObject("next_step")
+                val stages = workflow?.optJSONArray("stages")
+                val blockers = workflow?.optJSONArray("blockers")
+                val jobs = data.optJSONObject("jobs")
                 latestConceptId = concept?.optString("id").orEmpty()
                 latestScriptId = script?.optString("id").orEmpty()
                 latestScenePlanId = scenePlan?.optString("id").orEmpty()
                 val lines = mutableListOf<String>()
+                val brief = project?.optString("brief").orEmpty().replace("\n", " ").take(120)
+                lines.add("Brief: " + brief.ifBlank { "belum ada" })
+                val dna = workspace?.optJSONObject("dna")
+                lines.add("DNA Workspace: " + if ((dna?.length() ?: 0) > 0) "terisi" else "belum ada")
+                val contentType = content?.optString("content_type").orEmpty()
+                val format = content?.optString("format").orEmpty()
+                lines.add("Konten: " + listOf(contentType, format).filter { it.isNotBlank() }
+                    .joinToString(" / ").ifBlank { "belum ditentukan" })
+                val staleCount = totals?.optInt("stale") ?: 0
+                lines.add("Riset: " + (totals?.optInt("items") ?: 0) + " klaim, " +
+                    (totals?.optInt("reviewed") ?: 0) + " disetujui, " +
+                    (totals?.optInt("pending_review") ?: 0) + " menunggu review" +
+                    (if (staleCount > 0) ", $staleCount basi" else ""))
                 lines.add("Concept: " + (concept?.optString("title")?.ifBlank { latestConceptId } ?: "belum ada") +
                     " [" + (concept?.optString("status") ?: "") + "]")
                 lines.add("Script: " + (script?.optString("title")?.ifBlank { latestScriptId } ?: "belum ada") +
                     " [" + (script?.optString("status") ?: "") + "]")
                 lines.add("Scene Plan: " + (scenePlan?.optString("title")?.ifBlank { latestScenePlanId } ?: "belum ada") +
                     " [" + (scenePlan?.optString("status") ?: "") + "]")
+                if (stages != null) {
+                    for (index in 0 until stages.length()) {
+                        val stage = stages.optJSONObject(index) ?: continue
+                        lines.add("• " + stage.optString("label") + ": " + stage.optString("status"))
+                    }
+                }
+                nextStep?.let {
+                    lines.add("Langkah berikutnya: " + it.optString("action") + " (" + it.optString("reason") + ")")
+                }
+                if (blockers != null && blockers.length() > 0) {
+                    val items = mutableListOf<String>()
+                    for (index in 0 until blockers.length()) items.add(blockers.optString(index))
+                    lines.add("Penghambat: " + items.joinToString("; "))
+                }
+                jobs?.let {
+                    val recent = it.optJSONArray("recent")
+                    val latest = if (recent != null && recent.length() > 0) recent.optJSONObject(0) else null
+                    lines.add("Job agent: " + it.optInt("total") + " total" +
+                        (latest?.let { job -> ", terakhir " + job.optString("type") + " [" + job.optString("status") + "]" } ?: ""))
+                }
                 lines.add("Tahap: concept=" + (summary?.optBoolean("has_concept") == true) +
                     " treatment=" + (summary?.optBoolean("has_treatment") == true) +
                     " script=" + (summary?.optBoolean("has_script") == true) +

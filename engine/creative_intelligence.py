@@ -404,8 +404,10 @@ def get_creative_workflow(workspace_id: str, project_id: str) -> dict[str, Any]:
     Android screen can resume work without re-discovering each record.
     """
     from engine.artifacts import list_artifacts
+    from engine.jobs import list_jobs
     from engine.projects import get_project
     from engine.references import list_references
+    from engine.research import get_research_review_state, list_research_items
     from engine.workspace_library import list_project_reference_links, list_workspace_references
     from engine.workspaces import get_workspace
 
@@ -440,6 +442,137 @@ def get_creative_workflow(workspace_id: str, project_id: str) -> dict[str, Any]:
         if isinstance(custom, dict):
             treatment = custom.get("creative_treatment")
 
+    research_items = list_research_items(workspace_id, project_id)
+    research_totals = {"items": 0, "with_evidence": 0, "reviewed": 0, "stale": 0, "pending_review": 0}
+    research_summaries: list[dict[str, Any]] = []
+    for record in research_items:
+        evidence = record.get("evidence") if isinstance(record.get("evidence"), list) else []
+        review_state = get_research_review_state(record)
+        review = record.get("human_review") if isinstance(record.get("human_review"), dict) else None
+        decision = str(review.get("decision", "")) if review else ""
+        research_totals["items"] += 1
+        if evidence:
+            research_totals["with_evidence"] += 1
+        if review_state == "current" and decision == "accepted":
+            research_totals["reviewed"] += 1
+        elif review_state == "stale":
+            research_totals["stale"] += 1
+        else:
+            research_totals["pending_review"] += 1
+        if len(research_summaries) < 50:
+            research_summaries.append({
+                "id": record.get("id"),
+                "claim": str(record.get("claim", ""))[:300],
+                "verdict": record.get("verdict", ""),
+                "verification_state": record.get("verification_state", ""),
+                "evidence_count": len(evidence),
+                "review_state": review_state,
+                "review_decision": decision,
+                "evidence": [
+                    {
+                        "id": item.get("id"),
+                        "reference_id": item.get("reference_id"),
+                        "relation": item.get("relation"),
+                        "quote": str(item.get("quote", ""))[:200],
+                        "locator": item.get("locator"),
+                    }
+                    for item in evidence[:5] if isinstance(item, dict)
+                ],
+            })
+
+    dna = workspace.get("dna") if isinstance(workspace.get("dna"), dict) else {}
+    brief = project.get("brief")
+    brief_present = bool(brief.strip()) if isinstance(brief, str) else bool(brief)
+    treatment_data = treatment if isinstance(treatment, dict) else None
+    concept_data = concept.get("data") if isinstance(concept, dict) and isinstance(concept.get("data"), dict) else {}
+    content_type = str((treatment_data or {}).get("content_type") or concept_data.get("format") or "")
+    planned_duration = (treatment_data or {}).get("planned_duration_seconds")
+    scene_count = len((treatment_data or {}).get("scenes", [])) if isinstance((treatment_data or {}).get("scenes"), list) else 0
+    concept_status = str(concept.get("status", "")) if isinstance(concept, dict) else ""
+    script_status = str(script.get("status", "")) if isinstance(script, dict) else ""
+    scene_plan_status = str(scene_plan.get("status", "")) if isinstance(scene_plan, dict) else ""
+
+    def _stage(key: str, label: str, status: str, detail: str, action: str) -> dict[str, Any]:
+        return {"key": key, "label": label, "status": status, "detail": detail, "action": action}
+
+    stages = [
+        _stage(
+            "workspace_dna", "Workspace DNA",
+            "complete" if dna else "missing",
+            "DNA Workspace sudah terisi." if dna else "DNA Workspace belum diisi.",
+            "Isi DNA Workspace",
+        ),
+        _stage(
+            "project_brief", "Brief Project",
+            "complete" if brief_present else "missing",
+            "Brief Project sudah terisi." if brief_present else "Brief Project belum diisi.",
+            "Tulis brief Project",
+        ),
+        _stage(
+            "research", "Riset dan bukti",
+            "complete" if research_totals["reviewed"] > 0 else ("in_review" if research_totals["items"] > 0 else "missing"),
+            (f"{research_totals['reviewed']} klaim disetujui dari {research_totals['items']} klaim."
+             if research_totals["items"] else "Belum ada klaim riset."),
+            "Tangkap sumber, tambah bukti, dan setujui review riset",
+        ),
+        _stage(
+            "treatment", "Creative treatment",
+            "complete" if treatment_data else "missing",
+            "Creative treatment tersimpan." if treatment_data else "Creative treatment belum disimpan.",
+            "Siapkan dan simpan creative treatment",
+        ),
+        _stage(
+            "concept", "Concept",
+            "complete" if concept_status == "selected" else ("in_review" if concept else "missing"),
+            f"Concept berstatus {concept_status}." if concept else "Concept belum dibuat.",
+            "Tinjau dan setujui Concept",
+        ),
+        _stage(
+            "script", "Script",
+            "complete" if script_status == "approved" else ("in_review" if script else "missing"),
+            f"Script berstatus {script_status}." if script else "Script belum dibuat.",
+            "Tinjau dan setujui Script",
+        ),
+        _stage(
+            "scene_plan", "Scene Plan",
+            "complete" if scene_plan_status == "ready" else ("in_review" if scene_plan else "missing"),
+            f"Scene Plan berstatus {scene_plan_status}." if scene_plan else "Scene Plan belum dibuat.",
+            "Tinjau dan siapkan Scene Plan",
+        ),
+    ]
+    next_stage = next((stage for stage in stages if stage["status"] != "complete"), None)
+    next_step = (
+        {"stage": next_stage["key"], "action": next_stage["action"], "reason": next_stage["detail"]}
+        if next_stage else
+        {"stage": "production", "action": "Lanjutkan produksi dan review output",
+         "reason": "Semua tahap kreatif selesai."}
+    )
+    blockers: list[str] = []
+    if not dna:
+        blockers.append("DNA Workspace belum diisi.")
+    if not brief_present:
+        blockers.append("Brief Project belum diisi.")
+    if research_totals["items"] and not research_totals["with_evidence"]:
+        blockers.append("Belum ada bukti riset yang tertaut ke klaim.")
+    if research_totals["stale"]:
+        blockers.append(f"{research_totals['stale']} review riset sudah basi dan perlu ditinjau ulang.")
+    if isinstance(concept, dict) and concept_status == "draft":
+        blockers.append("Concept masih berstatus draft.")
+    if isinstance(script, dict) and script_status == "draft":
+        blockers.append("Script masih berstatus draft.")
+    if isinstance(scene_plan, dict) and scene_plan_status == "draft":
+        blockers.append("Scene Plan masih berstatus draft.")
+
+    try:
+        jobs = list_jobs(workspace_id, project_id)
+    except WorkspaceError:
+        jobs = []
+    recent_jobs = [
+        {"id": job.get("id"), "type": job.get("type"), "status": job.get("status"),
+         "created_at": job.get("created_at")}
+        for job in jobs[:5]
+    ]
+
     return {
         "workspace": {
             "id": workspace.get("id"),
@@ -455,6 +588,15 @@ def get_creative_workflow(workspace_id: str, project_id: str) -> dict[str, Any]:
             "all": artifacts,
         },
         "creative_treatment": treatment,
+        "research": {"items": research_summaries, "totals": research_totals},
+        "content": {
+            "content_type": content_type,
+            "format": str(concept_data.get("format", "")),
+            "planned_duration_seconds": planned_duration,
+            "scene_count": scene_count,
+        },
+        "workflow": {"stages": stages, "next_step": next_step, "blockers": blockers},
+        "jobs": {"total": len(jobs), "recent": recent_jobs},
         "stage_summary": {
             "has_concept": concept is not None,
             "has_treatment": treatment is not None,

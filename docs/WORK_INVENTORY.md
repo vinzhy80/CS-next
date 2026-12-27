@@ -356,3 +356,15 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Android compile/Robolectric run: done in a fresh toolchain (JDK 17, SDK 34, Gradle 8.7); 6/6 tests OK. Physical-device run still open.
 - Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
 - Editing preview, transitions/keyframes, multi-track compositing, playhead/snap/drag, ducking, loudness targets, keyframed audio, and MCP tools for timeline render/build remain open.
+
+## 2026-12-27 — Part 3: adaptive creative workflow snapshot connects research, stages, and agent jobs
+
+### Sudah
+- `engine/creative_intelligence.py` `get_creative_workflow` keeps the existing fields and adds: `research` (per-claim summary with evidence excerpts, verdict, review state/decision, and totals for items, evidence, accepted review, stale, pending review), `content` (content type/format from the saved treatment or concept, planned duration, scene count), `workflow` (ordered stages for Workspace DNA, Project brief, research, treatment, Concept, Script, Scene Plan with `complete`/`in_review`/`missing` status, `next_step`, and explicit `blockers`), and `jobs` (total count and recent agent jobs).
+- `engine/cs_mcp_server.py` `cs.get_creative_workflow` returns the extended snapshot; only the tool description changed, the scoped-tool count is unchanged.
+- Android `StudioActivity` "Muat Creative Workflow" now shows Project brief, Workspace DNA presence, content type/format, research review counts, per-stage statuses, next step, blockers, and recent agent jobs, while keeping the existing approve/transition buttons for Concept, Script, and Scene Plan.
+
+### Belum
+- Part 3 is still open: the Studio starter workflow does not yet run the agent/treatment/Script/Scene Plan stages automatically, and the workflow screen shows status but does not create missing artifacts.
+- Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+- Integrated preview, keyframe execution, and the remaining editing gaps stay outside this slice.
