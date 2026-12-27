@@ -171,6 +171,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editKeyframeValue by remember { mutableStateOf("") }
     var editKeyframeInterpolation by remember { mutableStateOf("linear") }
     var editLoudnessTarget by remember { mutableStateOf("") }
+    var editAdaptivePlan by remember { mutableStateOf<JSONObject?>(null) }
+    var editAdaptiveSummary by remember { mutableStateOf("") }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -351,6 +353,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
+    fun compareEditRevision(id: String, from: Int, to: Int) = runAsync("Membandingkan revisi…") { c ->
+        val diff = c.execute("editing.revisions.compare", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)
+            .put("id", id).put("from_revision", from).put("to_revision", to))
+        val totals = diff.optJSONObject("totals") ?: JSONObject()
+        val duration = diff.optJSONObject("duration") ?: JSONObject()
+        val text = if (!diff.optBoolean("changed")) "Tidak ada perubahan antara revisi $from dan $to."
+            else "Revisi $from → $to: +${totals.optInt("clips_added")} clip, -${totals.optInt("clips_removed")} clip, " +
+                "${totals.optInt("clips_changed")} clip berubah · track +${totals.optInt("tracks_added")}/" +
+                "-${totals.optInt("tracks_removed")}/${totals.optInt("tracks_changed")} berubah · " +
+                "setelan ${totals.optInt("settings_changed")} berubah · durasi ${duration.optLong("delta_ms")} ms."
+        text to { editSummary = text }
+    }
     fun loadEditRevisions(id: String) = runAsync("Memuat riwayat revisi…") { c ->
         val source = c.execute("editing.revisions.list", JSONObject()
             .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id)).optJSONArray("revisions")
@@ -856,6 +871,66 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             }
         }
     }
+    fun planAdaptiveEdit() {
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editAdaptiveSummary = "Workspace atau Project belum dipilih."
+            return
+        }
+        val title = editTitle.trim().ifBlank { "Rencana edit" }
+        runAsync("Menyusun rencana edit adaptif…") { c ->
+            val plan = c.execute("editing.project.plan_adaptive", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("edit_title", title))
+            val source = plan.optJSONObject("source") ?: JSONObject()
+            val rationale = plan.optJSONArray("rationale") ?: JSONArray()
+            val gaps = plan.optJSONArray("gaps") ?: JSONArray()
+            val summary = buildString {
+                append("Rencana ${plan.optString("deliverable_type")} · ${source.optInt("scene_count")} scene · ")
+                append("${source.optInt("planned_duration_ms")} ms · ${source.optInt("tracks")} track · ")
+                append("${source.optInt("accepted_media")} media diterima · ${source.optInt("rejected_media")} ditolak.")
+                if (rationale.length() > 0) append("\nAlasan: " + (0 until rationale.length()).joinToString("; ") { rationale.optString(it) })
+                if (gaps.length() > 0) append("\nCatatan: " + (0 until gaps.length()).joinToString("; ") { gaps.optString(it) })
+                append("\nBelum disimpan. Tekan \"Simpan rencana edit\" untuk membuat Edit Project.")
+            }
+            summary to { editAdaptivePlan = JSONObject(plan.toString()); editAdaptiveSummary = summary }
+        }
+    }
+    fun saveAdaptivePlan() {
+        val plan = editAdaptivePlan
+        if (plan == null) {
+            editAdaptiveSummary = "Susun rencana edit adaptif dulu."
+            return
+        }
+        val payload = plan.optJSONObject("plan")
+        if (payload == null) {
+            editAdaptiveSummary = "Payload rencana tidak ditemukan."
+            return
+        }
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editAdaptiveSummary = "Workspace atau Project belum dipilih."
+            return
+        }
+        val title = plan.optString("title").ifBlank { "Rencana edit" }
+        runAsync("Menyimpan rencana edit…") { c ->
+            val created = c.execute("editing.project.create", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("title", title).put("data", payload))
+            val source = c.execute("editing.project.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
+            val rows = mutableListOf<JSONObject>()
+            if (source != null) for (i in 0 until source.length()) {
+                source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+            }
+            val message = "Rencana edit tersimpan sebagai Edit Project revisi ${created.optInt("revision")}."
+            message to {
+                editProjects.clear(); editProjects.addAll(rows)
+                selectedEditId = created.optString("id")
+                editTimeline = JSONObject(created.toString())
+                editRevisions.clear(); editAdaptivePlan = null
+                editAdaptiveSummary = message; editSummary = message
+            }
+        }
+    }
     fun loadEditBuilds(id: String) = runAsync("Memuat riwayat build…") { c ->
         val source = c.execute("editing.project.builds.list", JSONObject()
             .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
@@ -892,7 +967,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 val mime = editOutputMime.ifBlank { "video/mp4" }
                 val file = withContext(Dispatchers.IO) {
                     val c = client()
-                    val extension = if (mime.startsWith("audio/")) "m4a" else "mp4"
+                    val extension = when {
+                        mime.startsWith("audio/") -> "m4a"
+                        mime == "image/png" -> "png"
+                        mime == "application/zip" -> "zip"
+                        mime.startsWith("text/") -> "md"
+                        else -> "mp4"
+                    }
                     val target = File(context.cacheDir, "renders/$assetId/output.$extension")
                     fun encoded(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
                     val bytes = c.downloadToFile(
@@ -951,7 +1032,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             (if (record.optJSONObject("audio_mix")?.optJSONObject("ducking")?.optBoolean("applied") == true)
                                 " · ducking aktif" else "")
                     } else "tanpa audio"
-                    val formatText = if (audioOnly) "audio-only" else "${qc.optInt("width")}×${qc.optInt("height")}"
+                    val deliverableType = record.optString("deliverable_type").ifBlank { deliverable }
+                    val formatText = when {
+                        audioOnly -> "audio-only"
+                        deliverableType == "document" -> "dokumen Markdown"
+                        deliverableType == "carousel" -> "${qc.optInt("slide_count")} slide · ${qc.optInt("width")}×${qc.optInt("height")}"
+                        deliverableType == "image" -> "still ${qc.optInt("width")}×${qc.optInt("height")} · ${record.optLong("still_time_ms")} ms"
+                        else -> "${qc.optInt("width")}×${qc.optInt("height")}"
+                    }
                     val detail = (if (preview) "Preview 5 dtk · " else "") +
                         "QC ${if (qc.optBoolean("passed")) "lulus" else "gagal"} · " +
                         "$formatText · ${qc.optLong("size_bytes")} bytes · " +
@@ -1479,6 +1567,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     modifier = Modifier.testTag("editing_build_scene_plan")) { Text("Build dari Scene Plan") }
                 Text("Build membuat Edit Project multi-clip baru dari Scene Plan terbaru. Edit Project lama tidak diubah.",
                     style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { planAdaptiveEdit() }, enabled = !loading,
+                    modifier = Modifier.testTag("editing_plan_adaptive")) { Text("Rencanakan edit adaptif") }
+                Button(onClick = { saveAdaptivePlan() }, enabled = !loading && editAdaptivePlan != null,
+                    modifier = Modifier.testTag("editing_save_plan")) { Text("Simpan rencana edit") }
+                Text("Rencana adaptif memakai Scene Plan terbaru dan jenis konten Concept/treatment. Rencana tidak disimpan otomatis.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (editAdaptiveSummary.isNotBlank()) Text(editAdaptiveSummary, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_adaptive_summary"))
                 if (editBuildSummary.isNotBlank()) Text(editBuildSummary, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("editing_build_summary"))
                 editProjects.forEach { project ->
@@ -1839,10 +1935,21 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     modifier = Modifier.testTag("editing_build_history"))
                 if (selectedEditId.isNotBlank()) editRevisions.forEach { revision ->
                     val number = revision.optInt("revision")
-                    TextButton(onClick = { restoreEditRevision(selectedEditId, number) },
-                        enabled = !loading && number > 0,
-                        modifier = Modifier.testTag("editing_restore_${number}")) {
-                        Text("Pulihkan revisi ${number}")
+                    val currentRevision = editProjects.firstOrNull { it.optString("id") == selectedEditId }
+                        ?.optInt("revision") ?: 0
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { restoreEditRevision(selectedEditId, number) },
+                            enabled = !loading && number > 0,
+                            modifier = Modifier.testTag("editing_restore_${number}")) {
+                            Text("Pulihkan revisi ${number}")
+                        }
+                        if (currentRevision > number && number > 0) {
+                            TextButton(onClick = { compareEditRevision(selectedEditId, number, currentRevision) },
+                                enabled = !loading,
+                                modifier = Modifier.testTag("editing_compare_${number}")) {
+                                Text("Bandingkan dengan revisi $currentRevision")
+                            }
+                        }
                     }
                 }
                 if (editSummary.isNotBlank()) Text(editSummary, style = MaterialTheme.typography.bodySmall,

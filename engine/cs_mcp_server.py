@@ -35,8 +35,9 @@ from engine.research import (
 )
 from engine.projects import get_project
 from engine.editing import (
-    archive_edit_project, create_edit_project, get_edit_project,
-    list_edit_projects, list_edit_revisions, restore_edit_revision, update_edit_project,
+    archive_edit_project, compare_edit_revisions, create_edit_project, get_edit_project,
+    list_edit_projects, list_edit_revisions, plan_adaptive_edit, restore_edit_revision,
+    update_edit_project,
     split_edit_clip, trim_edit_clip, move_edit_clip, remove_edit_clip,
     add_edit_clip, add_edit_track, update_edit_track, update_edit_clip,
     _UNSET,
@@ -101,8 +102,10 @@ TOOLS = [
     {"name":"cs.update_edit_track","description":"Update track name, enabled, muted, or locked state.","inputSchema":{"type":"object","properties":{"workspace_id":{"type":"string"},"project_id":{"type":"string"},"edit_id":{"type":"string"},"track_id":{"type":"string"},"name":{"type":"string","maxLength":120},"enabled":{"type":"boolean"},"muted":{"type":"boolean"},"locked":{"type":"boolean"}},"required":["workspace_id","project_id","edit_id","track_id"],"additionalProperties":False}},
         {"name": "cs.add_edit_clip", "description": "Add a clip to a compatible track of an Edit Project as a new revision: media clip (video/image/audio with asset_id) or timed text clip (properties.text and optional font_size, font_color #RRGGBB, box, box_color, align, x, y, opacity). Overlay media clips accept scale/x/y/opacity in properties. Does not render media.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "track_id": {"type": "string"}, "clip_type": {"type": "string", "enum": ["video", "image", "audio", "text", "graphic"]}, "asset_id": {"type": "string"}, "title": {"type": "string", "maxLength": 240}, "start_ms": {"type": "integer", "minimum": 0}, "duration_ms": {"type": "integer", "minimum": 1}, "source_in_ms": {"type": "integer", "minimum": 0}, "source_out_ms": {"type": "integer", "minimum": 1}, "properties": {"type": "object"}, "notes": {"type": "string", "maxLength": 2000}, "keyframes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {"property": {"type": "string"}, "time_ms": {"type": "integer", "minimum": 0}, "value": {}, "interpolation": {"type": "string", "enum": ["hold", "linear", "ease_in", "ease_out", "ease_in_out"]}}, "required": ["property", "time_ms", "value"], "additionalProperties": False}}, "transition_in": {"type": "object"}, "transition_out": {"type": "object"}}, "required": ["workspace_id", "project_id", "edit_id", "track_id", "clip_type", "duration_ms"], "additionalProperties": False}},
     {"name": "cs.update_edit_clip", "description": "Update clip title/notes, video/audio gain/fade, or visual/text properties (properties object: scale/x/y/opacity for media overlays; text, font_size, font_color, box, box_color, align, x, y, opacity for text clips). Creating a revision does not render media.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "track_id": {"type": "string"}, "clip_id": {"type": "string"}, "title": {"type": "string", "maxLength": 240}, "notes": {"type": "string", "maxLength": 4000}, "gain_db": {"type": "number", "minimum": -60, "maximum": 24}, "fade_in_ms": {"type": "integer", "minimum": 0}, "fade_out_ms": {"type": "integer", "minimum": 0}, "properties": {"type": "object"}, "keyframes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {"property": {"type": "string"}, "time_ms": {"type": "integer", "minimum": 0}, "value": {}, "interpolation": {"type": "string", "enum": ["hold", "linear", "ease_in", "ease_out", "ease_in_out"]}}, "required": ["property", "time_ms", "value"], "additionalProperties": False}}, "transition_in": {"type": "object"}, "transition_out": {"type": "object"}}, "required": ["workspace_id", "project_id", "edit_id", "track_id", "clip_id"], "additionalProperties": False}},
-    {"name": "cs.render_edit_timeline", "description": "Render a video Edit Project into a real MP4 Media Asset: base video/image track in sequence, higher visual tracks as media overlays or timed text/caption layers, plus audio mix and peak QC. Set preview=true for a bounded draft preview (500-15000 ms prefix, max 640 px, flagged as preview). Executes x/y/opacity keyframes on media overlays and gain_db keyframes on audio/video clips; settings may set loudness_target_lufs and ducking. Returns the render record; verify with cs.verify_edit_timeline_render.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "width": {"type": "integer", "minimum": 16, "maximum": 4096}, "height": {"type": "integer", "minimum": 16, "maximum": 4096}, "preview": {"type": "boolean"}, "preview_duration_ms": {"type": "integer", "minimum": 500, "maximum": 15000}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
+    {"name": "cs.render_edit_timeline", "description": "Render an Edit Project into a real Media Asset by deliverable: video gives an MP4 (base visual sequence, media/text overlays, transitions, audio mix, ducking, loudness target), audio gives an AAC file, image gives one PNG frame at still_time_ms, carousel gives a ZIP with one PNG per base clip, document gives a Markdown document. Set preview=true for a bounded draft preview (500-15000 ms prefix, max 640 px, flagged as preview). Executes x/y/opacity keyframes on media overlays and gain_db keyframes on audio/video clips. Returns the render record; verify with cs.verify_edit_timeline_render.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "width": {"type": "integer", "minimum": 16, "maximum": 4096}, "height": {"type": "integer", "minimum": 16, "maximum": 4096}, "preview": {"type": "boolean"}, "preview_duration_ms": {"type": "integer", "minimum": 500, "maximum": 15000}, "still_time_ms": {"type": "integer", "minimum": 0}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
     {"name": "cs.verify_edit_timeline_render", "description": "Verify a stored timeline render record and its output Media Asset checksum, QC fields, overlays, and revision staleness. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "render_id": {"type": "string", "maxLength": 128}}, "required": ["workspace_id", "project_id", "render_id"], "additionalProperties": False}},
+    {"name": "cs.compare_edit_revisions", "description": "Compare two revisions of an Edit Project and report added, removed, or changed tracks, clips, and settings. Read-only; does not change or render the Edit Project.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "from_revision": {"type": "integer", "minimum": 1}, "to_revision": {"type": "integer", "minimum": 1}}, "required": ["workspace_id", "project_id", "edit_id", "from_revision", "to_revision"], "additionalProperties": False}},
+    {"name": "cs.plan_adaptive_edit", "description": "Propose an Edit Project payload adapted to the Project's current Scene Plan and Concept/treatment content type: deliverable type, dimensions/aspect ratio, frame rate, loudness target default, and scene clips. Returns a proposal with rationale and gaps only; nothing is saved and no asset changes. The user reviews it and saves it explicitly.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "deliverable_type": {"type": "string", "enum": ["video", "audio", "image", "carousel", "document"]}, "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16", "1:1", "4:5", "4:3", "3:4"]}, "platform": {"type": "string", "maxLength": 80}, "target_duration_seconds": {"type": "number", "minimum": 1, "maximum": 86400}, "title": {"type": "string", "maxLength": 240}, "notes": {"type": "string", "maxLength": 8000}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
 ]
 
 class MCPError(Exception):
@@ -156,6 +159,8 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.update_edit_clip": {"workspace_id", "project_id", "edit_id", "track_id", "clip_id", "title", "notes", "gain_db", "fade_in_ms", "fade_out_ms", "properties", "keyframes", "transition_in", "transition_out"},
         "cs.render_edit_timeline": {"workspace_id", "project_id", "edit_id", "width", "height", "preview", "preview_duration_ms"},
         "cs.verify_edit_timeline_render": {"workspace_id", "project_id", "render_id"},
+        "cs.compare_edit_revisions": {"workspace_id", "project_id", "edit_id", "from_revision", "to_revision"},
+        "cs.plan_adaptive_edit": {"workspace_id", "project_id", "deliverable_type", "aspect_ratio", "platform", "target_duration_seconds", "title", "notes"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -430,10 +435,33 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
             raise MCPError("revision must be a positive integer")
     edit_ops = {"cs.split_edit_clip", "cs.trim_edit_clip", "cs.move_edit_clip", "cs.remove_edit_clip", "cs.add_edit_track", "cs.update_edit_track", "cs.add_edit_clip", "cs.update_edit_clip", "cs.render_edit_timeline"}
+    if name == "cs.compare_edit_revisions":
+        for key in ("from_revision", "to_revision"):
+            revision = args.get(key)
+            if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+                raise MCPError(f"{key} must be a positive integer")
+    if name == "cs.plan_adaptive_edit":
+        if "deliverable_type" in args and args["deliverable_type"] not in {"video", "audio", "image", "carousel", "document"}:
+            raise MCPError("Unsupported deliverable_type")
+        if "aspect_ratio" in args and args["aspect_ratio"] not in {"16:9", "9:16", "1:1", "4:5", "4:3", "3:4"}:
+            raise MCPError("Unsupported aspect_ratio")
+        if "platform" in args and (not isinstance(args["platform"], str) or len(args["platform"]) > 80):
+            raise MCPError("platform must be at most 80 characters")
+        if "target_duration_seconds" in args:
+            value = args["target_duration_seconds"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1 <= value <= 86400:
+                raise MCPError("target_duration_seconds must be a number from 1 to 86400")
+        if "title" in args and (not isinstance(args["title"], str) or len(args["title"]) > 240):
+            raise MCPError("title must be at most 240 characters")
+        if "notes" in args and (not isinstance(args["notes"], str) or len(args["notes"]) > 8000):
+            raise MCPError("notes must be at most 8000 characters")
     if name == "cs.verify_edit_timeline_render":
         render_id = args.get("render_id")
         if not isinstance(render_id, str) or not render_id.strip() or len(render_id) > 128:
             raise MCPError("render_id must be a non-empty string of at most 128 characters")
+    if name == "cs.compare_edit_revisions":
+        edit_id = args.get("edit_id")
+        if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128: raise MCPError("edit_id must be a non-empty string of at most 128 characters")
     if name in edit_ops:
         edit_id = args.get("edit_id")
         if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128: raise MCPError("edit_id must be a non-empty string of at most 128 characters")
@@ -638,8 +666,10 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     if name == "cs.update_edit_track": return update_edit_track(workspace_id, project_id, args["edit_id"], args["track_id"], name=args.get("name"), enabled=args.get("enabled"), muted=args.get("muted"), locked=args.get("locked"))
     if name == "cs.add_edit_clip": return add_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], clip_type=args["clip_type"], asset_id=args.get("asset_id"), title=args.get("title", ""), start_ms=args.get("start_ms", 0), duration_ms=args["duration_ms"], source_in_ms=args.get("source_in_ms", 0), source_out_ms=args.get("source_out_ms"), properties=args.get("properties"), notes=args.get("notes", ""), keyframes=args.get("keyframes"), transition_in=args.get("transition_in"), transition_out=args.get("transition_out"))
     if name == "cs.update_edit_clip": return update_edit_clip(workspace_id, project_id, args["edit_id"], args["track_id"], args["clip_id"], title=args.get("title"), notes=args.get("notes"), gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"), fade_out_ms=args.get("fade_out_ms"), properties=args.get("properties"), keyframes=args.get("keyframes"), transition_in=args.get("transition_in", _UNSET) if "transition_in" in args else _UNSET, transition_out=args.get("transition_out", _UNSET) if "transition_out" in args else _UNSET)
-    if name == "cs.render_edit_timeline": return render_edit_project(workspace_id, project_id, args["edit_id"], width=args.get("width"), height=args.get("height"), preview=args.get("preview", False), preview_duration_ms=args.get("preview_duration_ms"))
+    if name == "cs.render_edit_timeline": return render_edit_project(workspace_id, project_id, args["edit_id"], width=args.get("width"), height=args.get("height"), preview=args.get("preview", False), preview_duration_ms=args.get("preview_duration_ms"), still_time_ms=args.get("still_time_ms"))
     if name == "cs.verify_edit_timeline_render": return verify_timeline_render(workspace_id, project_id, args["render_id"])
+    if name == "cs.compare_edit_revisions": return compare_edit_revisions(workspace_id, project_id, args["edit_id"], args["from_revision"], args["to_revision"])
+    if name == "cs.plan_adaptive_edit": return plan_adaptive_edit(workspace_id, project_id, deliverable_type=args.get("deliverable_type"), aspect_ratio=args.get("aspect_ratio"), platform=args.get("platform"), target_duration_seconds=args.get("target_duration_seconds"), title=args.get("title"), notes=args.get("notes"))
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:

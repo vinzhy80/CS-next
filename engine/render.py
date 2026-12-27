@@ -14,6 +14,7 @@ import re
 import subprocess
 import tempfile
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,8 @@ from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
 
 RENDER_OPERATIONS = ("image_scale", "image_crop", "video_trim", "video_speed", "video_crop")
+NONVIDEO_DELIVERABLES = ("image", "carousel", "document")
+SUPPORTED_TIMELINE_DELIVERABLES = frozenset({"video", "audio", *NONVIDEO_DELIVERABLES})
 TIMELINE_RENDER_KIND = "csnext_timeline_render"
 MAX_TIMELINE_CLIPS = 100
 MAX_DIMENSION = 4096
@@ -1062,9 +1065,444 @@ def _evaluate_timeline_qc(
     }
 
 
+def _base_visual_track(tracks: list[Any]) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
+    visual_types = {"video", "image"}
+    candidates = [
+        track for track in tracks
+        if isinstance(track, dict) and track.get("track_type") in visual_types
+        and track.get("enabled", True) and track.get("clips")
+    ]
+    if not candidates:
+        raise WorkspaceError("Edit Project belum memiliki clip visual untuk dirender")
+    candidates.sort(key=lambda item: item.get("order", 0))
+    track = candidates[0]
+    clips = sorted(
+        [clip for clip in track.get("clips", []) if isinstance(clip, dict)],
+        key=lambda clip: clip.get("start_ms", 0),
+    )
+    if not clips:
+        raise WorkspaceError("Track visual tidak memiliki clip video atau gambar")
+    if any(clip.get("clip_type") not in {"video", "image"} for clip in clips):
+        raise WorkspaceError("Track visual dasar hanya mendukung clip video atau gambar")
+    if len(clips) > MAX_TIMELINE_CLIPS:
+        raise WorkspaceError(f"Render timeline maksimal {MAX_TIMELINE_CLIPS} clip")
+    cursor = 0
+    for clip in clips:
+        if clip.get("start_ms") != cursor:
+            raise WorkspaceError(
+                "Timeline harus kontigu mulai 0 detik: clip tidak boleh tumpang tindih atau memiliki celah"
+            )
+        duration_ms = clip.get("duration_ms")
+        if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
+            raise WorkspaceError("Durasi clip timeline tidak valid")
+        cursor += duration_ms
+    return track, clips, cursor
+
+
+def _nonvideo_settings(data: dict[str, Any]) -> tuple[str, int | None, int | None]:
+    settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    background = settings.get("background", "black")
+    if not isinstance(background, str) or not BACKGROUND_PATTERN.match(background):
+        raise WorkspaceError("Warna latar timeline tidak valid")
+    return background, settings.get("width"), settings.get("height")
+
+
+def _reject_active_overlay_tracks(tracks: list[Any], base: dict[str, Any]) -> None:
+    for track in tracks:
+        if not isinstance(track, dict) or track is base or track.get("track_type") == "audio":
+            continue
+        if track.get("clips") and track.get("enabled", True):
+            raise WorkspaceError(
+                "Render still/carousel belum mendukung track overlay atau teks; nonaktifkan dulu "
+                "atau render sebagai video"
+            )
+
+
+def _render_clip_frame(
+    workspace_id: str, project_id: str, clip: dict[str, Any], tmp_dir: Path, name: str,
+    out_width: int, out_height: int, background: str, frame_abs_ms: int,
+) -> dict[str, Any]:
+    """Render one frame of a base visual clip to a PNG and check its dimensions."""
+    asset = get_asset(workspace_id, project_id, clip.get("asset_id"), verify_file=True)
+    expected_type = "video" if clip["clip_type"] == "video" else "image"
+    if asset.get("asset_type") != expected_type:
+        raise WorkspaceError(f"Asset clip timeline harus bertipe {expected_type}")
+    suffix = Path(str(asset.get("file_name", "input"))).suffix.lower()
+    input_path = tmp_dir / f"still-{name}{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+    _copy_asset_input(workspace_id, project_id, asset, input_path)
+    probe = _probe(input_path)
+    source_width, source_height = _probe_dimensions(probe)
+    source_in_ms = clip.get("source_in_ms", 0) or 0
+    source_out_ms = clip.get("source_out_ms")
+    offset_ms = frame_abs_ms - int(clip.get("start_ms", 0))
+    if offset_ms < 0 or offset_ms >= int(clip.get("duration_ms", 0)):
+        raise WorkspaceError("Waktu frame berada di luar clip")
+    command = [_binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+    if clip["clip_type"] == "video":
+        source_duration = _probe_duration(probe)
+        if not 0 < source_duration <= MAX_DURATION_SECONDS:
+            raise WorkspaceError("Durasi sumber video clip timeline tidak valid")
+        if source_in_ms / 1000.0 + clip["duration_ms"] / 1000.0 > source_duration + 0.05:
+            raise WorkspaceError("Rentang sumber clip melebihi durasi Media Asset")
+        if source_out_ms is not None and source_in_ms + clip["duration_ms"] > source_out_ms:
+            raise WorkspaceError("Durasi clip melebihi rentang sumber clip")
+        frame_seconds = (source_in_ms + offset_ms) / 1000.0
+        command.extend(["-ss", f"{frame_seconds:.3f}"])
+    command.extend(["-i", str(input_path)])
+    chain = (
+        f"scale={out_width}:{out_height}:force_original_aspect_ratio=decrease"
+        f",pad={out_width}:{out_height}:(ow-iw)/2:(oh-ih)/2:color={background},format=rgb24"
+    )
+    output_path = tmp_dir / f"{name}.png"
+    command.extend(["-vf", chain, "-frames:v", "1", "-update", "1", str(output_path)])
+    rendered = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
+    if rendered.returncode != 0 or not output_path.is_file() or output_path.stat().st_size <= 0:
+        raise WorkspaceError("FFmpeg gagal merender frame still")
+    output_probe = _probe(output_path)
+    frame_width, frame_height = _probe_dimensions(output_probe)
+    if (frame_width, frame_height) != (out_width, out_height):
+        raise WorkspaceError("QC still gagal: dimensi frame hasil render tidak sesuai timeline")
+    return {
+        "path": output_path, "asset": asset, "width": frame_width, "height": frame_height,
+        "source_width": source_width, "source_height": source_height,
+        "frame_time_ms": offset_ms,
+        "size_bytes": output_path.stat().st_size, "sha256": _sha256_file(output_path),
+    }
+
+
+def _render_nonvideo_deliverable(
+    workspace_id: str, project_id: str, edit: dict[str, Any], data: dict[str, Any], *,
+    deliverable: str, preview: bool, preview_ms: int | None, width: Any, height: Any,
+    still_time_ms: Any,
+) -> dict[str, Any]:
+    """Render a still image, carousel archive, or Markdown document deliverable."""
+    tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+    settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    background, settings_width, settings_height = _nonvideo_settings(data)
+    root = _render_root(workspace_id, project_id, create=True)
+    render_id = str(uuid.uuid4())
+    edit_title = str(edit.get("title", "Edit Project"))
+    if deliverable == "document":
+        lines: list[str] = [f"# {edit_title}", ""]
+        notes = str(data.get("notes") or "").strip()
+        if notes:
+            lines.extend([notes, ""])
+        clip_rows: list[dict[str, Any]] = []
+        text_rows: list[dict[str, Any]] = []
+        ordered_tracks = sorted(
+            [track for track in tracks if isinstance(track, dict)], key=lambda item: item.get("order", 0)
+        )
+        timeline_end = 0
+        for track in ordered_tracks:
+            if not track.get("enabled", True):
+                continue
+            for clip in sorted(
+                [item for item in track.get("clips", []) if isinstance(item, dict)],
+                key=lambda item: item.get("start_ms", 0),
+            ):
+                start_ms = int(clip.get("start_ms", 0) or 0)
+                duration_ms = int(clip.get("duration_ms", 0) or 0)
+                timeline_end = max(timeline_end, start_ms + duration_ms)
+                properties = clip.get("properties") if isinstance(clip.get("properties"), dict) else {}
+                if clip.get("clip_type") == "text":
+                    text = str(properties.get("text") or "").strip()
+                    if text:
+                        text_rows.append({
+                            "track_id": track.get("id", ""), "clip_id": clip.get("id", ""),
+                            "start_ms": start_ms, "duration_ms": duration_ms, "text": text,
+                        })
+                    continue
+                asset_title = ""
+                asset_id = str(clip.get("asset_id") or "")
+                if asset_id:
+                    asset = get_asset(workspace_id, project_id, asset_id)
+                    asset_title = str(asset.get("title") or "")
+                clip_rows.append({
+                    "track_id": track.get("id", ""), "track_type": track.get("track_type", ""),
+                    "clip_id": clip.get("id", ""), "clip_type": clip.get("clip_type", ""),
+                    "asset_id": asset_id, "asset_title": asset_title,
+                    "title": str(clip.get("title") or "") or asset_title or str(clip.get("clip_type", "clip")),
+                    "start_ms": start_ms, "duration_ms": duration_ms,
+                    "notes": str(clip.get("notes") or "").strip(),
+                })
+        lines.append(f"- Revisi edit: {edit.get('revision')}")
+        lines.append(f"- Deliverable: document")
+        lines.append(f"- Durasi timeline: {timeline_end / 1000.0:.2f} detik ({timeline_end} ms)")
+        lines.append(f"- Jumlah bagian media: {len(clip_rows)}")
+        lines.append(f"- Jumlah lapisan teks: {len(text_rows)}")
+        lines.append("")
+        lines.append("## Bagian")
+        lines.append("")
+        for index, row in enumerate(clip_rows, start=1):
+            start_seconds = row["start_ms"] / 1000.0
+            end_seconds = (row["start_ms"] + row["duration_ms"]) / 1000.0
+            lines.append(f"### {index}. {row['title']}")
+            lines.append("")
+            lines.append(f"- Jenis: {row['clip_type']}")
+            lines.append(f"- Waktu: {row['start_ms']}–{row['start_ms'] + row['duration_ms']} ms ({start_seconds:.2f}–{end_seconds:.2f} detik)")
+            if row["asset_id"]:
+                lines.append(f"- Sumber: {row['asset_title'] or '-'} (`{row['asset_id']}`)")
+            if row["notes"]:
+                lines.append(f"- Catatan clip: {row['notes']}")
+            lines.append("")
+        if text_rows:
+            lines.append("## Lapisan teks")
+            lines.append("")
+            for row in text_rows:
+                lines.append(
+                    f"- [{row['start_ms']}–{row['start_ms'] + row['duration_ms']} ms] {row['text']}"
+                )
+            lines.append("")
+        body = "\n".join(lines).rstrip() + "\n"
+        body_bytes = body.encode("utf-8")
+        with tempfile.TemporaryDirectory(prefix="csnext-document-") as tmp:
+            output_path = Path(tmp) / "document.md"
+            output_path.write_bytes(body_bytes)
+            asset = import_asset(
+                workspace_id, project_id, str(output_path), f"Dokumen {edit_title}"[:240],
+                asset_type="document",
+                description=f"Dokumen Edit Project {edit['id']} revisi {edit.get('revision')}",
+            )
+        qc = {
+            "passed": True,
+            "size_bytes": len(body_bytes),
+            "sha256": hashlib.sha256(body_bytes).hexdigest(),
+            "width": 0, "height": 0,
+            "duration_seconds": timeline_end / 1000.0,
+            "clip_count": len(clip_rows),
+            "overlay_count": 0,
+            "text_count": len(text_rows),
+            "visual_track_count": 0,
+            "transition_count": 0,
+            "has_audio": False, "audio_expected": False, "audio_source_count": 0,
+            "video_codec": "", "stream_count": 0,
+            "word_count": len(body.split()),
+        }
+        record = {
+            "schema_version": 1, "id": render_id, "kind": TIMELINE_RENDER_KIND,
+            "workspace_id": workspace_id, "project_id": project_id,
+            "operation": "timeline_document", "edit_project_id": edit["id"],
+            "edit_title": edit_title, "rendered_revision": edit.get("revision"),
+            "deliverable_type": "document", "preview": bool(preview),
+            "preview_duration_ms": preview_ms,
+            "settings": {"format": "markdown"},
+            "visual_track_count": 0, "overlay_count": 0, "text_count": len(text_rows),
+            "transition_count": 0, "overlays": [],
+            "clips": clip_rows, "text_layers": text_rows,
+            "audio_included": False, "audio_sources": [],
+            "limitations": [
+                "Render document menghasilkan dokumen Markdown dari susunan timeline, catatan, dan lapisan teks.",
+                "Dokumen tidak merender frame video atau gambar; aset tetap dirujuk lewat ID.",
+                "Teks tidak ditafsirkan ulang atau ditulis ulang oleh sistem.",
+            ],
+            "output": {
+                "asset_id": asset["id"], "title": asset["title"],
+                "asset_type": asset["asset_type"], "mime_type": asset.get("mime_type", ""),
+                "size_bytes": asset["size_bytes"], "sha256": asset["sha256"],
+            },
+            "qc": qc, "created_at": _now(),
+        }
+        _write_render_record(root, record)
+        return record
+
+    base_track, clips, cursor = _base_visual_track(tracks)
+    _reject_active_overlay_tracks(tracks, base_track)
+    if still_time_ms is None:
+        still_time = 0
+    else:
+        if isinstance(still_time_ms, bool) or not isinstance(still_time_ms, int) or still_time_ms < 0:
+            raise WorkspaceError("still_time_ms harus bilangan bulat tidak negatif")
+        still_time = still_time_ms
+    if still_time >= cursor:
+        raise WorkspaceError("still_time_ms berada di luar durasi timeline")
+    del settings_width, settings_height
+    with tempfile.TemporaryDirectory(prefix="csnext-still-") as tmp:
+        tmp_dir = Path(tmp)
+        prepared: list[dict[str, Any]] = []
+        for index, clip in enumerate(clips):
+            asset = get_asset(workspace_id, project_id, clip.get("asset_id"), verify_file=True)
+            expected_type = "video" if clip["clip_type"] == "video" else "image"
+            if asset.get("asset_type") != expected_type:
+                raise WorkspaceError(f"Asset clip timeline harus bertipe {expected_type}")
+            suffix = Path(str(asset.get("file_name", "input"))).suffix.lower()
+            input_path = tmp_dir / f"source{index}{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+            _copy_asset_input(workspace_id, project_id, asset, input_path)
+            probe = _probe(input_path)
+            source_width, source_height = _probe_dimensions(probe)
+            source_in_ms = clip.get("source_in_ms", 0) or 0
+            source_out_ms = clip.get("source_out_ms")
+            if clip["clip_type"] == "video":
+                source_duration = _probe_duration(probe)
+                if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                    raise WorkspaceError("Durasi sumber video clip timeline tidak valid")
+                if source_in_ms / 1000.0 + clip["duration_ms"] / 1000.0 > source_duration + 0.05:
+                    raise WorkspaceError("Rentang sumber clip melebihi durasi Media Asset")
+                if source_out_ms is not None and source_in_ms + clip["duration_ms"] > source_out_ms:
+                    raise WorkspaceError("Durasi clip melebihi rentang sumber clip")
+            prepared.append({
+                "clip": clip, "asset": asset, "probe": probe,
+                "source_width": source_width, "source_height": source_height,
+            })
+        out_width, out_height = _resolve_timeline_dimensions(
+            width, height, settings, prepared[0]["probe"],
+        )
+        if preview and (out_width > PREVIEW_MAX_DIMENSION or out_height > PREVIEW_MAX_DIMENSION):
+            scale = min(PREVIEW_MAX_DIMENSION / out_width, PREVIEW_MAX_DIMENSION / out_height)
+            out_width = max(2, (int(out_width * scale) // 2) * 2)
+            out_height = max(2, (int(out_height * scale) // 2) * 2)
+        if deliverable == "image":
+            clip_index = next(
+                i for i, item in enumerate(prepared)
+                if item["clip"]["start_ms"] <= still_time < item["clip"]["start_ms"] + item["clip"]["duration_ms"]
+            )
+            item = prepared[clip_index]
+            frame = _render_clip_frame(
+                workspace_id, project_id, item["clip"], tmp_dir, "still",
+                out_width, out_height, background, still_time,
+            )
+            output_title = (
+                f"Preview Still {edit_title}" if preview else f"Still {edit_title}"
+            )[:240]
+            asset = import_asset(
+                workspace_id, project_id, str(frame["path"]), output_title, asset_type="image",
+                description=f"Frame {still_time} ms Edit Project {edit['id']} revisi {edit.get('revision')}",
+            )
+            qc = {
+                "passed": True, "size_bytes": frame["size_bytes"], "sha256": frame["sha256"],
+                "width": frame["width"], "height": frame["height"],
+                "duration_seconds": 0.0, "clip_count": 1,
+                "overlay_count": 0, "text_count": 0, "visual_track_count": 1,
+                "transition_count": 0, "has_audio": False, "audio_expected": False,
+                "audio_source_count": 0, "video_codec": "png", "stream_count": 1,
+                "still_time_ms": still_time,
+            }
+            record = {
+                "schema_version": 1, "id": render_id, "kind": TIMELINE_RENDER_KIND,
+                "workspace_id": workspace_id, "project_id": project_id,
+                "operation": "timeline_still", "edit_project_id": edit["id"],
+                "edit_title": edit_title, "rendered_revision": edit.get("revision"),
+                "deliverable_type": "image", "preview": bool(preview),
+                "preview_duration_ms": preview_ms,
+                "settings": {"width": out_width, "height": out_height, "background": background},
+                "still_time_ms": still_time,
+                "visual_track_count": 1, "overlay_count": 0, "text_count": 0,
+                "transition_count": 0, "overlays": [],
+                "clips": [{
+                    "track_id": base_track.get("id", ""), "clip_id": item["clip"].get("id", ""),
+                    "clip_type": item["clip"]["clip_type"], "asset_id": item["asset"]["id"],
+                    "start_ms": item["clip"]["start_ms"], "duration_ms": item["clip"]["duration_ms"],
+                    "source_in_ms": item["clip"].get("source_in_ms", 0) or 0,
+                    "source_out_ms": item["clip"].get("source_out_ms"),
+                    "frame_time_ms": frame["frame_time_ms"],
+                }],
+                "audio_included": False, "audio_sources": [],
+                "limitations": [
+                    "Render still menghasilkan satu gambar PNG dari satu clip visual dasar pada still_time_ms.",
+                    "Track overlay media dan lapisan teks belum disertakan pada render still.",
+                ] + (["Preview dibatasi resolusi 640 px; bukan hasil final."] if preview else []),
+                "output": {
+                    "asset_id": asset["id"], "title": asset["title"],
+                    "asset_type": asset["asset_type"], "mime_type": asset.get("mime_type", ""),
+                    "size_bytes": asset["size_bytes"], "sha256": asset["sha256"],
+                },
+                "qc": qc, "created_at": _now(),
+            }
+            _write_render_record(root, record)
+            return record
+        # carousel: one still slide per base visual clip, bundled in a deterministic ZIP.
+        slides: list[dict[str, Any]] = []
+        for index, item in enumerate(prepared):
+            clip = item["clip"]
+            frame_abs_ms = int(clip["start_ms"]) + int(clip["duration_ms"]) // 2
+            frame = _render_clip_frame(
+                workspace_id, project_id, clip, tmp_dir, f"slide-{index + 1:02d}",
+                out_width, out_height, background, frame_abs_ms,
+            )
+            slide_asset = import_asset(
+                workspace_id, project_id, str(frame["path"]),
+                f"Slide {index + 1} {edit_title}"[:240], asset_type="image",
+                description=f"Slide carousel {index + 1} Edit Project {edit['id']} revisi {edit.get('revision')}",
+            )
+            slides.append({
+                "index": index + 1, "clip_id": clip.get("id", ""),
+                "source_asset_id": item["asset"]["id"], "slide_asset_id": slide_asset["id"],
+                "start_ms": clip["start_ms"], "duration_ms": clip["duration_ms"],
+                "frame_time_ms": frame_abs_ms, "width": frame["width"], "height": frame["height"],
+                "size_bytes": frame["size_bytes"], "sha256": frame["sha256"],
+                "_path": frame["path"],
+            })
+        manifest = {
+            "kind": "csnext_carousel", "title": edit_title,
+            "edit_project_id": edit["id"], "revision": edit.get("revision"),
+            "width": out_width, "height": out_height, "slide_count": len(slides),
+            "slides": [{k: v for k, v in slide.items() if not k.startswith("_")} for slide in slides],
+        }
+        zip_path = tmp_dir / "carousel.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for slide in slides:
+                info = zipfile.ZipInfo(
+                    f"slides/slide-{slide['index']:02d}.png", date_time=(1980, 1, 1, 0, 0, 0),
+                )
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, Path(slide["_path"]).read_bytes())
+            info = zipfile.ZipInfo("manifest.json", date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8"))
+        output_title = (f"Preview Carousel {edit_title}" if preview else f"Carousel {edit_title}")[:240]
+        asset = import_asset(
+            workspace_id, project_id, str(zip_path), output_title, asset_type="project_file",
+            description=f"Arsip carousel Edit Project {edit['id']} revisi {edit.get('revision')}: {len(slides)} slide",
+        )
+        zip_sha = _sha256_file(zip_path)
+        public_slides = [{k: v for k, v in slide.items() if not k.startswith("_")} for slide in slides]
+        qc = {
+            "passed": True, "size_bytes": zip_path.stat().st_size, "sha256": zip_sha,
+            "width": out_width, "height": out_height,
+            "duration_seconds": cursor / 1000.0, "clip_count": len(prepared),
+            "slide_count": len(public_slides),
+            "overlay_count": 0, "text_count": 0, "visual_track_count": 1,
+            "transition_count": 0, "has_audio": False, "audio_expected": False,
+            "audio_source_count": 0, "video_codec": "png", "stream_count": len(slides),
+        }
+        record = {
+            "schema_version": 1, "id": render_id, "kind": TIMELINE_RENDER_KIND,
+            "workspace_id": workspace_id, "project_id": project_id,
+            "operation": "timeline_carousel", "edit_project_id": edit["id"],
+            "edit_title": edit_title, "rendered_revision": edit.get("revision"),
+            "deliverable_type": "carousel", "preview": bool(preview),
+            "preview_duration_ms": preview_ms,
+            "settings": {"width": out_width, "height": out_height, "background": background},
+            "slide_count": len(public_slides), "slides": public_slides,
+            "visual_track_count": 1, "overlay_count": 0, "text_count": 0,
+            "transition_count": 0, "overlays": [],
+            "clips": [{
+                "track_id": base_track.get("id", ""), "clip_id": slide["clip_id"],
+                "clip_type": prepared[slide["index"] - 1]["clip"]["clip_type"],
+                "asset_id": slide["source_asset_id"], "start_ms": slide["start_ms"],
+                "duration_ms": slide["duration_ms"],
+            } for slide in public_slides],
+            "audio_included": False, "audio_sources": [],
+            "limitations": [
+                "Render carousel menghasilkan satu slide PNG per clip visual dasar di tengah clip, dalam satu arsip ZIP.",
+                "Track overlay media dan lapisan teks belum disertakan pada slide carousel.",
+                "Tiap slide juga diimpor sebagai Media Asset gambar terpisah.",
+            ] + (["Preview dibatasi resolusi 640 px; bukan hasil final."] if preview else []),
+            "output": {
+                "asset_id": asset["id"], "title": asset["title"],
+                "asset_type": asset["asset_type"], "mime_type": asset.get("mime_type", ""),
+                "size_bytes": asset["size_bytes"], "sha256": asset["sha256"],
+            },
+            "qc": qc, "created_at": _now(),
+        }
+        _write_render_record(root, record)
+        return record
+
+
 def render_edit_project(
     workspace_id: str, project_id: str, edit_id: Any, *, width: Any = None, height: Any = None,
-    preview: bool = False, preview_duration_ms: Any = None,
+    preview: bool = False, preview_duration_ms: Any = None, still_time_ms: Any = None,
 ) -> dict[str, Any]:
     """Render one Edit Project timeline to a new asset.
 
@@ -1073,8 +1511,9 @@ def render_edit_project(
     crossfades. Higher enabled visual tracks are composited as overlays
     (images/graphics/video) or timed text/caption layers. Base video audio and
     audio tracks are mixed. Audio deliverables mix the enabled audio tracks to
-    one AAC file. Keyframed properties are not executed yet. Output is imported
-    as a new asset.
+    one AAC file. Image deliverables render one PNG frame, carousel renders one
+    PNG per base clip in a ZIP, and document renders a Markdown document. Output
+    is imported as a new asset.
     """
     from engine.editing import get_edit_project
 
@@ -1085,12 +1524,20 @@ def render_edit_project(
     if not isinstance(preview, bool):
         raise WorkspaceError("preview harus berupa boolean")
     preview_ms = _preview_duration(preview_duration_ms) if preview else None
-    if preview:
-        data = _preview_timeline_data(data, preview_ms)
     deliverable = data.get("deliverable_type", "video")
-    if deliverable not in {"video", "audio"}:
-        raise WorkspaceError("Render timeline hanya mendukung deliverable video atau audio")
+    if deliverable not in SUPPORTED_TIMELINE_DELIVERABLES:
+        raise WorkspaceError(
+            "Render timeline hanya mendukung deliverable video, audio, image, carousel, atau document"
+        )
+    if preview and deliverable in {"video", "audio"}:
+        data = _preview_timeline_data(data, preview_ms)
     tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+    if deliverable in NONVIDEO_DELIVERABLES:
+        return _render_nonvideo_deliverable(
+            workspace_id, project_id, edit, data, deliverable=deliverable,
+            preview=preview, preview_ms=preview_ms, width=width, height=height,
+            still_time_ms=still_time_ms,
+        )
     if deliverable == "audio":
         audio_tracks = [
             track for track in tracks
@@ -1837,6 +2284,8 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
         "stale": current_revision is not None and current_revision != rendered_revision,
         "deliverable_type": record.get("deliverable_type", "video"),
         "audio_included": bool(record.get("audio_included")),
+        "slide_count": int(record.get("slide_count", 0)),
+        "still_time_ms": record.get("still_time_ms"),
         "overlay_count": int(record.get("overlay_count", 0)),
         "text_count": int(record.get("text_count", 0)),
         "visual_track_count": int(record.get("visual_track_count", 1)),
@@ -1850,6 +2299,7 @@ def verify_timeline_render(workspace_id: str, project_id: str, render_id: Any) -
             "height": qc.get("height"),
             "duration_seconds": qc.get("duration_seconds"),
             "clip_count": qc.get("clip_count", 0),
+            "slide_count": qc.get("slide_count", 0),
             "overlay_count": qc.get("overlay_count", 0),
             "text_count": qc.get("text_count", 0),
             "visual_track_count": qc.get("visual_track_count", 1),

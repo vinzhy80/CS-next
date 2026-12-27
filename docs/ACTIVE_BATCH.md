@@ -2,7 +2,7 @@
 
 **Canonical branch:** `main`  
 **Owner baseline:** 50%  
-**Active batch:** Part 4 (80% → 90%) — in progress; Part 3 delivered 27 December 2026  
+**Active batch:** Part 5 (90% → 100%) — Part 4 delivered 27 December 2026  
 **Rule:** This file is the single concrete task assignment for the active batch. Root `AGENTS.md` is the entry point; this file defines what agents must actually deliver.
 
 ## How to execute
