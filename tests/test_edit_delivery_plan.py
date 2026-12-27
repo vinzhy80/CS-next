@@ -259,16 +259,56 @@ class EditDeliveryPlanTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             render_edit_project(self.ws, self.pr, edit["id"], still_time_ms=999999)
 
-    def test_still_render_rejects_active_overlay_track(self):
+    def test_still_render_composites_active_overlay_and_text_layers(self):
         timeline = self._visual_timeline("image")
         timeline["tracks"].append({
             "name": "Logo", "track_type": "graphics", "order": 1,
-            "clips": [{"clip_type": "image", "asset_id": self.image["id"], "start_ms": 0, "duration_ms": 1000}],
+            "clips": [{"clip_type": "image", "asset_id": self.image["id"], "start_ms": 0, "duration_ms": 5000,
+                       "properties": {"scale": 0.3, "x": 0.1, "y": 0.1, "opacity": 0.8}}],
+        })
+        timeline["tracks"].append({
+            "name": "Teks", "track_type": "text", "order": 2,
+            "clips": [{"clip_type": "text", "start_ms": 4000, "duration_ms": 3000,
+                       "properties": {"text": "Halo layar", "align": "center"}}],
         })
         edit = create_edit_project(self.ws, self.pr, "Still overlay", timeline)
-        with self.assertRaises(WorkspaceError) as context:
-            render_edit_project(self.ws, self.pr, edit["id"])
-        self.assertIn("overlay", str(context.exception))
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"], still_time_ms=4500)
+        self.assertEqual(record["qc"]["overlay_count"], 1)
+        self.assertEqual(record["qc"]["text_count"], 1)
+        self.assertEqual(record["qc"]["visual_track_count"], 3)
+        self.assertEqual(record["overlay_count"], 1)
+        self.assertEqual(record["text_count"], 1)
+        self.assertEqual(len(record["overlays"]), 2)
+        kinds = {item["kind"] for item in record["overlays"]}
+        self.assertEqual(kinds, {"media", "text"})
+        text_overlay = next(item for item in record["overlays"] if item["kind"] == "text")
+        self.assertEqual(text_overlay["text"], "Halo layar")
+        media_overlay = next(item for item in record["overlays"] if item["kind"] == "media")
+        self.assertEqual(media_overlay["asset_id"], self.image["id"])
+        self.assertEqual(media_overlay["frame_time_ms"], 4500)
+        self.assertIn("Overlay media dan lapisan teks", record["limitations"][1])
+
+    def test_carousel_render_includes_layers_active_in_each_slide(self):
+        timeline = self._visual_timeline("carousel")
+        timeline["tracks"].append({
+            "name": "Logo", "track_type": "graphics", "order": 1,
+            "clips": [{"clip_type": "image", "asset_id": self.image["id"], "start_ms": 0, "duration_ms": 5000}],
+        })
+        timeline["tracks"].append({
+            "name": "Teks", "track_type": "text", "order": 2,
+            "clips": [{"clip_type": "text", "start_ms": 5000, "duration_ms": 2000,
+                       "properties": {"text": "Slide kedua", "align": "center"}}],
+        })
+        edit = create_edit_project(self.ws, self.pr, "Carousel overlay", timeline)
+        with patch("engine.render._probe", side_effect=self._probe_side_effect):
+            record = render_edit_project(self.ws, self.pr, edit["id"])
+        self.assertEqual(record["overlay_count"], 1)
+        self.assertEqual(record["text_count"], 1)
+        self.assertEqual(record["qc"]["overlay_count"], 1)
+        self.assertEqual(record["qc"]["text_count"], 1)
+        self.assertEqual(record["qc"]["visual_track_count"], 3)
+        self.assertEqual({item["slide_index"] for item in record["overlays"]}, {1, 2})
 
     def test_carousel_render_writes_slides_and_zip(self):
         edit = create_edit_project(self.ws, self.pr, "Carousel cut", self._visual_timeline("carousel"))

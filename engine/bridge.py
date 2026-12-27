@@ -57,6 +57,14 @@ from engine.export_package import (
     verify_archive_export, verify_handoff_export, verify_text_export,
 )
 from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
+from engine.render_queue import (
+    cancel_render_job, get_render_job, list_render_jobs, retry_render_job, submit_render_job,
+)
+from engine.variants import (
+    create_platform_variant, get_platform_variant, list_platform_presets,
+    list_platform_variants, verify_platform_variant,
+)
+from engine.captions import export_edit_srt, generate_captions, list_edit_captions
 from engine.editing import (
     add_edit_clip, add_edit_track, archive_edit_project, compare_edit_revisions, create_edit_project,
     get_edit_project, get_edit_revision, list_edit_projects, list_edit_revisions, move_edit_clip,
@@ -132,6 +140,10 @@ CAPABILITIES = {
         "render.verify",
         "render.timeline",
         "render.timeline.verify",
+        "render.queue.submit", "render.queue.list", "render.queue.get",
+        "render.queue.cancel", "render.queue.retry",
+        "platform.presets.list", "variant.create", "variant.list", "variant.get", "variant.verify",
+        "editing.captions.list", "editing.captions.generate", "editing.captions.export_srt",
         "editing.project.create", "editing.project.list", "editing.project.get",
         "editing.project.update", "editing.project.archive",
         "editing.revisions.list", "editing.revision.get", "editing.revision.restore",
@@ -218,12 +230,18 @@ CAPABILITIES = {
         "timeline_revision_comparison": True,
         "adaptive_edit_planning": True,
         "still_carousel_document_timeline_render": True,
+        "integrated_timeline_preview_and_render": True,
+        "render_queue_cancel_retry": True,
+        "platform_variants_from_master": True,
+        "variant_staleness_tracking": True,
+        "still_carousel_overlay_compositing": True,
+        "caption_generation_from_script": True,
+        "srt_caption_export": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "android_product_agent_chat": True,
     },
     "not_implemented": {
-        "integrated_timeline_preview_and_render": False,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
@@ -780,6 +798,57 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "render.timeline.verify":
         return verify_timeline_render(w, p, item)
+    if action == "render.queue.submit":
+        return submit_render_job(
+            w, p, data.get("job_kind", data.get("kind")),
+            {
+                **data, "workspace_id": w, "project_id": p,
+                "edit_project_id": data.get("edit_project_id"),
+            },
+        )
+    if action == "render.queue.list":
+        edit_filter = data.get("edit_project_id")
+        if edit_filter is not None and not isinstance(edit_filter, str):
+            raise WorkspaceError("edit_project_id harus berupa teks")
+        return {"jobs": list_render_jobs(
+            w, p, edit_project_id=edit_filter or None, limit=data.get("limit", 20),
+        )}
+    if action == "render.queue.get":
+        return get_render_job(w, p, item)
+    if action == "render.queue.cancel":
+        return cancel_render_job(w, p, item)
+    if action == "render.queue.retry":
+        return retry_render_job(w, p, item)
+    if action == "platform.presets.list":
+        return {"presets": list_platform_presets()}
+    if action == "variant.create":
+        return create_platform_variant(
+            w, p, data.get("master_edit_id"), data.get("destination"),
+            title=data.get("edit_title") or data.get("title"),
+            metadata=data.get("metadata"),
+            max_duration_seconds=data.get("max_duration_seconds"),
+            width=data.get("width"), height=data.get("height"),
+        )
+    if action == "variant.list":
+        master_filter = data.get("master_edit_id")
+        if master_filter is not None and not isinstance(master_filter, str):
+            raise WorkspaceError("master_edit_id harus berupa teks")
+        return {"variants": list_platform_variants(w, p, master_edit_id=master_filter or None)}
+    if action == "variant.get":
+        return get_platform_variant(w, p, item)
+    if action == "variant.verify":
+        return verify_platform_variant(w, p, item)
+    if action == "editing.captions.list":
+        return list_edit_captions(w, p, item)
+    if action == "editing.captions.generate":
+        return generate_captions(
+            w, p, item, chars_per_second=data.get("chars_per_second", 14.0),
+            min_duration_ms=data.get("min_duration_ms", 1200),
+            max_chars=data.get("max_chars", 42), start_ms=data.get("start_ms", 0),
+            replace_existing=data.get("replace_existing", True),
+        )
+    if action == "editing.captions.export_srt":
+        return export_edit_srt(w, p, item)
     if action == "editing.project.create":
         return create_edit_project(w, p, data.get("title"), data.get("data", {}), edit_id=data.get("edit_id"))
     if action == "editing.project.from_scene_plan":

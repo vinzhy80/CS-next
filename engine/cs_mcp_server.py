@@ -43,6 +43,10 @@ from engine.editing import (
     _UNSET,
 )
 from engine.render import render_edit_project, verify_timeline_render
+from engine.variants import (
+    create_platform_variant, list_platform_variants, verify_platform_variant,
+)
+from engine.captions import export_edit_srt, generate_captions, list_edit_captions
 from engine.workspaces import WorkspaceError, get_workspace
 
 def _coverage_state_is_incomplete(modality: Any) -> bool:
@@ -106,6 +110,12 @@ TOOLS = [
     {"name": "cs.verify_edit_timeline_render", "description": "Verify a stored timeline render record and its output Media Asset checksum, QC fields, overlays, and revision staleness. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "render_id": {"type": "string", "maxLength": 128}}, "required": ["workspace_id", "project_id", "render_id"], "additionalProperties": False}},
     {"name": "cs.compare_edit_revisions", "description": "Compare two revisions of an Edit Project and report added, removed, or changed tracks, clips, and settings. Read-only; does not change or render the Edit Project.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "from_revision": {"type": "integer", "minimum": 1}, "to_revision": {"type": "integer", "minimum": 1}}, "required": ["workspace_id", "project_id", "edit_id", "from_revision", "to_revision"], "additionalProperties": False}},
     {"name": "cs.plan_adaptive_edit", "description": "Propose an Edit Project payload adapted to the Project's current Scene Plan and Concept/treatment content type: deliverable type, dimensions/aspect ratio, frame rate, loudness target default, and scene clips. Returns a proposal with rationale and gaps only; nothing is saved and no asset changes. The user reviews it and saves it explicitly.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "deliverable_type": {"type": "string", "enum": ["video", "audio", "image", "carousel", "document"]}, "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16", "1:1", "4:5", "4:3", "3:4"]}, "platform": {"type": "string", "maxLength": 80}, "target_duration_seconds": {"type": "number", "minimum": 1, "maximum": 86400}, "title": {"type": "string", "maxLength": 240}, "notes": {"type": "string", "maxLength": 8000}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
+    {"name": "cs.create_platform_variant", "description": "Create a separate Edit Project variant from a master Edit Project for a destination preset (YouTube Shorts, Instagram Reels, TikTok, YouTube, Instagram Feed, Instagram Carousel, or article document). The master is not modified. Duration limits are conservative defaults that must be checked against current platform rules. Returns variant metadata, adaptation rules, warnings, and master revision linkage.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "master_edit_id": {"type": "string"}, "destination": {"type": "string", "enum": ["youtube_shorts", "instagram_reels", "tiktok", "youtube_long", "instagram_feed", "instagram_carousel", "article_document"]}, "title": {"type": "string", "maxLength": 240}, "metadata": {"type": "object"}, "max_duration_seconds": {"type": "number", "minimum": 1, "maximum": 3600}, "width": {"type": "integer", "minimum": 16, "maximum": 4096}, "height": {"type": "integer", "minimum": 16, "maximum": 4096}}, "required": ["workspace_id", "project_id", "master_edit_id", "destination"], "additionalProperties": False}},
+    {"name": "cs.list_platform_variants", "description": "List platform variants for the Project, optionally filtered by master Edit Project, with staleness against the captured master revision. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "master_edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
+    {"name": "cs.verify_platform_variant", "description": "Verify one platform variant against its master Edit Project revision and report whether the master changed. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "variant_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "variant_id"], "additionalProperties": False}},
+    {"name": "cs.generate_captions", "description": "Create editable caption clips on an automatic caption track from the saved Script or Scene Plan text. Timing is estimated from reading speed, not speech recognition; the result is marked review_required and must be reviewed. Replaces only prior clips on the automatic caption track.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "chars_per_second": {"type": "number", "minimum": 6, "maximum": 30}, "min_duration_ms": {"type": "integer", "minimum": 500, "maximum": 6000}, "max_chars": {"type": "integer", "minimum": 16, "maximum": 120}, "start_ms": {"type": "integer", "minimum": 0}, "replace_existing": {"type": "boolean"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
+    {"name": "cs.list_edit_captions", "description": "List text/caption layers in an Edit Project in timeline order. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
+    {"name": "cs.export_captions_srt", "description": "Export the Edit Project's text/caption layers as SRT text with checksum and cue timing. It reflects timeline text layers, not verified speech transcription. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
 ]
 
 class MCPError(Exception):
@@ -161,6 +171,12 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.verify_edit_timeline_render": {"workspace_id", "project_id", "render_id"},
         "cs.compare_edit_revisions": {"workspace_id", "project_id", "edit_id", "from_revision", "to_revision"},
         "cs.plan_adaptive_edit": {"workspace_id", "project_id", "deliverable_type", "aspect_ratio", "platform", "target_duration_seconds", "title", "notes"},
+        "cs.create_platform_variant": {"workspace_id", "project_id", "master_edit_id", "destination", "title", "metadata", "max_duration_seconds", "width", "height"},
+        "cs.list_platform_variants": {"workspace_id", "project_id", "master_edit_id"},
+        "cs.verify_platform_variant": {"workspace_id", "project_id", "variant_id"},
+        "cs.generate_captions": {"workspace_id", "project_id", "edit_id", "chars_per_second", "min_duration_ms", "max_chars", "start_ms", "replace_existing"},
+        "cs.list_edit_captions": {"workspace_id", "project_id", "edit_id"},
+        "cs.export_captions_srt": {"workspace_id", "project_id", "edit_id"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
@@ -459,6 +475,45 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         render_id = args.get("render_id")
         if not isinstance(render_id, str) or not render_id.strip() or len(render_id) > 128:
             raise MCPError("render_id must be a non-empty string of at most 128 characters")
+    if name == "cs.create_platform_variant":
+        if args.get("destination") not in {"youtube_shorts", "instagram_reels", "tiktok", "youtube_long", "instagram_feed", "instagram_carousel", "article_document"}:
+            raise MCPError("Unsupported destination")
+        if "metadata" in args and not isinstance(args["metadata"], dict):
+            raise MCPError("metadata must be an object")
+        if "max_duration_seconds" in args:
+            value = args["max_duration_seconds"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1 <= value <= 3600:
+                raise MCPError("max_duration_seconds must be between 1 and 3600")
+        for key in ("width", "height"):
+            value = args.get(key)
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not 16 <= value <= 4096):
+                raise MCPError(f"{key} must be an integer from 16 to 4096")
+    if name in {"cs.list_edit_captions", "cs.export_captions_srt"}:
+        edit_id = args.get("edit_id")
+        if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128:
+            raise MCPError("edit_id must be a non-empty string of at most 128 characters")
+    if name == "cs.generate_captions":
+        edit_id = args.get("edit_id")
+        if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128:
+            raise MCPError("edit_id must be a non-empty string of at most 128 characters")
+        if "chars_per_second" in args:
+            value = args["chars_per_second"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 6 <= value <= 30:
+                raise MCPError("chars_per_second must be between 6 and 30")
+        if "min_duration_ms" in args:
+            value = args["min_duration_ms"]
+            if isinstance(value, bool) or not isinstance(value, int) or not 500 <= value <= 6000:
+                raise MCPError("min_duration_ms must be an integer from 500 to 6000")
+        if "max_chars" in args:
+            value = args["max_chars"]
+            if isinstance(value, bool) or not isinstance(value, int) or not 16 <= value <= 120:
+                raise MCPError("max_chars must be an integer from 16 to 120")
+        if "start_ms" in args:
+            value = args["start_ms"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise MCPError("start_ms must be a non-negative integer")
+        if "replace_existing" in args and not isinstance(args["replace_existing"], bool):
+            raise MCPError("replace_existing must be boolean")
     if name == "cs.compare_edit_revisions":
         edit_id = args.get("edit_id")
         if not isinstance(edit_id, str) or not edit_id.strip() or len(edit_id) > 128: raise MCPError("edit_id must be a non-empty string of at most 128 characters")
@@ -670,6 +725,12 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     if name == "cs.verify_edit_timeline_render": return verify_timeline_render(workspace_id, project_id, args["render_id"])
     if name == "cs.compare_edit_revisions": return compare_edit_revisions(workspace_id, project_id, args["edit_id"], args["from_revision"], args["to_revision"])
     if name == "cs.plan_adaptive_edit": return plan_adaptive_edit(workspace_id, project_id, deliverable_type=args.get("deliverable_type"), aspect_ratio=args.get("aspect_ratio"), platform=args.get("platform"), target_duration_seconds=args.get("target_duration_seconds"), title=args.get("title"), notes=args.get("notes"))
+    if name == "cs.create_platform_variant": return create_platform_variant(workspace_id, project_id, args["master_edit_id"], args["destination"], title=args.get("title"), metadata=args.get("metadata"), max_duration_seconds=args.get("max_duration_seconds"), width=args.get("width"), height=args.get("height"))
+    if name == "cs.list_platform_variants": return {"variants": list_platform_variants(workspace_id, project_id, master_edit_id=args.get("master_edit_id"))}
+    if name == "cs.verify_platform_variant": return verify_platform_variant(workspace_id, project_id, args["variant_id"])
+    if name == "cs.generate_captions": return generate_captions(workspace_id, project_id, args["edit_id"], chars_per_second=args.get("chars_per_second", 14.0), min_duration_ms=args.get("min_duration_ms", 1200), max_chars=args.get("max_chars", 42), start_ms=args.get("start_ms", 0), replace_existing=args.get("replace_existing", True))
+    if name == "cs.list_edit_captions": return list_edit_captions(workspace_id, project_id, args["edit_id"])
+    if name == "cs.export_captions_srt": return export_edit_srt(workspace_id, project_id, args["edit_id"])
     if name == "cs.get_context":
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:

@@ -187,6 +187,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editLoudnessTarget by remember { mutableStateOf("") }
     var editAdaptivePlan by remember { mutableStateOf<JSONObject?>(null) }
     var editAdaptiveSummary by remember { mutableStateOf("") }
+    var editVariantDestination by remember { mutableStateOf("youtube_shorts") }
+    val editVariants = remember { mutableStateListOf<JSONObject>() }
+    var editVariantSummary by remember { mutableStateOf("") }
+    val editQueueJobs = remember { mutableStateListOf<JSONObject>() }
+    var editQueueStatus by remember { mutableStateOf("") }
+    var editCaptionStatus by remember { mutableStateOf("") }
+    var editCaptionExporting by remember { mutableStateOf(false) }
 
     val performanceAccounts = remember { mutableStateListOf<ListRow>() }
     var selectedPerformanceAccount by remember { mutableStateOf<ListRow?>(null) }
@@ -984,6 +991,165 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             editBuildHistory = text
         }
     }
+    fun readNestedRows(source: JSONArray?): List<JSONObject> {
+        val rows = mutableListOf<JSONObject>()
+        if (source != null) for (i in 0 until source.length()) {
+            source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
+        }
+        return rows
+    }
+    fun variantSummary(rows: List<JSONObject>): String {
+        if (rows.isEmpty()) return "Belum ada varian platform untuk Edit Project ini."
+        return rows.joinToString("\n") { variant ->
+            val label = variant.optString("destination_label").ifBlank { variant.optString("destination") }
+            val warnings = variant.optJSONArray("warnings")?.length() ?: 0
+            val state = if (variant.optBoolean("stale")) "perlu tinjau ulang"
+                else "sesuai master revisi ${variant.optInt("captured_master_revision")}"
+            "$label · ${variant.optString("variant_edit_id").take(8)}… · $state" +
+                (if (warnings > 0) " · $warnings catatan" else "")
+        }
+    }
+    fun queueRenderJob(id: String, preview: Boolean = false) {
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editQueueStatus = "Workspace atau Project belum dipilih."
+            return
+        }
+        runAsync(if (preview) "Mengantrikan preview…" else "Mengantrikan render…") { c ->
+            val payload = JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("job_kind", "timeline").put("edit_project_id", id)
+            if (preview) payload.put("preview", true).put("preview_duration_ms", 5000)
+            val job = c.execute("render.queue.submit", payload)
+            val rows = readNestedRows(c.execute("render.queue.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("edit_project_id", id).put("limit", 10)).optJSONArray("jobs"))
+            val message = "Render job ${job.optString("id").take(8)}… diantrikan (${job.optString("status")}). ${rows.size} job di antrean."
+            message to {
+                editQueueJobs.clear(); editQueueJobs.addAll(rows)
+                editQueueStatus = message
+            }
+        }
+    }
+    fun loadRenderQueue(id: String = "") = runAsync("Memuat antrean render…") { c ->
+        val payload = JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
+            .put("limit", 10)
+        if (id.isNotBlank()) payload.put("edit_project_id", id)
+        val rows = readNestedRows(c.execute("render.queue.list", payload).optJSONArray("jobs"))
+        val message = if (rows.isEmpty()) "Antrean render kosong." else "${rows.size} render job dimuat."
+        message to {
+            editQueueJobs.clear(); editQueueJobs.addAll(rows)
+            editQueueStatus = message
+        }
+    }
+    fun cancelRenderJob(id: String) = runAsync("Membatalkan render…") { c ->
+        val job = c.execute("render.queue.cancel", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+        val rows = readNestedRows(c.execute("render.queue.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("limit", 10))
+            .optJSONArray("jobs"))
+        val message = "Render job ${id.take(8)}…: ${job.optString("status")}."
+        message to {
+            editQueueJobs.clear(); editQueueJobs.addAll(rows)
+            editQueueStatus = message
+        }
+    }
+    fun retryRenderJob(id: String) = runAsync("Mengulang render…") { c ->
+        val job = c.execute("render.queue.retry", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+        val rows = readNestedRows(c.execute("render.queue.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("limit", 10))
+            .optJSONArray("jobs"))
+        val message = "Render job ${id.take(8)}… diulang: ${job.optString("status")}."
+        message to {
+            editQueueJobs.clear(); editQueueJobs.addAll(rows)
+            editQueueStatus = message
+        }
+    }
+    fun createEditVariant(id: String) {
+        val destination = editVariantDestination.trim().lowercase()
+        if (destination.isBlank()) {
+            editVariantSummary = "Isi destinasi platform (contoh: youtube_shorts)."
+            return
+        }
+        runAsync("Membuat varian platform…") { c ->
+            val created = c.execute("variant.create", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("master_edit_id", id).put("destination", destination))
+            val variants = readNestedRows(c.execute("variant.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)
+                .put("master_edit_id", id)).optJSONArray("variants"))
+            val projects = readNestedRows(c.execute("editing.project.list", JSONObject()
+                .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects"))
+            val label = created.optString("destination_label").ifBlank { destination }
+            val message = "Varian $label dibuat sebagai Edit Project ${created.optString("variant_edit_id").take(8)}… (${variants.size} varian)."
+            message to {
+                editProjects.clear(); editProjects.addAll(projects)
+                editVariants.clear(); editVariants.addAll(variants)
+                editVariantSummary = message + "\n" + variantSummary(variants)
+            }
+        }
+    }
+    fun loadEditVariants(id: String) = runAsync("Memuat varian platform…") { c ->
+        val variants = readNestedRows(c.execute("variant.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)
+            .put("master_edit_id", id)).optJSONArray("variants"))
+        val text = variantSummary(variants)
+        "${variants.size} varian platform." to {
+            rememberEditProject(id)
+            editVariants.clear(); editVariants.addAll(variants)
+            editVariantSummary = text
+        }
+    }
+    fun generateEditCaptions(id: String) = runAsync("Membuat caption dari Script…") { c ->
+        val generated = c.execute("editing.captions.generate", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+        val updated = c.execute("editing.project.get", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+        val projects = readNestedRows(c.execute("editing.project.list", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects"))
+        val warnings = generated.optJSONArray("warnings")?.length() ?: 0
+        val source = generated.optString("source_type").ifBlank { "script" }
+        val message = "${generated.optInt("caption_count")} caption dari $source " +
+            "\"${generated.optString("source_title")}\" · waktu perkiraan, perlu ditinjau." +
+            (if (warnings > 0) " $warnings catatan." else "")
+        message to {
+            rememberEditProject(id)
+            editProjects.clear(); editProjects.addAll(projects)
+            editTimeline = JSONObject(updated.toString()); editRevisions.clear()
+            editCaptionStatus = message
+        }
+    }
+    fun exportEditSrt(id: String) {
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            editCaptionStatus = "Workspace atau Project belum dipilih."
+            return
+        }
+        scope.launch {
+            editCaptionExporting = true
+            editCaptionStatus = "Menyiapkan SRT…"
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val exported = client().execute("editing.captions.export_srt", JSONObject()
+                        .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+                    val srt = exported.optString("srt")
+                    check(srt.isNotBlank()) { "SRT kosong" }
+                    val dir = File(context.cacheDir, "renders/captions").apply { mkdirs() }
+                    val target = File(dir, "$id.srt")
+                    target.writeText(srt, Charsets.UTF_8)
+                    target
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_SEND)
+                    .setType("application/x-subrip")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(Intent.createChooser(intent, "Bagikan caption SRT"))
+                editCaptionStatus = "SRT siap dibagikan: ${file.name} (${file.length()} bytes)."
+            } catch (e: Exception) {
+                editCaptionStatus = "Gagal ekspor SRT: ${e.message ?: e.javaClass.simpleName}"
+            } finally { editCaptionExporting = false }
+        }
+    }
+
     fun openEditOutput() {
         val assetId = editOutputAssetId
         if (assetId.isBlank()) {
@@ -1613,6 +1779,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     modifier = Modifier.testTag("editing_adaptive_summary"))
                 if (editBuildSummary.isNotBlank()) Text(editBuildSummary, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("editing_build_summary"))
+                OutlinedTextField(
+                    editVariantDestination, { editVariantDestination = it },
+                    label = { Text("Destinasi platform (youtube_shorts, instagram_reels, tiktok, youtube_long, instagram_feed, instagram_carousel, article_document)") },
+                    modifier = Modifier.fillMaxWidth().testTag("editing_variant_destination"), singleLine = true
+                )
+                if (editVariantSummary.isNotBlank()) Text(editVariantSummary, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_variant_summary"))
                 editProjects.forEach { project ->
                     val id = project.optString("id")
                     val tracks = project.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()
@@ -1638,7 +1811,73 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             modifier = Modifier.testTag("editing_preview_${id}")) {
                             Text("Preview 5 dtk")
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { queueRenderJob(id) }, enabled = !loading && !rendering,
+                                modifier = Modifier.testTag("editing_queue_${id}")) {
+                                Text("Antrikan render")
+                            }
+                            TextButton(onClick = { queueRenderJob(id, preview = true) }, enabled = !loading && !rendering,
+                                modifier = Modifier.testTag("editing_queue_preview_${id}")) {
+                                Text("Antrikan preview 5 dtk")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { createEditVariant(id) }, enabled = !loading,
+                                modifier = Modifier.testTag("editing_variant_${id}")) {
+                                Text("Buat varian platform")
+                            }
+                            TextButton(onClick = { loadEditVariants(id) }, enabled = !loading,
+                                modifier = Modifier.testTag("editing_variants_${id}")) {
+                                Text("Lihat varian")
+                            }
+                        }
                     }
+                }
+                Text("Antrean render", style = MaterialTheme.typography.labelMedium)
+                Button(onClick = { loadRenderQueue(selectedEditId) }, enabled = !loading,
+                    modifier = Modifier.testTag("editing_queue_refresh")) { Text("Muat antrean") }
+                editQueueJobs.forEach { job ->
+                    val jobId = job.optString("id")
+                    val output = job.optJSONObject("output") ?: JSONObject()
+                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(
+                            "${job.optString("status")} · ${job.optString("job_kind")} · " +
+                                "${job.optString("edit_project_id").take(8)}…",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("editing_queue_row_$jobId")
+                        )
+                        if (job.optString("error").isNotBlank()) {
+                            Text("Catatan: ${job.optString("error")}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (output.optString("asset_id").isNotBlank()) {
+                            Text("Hasil: ${output.optString("asset_id").take(8)}…", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (job.optBoolean("cancellable")) {
+                                TextButton(onClick = { cancelRenderJob(jobId) }, enabled = !loading,
+                                    modifier = Modifier.testTag("editing_queue_cancel_$jobId")) { Text("Batalkan") }
+                            }
+                            if (job.optBoolean("retryable")) {
+                                TextButton(onClick = { retryRenderJob(jobId) }, enabled = !loading,
+                                    modifier = Modifier.testTag("editing_queue_retry_$jobId")) { Text("Coba lagi") }
+                            }
+                        }
+                    }
+                }
+                if (editQueueStatus.isNotBlank()) Text(editQueueStatus, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("editing_queue_status"))
+                if (selectedEditId.isNotBlank()) {
+                    Text("Caption & SRT", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { generateEditCaptions(selectedEditId) }, enabled = !loading,
+                            modifier = Modifier.testTag("editing_generate_captions")) { Text("Buat caption dari Script") }
+                        TextButton(onClick = { exportEditSrt(selectedEditId) }, enabled = !loading && !editCaptionExporting,
+                            modifier = Modifier.testTag("editing_export_srt")) {
+                            Text(if (editCaptionExporting) "Menyiapkan…" else "Ekspor SRT")
+                        }
+                    }
+                    if (editCaptionStatus.isNotBlank()) Text(editCaptionStatus, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("editing_caption_status"))
                 }
                 val loadedTimeline = editTimeline?.takeIf { it.optString("id") == selectedEditId }
                 val timelineTracks = loadedTimeline?.optJSONObject("data")?.optJSONArray("tracks") ?: JSONArray()

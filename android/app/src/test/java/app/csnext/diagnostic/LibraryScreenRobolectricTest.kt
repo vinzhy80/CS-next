@@ -61,6 +61,8 @@ class LibraryScreenRobolectricTest {
     private val performanceSnapshots = mutableListOf<JSONObject>()
     private var editingRecord: JSONObject? = null
     private val editingHistory = mutableListOf<JSONObject>()
+    private val queueJobs = mutableListOf<JSONObject>()
+    private val variantRecords = mutableListOf<JSONObject>()
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -260,6 +262,110 @@ class LibraryScreenRobolectricTest {
                 .put("created_at", "2026-12-26T10:00:00+00:00")
                 .put("manifest", JSONObject().put("totals", JSONObject()
                     .put("scenes", 2).put("accepted", 5).put("rejected", 1)))))
+            "render.queue.submit" -> {
+                val job = JSONObject()
+                    .put("id", "queue-${queueJobs.size + 1}")
+                    .put("status", "queued")
+                    .put("job_kind", data.optString("job_kind", "timeline"))
+                    .put("edit_project_id", data.optString("edit_project_id"))
+                    .put("title", "Render job ${queueJobs.size + 1}")
+                    .put("preview", data.optBoolean("preview"))
+                    .put("error", "").put("output", JSONObject())
+                    .put("cancellable", true).put("retryable", false).put("active", true)
+                queueJobs.add(0, job)
+                JSONObject(job.toString())
+            }
+            "render.queue.list" -> JSONObject().put("jobs", JSONArray().apply {
+                val filter = data.optString("edit_project_id")
+                queueJobs.forEach {
+                    if (filter.isBlank() || it.optString("edit_project_id") == filter) put(JSONObject(it.toString()))
+                }
+            })
+            "render.queue.get" -> {
+                val job = queueJobs.firstOrNull { it.optString("id") == data.optString("id") }
+                    ?: throw IllegalArgumentException("missing job")
+                JSONObject(job.toString())
+            }
+            "render.queue.cancel" -> {
+                val job = queueJobs.firstOrNull { it.optString("id") == data.optString("id") }
+                    ?: throw IllegalArgumentException("missing job")
+                job.put("status", "cancelled").put("error", "Dibatalkan pengguna")
+                    .put("cancellable", false).put("retryable", true).put("active", false)
+                JSONObject(job.toString())
+            }
+            "render.queue.retry" -> {
+                val job = queueJobs.firstOrNull { it.optString("id") == data.optString("id") }
+                    ?: throw IllegalArgumentException("missing job")
+                job.put("status", "queued").put("error", "")
+                    .put("cancellable", true).put("retryable", false).put("active", true)
+                JSONObject(job.toString())
+            }
+            "variant.create" -> {
+                val destination = data.optString("destination")
+                val labels = mapOf(
+                    "youtube_shorts" to "YouTube Shorts", "instagram_reels" to "Instagram Reels",
+                    "tiktok" to "TikTok", "youtube_long" to "YouTube",
+                    "instagram_feed" to "Instagram Feed", "instagram_carousel" to "Instagram Carousel",
+                    "article_document" to "Dokumen Artikel",
+                )
+                val revision = editingRecord?.optInt("revision") ?: 1
+                val record = JSONObject()
+                    .put("kind", "csnext_platform_variant")
+                    .put("id", "variant-${variantRecords.size + 1}")
+                    .put("destination", destination)
+                    .put("destination_label", labels[destination] ?: destination)
+                    .put("master_edit_id", data.optString("master_edit_id"))
+                    .put("captured_master_revision", revision)
+                    .put("current_master_revision", revision)
+                    .put("stale", false).put("variant_edit_id", "edit-variant-1")
+                    .put("warnings", JSONArray()).put("metadata", JSONObject())
+                    .put("adaptation", JSONObject())
+                variantRecords.add(record)
+                JSONObject(record.toString())
+            }
+            "variant.list" -> JSONObject().put("variants", JSONArray().apply {
+                val filter = data.optString("master_edit_id")
+                variantRecords.forEach {
+                    if (filter.isBlank() || it.optString("master_edit_id") == filter) put(JSONObject(it.toString()))
+                }
+            })
+            "variant.get", "variant.verify" -> {
+                val record = variantRecords.firstOrNull { it.optString("id") == data.optString("id") }
+                    ?: throw IllegalArgumentException("missing variant")
+                JSONObject(record.toString())
+            }
+            "editing.captions.generate" -> {
+                val record = bumpEditing { current ->
+                    val dataObj = current.optJSONObject("data") ?: JSONObject()
+                    val tracks = dataObj.optJSONArray("tracks") ?: JSONArray()
+                    val clips = JSONArray().put(JSONObject()
+                        .put("id", "cap-1").put("clip_type", "text")
+                        .put("start_ms", 0).put("duration_ms", 1500)
+                        .put("properties", JSONObject().put("text", "Narasi pertama")))
+                    tracks.put(JSONObject()
+                        .put("id", "track-captions").put("name", "Caption otomatis")
+                        .put("track_type", "captions").put("enabled", true)
+                        .put("muted", false).put("locked", false)
+                        .put("order", tracks.length()).put("clips", clips))
+                }
+                JSONObject()
+                    .put("kind", "csnext_caption_generation")
+                    .put("edit_project_id", "edit-1")
+                    .put("revision", record.optInt("revision"))
+                    .put("caption_count", 1)
+                    .put("track_id", "track-captions").put("track_name", "Caption otomatis")
+                    .put("source_type", "script").put("source_title", "Script workflow")
+                    .put("estimated_timing", true).put("speech_recognition_used", false)
+                    .put("review_required", true)
+                    .put("warnings", JSONArray().put("Waktu caption adalah perkiraan."))
+                    .put("captions", JSONArray().put(JSONObject().put("text", "Narasi pertama")))
+            }
+            "editing.captions.export_srt" -> JSONObject()
+                .put("kind", "csnext_caption_srt_export")
+                .put("edit_project_id", "edit-1").put("cue_count", 1)
+                .put("srt", "1\n00:00:00,000 --> 00:00:01,500\nNarasi pertama\n")
+                .put("warnings", JSONArray()).put("review_required", true)
+            "editing.captions.list" -> JSONObject().put("captions", JSONArray())
             "editing.project.list" -> JSONObject().put("edit_projects", JSONArray().apply {
                 editingRecord?.let { put(JSONObject(it.toString())) }
             })
@@ -542,6 +648,47 @@ class LibraryScreenRobolectricTest {
         assertEquals("edit-1", previewCall.optString("edit_project_id"))
         assertTrue(previewCall.optBoolean("preview"))
         assertEquals(5000, previewCall.optInt("preview_duration_ms"))
+    }
+
+    @Test
+    fun editingQueueVariantsAndCaptionsWorkThroughTheBridgeContract() {
+        includeVideo = true
+        waitForText("Gallery, Jobs & Media")
+        compose.onNodeWithText("Muat semua").performClick()
+        waitForText("Klip sampel")
+        compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
+        compose.onNodeWithTag("editing_create").performScrollTo().performClick()
+        waitForText("Edit Project tersimpan", substring = true)
+
+        // Submit a queued render, cancel it, retry it, then reload the queue.
+        compose.onNodeWithTag("editing_queue_edit-1").performScrollTo().performClick()
+        waitForText("Render job queue-1", substring = true)
+        val submit = recordedActions.last { it.first == "render.queue.submit" }.second
+        assertEquals("timeline", submit.optString("job_kind"))
+        assertEquals("edit-1", submit.optString("edit_project_id"))
+        compose.onNodeWithTag("editing_queue_cancel_queue-1").performScrollTo().performClick()
+        waitForText("Render job queue-1…: cancelled.", substring = true)
+        compose.onNodeWithTag("editing_queue_retry_queue-1").performScrollTo().performClick()
+        waitForText("Render job queue-1… diulang: queued.", substring = true)
+        compose.onNodeWithTag("editing_queue_refresh").performScrollTo().performClick()
+        waitForText("1 render job dimuat.", substring = true)
+
+        // Create a platform variant and show its staleness state.
+        compose.onNodeWithTag("editing_variant_destination").performScrollTo()
+        compose.onNodeWithTag("editing_variant_edit-1").performScrollTo().performClick()
+        waitForText("Varian YouTube Shorts dibuat", substring = true)
+        waitForText("YouTube Shorts · edit-var…", substring = true)
+        val variant = recordedActions.last { it.first == "variant.create" }.second
+        assertEquals("edit-1", variant.optString("master_edit_id"))
+        assertEquals("youtube_shorts", variant.optString("destination"))
+
+        // Generate estimated captions from the Script and show the new track.
+        compose.onNodeWithTag("editing_generate_captions").performScrollTo().performClick()
+        waitForText("1 caption dari script \"Script workflow\"", substring = true)
+        waitForText("perlu ditinjau", substring = true)
+        waitForText("Caption otomatis", substring = true)
+        val captions = recordedActions.last { it.first == "editing.captions.generate" }.second
+        assertEquals("edit-1", captions.optString("id"))
     }
 
     @Test

@@ -498,3 +498,24 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 
 ### Progres
 - Baseline 50%. Delivered: Part 1 (60%), Part 2 (70%), Part 3 (80%), Part 4 (90%), Part 5 (100% under owner scope). Remaining open items are acceptance evidence that needs a device, credentials, signing secrets, or a full test/APK run; no further code batch is scheduled.
+
+## 27 December — Product completion: render queue, platform variants, captions, overlays
+
+### Sudah
+- Render queue (`engine/render_queue.py`): persistent queue with submit/list/get/cancel/retry/wait; active FFmpeg subprocess is killed on cancel; completed requires output verification; interrupted jobs reconcile to `interrupted`. Bridge actions `render.queue.*` and capability `render_queue_cancel_retry`.
+- Platform variants (`engine/variants.py`): `variant.create/list/get/verify` from a master Edit Project for 7 presets; creates a separate adapted Edit Project; warns when clips are trimmed for default duration limits; tracks master revision staleness. Capabilities `platform_variants_from_master`, `variant_staleness_tracking`.
+- Still/carousel overlays and text: `engine/render.py` composites active overlay media and text layers for still (shot-time) and carousel slide renders; capability `still_carousel_overlay_compositing`.
+- Captions (`engine/captions.py`): generate from latest non-archived Script or Scene Plan (or timeline text layers), with estimated timing and `speech_recognition_used: false`; export SRT with overlap warnings. Bridge actions `editing.captions.*`; MCP tools `cs.generate_captions`, `cs.list_edit_captions`, `cs.export_captions_srt`; capability `caption_generation_from_script`, `srt_caption_export`.
+- MCP: 6 new tools (`cs.create_platform_variant`, `cs.list_platform_variants`, `cs.verify_platform_variant`, `cs.generate_captions`, `cs.list_edit_captions`, `cs.export_captions_srt`); TOOLS=43; contract shell script updated.
+- Android: Library adds queue controls, platform variant controls, caption generation, SRT share download; `file_paths.xml` adds `renders/`; `LibraryScreenRobolectricTest` adds fake handlers and queue/variant/caption test.
+- Python tests: `tests/test_product_completion.py` added (queue, variants, captions, real-FFmpeg still overlay pixel test); `tests/test_edit_delivery_plan.py` and `tests/test_timeline_render.py` updated.
+- Local evidence: full `python3 -m unittest discover -s tests` — 573 tests OK; focused run — 140 tests OK; MCP contract script `bash -n` OK.
+
+### Belum
+- Android Kotlin/Robolectric for the new Library controls has NOT been compiled or run locally (no JDK/Android toolchain); CI on `main` must confirm.
+- Captions are text-derived with estimated timing; real speech recognition is not implemented (no ASR provider).
+- Platform connectors and auto-publishing remain out of scope; delivery stays manual via handoff package.
+- SKIP: physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets).
+
+### Progres
+- Owner-scope product completion batch implemented and locally tested on `engine` + MCP; Android verification pending CI.

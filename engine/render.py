@@ -7,16 +7,20 @@ missing FFmpeg binary or a failed QC check is reported as a domain error.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import json
 import os
 import re
 import subprocess
 import tempfile
+import threading
+import time
 import uuid
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from engine.assets import get_asset, import_asset, open_asset_stream
 from engine.projects import _project_dir, get_project
@@ -163,17 +167,64 @@ def _scale_filter(width: int | None, height: int | None) -> str | None:
     return None
 
 
-def _run(command: list[str], *, timeout: int) -> subprocess.CompletedProcess:
+class RenderCancelled(WorkspaceError):
+    """Raised when a render job is cancelled before an output is imported."""
+
+
+_RENDER_CANCEL: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar(
+    "csnext_render_cancel", default=None,
+)
+
+
+@contextlib.contextmanager
+def render_cancel_scope(cancel_event: threading.Event) -> Iterator[None]:
+    """Bind one cancellation event to every FFmpeg/FFprobe call in this context."""
+    token = _RENDER_CANCEL.set(cancel_event)
     try:
-        return subprocess.run(
-            command, capture_output=True, timeout=timeout, check=False, stdin=subprocess.DEVNULL
+        yield
+    finally:
+        _RENDER_CANCEL.reset(token)
+
+
+def _run(command: list[str], *, timeout: int) -> subprocess.CompletedProcess:
+    cancel = _RENDER_CANCEL.get()
+    if cancel is not None and cancel.is_set():
+        raise RenderCancelled("Render dibatalkan")
+    try:
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
         )
     except FileNotFoundError as exc:
         raise WorkspaceError("FFmpeg/FFprobe tidak tersedia untuk rendering media") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise WorkspaceError("Proses render media melewati batas waktu") from exc
     except OSError as exc:
         raise WorkspaceError("Proses render media tidak dapat dijalankan") from exc
+    deadline = time.monotonic() + max(0.1, float(timeout))
+    try:
+        while True:
+            if cancel is not None and cancel.is_set():
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=2)
+                raise RenderCancelled("Render dibatalkan")
+            try:
+                stdout, stderr = process.communicate(timeout=0.05)
+                return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    process.kill()
+                    process.communicate()
+                    raise WorkspaceError("Proses render media melewati batas waktu")
+    finally:
+        if process.poll() is None:
+            process.kill()
+            try:
+                process.communicate(timeout=1)
+            except Exception:
+                pass
 
 
 def _probe(path: Path) -> dict[str, Any]:
@@ -1107,15 +1158,170 @@ def _nonvideo_settings(data: dict[str, Any]) -> tuple[str, int | None, int | Non
     return background, settings.get("width"), settings.get("height")
 
 
-def _reject_active_overlay_tracks(tracks: list[Any], base: dict[str, Any]) -> None:
-    for track in tracks:
-        if not isinstance(track, dict) or track is base or track.get("track_type") == "audio":
-            continue
-        if track.get("clips") and track.get("enabled", True):
-            raise WorkspaceError(
-                "Render still/carousel belum mendukung track overlay atau teks; nonaktifkan dulu "
-                "atau render sebagai video"
+def _frame_keyframe_value(
+    frames: list[dict[str, Any]] | None, time_ms: int, default: float,
+) -> float:
+    """Evaluate a validated keyframe list at one relative clip time."""
+    if not frames:
+        return default
+    if time_ms <= frames[0]["time_ms"]:
+        return float(frames[0]["value"])
+    for index in range(len(frames) - 1):
+        current = frames[index]
+        following = frames[index + 1]
+        if time_ms < following["time_ms"]:
+            span = following["time_ms"] - current["time_ms"]
+            progress = 0.0 if span <= 0 else (time_ms - current["time_ms"]) / span
+            mode = current["interpolation"]
+            if mode == "hold":
+                eased = 0.0
+            elif mode == "ease_in":
+                eased = progress ** 2
+            elif mode == "ease_out":
+                eased = 1.0 - (1.0 - progress) ** 2
+            elif mode == "ease_in_out":
+                eased = 2 * progress ** 2 if progress < 0.5 else 1.0 - 2 * (1.0 - progress) ** 2
+            else:
+                eased = progress
+            return float(current["value"]) + (float(following["value"]) - float(current["value"])) * eased
+    return float(frames[-1]["value"])
+
+
+def _frame_overlay_items(
+    workspace_id: str, project_id: str, tracks: list[Any], base: dict[str, Any],
+    tmp_dir: Path, out_width: int, out_height: int, frame_abs_ms: int, timeline_end_ms: int,
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Validate and resolve overlay/text layers active at one timeline frame."""
+    items: list[dict[str, Any]] = []
+    active_tracks: set[str] = set()
+    overlay_types = {"video", "image", "graphics", "text", "captions"}
+    overlay_tracks = [
+        item for item in tracks
+        if isinstance(item, dict) and item is not base and item.get("track_type") in overlay_types
+        and item.get("enabled", True) and item.get("clips")
+    ]
+    overlay_tracks.sort(key=lambda item: (item.get("order", 0), str(item.get("id", ""))))
+    for overlay_track in overlay_tracks:
+        overlay_clips = sorted(
+            [clip for clip in overlay_track.get("clips", []) if isinstance(clip, dict)],
+            key=lambda clip: clip.get("start_ms", 0),
+        )
+        for clip in overlay_clips:
+            clip_type = clip.get("clip_type")
+            start_ms = clip.get("start_ms")
+            duration_ms = clip.get("duration_ms")
+            if isinstance(start_ms, bool) or not isinstance(start_ms, int) or start_ms < 0:
+                raise WorkspaceError("Posisi awal clip overlay tidak valid")
+            if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 1:
+                raise WorkspaceError("Durasi clip overlay tidak valid")
+            if start_ms + duration_ms > timeline_end_ms:
+                raise WorkspaceError("Clip overlay berada di luar durasi timeline")
+            if not start_ms <= frame_abs_ms < start_ms + duration_ms:
+                continue
+            relative_ms = frame_abs_ms - start_ms
+            if clip_type == "text":
+                _clip_keyframes(clip, {}, duration_ms)
+                params = _text_overlay_params(clip, out_height)
+                pixel_x = max(0, min(out_width - 1, round(params["x"] * out_width)))
+                pixel_y = max(0, min(out_height - 1, round(params["y"] * out_height)))
+                items.append({
+                    "kind": "text", "clip": clip, "track_id": overlay_track.get("id", ""),
+                    "start_ms": start_ms, "duration_ms": duration_ms, "offset_ms": relative_ms,
+                    "text": params["text"], "font_size": params["font_size"],
+                    "font_color": params["font_color"], "box": params["box"],
+                    "box_color": params["box_color"], "align": params["align"],
+                    "x": params["x"], "y": params["y"], "opacity": params["opacity"],
+                    "pixel_x": pixel_x, "pixel_y": pixel_y,
+                })
+                active_tracks.add(str(overlay_track.get("id", "")))
+                continue
+            if clip_type not in {"video", "image", "graphic"}:
+                raise WorkspaceError(f"Jenis clip overlay {clip_type} tidak didukung untuk render")
+            if clip.get("asset_id") is None:
+                raise WorkspaceError("Clip overlay media wajib terhubung ke Media Asset")
+            asset = get_asset(workspace_id, project_id, clip.get("asset_id"), verify_file=True)
+            expected_type = "video" if clip_type == "video" else "image"
+            if asset.get("asset_type") != expected_type:
+                raise WorkspaceError(f"Asset clip overlay harus bertipe {expected_type}")
+            index = len(items)
+            suffix = Path(str(asset.get("file_name", "input"))).suffix.lower()
+            input_path = tmp_dir / f"still-overlay-{index}{suffix if suffix and len(suffix) <= 12 else '.bin'}"
+            _copy_asset_input(workspace_id, project_id, asset, input_path)
+            probe = _probe(input_path)
+            source_width, source_height = _probe_dimensions(probe)
+            source_in_ms = clip.get("source_in_ms", 0) or 0
+            seek_ms = source_in_ms + relative_ms
+            if clip_type == "video":
+                source_duration = _probe_duration(probe)
+                if not 0 < source_duration <= MAX_DURATION_SECONDS:
+                    raise WorkspaceError("Durasi sumber video clip overlay tidak valid")
+                if source_in_ms / 1000.0 + duration_ms / 1000.0 > source_duration + 0.05:
+                    raise WorkspaceError("Rentang sumber clip overlay melebihi durasi Media Asset")
+                source_out_ms = clip.get("source_out_ms")
+                if source_out_ms is not None and source_in_ms + duration_ms > source_out_ms:
+                    raise WorkspaceError("Durasi clip overlay melebihi rentang sumber clip")
+            scale, x, y, opacity = _overlay_params(clip)
+            keyframes = _clip_keyframes(
+                clip, {"x": (0.0, 1.0), "y": (0.0, 1.0), "opacity": (0.0, 1.0)}, duration_ms,
             )
+            x = _frame_keyframe_value(keyframes.get("x"), relative_ms, x)
+            y = _frame_keyframe_value(keyframes.get("y"), relative_ms, y)
+            opacity = _frame_keyframe_value(keyframes.get("opacity"), relative_ms, opacity)
+            overlay_width = int(round(out_width * scale))
+            if overlay_width % 2:
+                overlay_width += 1
+            overlay_width = max(2, min(out_width, overlay_width))
+            overlay_height = int(round(overlay_width * source_height / source_width))
+            if overlay_height % 2:
+                overlay_height += 1
+            overlay_height = max(2, min(out_height, overlay_height))
+            items.append({
+                "kind": "media", "clip_type": clip_type, "clip": clip, "asset": asset,
+                "path": input_path, "track_id": overlay_track.get("id", ""),
+                "start_ms": start_ms, "duration_ms": duration_ms, "offset_ms": relative_ms,
+                "source_in_ms": source_in_ms, "seek_ms": seek_ms,
+                "scale": scale, "x": x, "y": y, "opacity": opacity,
+                "overlay_width": overlay_width, "overlay_height": overlay_height,
+                "pixel_x": max(0, min(out_width - overlay_width, round(x * out_width))),
+                "pixel_y": max(0, min(out_height - overlay_height, round(y * out_height))),
+            })
+            active_tracks.add(str(overlay_track.get("id", "")))
+    media_count = sum(1 for item in items if item["kind"] == "media")
+    text_count = len(items) - media_count
+    return items, media_count, text_count, len(active_tracks)
+
+
+def _frame_overlay_records(
+    items: list[dict[str, Any]], frame_time_ms: int, *, slide_index: int | None = None,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for item in items:
+        clip = item["clip"]
+        base_record: dict[str, Any] = {
+            "track_id": item["track_id"], "clip_id": clip.get("id", ""),
+            "start_ms": item["start_ms"], "duration_ms": item["duration_ms"],
+            "frame_time_ms": frame_time_ms, "offset_ms": item["offset_ms"],
+        }
+        if slide_index is not None:
+            base_record["slide_index"] = slide_index
+        if item["kind"] == "text":
+            records.append({
+                **base_record, "kind": "text", "text": item["text"],
+                "font_size": item["font_size"], "font_color": item["font_color"],
+                "box": item["box"], "box_color": item["box_color"], "align": item["align"],
+                "x": item["x"], "y": item["y"], "opacity": item["opacity"],
+                "pixel_x": item["pixel_x"], "pixel_y": item["pixel_y"],
+            })
+        else:
+            records.append({
+                **base_record, "kind": "media", "clip_type": item["clip_type"],
+                "asset_id": item["asset"]["id"], "source_in_ms": item["source_in_ms"],
+                "seek_ms": item["seek_ms"], "scale": item["scale"],
+                "x": item["x"], "y": item["y"], "opacity": item["opacity"],
+                "width": item["overlay_width"], "height": item["overlay_height"],
+                "pixel_x": item["pixel_x"], "pixel_y": item["pixel_y"],
+            })
+    return records
 
 
 def _render_clip_frame(
@@ -1166,6 +1372,68 @@ def _render_clip_frame(
         "path": output_path, "asset": asset, "width": frame_width, "height": frame_height,
         "source_width": source_width, "source_height": source_height,
         "frame_time_ms": offset_ms,
+        "size_bytes": output_path.stat().st_size, "sha256": _sha256_file(output_path),
+    }
+
+
+def _composite_frame(
+    base_path: Path, overlay_items: list[dict[str, Any]], tmp_dir: Path, name: str,
+    out_width: int, out_height: int,
+) -> dict[str, Any]:
+    """Composite active media/text overlays onto one base PNG frame."""
+    command = [_binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+    command.extend(["-i", str(base_path)])
+    filters: list[str] = ["[0:v]format=rgba[basev]"]
+    next_input = 1
+    current = "basev"
+    mix_index = 0
+    for item in overlay_items:
+        if item["kind"] != "media":
+            continue
+        if item["clip_type"] == "video":
+            command.extend(["-ss", f"{item['seek_ms'] / 1000.0:.3f}"])
+        command.extend(["-i", str(item["path"])])
+        filters.append(
+            f"[{next_input}:v]scale={item['overlay_width']}:{item['overlay_height']},format=rgba,"
+            f"colorchannelmixer=aa={item['opacity']:.3f}[ov{mix_index}]"
+        )
+        filters.append(
+            f"[{current}][ov{mix_index}]overlay=x={item['pixel_x']}:y={item['pixel_y']}:"
+            f"format=auto:shortest=1[mix{mix_index}]"
+        )
+        current = f"mix{mix_index}"
+        mix_index += 1
+        next_input += 1
+    text_items = [item for item in overlay_items if item["kind"] == "text"]
+    if text_items:
+        ass_items = [
+            {**item, "start_ms": 0, "duration_ms": 1000} for item in text_items
+        ]
+        ass_path = tmp_dir / f"{name}.ass"
+        ass_path.write_text(_build_ass_document(out_width, out_height, ass_items), encoding="utf-8")
+        ass_filter_path = str(ass_path).replace("\\", "\\\\").replace(":", "\\:")
+        fonts_dir = os.environ.get("CSNEXT_FONTS_DIR", "").strip()
+        ass_options = f"filename={ass_filter_path}"
+        if fonts_dir:
+            escaped_fonts = fonts_dir.replace("\\", "\\\\").replace(":", "\\:")
+            ass_options += f":fontsdir={escaped_fonts}"
+        filters.append(f"[{current}]ass={ass_options}[out]")
+    else:
+        filters.append(f"[{current}]null[out]")
+    output_path = tmp_dir / f"{name}-composite.png"
+    command.extend([
+        "-filter_complex", ";".join(filters), "-map", "[out]",
+        "-frames:v", "1", "-update", "1", str(output_path),
+    ])
+    rendered = _run(command, timeout=RENDER_TIMEOUT_SECONDS)
+    if rendered.returncode != 0 or not output_path.is_file() or output_path.stat().st_size <= 0:
+        raise WorkspaceError("FFmpeg gagal mengomposisikan overlay still")
+    probe = _probe(output_path)
+    width, height = _probe_dimensions(probe)
+    if (width, height) != (out_width, out_height):
+        raise WorkspaceError("QC still gagal: dimensi frame hasil komposisi tidak sesuai timeline")
+    return {
+        "path": output_path, "width": width, "height": height,
         "size_bytes": output_path.stat().st_size, "sha256": _sha256_file(output_path),
     }
 
@@ -1306,7 +1574,6 @@ def _render_nonvideo_deliverable(
         return record
 
     base_track, clips, cursor = _base_visual_track(tracks)
-    _reject_active_overlay_tracks(tracks, base_track)
     if still_time_ms is None:
         still_time = 0
     else:
@@ -1360,6 +1627,21 @@ def _render_nonvideo_deliverable(
                 workspace_id, project_id, item["clip"], tmp_dir, "still",
                 out_width, out_height, background, still_time,
             )
+            overlay_items, media_overlay_count, text_overlay_count, overlay_track_count = _frame_overlay_items(
+                workspace_id, project_id, tracks, base_track, tmp_dir,
+                out_width, out_height, still_time, cursor,
+            )
+            if overlay_items:
+                composited = _composite_frame(
+                    frame["path"], overlay_items, tmp_dir, "still", out_width, out_height,
+                )
+                frame["path"] = composited["path"]
+                frame["width"] = composited["width"]
+                frame["height"] = composited["height"]
+                frame["size_bytes"] = composited["size_bytes"]
+                frame["sha256"] = composited["sha256"]
+            overlay_records = _frame_overlay_records(overlay_items, still_time)
+            visual_track_count = 1 + overlay_track_count
             output_title = (
                 f"Preview Still {edit_title}" if preview else f"Still {edit_title}"
             )[:240]
@@ -1371,7 +1653,8 @@ def _render_nonvideo_deliverable(
                 "passed": True, "size_bytes": frame["size_bytes"], "sha256": frame["sha256"],
                 "width": frame["width"], "height": frame["height"],
                 "duration_seconds": 0.0, "clip_count": 1,
-                "overlay_count": 0, "text_count": 0, "visual_track_count": 1,
+                "overlay_count": media_overlay_count, "text_count": text_overlay_count,
+                "visual_track_count": visual_track_count,
                 "transition_count": 0, "has_audio": False, "audio_expected": False,
                 "audio_source_count": 0, "video_codec": "png", "stream_count": 1,
                 "still_time_ms": still_time,
@@ -1385,8 +1668,9 @@ def _render_nonvideo_deliverable(
                 "preview_duration_ms": preview_ms,
                 "settings": {"width": out_width, "height": out_height, "background": background},
                 "still_time_ms": still_time,
-                "visual_track_count": 1, "overlay_count": 0, "text_count": 0,
-                "transition_count": 0, "overlays": [],
+                "visual_track_count": visual_track_count,
+                "overlay_count": media_overlay_count, "text_count": text_overlay_count,
+                "transition_count": 0, "overlays": overlay_records,
                 "clips": [{
                     "track_id": base_track.get("id", ""), "clip_id": item["clip"].get("id", ""),
                     "clip_type": item["clip"]["clip_type"], "asset_id": item["asset"]["id"],
@@ -1397,8 +1681,9 @@ def _render_nonvideo_deliverable(
                 }],
                 "audio_included": False, "audio_sources": [],
                 "limitations": [
-                    "Render still menghasilkan satu gambar PNG dari satu clip visual dasar pada still_time_ms.",
-                    "Track overlay media dan lapisan teks belum disertakan pada render still.",
+                    "Render still menghasilkan satu gambar PNG dari clip visual dasar pada still_time_ms.",
+                    "Overlay media dan lapisan teks yang aktif pada still_time_ms ikut dikomposisikan; keyframe scale dan teks belum dijalankan.",
+                    "Overlay video diambil pada frame sumber yang sesuai waktu still.",
                 ] + (["Preview dibatasi resolusi 640 px; bukan hasil final."] if preview else []),
                 "output": {
                     "asset_id": asset["id"], "title": asset["title"],
@@ -1411,6 +1696,10 @@ def _render_nonvideo_deliverable(
             return record
         # carousel: one still slide per base visual clip, bundled in a deterministic ZIP.
         slides: list[dict[str, Any]] = []
+        overlay_records: list[dict[str, Any]] = []
+        overlay_clip_ids: set[str] = set()
+        overlay_track_ids: set[str] = set()
+        text_clip_ids: set[str] = set()
         for index, item in enumerate(prepared):
             clip = item["clip"]
             frame_abs_ms = int(clip["start_ms"]) + int(clip["duration_ms"]) // 2
@@ -1418,6 +1707,27 @@ def _render_nonvideo_deliverable(
                 workspace_id, project_id, clip, tmp_dir, f"slide-{index + 1:02d}",
                 out_width, out_height, background, frame_abs_ms,
             )
+            overlay_items, _media_count, _text_count, _track_count = _frame_overlay_items(
+                workspace_id, project_id, tracks, base_track, tmp_dir,
+                out_width, out_height, frame_abs_ms, cursor,
+            )
+            if overlay_items:
+                composited = _composite_frame(
+                    frame["path"], overlay_items, tmp_dir, f"slide-{index + 1:02d}",
+                    out_width, out_height,
+                )
+                frame["path"] = composited["path"]
+                frame["width"] = composited["width"]
+                frame["height"] = composited["height"]
+                frame["size_bytes"] = composited["size_bytes"]
+                frame["sha256"] = composited["sha256"]
+            for record_item in _frame_overlay_records(overlay_items, frame_abs_ms, slide_index=index + 1):
+                overlay_records.append(record_item)
+                if record_item["kind"] == "text":
+                    text_clip_ids.add(record_item["clip_id"])
+                else:
+                    overlay_clip_ids.add(record_item["clip_id"])
+                overlay_track_ids.add(record_item["track_id"])
             slide_asset = import_asset(
                 workspace_id, project_id, str(frame["path"]),
                 f"Slide {index + 1} {edit_title}"[:240], asset_type="image",
@@ -1457,12 +1767,14 @@ def _render_nonvideo_deliverable(
         )
         zip_sha = _sha256_file(zip_path)
         public_slides = [{k: v for k, v in slide.items() if not k.startswith("_")} for slide in slides]
+        visual_track_count = 1 + len(overlay_track_ids)
         qc = {
             "passed": True, "size_bytes": zip_path.stat().st_size, "sha256": zip_sha,
             "width": out_width, "height": out_height,
             "duration_seconds": cursor / 1000.0, "clip_count": len(prepared),
             "slide_count": len(public_slides),
-            "overlay_count": 0, "text_count": 0, "visual_track_count": 1,
+            "overlay_count": len(overlay_clip_ids), "text_count": len(text_clip_ids),
+            "visual_track_count": visual_track_count,
             "transition_count": 0, "has_audio": False, "audio_expected": False,
             "audio_source_count": 0, "video_codec": "png", "stream_count": len(slides),
         }
@@ -1475,8 +1787,9 @@ def _render_nonvideo_deliverable(
             "preview_duration_ms": preview_ms,
             "settings": {"width": out_width, "height": out_height, "background": background},
             "slide_count": len(public_slides), "slides": public_slides,
-            "visual_track_count": 1, "overlay_count": 0, "text_count": 0,
-            "transition_count": 0, "overlays": [],
+            "visual_track_count": visual_track_count,
+            "overlay_count": len(overlay_clip_ids), "text_count": len(text_clip_ids),
+            "transition_count": 0, "overlays": overlay_records,
             "clips": [{
                 "track_id": base_track.get("id", ""), "clip_id": slide["clip_id"],
                 "clip_type": prepared[slide["index"] - 1]["clip"]["clip_type"],
@@ -1486,7 +1799,7 @@ def _render_nonvideo_deliverable(
             "audio_included": False, "audio_sources": [],
             "limitations": [
                 "Render carousel menghasilkan satu slide PNG per clip visual dasar di tengah clip, dalam satu arsip ZIP.",
-                "Track overlay media dan lapisan teks belum disertakan pada slide carousel.",
+                "Overlay media dan lapisan teks yang aktif pada waktu tengah tiap slide ikut dikomposisikan; keyframe scale dan teks belum dijalankan.",
                 "Tiap slide juga diimpor sebagai Media Asset gambar terpisah.",
             ] + (["Preview dibatasi resolusi 640 px; bukan hasil final."] if preview else []),
             "output": {

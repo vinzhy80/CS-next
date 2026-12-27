@@ -493,7 +493,11 @@ class TimelineRenderTests(unittest.TestCase):
         self.assertTrue(CAPABILITIES["implemented"]["timeline_visual_compositing"])
         self.assertTrue(CAPABILITIES["implemented"]["timeline_text_overlays"])
         # Preview is implemented now; keyframes remain unimplemented.
-        self.assertFalse(CAPABILITIES["not_implemented"]["integrated_timeline_preview_and_render"])
+        self.assertTrue(CAPABILITIES["implemented"]["integrated_timeline_preview_and_render"])
+        self.assertNotIn("integrated_timeline_preview_and_render", CAPABILITIES["not_implemented"])
+        self.assertTrue(CAPABILITIES["implemented"]["still_carousel_overlay_compositing"])
+        self.assertTrue(CAPABILITIES["implemented"]["caption_generation_from_script"])
+        self.assertTrue(CAPABILITIES["implemented"]["srt_caption_export"])
 
     def test_preview_render_truncates_duration_caps_resolution_and_flags_record(self):
         data = self._timeline()
