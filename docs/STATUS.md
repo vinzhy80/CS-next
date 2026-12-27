@@ -223,3 +223,9 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android starter flow now needs only studio name, project title, and project brief. One agent call fills empty source/claim/angle/script fields; the starter then creates the reference, claim, evidence quote (first 300 characters of captured text when no excerpt is typed), legacy planning draft, and an initial Concept artifact.
 - Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 61 OK; Robolectric `StudioFlowRobolectricTest` — 3/3 OK.
 - Still open: no offline fallback when the agent is not configured; inline Script/Scene Plan review editing, device/live-provider checks, and release signing remain open or SKIP.
+
+## 27 December — Part 3: edit Concept, Script, and Scene Plan drafts inline from the workflow screen
+
+- Android Studio workflow panel adds an inline JSON draft editor: load the latest Concept, Script, or Scene Plan data from the snapshot, edit it, and save through `artifact.update`. Local checks reject invalid JSON or wrong shape (Concept object, Script/Scene Plan list) before the Bridge call.
+- Checks: Robolectric `StudioFlowRobolectricTest` — 3/3 OK, including Script and Scene Plan edits and the rejected invalid edit.
+- Still open: JSON text editor only (no field-by-field form); production/render/preview gaps, physical-device checks, live provider checks, and release signing remain open or SKIP.

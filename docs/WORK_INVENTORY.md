@@ -404,3 +404,13 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 
 ### Belum
 - The starter still needs a configured agent for missing fields; there is no offline fallback. Inline review editing of Script/Scene Plan, production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+
+## 2026-12-27 — Part 3: edit Concept, Script, and Scene Plan drafts inline from the workflow screen
+
+### Sudah
+- Android `StudioActivity` workflow panel now has an inline draft editor: "Muat Concept ke editor", "Muat Script ke editor", and "Muat Scene Plan ke editor" load the latest saved artifact data from the workflow snapshot as formatted JSON into one editor field; "Simpan perubahan draf" validates the JSON locally (object for Concept, list for Script/Scene Plan), sends `artifact.update`, and reloads the workflow with a visible note.
+- Invalid JSON and wrong JSON shape fail before any Bridge call and stay visible in the workflow status. Editor load buttons enable only when the matching artifact and its data exist; the save button enables after a draft is loaded.
+- Checks: Robolectric `StudioFlowRobolectricTest` — 3/3 OK, including loading and saving edited Script and Scene Plan drafts through the fake Bridge and a rejected invalid-JSON edit that sends no `artifact.update`.
+
+### Belum
+- The inline editor uses JSON text, not a field-by-field form. Script/Scene Plan approval still uses the existing status buttons after saving. Production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.

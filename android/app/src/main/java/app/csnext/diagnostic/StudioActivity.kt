@@ -86,7 +86,17 @@ class StudioActivity : Activity() {
     private lateinit var workflowBriefInput: EditText
     private lateinit var saveWorkflowBriefButton: Button
     private lateinit var reviewResearchButton: Button
+    private lateinit var loadConceptEditorButton: Button
+    private lateinit var loadScriptEditorButton: Button
+    private lateinit var loadScenePlanEditorButton: Button
+    private lateinit var workflowArtifactInput: EditText
+    private lateinit var saveWorkflowArtifactButton: Button
     private var latestResearchForReviewId = ""
+    private var latestConceptJson = ""
+    private var latestScriptJson = ""
+    private var latestScenePlanJson = ""
+    private var workflowEditArtifactId = ""
+    private var workflowEditArtifactType = ""
     private var workflowNotice = ""
     private lateinit var approveConceptButton: Button
     private lateinit var approveScriptButton: Button
@@ -388,6 +398,32 @@ class StudioActivity : Activity() {
             isEnabled = false
             setOnClickListener { approveLatestResearchReview() }
         }
+        loadConceptEditorButton = Button(this).apply {
+            text = "Muat Concept ke editor"
+            isEnabled = false
+            setOnClickListener { loadWorkflowArtifactIntoEditor("concept") }
+        }
+        loadScriptEditorButton = Button(this).apply {
+            text = "Muat Script ke editor"
+            isEnabled = false
+            setOnClickListener { loadWorkflowArtifactIntoEditor("script") }
+        }
+        loadScenePlanEditorButton = Button(this).apply {
+            text = "Muat Scene Plan ke editor"
+            isEnabled = false
+            setOnClickListener { loadWorkflowArtifactIntoEditor("scene_plan") }
+        }
+        workflowArtifactInput = EditText(this).apply {
+            hint = "Draf artifact workflow (JSON)"
+            setSingleLine(false)
+            minLines = 4
+            gravity = android.view.Gravity.TOP
+        }
+        saveWorkflowArtifactButton = Button(this).apply {
+            text = "Simpan perubahan draf"
+            isEnabled = false
+            setOnClickListener { saveWorkflowArtifactEdit() }
+        }
         saveBriefButton = Button(this).apply {
             text = "Simpan perubahan ide"
             setOnClickListener { saveBrief() }
@@ -645,6 +681,11 @@ class StudioActivity : Activity() {
             addView(workflowBriefInput)
             addView(saveWorkflowBriefButton)
             addView(reviewResearchButton)
+            addView(loadConceptEditorButton)
+            addView(loadScriptEditorButton)
+            addView(loadScenePlanEditorButton)
+            addView(workflowArtifactInput)
+            addView(saveWorkflowArtifactButton)
             addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
@@ -908,6 +949,9 @@ class StudioActivity : Activity() {
                     }
                 }
                 latestResearchForReviewId = pendingResearchId
+                latestConceptJson = formatArtifactJson(concept?.opt("data"))
+                latestScriptJson = formatArtifactJson(script?.opt("data"))
+                latestScenePlanJson = formatArtifactJson(scenePlan?.opt("data"))
                 val dnaText = dna?.let { obj ->
                     when {
                         obj.length() == 0 -> ""
@@ -923,6 +967,10 @@ class StudioActivity : Activity() {
                     approveScriptButton.isEnabled = latestScriptId.isNotBlank()
                     approveScenePlanButton.isEnabled = latestScenePlanId.isNotBlank()
                     reviewResearchButton.isEnabled = latestResearchForReviewId.isNotBlank()
+                    loadConceptEditorButton.isEnabled = latestConceptId.isNotBlank() && latestConceptJson.isNotBlank()
+                    loadScriptEditorButton.isEnabled = latestScriptId.isNotBlank() && latestScriptJson.isNotBlank()
+                    loadScenePlanEditorButton.isEnabled = latestScenePlanId.isNotBlank() && latestScenePlanJson.isNotBlank()
+                    saveWorkflowArtifactButton.isEnabled = workflowEditArtifactId.isNotBlank()
                     workflowDnaInput.setText(dnaText)
                     workflowBriefInput.setText(briefText)
                 }
@@ -934,6 +982,85 @@ class StudioActivity : Activity() {
                 appendLog("FAIL creative workflow: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 runOnUiThread { loadCreativeWorkflowButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun formatArtifactJson(value: Any?): String = when (value) {
+        is JSONObject -> value.toString(2)
+        is JSONArray -> value.toString(2)
+        null -> ""
+        else -> value.toString()
+    }
+
+    private fun loadWorkflowArtifactIntoEditor(kind: String) {
+        val id = when (kind) {
+            "concept" -> latestConceptId
+            "script" -> latestScriptId
+            else -> latestScenePlanId
+        }
+        val json = when (kind) {
+            "concept" -> latestConceptJson
+            "script" -> latestScriptJson
+            else -> latestScenePlanJson
+        }
+        if (id.isBlank() || json.isBlank()) {
+            creativeWorkflowStatus.text = "Belum ada draf $kind untuk diedit."
+            return
+        }
+        workflowEditArtifactId = id
+        workflowEditArtifactType = kind
+        workflowArtifactInput.setText(json)
+        saveWorkflowArtifactButton.isEnabled = true
+        creativeWorkflowStatus.text = "Editor: $kind ($id). Ubah JSON lalu tekan Simpan perubahan draf."
+    }
+
+    private fun saveWorkflowArtifactEdit() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val artifactId = workflowEditArtifactId
+        val artifactType = workflowEditArtifactType
+        if (workspaceId.isBlank() || projectId.isBlank() || artifactId.isBlank() || artifactType.isBlank()) {
+            creativeWorkflowStatus.text = "Muat draf Concept, Script, atau Scene Plan ke editor terlebih dahulu."
+            return
+        }
+        val raw = workflowArtifactInput.text.toString().trim()
+        val parsed: Any = try {
+            if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw)
+        } catch (e: Exception) {
+            creativeWorkflowStatus.text = "JSON tidak valid: ${e.message ?: e.javaClass.simpleName}"
+            return
+        }
+        val typeOk = when (artifactType) {
+            "script", "scene_plan" -> parsed is JSONArray
+            "concept" -> parsed is JSONObject
+            else -> false
+        }
+        if (!typeOk) {
+            creativeWorkflowStatus.text = "Draf $artifactType harus berupa " +
+                (if (artifactType == "concept") "objek JSON." else "daftar JSON.")
+            return
+        }
+        saveWorkflowArtifactButton.isEnabled = false
+        worker.execute {
+            try {
+                bridgeClient(url).execute("artifact.update", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", artifactId)
+                    .put("data", parsed))
+                appendLog("PASS workflow artifact updated: $artifactType $artifactId")
+                workflowNotice = "Draf $artifactType tersimpan."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal menyimpan draf $artifactType: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL workflow artifact update: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveWorkflowArtifactButton.isEnabled = workflowEditArtifactId.isNotBlank() }
             }
         }
     }
