@@ -81,6 +81,13 @@ class StudioActivity : Activity() {
     private lateinit var creativeWorkflowStatus: TextView
     private lateinit var loadCreativeWorkflowButton: Button
     private lateinit var runWorkflowStepButton: Button
+    private lateinit var workflowDnaInput: EditText
+    private lateinit var saveWorkflowDnaButton: Button
+    private lateinit var workflowBriefInput: EditText
+    private lateinit var saveWorkflowBriefButton: Button
+    private lateinit var reviewResearchButton: Button
+    private var latestResearchForReviewId = ""
+    private var workflowNotice = ""
     private lateinit var approveConceptButton: Button
     private lateinit var approveScriptButton: Button
     private lateinit var approveScenePlanButton: Button
@@ -366,6 +373,21 @@ class StudioActivity : Activity() {
             contentDescription = "Minta agent menyelesaikan langkah workflow berikutnya"
             setOnClickListener { runNextWorkflowStep() }
         }
+        workflowDnaInput = textField("DNA Workspace (identitas, audiens, gaya)", "")
+        saveWorkflowDnaButton = Button(this).apply {
+            text = "Simpan DNA Workspace"
+            setOnClickListener { saveWorkflowDna() }
+        }
+        workflowBriefInput = textField("Brief Project untuk workflow", "")
+        saveWorkflowBriefButton = Button(this).apply {
+            text = "Simpan brief Project"
+            setOnClickListener { saveWorkflowBrief() }
+        }
+        reviewResearchButton = Button(this).apply {
+            text = "Setujui review riset terbaru"
+            isEnabled = false
+            setOnClickListener { approveLatestResearchReview() }
+        }
         saveBriefButton = Button(this).apply {
             text = "Simpan perubahan ide"
             setOnClickListener { saveBrief() }
@@ -618,6 +640,11 @@ class StudioActivity : Activity() {
             addView(approveScriptButton)
             addView(approveScenePlanButton)
             addView(runWorkflowStepButton)
+            addView(workflowDnaInput)
+            addView(saveWorkflowDnaButton)
+            addView(workflowBriefInput)
+            addView(saveWorkflowBriefButton)
+            addView(reviewResearchButton)
             addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
@@ -794,7 +821,7 @@ class StudioActivity : Activity() {
         val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
         val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
         val projectId = studioPrefs.getString("project_id", "").orEmpty()
-        loadCreativeWorkflowButton.isEnabled = false
+        runOnUiThread { loadCreativeWorkflowButton.isEnabled = false }
         worker.execute {
             try {
                 check(workspaceId.isNotBlank() && projectId.isNotBlank()) {
@@ -866,11 +893,38 @@ class StudioActivity : Activity() {
                     " treatment=" + (summary?.optBoolean("has_treatment") == true) +
                     " script=" + (summary?.optBoolean("has_script") == true) +
                     " scene_plan=" + (summary?.optBoolean("has_scene_plan") == true))
+                var pendingResearchId = ""
+                val researchItems = research?.optJSONArray("items")
+                if (researchItems != null) {
+                    for (index in 0 until researchItems.length()) {
+                        val item = researchItems.optJSONObject(index) ?: continue
+                        val hasEvidence = item.optInt("evidence_count") > 0
+                        val accepted = item.optString("review_state") == "current" &&
+                            item.optString("review_decision") == "accepted"
+                        if (hasEvidence && !accepted) {
+                            pendingResearchId = item.optString("id")
+                            break
+                        }
+                    }
+                }
+                latestResearchForReviewId = pendingResearchId
+                val dnaText = dna?.let { obj ->
+                    when {
+                        obj.length() == 0 -> ""
+                        obj.opt("identity") is String -> obj.optString("identity")
+                        else -> obj.toString()
+                    }
+                } ?: ""
+                val briefText = project?.optString("brief").orEmpty()
+                if (workflowNotice.isNotBlank()) lines.add("Catatan: " + workflowNotice)
                 runOnUiThread {
                     creativeWorkflowStatus.text = lines.joinToString("\n")
                     approveConceptButton.isEnabled = latestConceptId.isNotBlank()
                     approveScriptButton.isEnabled = latestScriptId.isNotBlank()
                     approveScenePlanButton.isEnabled = latestScenePlanId.isNotBlank()
+                    reviewResearchButton.isEnabled = latestResearchForReviewId.isNotBlank()
+                    workflowDnaInput.setText(dnaText)
+                    workflowBriefInput.setText(briefText)
                 }
                 appendLog("Creative workflow loaded: concept=$latestConceptId script=$latestScriptId scene_plan=$latestScenePlanId")
             } catch (e: Exception) {
@@ -974,65 +1028,73 @@ class StudioActivity : Activity() {
         }
         runWorkflowStepButton.isEnabled = false
         creativeWorkflowStatus.text = "Menyiapkan langkah berikutnya…"
+        workflowNotice = ""
         worker.execute {
             try {
                 val client = bridgeClient(url)
-                val prepared = client.execute("creative.workflow.prepare_step", JSONObject()
-                    .put("workspace_id", workspaceId)
-                    .put("project_id", projectId))
-                val stage = prepared.optString("stage")
-                if (prepared.optBoolean("requires_user", false) || prepared.optString("prompt").isBlank()) {
-                    runOnUiThread {
-                        creativeWorkflowStatus.text = "Langkah berikutnya butuh Anda: " +
-                            prepared.optString("action").ifBlank { stage } +
-                            " (" + prepared.optString("reason") + ")"
-                    }
-                    appendLog("Workflow step needs user: $stage")
-                    return@execute
-                }
                 val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
                 val gatewayUrl = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269").orEmpty().trim().trimEnd('/')
                 val gatewayKey = providerPrefs.getString("gateway_api_key", "").orEmpty().trim()
-                check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) && gatewayKey.isNotBlank()) {
-                    "Mulai AI agent dan simpan provider terlebih dahulu."
-                }
-                val reply = askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prepared.optString("prompt"))
-                val expected = prepared.optString("expected")
-                when (expected) {
-                    "treatment" -> {
-                        val treatment = parseAgentJson(reply) as? JSONObject
-                            ?: throw IllegalStateException("Respons agent bukan objek treatment JSON")
-                        client.execute("creative.treatment.validate", JSONObject()
-                            .put("workspace_id", workspaceId)
-                            .put("project_id", projectId)
-                            .put("treatment", treatment))
-                        val saved = client.execute("creative.treatment.save", JSONObject()
-                            .put("workspace_id", workspaceId)
-                            .put("project_id", projectId)
-                            .put("treatment", treatment))
-                        appendLog("PASS workflow step saved Concept: " + saved.optString("id"))
+                var stopMessage = ""
+                val savedIds = mutableListOf<String>()
+                for (round in 0 until 4) {
+                    val prepared = client.execute("creative.workflow.prepare_step", JSONObject()
+                        .put("workspace_id", workspaceId)
+                        .put("project_id", projectId))
+                    val stage = prepared.optString("stage")
+                    if (prepared.optBoolean("requires_user", false) || prepared.optString("prompt").isBlank()) {
+                        stopMessage = "Langkah berikutnya butuh Anda: " +
+                            prepared.optString("action").ifBlank { stage } +
+                            " (" + prepared.optString("reason") + ")"
+                        appendLog("Workflow step needs user: $stage")
+                        break
                     }
-                    "script", "scene_plan" -> {
-                        val items = parseAgentJson(reply) as? JSONArray
-                            ?: throw IllegalStateException("Respons agent bukan daftar JSON")
-                        val payload = JSONObject()
-                            .put("workspace_id", workspaceId)
-                            .put("project_id", projectId)
-                            .put("artifact_type", expected)
-                            .put("title", if (expected == "script") "Script workflow" else "Scene Plan workflow")
-                            .put("data", items)
-                        if (expected == "scene_plan") {
-                            payload.put("script_id", prepared.optString("script_id"))
-                            if (prepared.has("script_version")) payload.put("script_version", prepared.optInt("script_version"))
-                        } else {
-                            payload.put("concept_id", prepared.optString("concept_id"))
+                    check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) && gatewayKey.isNotBlank()) {
+                        "Mulai AI agent dan simpan provider terlebih dahulu."
+                    }
+                    val reply = askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prepared.optString("prompt"))
+                    val expected = prepared.optString("expected")
+                    val savedId: String
+                    when (expected) {
+                        "treatment" -> {
+                            val treatment = parseAgentJson(reply) as? JSONObject
+                                ?: throw IllegalStateException("Respons agent bukan objek treatment JSON")
+                            client.execute("creative.treatment.validate", JSONObject()
+                                .put("workspace_id", workspaceId)
+                                .put("project_id", projectId)
+                                .put("treatment", treatment))
+                            val saved = client.execute("creative.treatment.save", JSONObject()
+                                .put("workspace_id", workspaceId)
+                                .put("project_id", projectId)
+                                .put("treatment", treatment))
+                            savedId = saved.optString("id")
+                            appendLog("PASS workflow step saved Concept: $savedId")
                         }
-                        val saved = client.execute("artifact.create", payload)
-                        appendLog("PASS workflow step saved $expected: " + saved.optString("id"))
+                        "script", "scene_plan" -> {
+                            val items = parseAgentJson(reply) as? JSONArray
+                                ?: throw IllegalStateException("Respons agent bukan daftar JSON")
+                            val payload = JSONObject()
+                                .put("workspace_id", workspaceId)
+                                .put("project_id", projectId)
+                                .put("artifact_type", expected)
+                                .put("title", if (expected == "script") "Script workflow" else "Scene Plan workflow")
+                                .put("data", items)
+                            if (expected == "scene_plan") {
+                                payload.put("script_id", prepared.optString("script_id"))
+                                if (prepared.has("script_version")) payload.put("script_version", prepared.optInt("script_version"))
+                            } else {
+                                payload.put("concept_id", prepared.optString("concept_id"))
+                            }
+                            val saved = client.execute("artifact.create", payload)
+                            savedId = saved.optString("id")
+                            appendLog("PASS workflow step saved $expected: $savedId")
+                        }
+                        else -> throw IllegalStateException("Jenis langkah workflow tidak didukung: $expected")
                     }
-                    else -> throw IllegalStateException("Jenis langkah workflow tidak didukung: $expected")
+                    savedIds.add("$stage: $savedId")
                 }
-                runOnUiThread { creativeWorkflowStatus.text = "Langkah $stage selesai; memuat ulang workflow…" }
+                workflowNotice = if (stopMessage.isNotBlank()) stopMessage
+                    else "Langkah workflow selesai: " + savedIds.joinToString(", ")
                 loadCreativeWorkflow()
             } catch (e: Exception) {
                 runOnUiThread {
@@ -1041,6 +1103,109 @@ class StudioActivity : Activity() {
                 appendLog("FAIL workflow step: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 runOnUiThread { runWorkflowStepButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun saveWorkflowDna() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        if (workspaceId.isBlank()) {
+            creativeWorkflowStatus.text = "Buat atau pilih Workspace terlebih dahulu."
+            return
+        }
+        val raw = workflowDnaInput.text.toString().trim()
+        if (raw.isEmpty()) {
+            creativeWorkflowStatus.text = "Isi DNA Workspace terlebih dahulu."
+            return
+        }
+        saveWorkflowDnaButton.isEnabled = false
+        worker.execute {
+            try {
+                val dna = if (raw.startsWith("{")) JSONObject(raw) else JSONObject().put("identity", raw)
+                bridgeClient(url).execute("workspace.update_dna", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("dna", dna))
+                appendLog("PASS workflow DNA saved")
+                workflowNotice = "DNA Workspace tersimpan."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal menyimpan DNA Workspace: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL workflow DNA: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveWorkflowDnaButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun saveWorkflowBrief() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            creativeWorkflowStatus.text = "Buat atau pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        val brief = workflowBriefInput.text.toString().trim()
+        if (brief.isEmpty()) {
+            creativeWorkflowStatus.text = "Tulis brief Project terlebih dahulu."
+            return
+        }
+        saveWorkflowBriefButton.isEnabled = false
+        worker.execute {
+            try {
+                bridgeClient(url).execute("project.update", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("brief", brief))
+                appendLog("PASS workflow brief saved")
+                workflowNotice = "Brief Project tersimpan."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal menyimpan brief Project: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL workflow brief: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveWorkflowBriefButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun approveLatestResearchReview() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val researchId = latestResearchForReviewId
+        if (workspaceId.isBlank() || projectId.isBlank() || researchId.isBlank()) {
+            creativeWorkflowStatus.text = "Belum ada klaim riset dengan bukti yang menunggu review."
+            return
+        }
+        reviewResearchButton.isEnabled = false
+        worker.execute {
+            try {
+                bridgeClient(url).execute("research.evidence.review", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", researchId)
+                    .put("reviewer", "Studio user")
+                    .put("decision", "accepted")
+                    .put("notes", "Disetujui dari layar workflow Studio."))
+                appendLog("PASS workflow research review accepted: $researchId")
+                workflowNotice = "Review riset diterima."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal menyetujui review riset: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL workflow research review: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { reviewResearchButton.isEnabled = latestResearchForReviewId.isNotBlank() }
             }
         }
     }

@@ -381,3 +381,15 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Part 3 is still open: the Studio starter flow does not yet run the whole chain end to end automatically, and the workflow screen does not yet let the user edit missing Project brief/DNA/research review inline.
 - Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
 - Production/render/preview gaps remain outside this slice.
+
+## 2026-12-27 — Part 3: automatic treatment → Script → Scene Plan chain with inline DNA, brief, and research review actions
+
+### Sudah
+- `engine/creative_intelligence.py` `get_creative_workflow` now orders `next_step` so user-owned stages (Workspace DNA, Project brief, research) come first; after that the agent stages chain on saved drafts (treatment draft → Script → Scene Plan), and once every draft exists the next step is the first incomplete review stage (Concept `in_review`, `requires_user: true`), then `production` when all stages are complete.
+- Android `StudioActivity` "Jalankan langkah berikutnya" now runs up to four automatic rounds in one click: it prepares the step, asks the Cybara agent, validates/saves treatment, creates linked Script and Scene Plan artifacts, stops when a step needs the user, records the detail in the workflow panel, and reloads the snapshot. `loadCreativeWorkflow` now updates the workflow button from the UI thread so reloads triggered by actions do not fail.
+- Workflow screen actions for user-owned stages: "Simpan DNA Workspace" (`workspace.update_dna`, JSON object or plain text stored as `identity`), "Simpan brief Project" (`project.update`), and "Setujui review riset terbaru" (`research.evidence.review`, reviewer "Studio user", decision `accepted`), with DNA/brief prefilled from the snapshot and the review button enabled only when a claim with evidence is not yet accepted.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 60 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK (DNA save, brief save, research review accept, and the four-round chain through treatment, Script, Scene Plan, then the Concept review stop).
+
+### Belum
+- Part 3 remains open end to end: the starter flow still requires the user to create the initial sources/claims/concept before the chain runs, inline review/approval of Script and Scene Plan artifacts is still button-based rather than editable, and production/render/preview gaps remain outside this slice.
+- Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.

@@ -56,6 +56,7 @@ class StudioFlowRobolectricTest {
     private var activity: StudioActivity? = null
     private val actions = mutableListOf<Pair<String, JSONObject>>()
     private var contentStatus = "draft"
+    private var workflowStepCalls = 0
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -140,8 +141,8 @@ class StudioFlowRobolectricTest {
                         }
                         val request = JSONObject(String(bytes, 0, read, Charsets.UTF_8))
                         val message = request.optString("message")
-                        val content = if (message.contains("ADAPTIVE_TREATMENT_JSON")) {
-                            JSONObject()
+                        val content = when {
+                            message.contains("ADAPTIVE_TREATMENT_JSON") -> JSONObject()
                                 .put("title", "Treatment kopi").put("creative_rationale", "Riset mendukung.")
                                 .put("content_type", "article").put("format", "guide")
                                 .put("creative_approach", "Panduan langkah demi langkah")
@@ -152,7 +153,15 @@ class StudioFlowRobolectricTest {
                                 .put("scenes", JSONArray().put(JSONObject().put("title", "Persiapan")
                                     .put("purpose", "Menjelaskan alat dan bahan").put("duration_seconds", 30)))
                                 .toString()
-                        } else "Halo dari agent uji"
+                            message.contains("SCRIPT_JSON_RETURN") -> JSONArray()
+                                .put(JSONObject().put("label", "Pembuka")
+                                    .put("text", "Kopi tubruk diseduh dengan air mendidih.").put("notes", ""))
+                                .toString()
+                            message.contains("SCENE_PLAN_JSON_RETURN") -> JSONArray()
+                                .put(JSONObject().put("title", "Persiapan").put("duration_seconds", 30))
+                                .toString()
+                            else -> "Halo dari agent uji"
+                        }
                         json(output, 200, JSONObject().put("sessionId", "session-1").put("content", content))
                     }
                     path == "/api/mcp/servers" && method == "GET" -> {
@@ -241,15 +250,42 @@ class StudioFlowRobolectricTest {
                     .put("blockers", JSONArray().put("Concept masih berstatus draft.")))
                 .put("jobs", JSONObject().put("total", 1).put("recent", JSONArray().put(JSONObject()
                     .put("id", "18181818-1818-1818-1818-181818181818").put("type", "creative").put("status", "queued"))))
-            "creative.workflow.prepare_step" -> JSONObject().put("stage", "treatment")
-                .put("action", "Siapkan creative treatment").put("reason", "Creative treatment belum disimpan.")
-                .put("requires_user", false).put("expected", "treatment")
-                .put("prompt", "ADAPTIVE_TREATMENT_JSON: return the treatment for this Project.")
+            "creative.workflow.prepare_step" -> {
+                workflowStepCalls += 1
+                when (workflowStepCalls) {
+                    1 -> JSONObject().put("stage", "treatment")
+                        .put("action", "Siapkan creative treatment").put("reason", "Creative treatment belum disimpan.")
+                        .put("requires_user", false).put("expected", "treatment")
+                        .put("prompt", "ADAPTIVE_TREATMENT_JSON: return the treatment for this Project.")
+                    2 -> JSONObject().put("stage", "script")
+                        .put("action", "Tinjau dan setujui Script").put("reason", "Script belum dibuat.")
+                        .put("requires_user", false).put("expected", "script")
+                        .put("concept_id", "19191919-1919-1919-1919-191919191919")
+                        .put("prompt", "SCRIPT_JSON_RETURN: return the script sections.")
+                    3 -> JSONObject().put("stage", "scene_plan")
+                        .put("action", "Tinjau dan siapkan Scene Plan").put("reason", "Scene Plan belum dibuat.")
+                        .put("requires_user", false).put("expected", "scene_plan")
+                        .put("script_id", "20202020-2020-2020-2020-202020202020").put("script_version", 1)
+                        .put("prompt", "SCENE_PLAN_JSON_RETURN: return the scenes.")
+                    else -> JSONObject().put("stage", "concept")
+                        .put("action", "Tinjau dan setujui Concept").put("reason", "Concept masih berstatus draft.")
+                        .put("requires_user", true).put("expected", "").put("prompt", "")
+                }
+            }
             "creative.treatment.validate" -> JSONObject().put("title", "Treatment kopi")
             "creative.treatment.save" -> JSONObject().put("id", "19191919-1919-1919-1919-191919191919")
                 .put("title", "Treatment kopi")
             "artifact.transition" -> JSONObject().put("id", data.optString("id"))
                 .put("status", data.optString("status"))
+            "artifact.create" -> JSONObject()
+                .put("id", if (data.optString("artifact_type") == "script")
+                    "20202020-2020-2020-2020-202020202020" else "21212121-2121-2121-2121-212121212121")
+                .put("artifact_type", data.optString("artifact_type"))
+                .put("title", data.optString("title"))
+            "workspace.update_dna" -> JSONObject().put("id", workspaceId)
+                .put("dna", data.optJSONObject("dna"))
+            "research.evidence.review" -> JSONObject().put("state", "current")
+                .put("decision", data.optString("decision"))
             else -> throw IllegalArgumentException("Unexpected action $action")
         }
     }
@@ -324,7 +360,9 @@ class StudioFlowRobolectricTest {
             if (parts.any { hasText(it) }) return
             Thread.sleep(50)
         }
-        throw AssertionError("Text not found within ${timeoutMs}ms: $parts")
+        val visible = allViews().filterIsInstance<TextView>()
+            .map { it.text.toString() }.filter { it.isNotBlank() }.joinToString(" | ")
+        throw AssertionError("Text not found within ${timeoutMs}ms: $parts :: $visible")
     }
 
     private fun click(text: String) {
@@ -387,20 +425,48 @@ class StudioFlowRobolectricTest {
         assertEquals("15151515-1515-1515-1515-151515151515", approved.optString("id"))
         assertEquals("selected", approved.optString("status"))
 
+        field("DNA Workspace (identitas, audiens, gaya)").setText("Edukasi kopi rumahan")
+        click("Simpan DNA Workspace")
+        waitFor("Catatan: DNA Workspace tersimpan.")
+        val savedDna = actions.last { it.first == "workspace.update_dna" }.second.optJSONObject("dna") ?: JSONObject()
+        assertEquals("Edukasi kopi rumahan", savedDna.optString("identity"))
+
+        field("Brief Project untuk workflow").setText("Panduan kopi tubruk baru")
+        click("Simpan brief Project")
+        waitFor("Catatan: Brief Project tersimpan.")
+        assertEquals("Panduan kopi tubruk baru",
+            actions.last { it.first == "project.update" }.second.optString("brief"))
+
+        click("Setujui review riset terbaru")
+        waitFor("Catatan: Review riset diterima.")
+        val review = actions.last { it.first == "research.evidence.review" }.second
+        assertEquals("12121212-1212-1212-1212-121212121212", review.optString("id"))
+        assertEquals("accepted", review.optString("decision"))
+
         click("Jalankan langkah berikutnya")
         val stepDeadline = System.currentTimeMillis() + 20_000
-        while (System.currentTimeMillis() < stepDeadline &&
-            actions.none { it.first == "creative.treatment.save" }) {
+        while (System.currentTimeMillis() < stepDeadline && workflowStepCalls < 4) {
             idle()
             Thread.sleep(50)
         }
-        assertTrue(actions.any { it.first == "creative.workflow.prepare_step" })
+        assertEquals(4, workflowStepCalls)
         assertTrue(actions.any { it.first == "creative.treatment.validate" })
         val savedTreatment = actions.last { it.first == "creative.treatment.save" }.second
             .optJSONObject("treatment") ?: JSONObject()
         assertEquals("Treatment kopi", savedTreatment.optString("title"))
         assertEquals(30, savedTreatment.optJSONArray("scenes")?.optJSONObject(0)?.optInt("duration_seconds"))
+        val createdArtifacts = actions.filter { it.first == "artifact.create" }
+        assertEquals(listOf("script", "scene_plan"), createdArtifacts.map { it.second.optString("artifact_type") })
+        assertEquals("19191919-1919-1919-1919-191919191919",
+            createdArtifacts[0].second.optString("concept_id"))
+        assertEquals("20202020-2020-2020-2020-202020202020",
+            createdArtifacts[1].second.optString("script_id"))
+        assertEquals(1, createdArtifacts[1].second.optInt("script_version"))
         waitFor("PASS workflow step saved Concept: 19191919-1919-1919-1919-191919191919")
+        waitFor("PASS workflow step saved script: 20202020-2020-2020-2020-202020202020")
+        waitFor("PASS workflow step saved scene_plan: 21212121-2121-2121-2121-212121212121")
+        waitFor("Workflow step needs user: concept")
+        waitFor("Catatan: Langkah berikutnya butuh Anda: Tinjau dan setujui Concept")
         assertTrue(actions.any { it.first == "reference.capture_media" })
         assertTrue(actions.any { it.first == "research.capture_source" })
         assertTrue(actions.any { it.first == "planning.save" })

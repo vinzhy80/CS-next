@@ -540,7 +540,26 @@ def get_creative_workflow(workspace_id: str, project_id: str) -> dict[str, Any]:
             "Tinjau dan siapkan Scene Plan",
         ),
     ]
-    next_stage = next((stage for stage in stages if stage["status"] != "complete"), None)
+    stage_by_key = {stage["key"]: stage for stage in stages}
+    next_stage = next(
+        (stage_by_key[key] for key in ("workspace_dna", "project_brief", "research")
+         if stage_by_key[key]["status"] != "complete"),
+        None,
+    )
+    if next_stage is None:
+        # Agent stages can chain on saved drafts so the treatment -> script ->
+        # scene plan sequence runs without waiting for review. Review decisions
+        # stay explicit once every draft exists.
+        if stage_by_key["treatment"]["status"] != "complete":
+            next_stage = stage_by_key["treatment"]
+        elif not isinstance(concept, dict):
+            next_stage = stage_by_key["concept"]
+        elif not isinstance(script, dict):
+            next_stage = stage_by_key["script"]
+        elif not isinstance(scene_plan, dict):
+            next_stage = stage_by_key["scene_plan"]
+        else:
+            next_stage = next((stage for stage in stages if stage["status"] != "complete"), None)
     next_step = (
         {"stage": next_stage["key"], "action": next_stage["action"], "reason": next_stage["detail"]}
         if next_stage else

@@ -208,3 +208,11 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android Studio "Jalankan langkah berikutnya" sends that prompt to the Cybara agent, parses the JSON reply, validates/saves a treatment or creates a linked Script/Scene Plan artifact, and reloads the workflow. Errors stay visible and the button re-enables.
 - Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 60 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK.
 - Still open in Part 3: full automatic chain from starter flow through all stages, inline editing of missing DNA/brief/research, device/live-provider checks (SKIP: no device/credentials), and release signing (SKIP: secrets).
+
+## 27 December — Part 3: automatic treatment → Script → Scene Plan chain with inline DNA, brief, and research review actions
+
+- `get_creative_workflow` prioritizes user-owned stages (Workspace DNA, Project brief, research) in `next_step`, then chains agent stages on saved drafts (treatment draft → Script → Scene Plan) and ends at the first incomplete review stage (Concept `in_review`, `requires_user: true`) before `production`.
+- Android Studio "Jalankan langkah berikutnya" loops up to four automatic rounds per click: prepare step → Cybara agent → validate/save treatment or create linked Script/Scene Plan artifact, then stops at the user step and reloads the workflow. The workflow panel now offers "Simpan DNA Workspace" (`workspace.update_dna`), "Simpan brief Project" (`project.update`), and "Setujui review riset terbaru" (`research.evidence.review`) with DNA/brief prefilled from the snapshot.
+- `loadCreativeWorkflow` now updates the workflow button from the UI thread, fixing a reload failure after actions.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 60 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK.
+- Still open: the starter flow does not yet create the first sources/claims/concept automatically, inline review of Script/Scene Plan is not editable, and device/live-provider checks and release signing remain SKIP (no device/credentials/secrets).

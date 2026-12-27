@@ -189,7 +189,7 @@ class CreativeWorkflowTests(unittest.TestCase):
         self.assertIn("Exact supporting sentence.", step["prompt"])
 
         concept = save_adaptive_treatment(ws, pr, treatment)
-        transition_artifact(ws, pr, concept["id"], "selected")
+        # A saved treatment draft is enough to chain into the Script stage.
         step = build_creative_workflow_step_prompt(ws, pr)
         self.assertEqual(step["stage"], "script")
         self.assertEqual(step["expected"], "script")
@@ -199,7 +199,7 @@ class CreativeWorkflowTests(unittest.TestCase):
         script = create_artifact(ws, pr, "script", "Script kopi", [
             {"label": "Pembuka", "text": "Kopi tubruk diseduh dengan air mendidih.", "notes": ""},
         ], concept_id=concept["id"])
-        transition_artifact(ws, pr, script["id"], "approved")
+        # A saved Script draft is enough to chain into the Scene Plan stage.
         step = build_creative_workflow_step_prompt(ws, pr)
         self.assertEqual(step["stage"], "scene_plan")
         self.assertEqual(step["expected"], "scene_plan")
@@ -211,6 +211,15 @@ class CreativeWorkflowTests(unittest.TestCase):
         scene = create_artifact(ws, pr, "scene_plan", "Scene kopi", [
             {"title": "Persiapan", "duration_seconds": 30},
         ], script_id=script["id"])
+        # With every draft saved, the next step is the pending Concept review.
+        step = build_creative_workflow_step_prompt(ws, pr)
+        self.assertEqual(step["stage"], "concept")
+        self.assertTrue(step["requires_user"])
+        self.assertEqual(step["prompt"], "")
+        self.assertEqual(step["action"], "Tinjau dan setujui Concept")
+
+        transition_artifact(ws, pr, concept["id"], "selected")
+        transition_artifact(ws, pr, script["id"], "approved")
         transition_artifact(ws, pr, scene["id"], "ready")
         step = build_creative_workflow_step_prompt(ws, pr)
         self.assertEqual(step["stage"], "production")
