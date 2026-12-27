@@ -57,6 +57,8 @@ class StudioFlowRobolectricTest {
     private val actions = mutableListOf<Pair<String, JSONObject>>()
     private var contentStatus = "draft"
     private var workflowStepCalls = 0
+    @Volatile
+    private var failWorkflowGet = false
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -125,6 +127,10 @@ class StudioFlowRobolectricTest {
                             else -> "# Panduan kopi tubruk\n".toByteArray(Charsets.UTF_8)
                         }
                         writeResponse(output, 200, "application/octet-stream", body)
+                    }
+                    path == "/v1/health" && method == "GET" -> {
+                        json(output, 200, JSONObject().put("service", "test-bridge")
+                            .put("bridge_ready", true).put("product_ready", true))
                     }
                     path == "/api/agents" && method == "GET" -> {
                         if (headers["authorization"] != "Bearer $gatewayKey") {
@@ -241,7 +247,9 @@ class StudioFlowRobolectricTest {
                 .put("archive", JSONObject().put("name", "archive.zip")
                     .put("sha256", "b".repeat(64)).put("size_bytes", 16))
             "export.verify_archive" -> JSONObject().put("verified", true).put("media_checksum_count", 0)
-            "creative.workflow.get" -> JSONObject()
+            "creative.workflow.get" -> if (failWorkflowGet) {
+                throw IllegalStateException("workflow unavailable")
+            } else JSONObject()
                 .put("workspace", JSONObject().put("id", workspaceId).put("name", "Studio Saya")
                     .put("dna", JSONObject().put("identity", "Edukasi kopi")))
                 .put("project", JSONObject().put("id", projectId).put("title", "Proyek Kopi")
@@ -437,6 +445,31 @@ class StudioFlowRobolectricTest {
         assertTrue(hasText("Creative workflow loaded: concept=15151515-1515-1515-1515-151515151515"))
         assertTrue(button("Jalankan langkah berikutnya").isEnabled)
         assertTrue(button("Muat Script ke editor").isEnabled)
+    }
+
+    @Test
+    fun resumeRetriesWhenBridgeHealthBecomesReady() {
+        waitFor("CS-next Studio")
+        scenario?.close()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit()
+            .putString("workspace_id", workspaceId)
+            .putString("project_id", projectId)
+            .commit()
+        failWorkflowGet = true
+        scenario = ActivityScenario.launch(Intent(context, StudioActivity::class.java))
+        scenario!!.onActivity { activity = it }
+        idle()
+        waitFor("Gagal memuat Creative Workflow")
+
+        failWorkflowGet = false
+        val checkHealth = StudioActivity::class.java.getDeclaredMethod("checkHealth")
+        checkHealth.isAccessible = true
+        scenario!!.onActivity { checkHealth.invoke(it) }
+        idle()
+        waitFor("Brief: Panduan kopi tubruk")
+        waitFor("Langkah berikutnya: Siapkan creative treatment (Creative treatment belum disimpan.)")
+        waitFor("Creative workflow loaded: concept=15151515-1515-1515-1515-151515151515")
     }
 
     @Test

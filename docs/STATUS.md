@@ -242,3 +242,10 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android starter uses the fallback when the agent/provider is not configured: it skips source capture without a URL, tolerates capture failure in fallback mode, and tells the user in the status and workflow note that the claim has no external evidence yet.
 - Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 62 OK; Robolectric `StudioFlowRobolectricTest` — 5/5 OK.
 - Still open: offline fallback has no external evidence (research stays unverified until a real source is added); JSON draft editor only; production/render/preview gaps, device/live-provider checks, and release signing remain open or SKIP.
+
+## 27 December — Part 3 delivered (80%): gap check and resume retry
+
+- Gap fix: `StudioActivity` now retries the saved workflow load in `checkHealth` when the local Bridge reports ready after launch and the saved Workspace/Project was not loaded yet. A failed load clears the loaded key; a successful load does not loop.
+- Checks: Robolectric `StudioFlowRobolectricTest` — 6/6 OK (new `resumeRetriesWhenBridgeHealthBecomesReady`); Python `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 62 OK.
+- Current position: baseline 50%; Part 1 delivered (60%); Part 2 delivered (70%); Part 3 delivered (80%). Next authorized batch: Part 4 (80% → 90%). Evidence is the code and focused tests above plus CI `unit` success; it is not physical-device, live-provider, or owner-signed release acceptance.
+- Residual limits: JSON draft editor only; Script/Scene Plan stages are always listed even when a content type may omit an artifact; offline fallback has no external evidence. SKIP: physical-device acceptance (no device), live provider/model acceptance (no credentials), owner-signed release APK (no signing secrets). Full-suite final checks and product APK build stay in the final Part 5 pass.

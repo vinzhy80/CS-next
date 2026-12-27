@@ -98,6 +98,7 @@ class StudioActivity : Activity() {
     private var workflowEditArtifactId = ""
     private var workflowEditArtifactType = ""
     private var workflowNotice = ""
+    private var workflowLoadedKey = ""
     private lateinit var approveConceptButton: Button
     private lateinit var approveScriptButton: Button
     private lateinit var approveScenePlanButton: Button
@@ -855,6 +856,17 @@ class StudioActivity : Activity() {
                     bridgeStatus.text = if (ready) "Penyimpanan lokal terhubung" else "Layanan data lokal belum siap"
                 }
                 appendLog("Health: service=$service bridge_ready=$ready product_ready=$productReady")
+                if (ready) {
+                    val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+                    val savedWorkspace = studioPrefs.getString("workspace_id", "").orEmpty()
+                    val savedProject = studioPrefs.getString("project_id", "").orEmpty()
+                    if (savedWorkspace.isNotBlank() && savedProject.isNotBlank() &&
+                        workflowLoadedKey != "$savedWorkspace:$savedProject"
+                    ) {
+                        // Bridge became ready after launch; resume the saved workflow now.
+                        loadCreativeWorkflow()
+                    }
+                }
             } catch (e: Exception) {
                 runOnUiThread { bridgeStatus.text = "Bridge: unavailable" }
                 appendLog("FAIL health: ${e.javaClass.simpleName}: ${e.message}")
@@ -979,8 +991,10 @@ class StudioActivity : Activity() {
                     workflowDnaInput.setText(dnaText)
                     workflowBriefInput.setText(briefText)
                 }
+                workflowLoadedKey = "$workspaceId:$projectId"
                 appendLog("Creative workflow loaded: concept=$latestConceptId script=$latestScriptId scene_plan=$latestScenePlanId")
             } catch (e: Exception) {
+                workflowLoadedKey = ""
                 runOnUiThread {
                     creativeWorkflowStatus.text = "Gagal memuat Creative Workflow: ${e.message ?: e.javaClass.simpleName}"
                 }

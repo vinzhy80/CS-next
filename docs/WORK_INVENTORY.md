@@ -434,3 +434,15 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 
 ### Belum
 - Offline fallback has no external evidence, so the research stage stays unverified until the user adds a real source URL and captures it. JSON text editor, production/render/preview gaps, physical-device acceptance (SKIP: no device), release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+
+## 2026-12-27 — Part 3 gap check, resume retry fix, and progress recap
+
+### Sudah
+- Gap inspected on `main` at `5d14b09`: the saved workflow auto-load did not retry when the local Bridge became ready after Studio launch. `StudioActivity` now records the loaded Workspace/Project key and `checkHealth` re-runs the workflow load when the Bridge reports ready and the saved Workspace/Project has not been loaded yet. A failed load clears the key so a later health check retries; a successful load does not loop.
+- Checks: Robolectric `StudioFlowRobolectricTest` — 6/6 OK, including the new `resumeRetriesWhenBridgeHealthBecomesReady` (auto-load fails while the Bridge returns an error, health becomes ready, the snapshot then loads without tapping "Muat Creative Workflow"). Python checks from the previous slice remain: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 62 OK.
+- Part 3 recap based on source and test evidence: the Adaptive Creative Workflow now connects Workspace DNA, Project brief, research/evidence with user review, treatment, Concept, Script, and Scene Plan through a resumable workflow screen: snapshot of stages/next step/blockers/research/jobs; agent step prompts; one-click chain up to four rounds stopping at user review; inline DNA, brief, and research review actions; starter that fills source, claim, and initial Concept with an agent or an honest offline fallback; inline JSON draft editor for Concept/Script/Scene Plan; auto-resume on launch, after the starter, and when health becomes ready.
+- Progress estimate updated to 80% overall (Part 3 target reached at code/test level): baseline 50%, Part 1 delivered (60%), Part 2 delivered (70%), Part 3 delivered (80%). Evidence is Python 62 OK, Robolectric StudioFlowRobolectricTest 6/6 OK, and CI `unit` success on the pushed commits. Next authorized batch: Part 4 (80% → 90%).
+
+### Belum
+- SKIP: physical-device acceptance (no device), live provider/model acceptance (no credentials), owner-signed release APK (no signing secrets). These are separate acceptance evidence and do not block other code work.
+- Residual Part 3 limits: the draft editor is JSON text (no per-field form); the workflow always lists Script and Scene Plan stages and does not yet omit artifacts that do not apply to a content type; the offline fallback has no external evidence until a real source is added; Script/Scene Plan approval still uses status buttons after saving. Full-suite final checks and the product APK build remain reserved for the final Part 5 acceptance pass.
