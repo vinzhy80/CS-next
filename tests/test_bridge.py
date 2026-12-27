@@ -54,7 +54,11 @@ class BridgeTests(unittest.TestCase):
     def _ffmpeg(self, *args):
         import shutil
         import subprocess
-        binary = os.environ.get("CSNEXT_FFMPEG") or shutil.which("ffmpeg") or "/opt/freebuff/ffmpeg/bin/ffmpeg"
+        binary = os.environ.get("CSNEXT_FFMPEG") or shutil.which("ffmpeg")
+        if not binary or not os.path.isfile(binary):
+            self.skipTest("FFmpeg nyata tidak tersedia di lingkungan ini")
+        if not os.environ.get("CSNEXT_FFPROBE") and not shutil.which("ffprobe"):
+            self.skipTest("FFprobe nyata tidak tersedia di lingkungan ini")
         subprocess.run([binary, "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
 
     def test_bridge_builds_edit_project_from_scene_plan_and_lists_builds(self):
