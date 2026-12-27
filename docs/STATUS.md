@@ -201,3 +201,10 @@ The current render implementation is a bounded set of operations (image scale/cr
 - Android `StudioActivity` "Muat Creative Workflow" shows the brief, DNA presence, content type/format, research totals, stage statuses, next step, blockers, and recent jobs; approve/transition actions reload the snapshot.
 - Checks: `tests.test_creative_workflow tests.test_cs_mcp_server tests.test_bridge` — 58 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK (includes workflow load and Concept approval through the fake Bridge).
 - Still open in Part 3: automatic agent execution of the treatment/Script/Scene Plan stages and artifact creation from the workflow screen. Physical device, live provider/model runs, and release signing remain SKIP (no device/credentials/secrets).
+
+## 27 December — Part 3: run the next workflow step with the agent
+
+- `creative.workflow.prepare_step` (Bridge) prepares a model prompt for the next agent-runnable step (`treatment`, `script`, `scene_plan`) from the current workflow snapshot, including DNA, brief, research evidence, reference packet, and artifact lineage. User-owned stages (DNA, brief, research review, production) return `requires_user: true` with no prompt.
+- Android Studio "Jalankan langkah berikutnya" sends that prompt to the Cybara agent, parses the JSON reply, validates/saves a treatment or creates a linked Script/Scene Plan artifact, and reloads the workflow. Errors stay visible and the button re-enables.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 60 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK.
+- Still open in Part 3: full automatic chain from starter flow through all stages, inline editing of missing DNA/brief/research, device/live-provider checks (SKIP: no device/credentials), and release signing (SKIP: secrets).

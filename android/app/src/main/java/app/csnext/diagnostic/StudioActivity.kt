@@ -80,6 +80,7 @@ class StudioActivity : Activity() {
     private lateinit var workflowStatus: TextView
     private lateinit var creativeWorkflowStatus: TextView
     private lateinit var loadCreativeWorkflowButton: Button
+    private lateinit var runWorkflowStepButton: Button
     private lateinit var approveConceptButton: Button
     private lateinit var approveScriptButton: Button
     private lateinit var approveScenePlanButton: Button
@@ -360,6 +361,11 @@ class StudioActivity : Activity() {
             isEnabled = false
             setOnClickListener { approveArtifact(latestScenePlanId, "ready") }
         }
+        runWorkflowStepButton = Button(this).apply {
+            text = "Jalankan langkah berikutnya"
+            contentDescription = "Minta agent menyelesaikan langkah workflow berikutnya"
+            setOnClickListener { runNextWorkflowStep() }
+        }
         saveBriefButton = Button(this).apply {
             text = "Simpan perubahan ide"
             setOnClickListener { saveBrief() }
@@ -611,6 +617,7 @@ class StudioActivity : Activity() {
             addView(approveConceptButton)
             addView(approveScriptButton)
             addView(approveScenePlanButton)
+            addView(runWorkflowStepButton)
             addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
@@ -901,6 +908,139 @@ class StudioActivity : Activity() {
                     creativeWorkflowStatus.text = "Gagal menyetujui: ${e.message ?: e.javaClass.simpleName}"
                 }
                 appendLog("FAIL artifact transition: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    private fun askAgent(gatewayUrl: String, gatewayKey: String, agentName: String, message: String): String {
+        val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
+        val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
+            ?: agents.optJSONArray("items") ?: JSONArray()
+        var agentId = ""
+        for (index in 0 until list.length()) {
+            val item = list.optJSONObject(index) ?: continue
+            val id = item.optString("id")
+            if (id.isBlank()) continue
+            if (agentName.isBlank() || item.optString("name") == agentName) { agentId = id; break }
+        }
+        if (agentId.isBlank() && agentName.isNotBlank()) {
+            throw IllegalStateException("Agent '$agentName' belum terdaftar. Simpan provider ke Cybara terlebih dahulu.")
+        }
+        if (agentId.isBlank()) throw IllegalStateException("Belum ada agent Cybara yang terdaftar.")
+        val payload = JSONObject().put("agentId", agentId).put("message", message)
+        if (lastChatSessionId.isNotBlank()) payload.put("sessionId", lastChatSessionId)
+        val response = gatewayRequest("POST", "$gatewayUrl/api/chat", gatewayKey, payload)
+        val session = response.optString("sessionId")
+        if (session.isNotBlank()) lastChatSessionId = session
+        val parts = mutableListOf<String>()
+        collectAgentText(response, parts)
+        return parts.distinct().joinToString("\n").ifBlank { response.toString().take(4_000) }
+    }
+
+    private fun parseAgentJson(reply: String): Any {
+        val trimmed = reply.trim()
+        val cleaned = if (trimmed.startsWith("```")) {
+            trimmed.removePrefix("```json").removePrefix("```").substringBeforeLast("```").trim()
+        } else trimmed
+        try {
+            if (cleaned.startsWith("[")) return JSONArray(cleaned)
+            if (cleaned.startsWith("{")) return JSONObject(cleaned)
+        } catch (_: Exception) {
+            // Fall through to a bounded slice around the first JSON value.
+        }
+        val candidates = listOf(cleaned.indexOf('{') to '{', cleaned.indexOf('[') to '[')
+            .filter { it.first >= 0 }.sortedBy { it.first }
+        for ((start, kind) in candidates) {
+            val end = cleaned.lastIndexOf(if (kind == '{') '}' else ']')
+            if (end <= start) continue
+            val slice = cleaned.substring(start, end + 1)
+            try {
+                return if (kind == '{') JSONObject(slice) else JSONArray(slice)
+            } catch (_: Exception) {
+                continue
+            }
+        }
+        throw IllegalStateException("Respons agent tidak berisi JSON yang valid")
+    }
+
+    private fun runNextWorkflowStep() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            creativeWorkflowStatus.text = "Buat atau pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        runWorkflowStepButton.isEnabled = false
+        creativeWorkflowStatus.text = "Menyiapkan langkah berikutnya…"
+        worker.execute {
+            try {
+                val client = bridgeClient(url)
+                val prepared = client.execute("creative.workflow.prepare_step", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId))
+                val stage = prepared.optString("stage")
+                if (prepared.optBoolean("requires_user", false) || prepared.optString("prompt").isBlank()) {
+                    runOnUiThread {
+                        creativeWorkflowStatus.text = "Langkah berikutnya butuh Anda: " +
+                            prepared.optString("action").ifBlank { stage } +
+                            " (" + prepared.optString("reason") + ")"
+                    }
+                    appendLog("Workflow step needs user: $stage")
+                    return@execute
+                }
+                val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+                val gatewayUrl = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269").orEmpty().trim().trimEnd('/')
+                val gatewayKey = providerPrefs.getString("gateway_api_key", "").orEmpty().trim()
+                check(Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) && gatewayKey.isNotBlank()) {
+                    "Mulai AI agent dan simpan provider terlebih dahulu."
+                }
+                val reply = askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prepared.optString("prompt"))
+                val expected = prepared.optString("expected")
+                when (expected) {
+                    "treatment" -> {
+                        val treatment = parseAgentJson(reply) as? JSONObject
+                            ?: throw IllegalStateException("Respons agent bukan objek treatment JSON")
+                        client.execute("creative.treatment.validate", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("treatment", treatment))
+                        val saved = client.execute("creative.treatment.save", JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("treatment", treatment))
+                        appendLog("PASS workflow step saved Concept: " + saved.optString("id"))
+                    }
+                    "script", "scene_plan" -> {
+                        val items = parseAgentJson(reply) as? JSONArray
+                            ?: throw IllegalStateException("Respons agent bukan daftar JSON")
+                        val payload = JSONObject()
+                            .put("workspace_id", workspaceId)
+                            .put("project_id", projectId)
+                            .put("artifact_type", expected)
+                            .put("title", if (expected == "script") "Script workflow" else "Scene Plan workflow")
+                            .put("data", items)
+                        if (expected == "scene_plan") {
+                            payload.put("script_id", prepared.optString("script_id"))
+                            if (prepared.has("script_version")) payload.put("script_version", prepared.optInt("script_version"))
+                        } else {
+                            payload.put("concept_id", prepared.optString("concept_id"))
+                        }
+                        val saved = client.execute("artifact.create", payload)
+                        appendLog("PASS workflow step saved $expected: " + saved.optString("id"))
+                    }
+                    else -> throw IllegalStateException("Jenis langkah workflow tidak didukung: $expected")
+                }
+                runOnUiThread { creativeWorkflowStatus.text = "Langkah $stage selesai; memuat ulang workflow…" }
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    creativeWorkflowStatus.text = "Gagal menjalankan langkah workflow: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL workflow step: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { runWorkflowStepButton.isEnabled = true }
             }
         }
     }

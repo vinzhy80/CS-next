@@ -1,3 +1,4 @@
+import hashlib
 import os
 import tempfile
 import unittest
@@ -6,10 +7,15 @@ from unittest.mock import patch
 
 from engine.artifacts import create_artifact, transition_artifact
 from engine.bridge import CAPABILITIES, dispatch
-from engine.creative_intelligence import get_creative_workflow
+from engine.creative_intelligence import (
+    build_creative_workflow_step_prompt, get_creative_workflow, save_adaptive_treatment,
+)
 from engine.jobs import create_job
 from engine.projects import create_project
-from engine.research import create_research_item
+from engine.references import create_reference
+from engine.research import (
+    add_claim_evidence, capture_research_source, create_research_item, review_research_evidence,
+)
 from engine.workspace_library import create_workspace_reference, link_reference_to_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -134,6 +140,82 @@ class CreativeWorkflowTests(unittest.TestCase):
         self.assertIn("next_step", result["workflow"])
         self.assertIn("jobs", result)
         self.assertIn("content", result)
+
+    def test_workflow_step_needs_user_for_dna_and_brief(self):
+        step = build_creative_workflow_step_prompt(self.ws, self.pr)
+        self.assertEqual(step["stage"], "workspace_dna")
+        self.assertTrue(step["requires_user"])
+        self.assertEqual(step["prompt"], "")
+        self.assertEqual(step["expected"], "")
+        self.assertIn("creative.workflow.prepare_step", CAPABILITIES["domain_operations"])
+        via_bridge = dispatch("creative.workflow.prepare_step", {"workspace_id": self.ws, "project_id": self.pr})
+        self.assertEqual(via_bridge["stage"], "workspace_dna")
+        self.assertTrue(via_bridge["requires_user"])
+
+    @patch("engine.source_capture.capture_source")
+    def test_workflow_step_prompts_for_treatment_script_and_scene_plan(self, fetch):
+        fetch.return_value = {
+            "text": "Opening. Exact supporting sentence. Closing.",
+            "text_sha256": hashlib.sha256(b"Opening. Exact supporting sentence. Closing.").hexdigest(),
+            "capture_state": "captured",
+        }
+        workspace = create_workspace("DNA Lab", dna={"identity": "Edukasi kopi"})
+        project = create_project(workspace["id"], "Workflow Project", brief="Panduan kopi tubruk")
+        ws, pr = workspace["id"], project["id"]
+        ref = create_reference(ws, pr, "Source", source_url="https://example.org/source")
+        claim = create_research_item(
+            ws, pr, "Kopi tubruk diseduh dengan air mendidih.", reference_ids=[ref["id"]],
+        )
+        capture_research_source(ws, pr, claim["id"], ref["id"])
+        add_claim_evidence(ws, pr, claim["id"], ref["id"], "Exact supporting sentence.")
+        review_research_evidence(ws, pr, claim["id"], reviewer="Owner", decision="accepted")
+
+        treatment = {
+            "title": "Treatment kopi", "creative_rationale": "Riset mendukung panduan singkat.",
+            "content_type": "article", "format": "guide",
+            "creative_approach": "Panduan langkah demi langkah",
+            "media_axes": {
+                "human_visibility": "no_humans", "delivery": "silence",
+                "information_delivery": "on_screen_text", "audio_bed": "silence",
+                "visual_language": "graphics",
+            },
+            "scenes": [{"title": "Persiapan", "purpose": "Menjelaskan alat dan bahan", "duration_seconds": 30}],
+        }
+        step = build_creative_workflow_step_prompt(ws, pr)
+        self.assertEqual(step["stage"], "treatment")
+        self.assertFalse(step["requires_user"])
+        self.assertEqual(step["expected"], "treatment")
+        self.assertIn("Panduan kopi tubruk", step["prompt"])
+        self.assertIn("Exact supporting sentence.", step["prompt"])
+
+        concept = save_adaptive_treatment(ws, pr, treatment)
+        transition_artifact(ws, pr, concept["id"], "selected")
+        step = build_creative_workflow_step_prompt(ws, pr)
+        self.assertEqual(step["stage"], "script")
+        self.assertEqual(step["expected"], "script")
+        self.assertEqual(step["concept_id"], concept["id"])
+        self.assertIn("Treatment kopi", step["prompt"])
+
+        script = create_artifact(ws, pr, "script", "Script kopi", [
+            {"label": "Pembuka", "text": "Kopi tubruk diseduh dengan air mendidih.", "notes": ""},
+        ], concept_id=concept["id"])
+        transition_artifact(ws, pr, script["id"], "approved")
+        step = build_creative_workflow_step_prompt(ws, pr)
+        self.assertEqual(step["stage"], "scene_plan")
+        self.assertEqual(step["expected"], "scene_plan")
+        latest_script = get_creative_workflow(ws, pr)["artifacts"]["script"]
+        self.assertEqual(step["script_id"], script["id"])
+        self.assertEqual(step["script_version"], latest_script["version"])
+        self.assertIn("Kopi tubruk diseduh dengan air mendidih.", step["prompt"])
+
+        scene = create_artifact(ws, pr, "scene_plan", "Scene kopi", [
+            {"title": "Persiapan", "duration_seconds": 30},
+        ], script_id=script["id"])
+        transition_artifact(ws, pr, scene["id"], "ready")
+        step = build_creative_workflow_step_prompt(ws, pr)
+        self.assertEqual(step["stage"], "production")
+        self.assertTrue(step["requires_user"])
+        self.assertEqual(step["prompt"], "")
 
 
 if __name__ == "__main__":

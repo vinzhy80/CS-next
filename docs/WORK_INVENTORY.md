@@ -368,3 +368,16 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Part 3 is still open: the Studio starter workflow does not yet run the agent/treatment/Script/Scene Plan stages automatically, and the workflow screen shows status but does not create missing artifacts.
 - Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
 - Integrated preview, keyframe execution, and the remaining editing gaps stay outside this slice.
+
+## 2026-12-27 — Part 3: agent step execution from the adaptive workflow
+
+### Sudah
+- `engine/creative_intelligence.py` `build_creative_workflow_step_prompt` turns the workflow `next_step` into a bounded model prompt for the `treatment`, `script`, and `scene_plan` stages. It reuses the existing treatment prompt, maps linked references to the allowed reference-packet shape, includes evidence excerpts and script lineage, and returns `requires_user: true` with no prompt for Workspace DNA, Project brief, research review, and production.
+- `engine/bridge.py` exposes `creative.workflow.prepare_step` (domain operation list and dispatch).
+- Android `StudioActivity` adds "Jalankan langkah berikutnya": it asks the Bridge for the next step, sends the prompt to the Cybara agent, parses the JSON reply, validates and saves a treatment (`creative.treatment.validate` then `creative.treatment.save`), or creates a Script/Scene Plan artifact with its Concept/Script link, then reloads the workflow. Invalid replies and missing agent settings fail explicitly in the status and log.
+- Checks: `tests.test_creative_workflow tests.test_bridge tests.test_cs_mcp_server` — 60 OK; Robolectric `StudioFlowRobolectricTest` — 2/2 OK, including the next-step treatment flow through the fake Bridge and gateway.
+
+### Belum
+- Part 3 is still open: the Studio starter flow does not yet run the whole chain end to end automatically, and the workflow screen does not yet let the user edit missing Project brief/DNA/research review inline.
+- Physical-device acceptance (SKIP: no device), owner release signing (SKIP: secrets), and live provider/model acceptance (SKIP: credentials) remain open.
+- Production/render/preview gaps remain outside this slice.

@@ -138,7 +138,22 @@ class StudioFlowRobolectricTest {
                             json(output, 401, JSONObject().put("error", "gateway auth"))
                             return
                         }
-                        json(output, 200, JSONObject().put("sessionId", "session-1").put("content", "Halo dari agent uji"))
+                        val request = JSONObject(String(bytes, 0, read, Charsets.UTF_8))
+                        val message = request.optString("message")
+                        val content = if (message.contains("ADAPTIVE_TREATMENT_JSON")) {
+                            JSONObject()
+                                .put("title", "Treatment kopi").put("creative_rationale", "Riset mendukung.")
+                                .put("content_type", "article").put("format", "guide")
+                                .put("creative_approach", "Panduan langkah demi langkah")
+                                .put("media_axes", JSONObject()
+                                    .put("human_visibility", "no_humans").put("delivery", "silence")
+                                    .put("information_delivery", "on_screen_text").put("audio_bed", "silence")
+                                    .put("visual_language", "graphics"))
+                                .put("scenes", JSONArray().put(JSONObject().put("title", "Persiapan")
+                                    .put("purpose", "Menjelaskan alat dan bahan").put("duration_seconds", 30)))
+                                .toString()
+                        } else "Halo dari agent uji"
+                        json(output, 200, JSONObject().put("sessionId", "session-1").put("content", content))
                     }
                     path == "/api/mcp/servers" && method == "GET" -> {
                         if (headers["authorization"] != "Bearer $gatewayKey") {
@@ -219,12 +234,20 @@ class StudioFlowRobolectricTest {
                 .put("workflow", JSONObject()
                     .put("stages", JSONArray()
                         .put(JSONObject().put("key", "workspace_dna").put("label", "Workspace DNA").put("status", "complete"))
-                        .put(JSONObject().put("key", "research").put("label", "Riset dan bukti").put("status", "in_review")))
-                    .put("next_step", JSONObject().put("stage", "research")
-                        .put("action", "Setujui review riset").put("reason", "1 klaim menunggu review."))
+                        .put(JSONObject().put("key", "research").put("label", "Riset dan bukti").put("status", "complete"))
+                        .put(JSONObject().put("key", "treatment").put("label", "Creative treatment").put("status", "missing")))
+                    .put("next_step", JSONObject().put("stage", "treatment")
+                        .put("action", "Siapkan creative treatment").put("reason", "Creative treatment belum disimpan."))
                     .put("blockers", JSONArray().put("Concept masih berstatus draft.")))
                 .put("jobs", JSONObject().put("total", 1).put("recent", JSONArray().put(JSONObject()
                     .put("id", "18181818-1818-1818-1818-181818181818").put("type", "creative").put("status", "queued"))))
+            "creative.workflow.prepare_step" -> JSONObject().put("stage", "treatment")
+                .put("action", "Siapkan creative treatment").put("reason", "Creative treatment belum disimpan.")
+                .put("requires_user", false).put("expected", "treatment")
+                .put("prompt", "ADAPTIVE_TREATMENT_JSON: return the treatment for this Project.")
+            "creative.treatment.validate" -> JSONObject().put("title", "Treatment kopi")
+            "creative.treatment.save" -> JSONObject().put("id", "19191919-1919-1919-1919-191919191919")
+                .put("title", "Treatment kopi")
             "artifact.transition" -> JSONObject().put("id", data.optString("id"))
                 .put("status", data.optString("status"))
             else -> throw IllegalArgumentException("Unexpected action $action")
@@ -349,8 +372,8 @@ class StudioFlowRobolectricTest {
         waitFor("DNA Workspace: terisi")
         waitFor("Riset: 1 klaim, 0 disetujui, 1 menunggu review")
         waitFor("Konten: article / guide")
-        waitFor("• Riset dan bukti: in_review")
-        waitFor("Langkah berikutnya: Setujui review riset (1 klaim menunggu review.)")
+        waitFor("• Riset dan bukti: complete")
+        waitFor("Langkah berikutnya: Siapkan creative treatment (Creative treatment belum disimpan.)")
         waitFor("Penghambat: Concept masih berstatus draft.")
         waitFor("Job agent: 1 total, terakhir creative [queued]")
         click("Setujui Concept (selected)")
@@ -363,6 +386,21 @@ class StudioFlowRobolectricTest {
         val approved = actions.last { it.first == "artifact.transition" }.second
         assertEquals("15151515-1515-1515-1515-151515151515", approved.optString("id"))
         assertEquals("selected", approved.optString("status"))
+
+        click("Jalankan langkah berikutnya")
+        val stepDeadline = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < stepDeadline &&
+            actions.none { it.first == "creative.treatment.save" }) {
+            idle()
+            Thread.sleep(50)
+        }
+        assertTrue(actions.any { it.first == "creative.workflow.prepare_step" })
+        assertTrue(actions.any { it.first == "creative.treatment.validate" })
+        val savedTreatment = actions.last { it.first == "creative.treatment.save" }.second
+            .optJSONObject("treatment") ?: JSONObject()
+        assertEquals("Treatment kopi", savedTreatment.optString("title"))
+        assertEquals(30, savedTreatment.optJSONArray("scenes")?.optJSONObject(0)?.optInt("duration_seconds"))
+        waitFor("PASS workflow step saved Concept: 19191919-1919-1919-1919-191919191919")
         assertTrue(actions.any { it.first == "reference.capture_media" })
         assertTrue(actions.any { it.first == "research.capture_source" })
         assertTrue(actions.any { it.first == "planning.save" })
