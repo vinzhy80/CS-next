@@ -28,7 +28,7 @@
 
 ## Active work — superseded by the current batch assignment
 
-**Current task:** execute **Part 1 only (50% → 60%)** as defined in [docs/ACTIVE_BATCH.md](ACTIVE_BATCH.md): complete the Scene Media Readiness user workflow in the Android product app, building on the existing scene media manifest. Do not continue treating the older “Editing vertical slice” note in this file as the active assignment; the editing foundation and its latest checks are recorded in `WORK_INVENTORY.md`. Do not start Part 2 until Part 1 is delivered, committed, checked, and reported.
+**Current task:** Parts 1–5 are delivered through 100% under the owner's definition (large tests and APK build excluded). [docs/ACTIVE_BATCH.md](ACTIVE_BATCH.md) holds the batch map. Remaining work is acceptance evidence that needs resources outside this environment: physical-device acceptance, live provider/model runs, and owner-signed release APK. Consult the latest entries in `WORK_INVENTORY.md` and `STATUS.md` before starting any new change.
 
 ## Session log
 

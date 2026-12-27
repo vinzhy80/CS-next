@@ -53,8 +53,8 @@ from engine.content import (
 )
 from engine.publication_package import prepare_manual_publication
 from engine.export_package import (
-    create_archive_export, create_text_export, open_export_file,
-    verify_archive_export, verify_text_export,
+    create_archive_export, create_handoff_export, create_text_export, open_export_file,
+    verify_archive_export, verify_handoff_export, verify_text_export,
 )
 from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
 from engine.editing import (
@@ -126,6 +126,8 @@ CAPABILITIES = {
         "export.verify",
         "export.create_archive",
         "export.verify_archive",
+        "publication.export_handoff",
+        "export.verify_handoff",
         "render.create",
         "render.verify",
         "render.timeline",
@@ -196,6 +198,7 @@ CAPABILITIES = {
         "text_export_verification": True,
         "binary_media_export": True,
         "binary_media_export_verification": True,
+        "handoff_package_export": True,
         "media_rendering_and_editing": True,
         "revisioned_non_destructive_edit_project_model": True,
         "media_render_qc": True,
@@ -748,6 +751,13 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return create_archive_export(w, p, item)
     if action == "export.verify_archive":
         return verify_archive_export(w, p, item)
+    if action == "publication.export_handoff":
+        return create_handoff_export(
+            w, p, item, platform=data.get("platform"),
+            account_id=data.get("account_id"), format=data.get("format", ""),
+        )
+    if action == "export.verify_handoff":
+        return verify_handoff_export(w, p, item)
     if action == "render.create":
         return render_media(
             w, p, data.get("asset_id"),

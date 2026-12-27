@@ -247,6 +247,9 @@ class StudioFlowRobolectricTest {
                 .put("archive", JSONObject().put("name", "archive.zip")
                     .put("sha256", "b".repeat(64)).put("size_bytes", 16))
             "export.verify_archive" -> JSONObject().put("verified", true).put("media_checksum_count", 0)
+            "publication.export_handoff" -> JSONObject().put("id", archiveId)
+                .put("warnings", JSONArray()).put("media_checksum_count", 0)
+            "export.verify_handoff" -> JSONObject().put("verified", true).put("media_checksum_count", 0)
             "creative.workflow.get" -> if (failWorkflowGet) {
                 throw IllegalStateException("workflow unavailable")
             } else JSONObject()

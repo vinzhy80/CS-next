@@ -123,6 +123,9 @@ class StudioActivity : Activity() {
     private lateinit var loadPublicationAccountsButton: Button
     private lateinit var preparePublicationButton: Button
     private lateinit var publicationStatus: TextView
+    private lateinit var createHandoffButton: Button
+    private lateinit var shareHandoffButton: Button
+    private lateinit var handoffPackageStatus: TextView
     private lateinit var contentTitleInput: EditText
     private lateinit var contentTypeInput: EditText
     private lateinit var contentSummaryInput: EditText
@@ -145,6 +148,7 @@ class StudioActivity : Activity() {
     private lateinit var output: TextView
     private var latestExportDir: File? = null
     private var latestArchiveFile: File? = null
+    private var latestHandoffFile: File? = null
     private var lastChatSessionId = ""
     private var suppressContentSpinner = false
     private val approvedContentIds = mutableListOf<String>()
@@ -442,7 +446,10 @@ class StudioActivity : Activity() {
             textSize = 12f
             setPadding(0, 0, 0, 8)
         }
-        exportContentIdInput = textField("Content ID yang sudah approved", "")
+        exportContentIdInput = textField(
+            "Content ID yang sudah approved",
+            studioPrefs.getString("content_id", "") ?: ""
+        )
         approvedContentSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
                 this@StudioActivity,
@@ -503,6 +510,20 @@ class StudioActivity : Activity() {
         }
         publicationStatus = TextView(this).apply {
             text = "Handoff belum disiapkan."
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        }
+        createHandoffButton = Button(this).apply {
+            text = "Buat paket handoff (ZIP)"
+            setOnClickListener { createHandoffPackage() }
+        }
+        shareHandoffButton = Button(this).apply {
+            text = "Bagikan paket handoff"
+            isEnabled = false
+            setOnClickListener { shareLatestHandoffPackage() }
+        }
+        handoffPackageStatus = TextView(this).apply {
+            text = "Paket handoff belum dibuat."
             textSize = 12f
             setPadding(0, 0, 0, 8)
         }
@@ -731,6 +752,9 @@ class StudioActivity : Activity() {
             addView(publicationAccountSpinner)
             addView(preparePublicationButton)
             addView(publicationStatus)
+            addView(createHandoffButton)
+            addView(handoffPackageStatus)
+            addView(shareHandoffButton)
             addView(sectionLabel("Output"))
             addView(Button(this@StudioActivity).apply {
                 text = "Copy output"
@@ -1844,6 +1868,97 @@ class StudioActivity : Activity() {
                 runOnUiThread { preparePublicationButton.isEnabled = true }
             }
         }
+    }
+
+    private fun createHandoffPackage() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        val contentId = exportContentIdInput.text.toString().trim()
+        val platform = publicationPlatformInput.text.toString().trim()
+        val format = publicationFormatInput.text.toString().trim()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            handoffPackageStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        if (!Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$").matches(contentId)) {
+            handoffPackageStatus.text = "Pilih Content approved terlebih dahulu."
+            return
+        }
+        if (platform.isBlank()) {
+            handoffPackageStatus.text = "Masukkan platform tujuan."
+            return
+        }
+        createHandoffButton.isEnabled = false
+        shareHandoffButton.isEnabled = false
+        worker.execute {
+            try {
+                val position = publicationAccountSpinner.selectedItemPosition
+                val accountId = if (position in publicationAccountIds.indices) publicationAccountIds[position] else ""
+                val payload = JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", contentId)
+                    .put("platform", platform)
+                    .put("format", format)
+                if (accountId.isNotBlank()) payload.put("account_id", accountId)
+                val client = bridgeClient(url)
+                val manifest = client.execute("publication.export_handoff", payload)
+                val exportId = manifest.optString("id")
+                check(exportId.isNotBlank()) { "Bridge tidak mengembalikan ID paket handoff" }
+                val directory = File(cacheDir, "exports/$exportId").apply { mkdirs() }
+                val target = File(directory, "handoff.zip")
+                fun encoded(value: String): String =
+                    URLEncoder.encode(value, Charsets.UTF_8.name())
+                val bytes = client.downloadToFile(
+                    "/v1/export/download?" +
+                        "workspace_id=${encoded(workspaceId)}&" +
+                        "project_id=${encoded(projectId)}&" +
+                        "export_id=${encoded(exportId)}&" +
+                        "file=${encoded("handoff.zip")}",
+                    target
+                )
+                val verification = client.execute("export.verify_handoff", JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("id", exportId))
+                check(verification.optBoolean("verified")) { "Pemeriksaan QC paket handoff gagal" }
+                val warnings = manifest.optJSONArray("warnings")?.length() ?: 0
+                latestHandoffFile = target
+                runOnUiThread {
+                    handoffPackageStatus.text =
+                        "QC lulus · Paket handoff siap: $bytes bytes · $warnings peringatan · " +
+                            "${verification.optInt("media_checksum_count")} media terverifikasi."
+                    shareHandoffButton.isEnabled = true
+                }
+                appendLog("Handoff package created id=$exportId bytes=$bytes")
+            } catch (e: Exception) {
+                runOnUiThread {
+                    handoffPackageStatus.text = "Gagal membuat paket handoff: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL handoff package: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { createHandoffButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun shareLatestHandoffPackage() {
+        val file = latestHandoffFile ?: run {
+            handoffPackageStatus.text = "Belum ada paket handoff yang dapat dibagikan."
+            return
+        }
+        if (!file.isFile) {
+            handoffPackageStatus.text = "File paket handoff belum tersedia."
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("application/zip")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, "Bagikan paket handoff"))
     }
 
     private fun loadApprovedContent() {

@@ -45,6 +45,29 @@ class StudioExportTests(unittest.TestCase):
         self.assertIn('execute("publication.prepare"', source)
         self.assertIn("Upload/schedule: tidak dilakukan", source)
 
+    def test_studio_builds_and_shares_verified_handoff_package(self):
+        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('execute("publication.export_handoff"', source)
+        self.assertIn('execute("export.verify_handoff"', source)
+        self.assertIn('"handoff.zip"', source)
+        self.assertIn("createHandoffPackage()", source)
+        self.assertIn("shareLatestHandoffPackage()", source)
+        self.assertIn("studioPrefs.getString(\"content_id\"", source)
+
+    def test_library_and_research_recover_persisted_scope_and_edit_selection(self):
+        library = (ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "LibraryActivity.kt").read_text(encoding="utf-8")
+        research = RESEARCH_ACTIVITY.read_text(encoding="utf-8")
+        for source in (library, research):
+            self.assertIn('getSharedPreferences("studio-settings"', source)
+            self.assertIn('studioPrefs.getString("workspace_id"', source)
+            self.assertIn('studioPrefs.getString("project_id"', source)
+        self.assertIn('settings.getString("edit_project_id"', library)
+        self.assertIn('putString("edit_project_id", id)', library)
+        self.assertIn("loadEditTimeline(saved)", library)
+        self.assertIn('putString(outputAssetKey, editOutputAssetId)', library)
+        self.assertIn('edit_output_asset_id_$projectId', library)
+        self.assertIn('edit_output_mime_$projectId', library)
+
 
     def test_research_displays_actual_multimodal_payload_delivery(self):
         source = RESEARCH_ACTIVITY.read_text(encoding="utf-8")

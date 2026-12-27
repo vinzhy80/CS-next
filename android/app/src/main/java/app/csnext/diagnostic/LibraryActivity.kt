@@ -1,5 +1,6 @@
 package app.csnext.diagnostic
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -52,8 +53,17 @@ class LibraryActivity : ComponentActivity() {
         val prefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
         val url = prefs.getString("bridge_url", "http://127.0.0.1:8765") ?: "http://127.0.0.1:8765"
         val token = prefs.getString("bridge_token", "").orEmpty()
+        val studioPrefs = getSharedPreferences("studio-settings", MODE_PRIVATE)
         val workspaceId = intent.getStringExtra("workspace_id").orEmpty()
+            .ifBlank { studioPrefs.getString("workspace_id", "").orEmpty() }
         val projectId = intent.getStringExtra("project_id").orEmpty()
+            .ifBlank { studioPrefs.getString("project_id", "").orEmpty() }
+        if (workspaceId.isNotBlank() && projectId.isNotBlank()) {
+            studioPrefs.edit()
+                .putString("workspace_id", workspaceId)
+                .putString("project_id", projectId)
+                .apply()
+        }
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -106,6 +116,9 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val settings = context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE)
+    val outputAssetKey = "edit_output_asset_id_$projectId"
+    val outputMimeKey = "edit_output_mime_$projectId"
 
     var galleryQuery by remember { mutableStateOf("") }
     var galleryFilter by remember { mutableStateOf("all") }
@@ -130,7 +143,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editAsset by remember { mutableStateOf<ListRow?>(null) }
     var editTitle by remember { mutableStateOf("Edit Project") }
     var editDuration by remember { mutableStateOf("5") }
-    var selectedEditId by remember { mutableStateOf("") }
+    var selectedEditId by remember { mutableStateOf(settings.getString("edit_project_id", "").orEmpty()) }
+    var editRecoveryChecked by remember { mutableStateOf(false) }
     var editSummary by remember { mutableStateOf("") }
     var editRendering by remember { mutableStateOf(false) }
     var editRenderStatus by remember { mutableStateOf("") }
@@ -146,8 +160,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var editNewTrackType by remember { mutableStateOf("audio") }
     var editBuildSummary by remember { mutableStateOf("") }
     var editBuildHistory by remember { mutableStateOf("") }
-    var editOutputAssetId by remember { mutableStateOf("") }
-    var editOutputMime by remember { mutableStateOf("") }
+    var editOutputAssetId by remember { mutableStateOf(settings.getString(outputAssetKey, "").orEmpty()) }
+    var editOutputMime by remember { mutableStateOf(settings.getString(outputMimeKey, "").orEmpty()) }
     var editOutputStatus by remember { mutableStateOf("") }
     var editOutputOpening by remember { mutableStateOf(false) }
     var editOverlayStart by remember { mutableStateOf("") }
@@ -187,6 +201,10 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var performanceSummary by remember { mutableStateOf("") }
 
     fun client(): CsBridgeClient = CsBridgeClient(url, token)
+    fun rememberEditProject(id: String) {
+        selectedEditId = id
+        settings.edit().putString("edit_project_id", id).apply()
+    }
     fun runAsync(
         description: String,
         fetch: suspend (CsBridgeClient) -> Pair<String, () -> Unit>,
@@ -252,7 +270,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
         val rows = mutableListOf<JSONObject>()
         if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
-        "${rows.size} Edit Project." to { editProjects.clear(); editProjects.addAll(rows) }
+        "${rows.size} Edit Project." to {
+            editProjects.clear(); editProjects.addAll(rows)
+            val saved = selectedEditId
+            if (!editRecoveryChecked && saved.isNotBlank()) {
+                editRecoveryChecked = true
+                if (rows.any { it.optString("id") == saved }) {
+                    loadEditTimeline(saved)
+                } else {
+                    selectedEditId = ""
+                    settings.edit().remove("edit_project_id").apply()
+                }
+            }
+        }
     }
     fun createEditProject() {
         val asset = editAsset
@@ -282,7 +312,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
             "Edit Project tersimpan. Data timeline belum dirender." to {
                 editProjects.clear(); editProjects.addAll(rows)
-                selectedEditId = created.optString("id")
+                rememberEditProject(created.optString("id"))
                 editTimeline = null
                 editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
                 editSummary = "Tersimpan · 1 track · 1 clip · revisi 1. Belum ada preview/render."
@@ -371,7 +401,10 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id)).optJSONArray("revisions")
         val rows = mutableListOf<JSONObject>()
         if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
-        "Riwayat revisi dimuat." to { selectedEditId = id; editRevisions.clear(); editRevisions.addAll(rows) }
+        "Riwayat revisi dimuat." to {
+            rememberEditProject(id)
+            editRevisions.clear(); editRevisions.addAll(rows)
+        }
     }
     fun restoreEditRevision(id: String, revision: Int) = runAsync("Memulihkan revisi…") { c ->
         val restored = c.execute("editing.revision.restore", JSONObject()
@@ -392,7 +425,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         val record = c.execute("editing.project.get", JSONObject()
             .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
         "Timeline dimuat." to {
-            selectedEditId = id
+            rememberEditProject(id)
             editTimeline = JSONObject(record.toString())
             editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
             editRevisions.clear()
@@ -419,7 +452,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     }
                     val done: () -> Unit = {
                         editProjects.clear(); editProjects.addAll(rows)
-                        selectedEditId = updated.optString("id")
+                        rememberEditProject(updated.optString("id"))
                         editTimeline = JSONObject(updated.toString())
                         editRevisions.clear()
                     }
@@ -598,7 +631,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
                     "Teks ditambahkan ke track $targetType." to {
                         editProjects.clear(); editProjects.addAll(rows)
-                        selectedEditId = updated.optString("id")
+                        rememberEditProject(updated.optString("id"))
                         editTimeline = JSONObject(updated.toString()); editRevisions.clear()
                     }
                 }
@@ -652,7 +685,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     if (source != null) for (i in 0 until source.length()) source.optJSONObject(i)?.let { rows.add(JSONObject(it.toString())) }
                     "Overlay ${asset.kind} ditambahkan pada track $trackType." to {
                         editProjects.clear(); editProjects.addAll(rows)
-                        selectedEditId = updated.optString("id")
+                        rememberEditProject(updated.optString("id"))
                         editTimeline = JSONObject(updated.toString()); editRevisions.clear()
                     }
                 }
@@ -861,13 +894,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 "revisi Edit ${built.optInt("revision")}."
             message to {
                 editProjects.clear(); editProjects.addAll(rows)
-                selectedEditId = built.optString("id")
+                rememberEditProject(built.optString("id"))
                 editTimeline = JSONObject(built.toString())
                 editRevisions.clear()
                 editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
                 editBuildSummary = message
                 editBuildHistory = ""
-                editOutputStatus = ""; editOutputAssetId = ""
+                editOutputStatus = ""; editOutputAssetId = ""; editOutputMime = ""
+                settings.edit().remove(outputAssetKey).remove(outputMimeKey).apply()
             }
         }
     }
@@ -924,7 +958,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             val message = "Rencana edit tersimpan sebagai Edit Project revisi ${created.optInt("revision")}."
             message to {
                 editProjects.clear(); editProjects.addAll(rows)
-                selectedEditId = created.optString("id")
+                rememberEditProject(created.optString("id"))
                 editTimeline = JSONObject(created.toString())
                 editRevisions.clear(); editAdaptivePlan = null
                 editAdaptiveSummary = message; editSummary = message
@@ -946,7 +980,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         val text = if (lines.isEmpty()) "Belum ada build dari Scene Plan untuk Edit Project ini."
             else lines.joinToString("\n")
         "${lines.size} build dari Scene Plan." to {
-            selectedEditId = id
+            rememberEditProject(id)
             editBuildHistory = text
         }
     }
@@ -1059,6 +1093,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 editOutputMime = output.optString("mime_type").ifBlank {
                     if (output.optString("asset_type") == "audio") "audio/mp4" else "video/mp4"
                 }
+                settings.edit().putString(outputAssetKey, editOutputAssetId)
+                    .putString(outputMimeKey, editOutputMime).apply()
                 editOutputStatus = ""
             } catch (e: Exception) {
                 editRenderStatus = if (preview) "Gagal preview timeline: ${e.message ?: e.javaClass.simpleName}"

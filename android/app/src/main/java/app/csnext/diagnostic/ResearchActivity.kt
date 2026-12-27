@@ -39,8 +39,17 @@ class ResearchActivity : ComponentActivity() {
         val prefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
         val url = prefs.getString("bridge_url", "http://127.0.0.1:8765") ?: "http://127.0.0.1:8765"
         val token = prefs.getString("bridge_token", "") ?: ""
+        val studioPrefs = getSharedPreferences("studio-settings", MODE_PRIVATE)
         val workspaceId = intent.getStringExtra("workspace_id").orEmpty()
+            .ifBlank { studioPrefs.getString("workspace_id", "").orEmpty() }
         val projectId = intent.getStringExtra("project_id").orEmpty()
+            .ifBlank { studioPrefs.getString("project_id", "").orEmpty() }
+        if (workspaceId.isNotBlank() && projectId.isNotBlank()) {
+            studioPrefs.edit()
+                .putString("workspace_id", workspaceId)
+                .putString("project_id", projectId)
+                .apply()
+        }
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {

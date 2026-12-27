@@ -2,7 +2,7 @@
 
 **Canonical branch:** `main`  
 **Owner baseline:** 50%  
-**Active batch:** Part 5 (90% → 100%) — Part 4 delivered 27 December 2026  
+**Active batch:** none — Part 5 delivered 27 December 2026 (100% under owner scope: large tests and APK build excluded). Remaining acceptance is external: physical device, live provider/model, owner-signed release APK.  
 **Rule:** This file is the single concrete task assignment for the active batch. Root `AGENTS.md` is the entry point; this file defines what agents must actually deliver.
 
 ## How to execute
