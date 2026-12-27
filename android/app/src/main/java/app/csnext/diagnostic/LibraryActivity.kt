@@ -265,6 +265,16 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("assets"))
         "${rows.size} Media tertaut ke Project." to { projectMedia.clear(); projectMedia.addAll(rows) }
     }
+    fun loadEditTimeline(id: String) = runAsync("Memuat timeline…") { c ->
+        val record = c.execute("editing.project.get", JSONObject()
+            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
+        "Timeline dimuat." to {
+            rememberEditProject(id)
+            editTimeline = JSONObject(record.toString())
+            editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
+            editRevisions.clear()
+        }
+    }
     fun loadEditProjects() = runAsync("Memuat Edit Project…") { c ->
         val source = c.execute("editing.project.list", JSONObject()
             .put("workspace_id", workspaceId).put("project_id", projectId)).optJSONArray("edit_projects")
@@ -421,16 +431,6 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         }
     }
 
-    fun loadEditTimeline(id: String) = runAsync("Memuat timeline…") { c ->
-        val record = c.execute("editing.project.get", JSONObject()
-            .put("workspace_id", workspaceId).put("project_id", projectId).put("id", id))
-        "Timeline dimuat." to {
-            rememberEditProject(id)
-            editTimeline = JSONObject(record.toString())
-            editSelectedTrackId = ""; editSelectedClipId = ""; editSelectedClipType = ""
-            editRevisions.clear()
-        }
-    }
     fun runEditOp(description: String, action: String, payload: JSONObject, describe: (JSONObject) -> String) {
         if (workspaceId.isBlank() || projectId.isBlank()) {
             editSummary = "Workspace atau Project belum dipilih."
