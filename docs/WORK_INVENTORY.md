@@ -512,10 +512,10 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 - Local evidence: full `python3 -m unittest discover -s tests` — 573 tests OK; focused run — 140 tests OK; MCP contract script `bash -n` OK.
 
 ### Belum
-- Android Kotlin/Robolectric for the new Library controls has NOT been compiled or run locally (no JDK/Android toolchain); CI on `main` must confirm.
+- Android Kotlin/Robolectric for the new Library controls was NOT compiled or run locally (no JDK/Android toolchain); GitHub Actions on `main` for commit `6ed2df5` passed Core tests (`52189665646`), Android diagnostic APK (`52189744968`, including Robolectric `testDebugUnitTest` and diagnostic APK), and Android runtime diagnostic APK (`52190415086`).
 - Captions are text-derived with estimated timing; real speech recognition is not implemented (no ASR provider).
 - Platform connectors and auto-publishing remain out of scope; delivery stays manual via handoff package.
 - SKIP: physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets).
 
 ### Progres
-- Owner-scope product completion batch implemented and locally tested on `engine` + MCP; Android verification pending CI.
+- Owner-scope product completion batch implemented, locally tested on `engine` + MCP, and verified by CI on `main` (Core tests + Android Robolectric/APK workflows) at commit `6ed2df5`.
