@@ -42,7 +42,7 @@ These are product domains, not a mandate to implement five permanent bottom-navi
 
 The Android entry point is `HomeActivity`. It provisions the app-private Debian runtime, starts the authenticated loopback Bridge, and connects to the Python engine. Workspace screens support creating/selecting Workspaces, editing DNA, and creating Projects.
 
-The current interface pass uses a compact Android-first Workspace home, a clear local-runtime status, restrained neutral surfaces, and compact stage chips inside the Project workspace. Project actions remain contextual rather than being spread across a permanent global tab bar. Creation and editing dialogs now disable confirmation when required fields are empty or invalid, and media import is bounded to 512 MB per file to prevent an unbounded copy into app cache.
+The current interface pass uses a compact Android-first Workspace home, a clear local-runtime status, restrained neutral surfaces, and compact stage chips inside the Project workspace. Project actions remain contextual rather than being spread across a permanent global tab bar. A Workspace management surface now exposes reusable knowledge, references, social-account records, and provider/model metadata. Provider setup is deliberately described as metadata only; it does not imply that OAuth, credentials, or a provider connection has been created. Creation and editing dialogs disable confirmation when required fields are empty or invalid, and media import is bounded to 512 MB per file to prevent an unbounded copy into app cache.
 
 The Project workspace now exposes five connected work areas:
 
