@@ -139,7 +139,14 @@ class ProductShellActivity : ComponentActivity() {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-            val payload = if (text.isBlank()) JSONObject() else JSONObject(text)
+            val payload = if (text.isBlank()) JSONObject() else {
+                val trimmed = text.trim()
+                when (trimmed.firstOrNull()) {
+                    '[' -> JSONObject().put("data", JSONArray(trimmed))
+                    '{' -> JSONObject(trimmed)
+                    else -> JSONObject().put("data", trimmed)
+                }
+            }
             check(code in 200..299) { payload.optString("error", "Gateway AI HTTP $code") }
             return payload
         } finally {
