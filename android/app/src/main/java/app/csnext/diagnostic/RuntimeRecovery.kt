@@ -171,3 +171,55 @@ internal object RuntimeStatusStore {
         }
     }
 }
+
+
+/** User-facing setup stage derived from internal provisioning output. */
+internal data class RuntimeSetupProgress(
+    val step: Int,
+    val title: String,
+    val detail: String,
+    val downloadPercent: Int? = null
+)
+
+/**
+ * Keeps low-level shell output out of the product UI. Progress is reported as
+ * named stages; a percentage is shown only when the downloader reports a real
+ * byte-based percentage.
+ */
+internal object RuntimeSetupProgressMapper {
+    const val TOTAL_STEPS = 7
+
+    fun fromMessage(message: String): RuntimeSetupProgress {
+        val value = message.trim()
+        val normalized = value.lowercase()
+        val percent = Regex("""cybara download:\s*(\\d+)%""", RegexOption.IGNORE_CASE)
+            .find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 100)
+
+        return when {
+            "mengekstrak bootstrap" in normalized || "bootstrap sudah tersedia" in normalized ->
+                RuntimeSetupProgress(1, "Menyiapkan fondasi Linux", "Mempersiapkan alat dasar ARM64 untuk menjalankan lingkungan Linux.")
+            "pemeriksaan bootstrap" in normalized ->
+                RuntimeSetupProgress(2, "Memeriksa komponen dasar", "Memastikan alat sistem dan pengelola paket siap digunakan.")
+            "prepare-proot.sh" in normalized ->
+                RuntimeSetupProgress(3, "Menyiapkan lingkungan PRoot", "Mengatur direktori dan konfigurasi agar Debian berjalan di dalam aplikasi.")
+            "install-debian-rootfs.sh" in normalized ->
+                RuntimeSetupProgress(4, "Memasang Debian ARM64", "Menyiapkan sistem Debian dan paket yang diperlukan. Tahap ini dapat memerlukan waktu dan jaringan internet.")
+            "run-debian-proot-probe.sh" in normalized ->
+                RuntimeSetupProgress(5, "Memeriksa Debian", "Memastikan lingkungan Debian dapat dijalankan dengan benar.")
+            "cs engine" in normalized || "csengine" in normalized ->
+                RuntimeSetupProgress(6, "Menyiapkan mesin Content Studio", "Memasang dan memeriksa komponen inti Content Studio.")
+            "cybara download" in normalized || "downloading cybara" in normalized || "cybara v" in normalized ->
+                RuntimeSetupProgress(
+                    7,
+                    "Menyiapkan komponen Agent",
+                    if (percent != null) "Mengunduh komponen Agent dan memverifikasi integritas berkas."
+                    else "Memeriksa komponen Agent untuk lingkungan lokal.",
+                    percent
+                )
+            "runtime lokal siap" in normalized ->
+                RuntimeSetupProgress(7, "Penyelesaian", "Seluruh komponen lokal sudah siap.")
+            else ->
+                RuntimeSetupProgress(4, "Menyiapkan Debian ARM64", "Pemasangan sistem lokal sedang berjalan. Detail teknis disembunyikan agar proses tetap mudah dipahami.")
+        }
+    }
+}
