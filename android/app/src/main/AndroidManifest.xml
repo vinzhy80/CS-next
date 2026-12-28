@@ -15,45 +15,12 @@
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-        <service
-            android:name=".CybaraGatewayService"
-            android:exported="false" />
-        <service
-            android:name=".RuntimeProvisioningService"
-            android:exported="false" />
-        <service
-            android:name=".CsBridgeService"
-            android:exported="false" />
-        <activity
-            android:name=".ResearchActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".StudioActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".LibraryActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".ProductShellActivity"
-            android:enabled="${productLauncherEnabled}"
-            android:exported="${productLauncherEnabled}"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        <activity
-            android:name=".MainActivity"
-            android:enabled="${diagnosticLauncherEnabled}"
-            android:exported="true">
+        <service android:name=".CybaraGatewayService" android:exported="false" />
+        <service android:name=".RuntimeProvisioningService" android:exported="false" />
+        <service android:name=".CsBridgeService" android:exported="false" />
+        <activity android:name=".HomeActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -135,7 +135,7 @@ class RuntimeProvisioningService : Service() {
         val openIntent = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, ProductShellActivity::class.java),
+            Intent(this, HomeActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
