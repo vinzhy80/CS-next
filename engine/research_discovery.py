@@ -135,12 +135,14 @@ def search_media_sources(query: str, *, media_type: str = "image", limit: int = 
     """Discover openly indexed media candidates; never downloads or clears rights."""
     if not isinstance(query, str) or not query.strip() or len(query) > 500:
         raise WorkspaceError("Query media wajib diisi dan maksimal 500 karakter")
-    if not isinstance(media_type, str) or media_type not in {"image", "audio"}:
-        raise WorkspaceError("Jenis media harus image atau audio")
+    if not isinstance(media_type, str) or media_type not in {"image", "audio", "video"}:
+        raise WorkspaceError("Jenis media harus image, audio, atau video")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise WorkspaceError("Limit media harus antara 1 dan 20")
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 20:
         raise WorkspaceError("Timeout media harus antara 1 dan 20 detik")
+    if media_type == "video":
+        return _search_commons_video(query, limit, timeout)
     endpoint = "images" if media_type == "image" else "audio"
     params = urlencode({"q": query.strip(), "page_size": limit})
     payload = _get_json(f"https://api.openverse.org/v1/{endpoint}/?{params}", timeout=float(timeout))
@@ -169,4 +171,59 @@ def search_media_sources(query: str, *, media_type: str = "image", limit: int = 
         "notice": "Kandidat media Openverse; hasil belum diunduh, diverifikasi, atau disetujui untuk penggunaan.",
     }
 
-    raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia atau crossref.")
+
+def _meta_value(metadata: Any, key: str) -> str:
+    value = metadata.get(key) if isinstance(metadata, dict) else None
+    if isinstance(value, dict):
+        return _plain_text(value.get("value", ""), 500)
+    return _plain_text(value, 500)
+
+
+def _search_commons_video(query: str, limit: int, timeout: float) -> dict[str, Any]:
+    """Search Wikimedia Commons for openly licensed video footage candidates.
+
+    Returns metadata only. It never downloads footage, verifies rights, or
+    assigns an asset to a scene.
+    """
+    params = urlencode({
+        "action": "query", "format": "json", "generator": "search",
+        "gsrsearch": f"filetype:video {query.strip()}", "gsrnamespace": 6,
+        "gsrlimit": limit, "prop": "imageinfo",
+        "iiprop": "url|mime|size|extmetadata",
+    })
+    payload = _get_json("https://commons.wikimedia.org/w/api.php?" + params, timeout=float(timeout))
+    pages = payload.get("query", {}).get("pages", {})
+    rows = list(pages.values()) if isinstance(pages, dict) else (pages if isinstance(pages, list) else [])
+    results = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        info_list = row.get("imageinfo")
+        info = info_list[0] if isinstance(info_list, list) and info_list and isinstance(info_list[0], dict) else {}
+        mime = str(info.get("mime", ""))
+        url = info.get("url")
+        if not mime.startswith("video/") or not isinstance(url, str):
+            continue
+        metadata = info.get("extmetadata", {})
+        title = _plain_text(str(row.get("title", "")).removeprefix("File:"), 300)
+        landing = info.get("descriptionurl") or ("https://commons.wikimedia.org/wiki/" + quote("File:" + title.replace(" ", "_")))
+        results.append({
+            "title": title,
+            "creator": _meta_value(metadata, "Artist"),
+            "media_type": "video",
+            "source_url": url[:2048],
+            "landing_url": str(landing)[:2048],
+            "thumbnail_url": str(info.get("thumburl", ""))[:2048],
+            "license": _meta_value(metadata, "LicenseShortName")[:80],
+            "license_url": _meta_value(metadata, "LicenseUrl")[:1000],
+            "license_version": "",
+            "attribution": _meta_value(metadata, "Credit")[:500] or _meta_value(metadata, "Artist")[:500],
+            "provider": "wikimedia_commons",
+            "candidate_state": "unreviewed",
+            "rights_notice": "Lisensi dan atribusi wajib diperiksa pada halaman sumber sebelum penggunaan.",
+        })
+    return {
+        "provider": "wikimedia_commons", "query": query.strip(), "media_type": "video",
+        "results": results[:limit],
+        "notice": "Kandidat footage Wikimedia Commons; hasil belum diunduh, diverifikasi, atau disetujui untuk penggunaan.",
+    }

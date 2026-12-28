@@ -183,6 +183,9 @@ class StudioActivity : Activity() {
     private lateinit var sendChatButton: Button
     private lateinit var analyzeReferenceButton: Button
     private lateinit var chatResponse: TextView
+    private lateinit var questionChoicePanel: LinearLayout
+    private lateinit var questionCustomInput: EditText
+    private lateinit var questionCustomSendButton: Button
     private lateinit var createArchiveButton: Button
     private lateinit var openArchiveButton: Button
     private lateinit var shareArchiveButton: Button
@@ -675,6 +678,55 @@ class StudioActivity : Activity() {
             setPadding(0, 0, 0, 8)
             setTextIsSelectable(true)
         }
+        questionCustomInput = textField("Tulis arahan Anda sendiri", "")
+        questionCustomInput.visibility = android.view.View.GONE
+        questionCustomSendButton = Button(this).apply {
+            text = "Kirim arahan sendiri"
+            visibility = android.view.View.GONE
+            setOnClickListener {
+                val custom = questionCustomInput.text.toString().trim()
+                if (custom.isBlank()) {
+                    chatResponse.text = "Tulis arahan Anda sendiri terlebih dahulu."
+                } else {
+                    answerAgentQuestion(custom)
+                }
+            }
+        }
+        questionChoicePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+            addView(TextView(this@StudioActivity).apply {
+                text = "Agent bertanya. Pilih cara menjawab:"
+                textSize = 12f
+                setPadding(0, 4, 0, 4)
+            })
+            addView(Button(this@StudioActivity).apply {
+                text = "AI tentukan sendiri"
+                setOnClickListener {
+                    answerAgentQuestion(
+                        "AI tentukan sendiri. Pilih keputusan terbaik dari konteks yang tersedia dan sebutkan asumsi penting."
+                    )
+                }
+            })
+            addView(Button(this@StudioActivity).apply {
+                text = "Saya ingin memberikan arahan sendiri"
+                setOnClickListener {
+                    questionCustomInput.visibility = android.view.View.VISIBLE
+                    questionCustomSendButton.visibility = android.view.View.VISIBLE
+                    questionCustomInput.requestFocus()
+                }
+            })
+            addView(questionCustomInput)
+            addView(questionCustomSendButton)
+            addView(Button(this@StudioActivity).apply {
+                text = "Lewati pertanyaan"
+                setOnClickListener {
+                    answerAgentQuestion(
+                        "Lewati pertanyaan ini. Lanjutkan dengan keputusan terbaik yang didukung konteks dan tuliskan asumsinya."
+                    )
+                }
+            })
+        }
         createArchiveButton = Button(this).apply {
             text = "Buat arsip media (ZIP)"
             setOnClickListener { createArchiveExport() }
@@ -764,6 +816,7 @@ class StudioActivity : Activity() {
             addView(sendChatButton)
             addView(analyzeReferenceButton)
             addView(chatResponse)
+            addView(questionChoicePanel)
             addView(aiSettingsToggle)
             addView(aiSettingsPanel)
             addView(evidenceExcerptInput)
@@ -2809,7 +2862,10 @@ class StudioActivity : Activity() {
                 val reply = parts.distinct().joinToString("\n").ifBlank {
                     response.toString().take(4_000)
                 }
-                runOnUiThread { chatResponse.text = reply }
+                runOnUiThread {
+                    chatResponse.text = reply
+                    updateQuestionChoices(reply)
+                }
                 appendLog("Agent chat OK: ${reply.length} karakter, session=${session.ifBlank { "-" }}")
             } catch (e: Exception) {
                 runOnUiThread { chatResponse.text = "Gagal menghubungi agent: ${e.message ?: e.javaClass.simpleName}" }
@@ -2818,6 +2874,24 @@ class StudioActivity : Activity() {
                 runOnUiThread { sendChatButton.isEnabled = true }
             }
         }
+    }
+
+    private fun updateQuestionChoices(reply: String) {
+        val asksQuestion = reply.contains("?")
+        if (asksQuestion) {
+            questionCustomInput.visibility = android.view.View.GONE
+            questionCustomSendButton.visibility = android.view.View.GONE
+            questionChoicePanel.visibility = android.view.View.VISIBLE
+        } else {
+            questionChoicePanel.visibility = android.view.View.GONE
+        }
+    }
+
+    private fun answerAgentQuestion(message: String) {
+        chatMessageInput.setText(message)
+        questionChoicePanel.visibility = android.view.View.GONE
+        chatResponse.text = "Menjawab pertanyaan agent…"
+        sendAgentChat()
     }
 
     private fun createArchiveExport() {

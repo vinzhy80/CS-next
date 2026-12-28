@@ -21,6 +21,9 @@ from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
 from engine.file_lock import serialized_update
 
+RIGHTS_STATES = frozenset({"verified", "partially_verified", "unknown", "restricted", "not_permitted"})
+_RIGHTS_ACCEPTED = frozenset({"verified", "approved", "public_domain"})
+
 
 def _library_root(workspace_id: str, *, create: bool = False) -> Path:
     get_workspace(workspace_id)
@@ -282,6 +285,7 @@ def import_workspace_asset(
         "file_name": source.name, "stored_path": f"files/{stored_name}",
         "mime_type": mimetypes.guess_type(source.name)[0] or "application/octet-stream",
         "size_bytes": copied, "sha256": digest.hexdigest(), "tags": clean_tags,
+        "rights_state": "unknown", "rights_review": None,
         "created_at": now, "updated_at": now,
     }
     try:
@@ -293,6 +297,66 @@ def import_workspace_asset(
             pass
         raise
     return record
+
+
+@serialized_update(lambda args, kwargs: _library_root(args[0]) / '.rights-update.lock')
+def review_workspace_asset_rights(
+    workspace_id: str, asset_id: str, decision: Any, *,
+    reviewer: Any, license: Any = "", license_url: Any = "",
+    attribution: Any = "", source_url: Any = "",
+    commercial_use: Any = None, modification_allowed: Any = None,
+    territory: Any = "", evidence: Any = "", notes: Any = "",
+) -> dict[str, Any]:
+    """Record an explicit user rights review for one Workspace media asset.
+
+    Discovery or import never clears rights. ``verified`` requires a licence
+    label plus supporting evidence; every state is a user decision with
+    reviewer and timestamp, and the source file is never modified.
+    """
+    if not isinstance(decision, str) or decision not in RIGHTS_STATES:
+        raise WorkspaceError("Keputusan hak pakai tidak dikenal")
+    clean_reviewer = _text(reviewer, "Reviewer", 160, required=True)
+    clean_license = _text(license, "Lisensi", 120)
+    clean_license_url = _text(license_url, "URL lisensi", 1000)
+    clean_attribution = _text(attribution, "Atribusi", 600)
+    clean_source_url = _text(source_url, "URL sumber", 1000)
+    clean_territory = _text(territory, "Wilayah", 200)
+    clean_evidence = _text(evidence, "Bukti review", 2000)
+    clean_notes = _text(notes, "Catatan", 2000)
+    for label, value in (("URL lisensi", clean_license_url), ("URL sumber", clean_source_url)):
+        if value and not re.fullmatch(r"https?://[^\s]+", value):
+            raise WorkspaceError(f"{label} harus berupa URL http(s)")
+    for field_name, value in (("commercial_use", commercial_use), ("modification_allowed", modification_allowed)):
+        if value is not None and not isinstance(value, bool):
+            raise WorkspaceError(f"{field_name} harus boolean atau null")
+    if decision == "verified" and (not clean_license or not clean_evidence):
+        raise WorkspaceError("Status verified membutuhkan lisensi dan bukti")
+
+    asset_id = _normalize_id(asset_id)
+    root = _library_root(workspace_id)
+    directory = _child(root, "assets")
+    path = directory / f"{asset_id}.json"
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != directory:
+        raise WorkspaceError("Media Asset Workspace tidak ditemukan atau tidak aman")
+    record = get_workspace_asset(workspace_id, asset_id)
+    now = _now()
+    record = dict(record)
+    record["rights_state"] = decision
+    record["rights_review"] = {
+        "decision": decision, "reviewer": clean_reviewer, "reviewed_at": now,
+        "license": clean_license, "license_url": clean_license_url,
+        "attribution": clean_attribution, "source_url": clean_source_url,
+        "commercial_use": commercial_use, "modification_allowed": modification_allowed,
+        "territory": clean_territory, "evidence": clean_evidence, "notes": clean_notes,
+    }
+    record["updated_at"] = now
+    _write(directory, path, record)
+    return record
+
+
+def asset_rights_accepted(asset: dict[str, Any]) -> bool:
+    """True only for explicit verified public-domain/approved rights states."""
+    return str(asset.get("rights_state", "unknown")) in _RIGHTS_ACCEPTED
 
 
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / '.media-link-update.lock')

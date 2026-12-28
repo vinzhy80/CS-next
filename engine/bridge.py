@@ -40,7 +40,7 @@ from engine.account_performance import (
 )
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, list_workspace_assets,
-    link_asset_to_project, unlink_asset_from_project,
+    link_asset_to_project, unlink_asset_from_project, review_workspace_asset_rights,
 )
 from engine.workspace_knowledge import (
     create_workspace_knowledge, get_workspace_knowledge, list_workspace_knowledge,
@@ -125,7 +125,7 @@ CAPABILITIES = {
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
         "artifact.version.restore", "planning.migrate_legacy",
         "media.list", "media.get", "media.download",
-        "workspace_media.list", "workspace_media.get", "workspace_media.import",
+        "workspace_media.list", "workspace_media.get", "workspace_media.import", "workspace_media.rights.review",
         "project.media.link", "project.media.unlink",
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
@@ -166,6 +166,7 @@ CAPABILITIES = {
         "workspace_reference_library": True,
         "project_reference_linking": True,
         "workspace_media_library": True,
+        "workspace_asset_rights_review": True,
         "project_media_linking": True,
         "workspace_gallery_index": True,
         "authenticated_media_download": True,
@@ -196,6 +197,8 @@ CAPABILITIES = {
         "research_discovery_candidate_registry": True,
         "research_public_search_wikipedia_crossref": True,
         "openverse_image_audio_candidate_discovery": True,
+        "video_footage_candidate_discovery": True,
+        "pdf_page_text_extraction": True,
         "research_discovery_candidates_in_agent_context": True,
         "research_claim_evidence": True,
         "research_human_review": True,
@@ -705,6 +708,16 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return {"assets": list_workspace_assets(w, asset_type=data.get("asset_type"))}
     if action == "workspace_media.get":
         return get_workspace_asset(w, item, verify_file=_boolean_option(data, "verify_file"))
+    if action == "workspace_media.rights.review":
+        return review_workspace_asset_rights(
+            w, item, data.get("decision"), reviewer=data.get("reviewer"),
+            license=data.get("license", ""), license_url=data.get("license_url", ""),
+            attribution=data.get("attribution", ""), source_url=data.get("source_url", ""),
+            commercial_use=data.get("commercial_use"),
+            modification_allowed=data.get("modification_allowed"),
+            territory=data.get("territory", ""), evidence=data.get("evidence", ""),
+            notes=data.get("notes", ""),
+        )
     if action == "workspace_media.import":
         staging_dir = os.environ.get("CSNEXT_IMPORT_DIR", "").strip()
         if not staging_dir:

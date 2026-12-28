@@ -34,9 +34,11 @@ from __future__ import annotations
 import hashlib
 import http.client
 import ipaddress
+import re
 import socket
 import ssl
 import time
+import zlib
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import Any
@@ -47,8 +49,10 @@ MAX_SOURCE_BYTES = 1_000_000
 DEFAULT_TIMEOUT = 8.0
 MAX_REDIRECTS = 3
 ALLOWED_CONTENT_TYPES = frozenset({
-    "text/html", "application/xhtml+xml", "text/plain",
+    "text/html", "application/xhtml+xml", "text/plain", "application/pdf",
 })
+MAX_PDF_PAGES = 200
+MAX_PDF_TEXT_CHARACTERS = 500_000
 _HTML_CONTENT_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 _UNSAFE_HOST_ERROR = "URL sumber mengarah ke host/IP yang tidak diizinkan"
 
@@ -243,6 +247,138 @@ class _TextExtractor(HTMLParser):
             self.parts.append(data)
 
 
+def _pdf_literal(raw: bytes) -> str:
+    output = bytearray()
+    index = 0
+    while index < len(raw):
+        byte = raw[index]
+        if byte != 0x5C:  # backslash
+            output.append(byte)
+            index += 1
+            continue
+        index += 1
+        if index >= len(raw):
+            break
+        escape = raw[index]
+        mapping = {ord("n"): 10, ord("r"): 13, ord("t"): 9, ord("b"): 8, ord("f"): 12}
+        if escape in mapping:
+            output.append(mapping[escape])
+            index += 1
+        elif 0x30 <= escape <= 0x37:
+            digits = raw[index:index + 3]
+            match = re.match(rb"[0-7]{1,3}", digits)
+            output.append(int(match.group(0), 8) & 0xFF if match else escape)
+            index += len(match.group(0)) if match else 1
+        elif escape in (10, 13):
+            index += 1
+        else:
+            output.append(escape)
+            index += 1
+    return output.decode("latin-1", errors="replace")
+
+
+def _pdf_text_from_content(content: bytes) -> str:
+    blocks: list[str] = []
+    for block in re.findall(rb"BT(.*?)ET", content, re.S):
+        parts: list[str] = []
+        for token in re.finditer(rb"\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]+>", block):
+            raw = token.group(0)
+            if raw.startswith(b"("):
+                text = _pdf_literal(raw[1:-1])
+            else:
+                hex_digits = re.sub(rb"\s", b"", raw[1:-1])
+                if len(hex_digits) % 2:
+                    hex_digits += b"0"
+                try:
+                    text = bytes.fromhex(hex_digits.decode("ascii")).decode("latin-1", errors="replace")
+                except ValueError:
+                    continue
+            if text:
+                parts.append(text)
+        joined = " ".join(" ".join(parts).split())
+        if joined:
+            blocks.append(joined)
+    return "\n".join(blocks)
+
+
+def _pdf_objects(body: bytes) -> dict[int, bytes]:
+    objects: dict[int, bytes] = {}
+    for match in re.finditer(rb"(\d+)\s+\d+\s+obj\b(.*?)\bendobj", body, re.S):
+        objects[int(match.group(1))] = match.group(2)
+    return objects
+
+
+def _pdf_stream(obj: bytes) -> bytes | None:
+    match = re.search(rb"stream(?:\r\n|\n|\r)", obj)
+    if not match:
+        return None
+    header = obj[:match.start()]
+    data = obj[match.end():]
+    length = re.search(rb"/Length\s+(\d+)\b", header)
+    if length:
+        size = int(length.group(1))
+        if size < 0 or size > len(data):
+            return None
+        data = data[:size]
+    else:
+        end = data.find(b"endstream")
+        if end < 0:
+            return None
+        data = data[:end].rstrip(b"\r\n")
+    if b"/FlateDecode" in header:
+        try:
+            return zlib.decompress(data)
+        except zlib.error:
+            return None
+    if b"/Filter" in header:
+        return None
+    return data
+
+
+def _extract_pdf(body: bytes) -> tuple[str, str, list[dict[str, Any]]]:
+    """Extract per-page text from a simple text-based PDF, preserving page numbers."""
+    if not body.startswith(b"%PDF-"):
+        raise SourceCaptureError("File bukan PDF yang valid")
+    if re.search(rb"/Encrypt\s", body):
+        raise SourceCaptureError("PDF terenkripsi tidak didukung")
+    objects = _pdf_objects(body)
+    page_objects = [
+        (number, obj) for number, obj in sorted(objects.items())
+        if re.search(rb"/Type\s*/Page(?!s)", obj)
+    ]
+    pages: list[dict[str, Any]] = []
+    if page_objects:
+        if len(page_objects) > MAX_PDF_PAGES:
+            raise SourceCaptureError("Jumlah halaman PDF melampaui batas")
+        for index, (_number, obj) in enumerate(page_objects):
+            contents = re.search(rb"/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)", obj)
+            chunks: list[str] = []
+            if contents:
+                for ref in re.findall(rb"(\d+)\s+\d+\s+R", contents.group(1)):
+                    stream = _pdf_stream(objects.get(int(ref), b""))
+                    if stream is not None:
+                        chunks.append(_pdf_text_from_content(stream))
+            text = "\n".join(chunk for chunk in chunks if chunk.strip())
+            if text.strip():
+                pages.append({"page": index + 1, "text": text.strip()})
+    else:
+        chunks = []
+        for _number, obj in sorted(objects.items()):
+            stream = _pdf_stream(obj)
+            if stream is not None:
+                extracted = _pdf_text_from_content(stream)
+                if extracted.strip():
+                    chunks.append(extracted.strip())
+        if chunks:
+            pages.append({"page": 1, "text": "\n".join(chunks)})
+    if not pages:
+        raise SourceCaptureError("Teks PDF tidak dapat diekstrak")
+    combined = "\n\n".join(page["text"] for page in pages)
+    if len(combined) > MAX_PDF_TEXT_CHARACTERS:
+        raise SourceCaptureError("Teks PDF melampaui batas")
+    return "", combined, pages
+
+
 def _extract(body: bytes, content_type: str) -> tuple[str, str, str]:
     charset = "utf-8"
     for part in content_type.split(";")[1:]:
@@ -345,7 +481,7 @@ def capture_source(
                 raise SourceCaptureError(f"HTTP sumber gagal: {status}")
             content_type = (response.headers.get("Content-Type") or "").lower()
             media_type = content_type.split(";", 1)[0].strip()
-            if media_type not in ALLOWED_CONTENT_TYPES:
+            if media_type not in ALLOWED_CONTENT_TYPES and media_type != "application/octet-stream":
                 raise SourceCaptureError("Jenis konten sumber tidak didukung")
             declared = response.headers.get("Content-Length")
             if declared:
@@ -358,9 +494,17 @@ def capture_source(
             body = response.read(max_bytes + 1)
             if len(body) > max_bytes:
                 raise SourceCaptureError("Ukuran sumber melampaui batas")
-            title, text, charset = _extract(body, content_type)
+            pages: list[dict[str, Any]] = []
+            if media_type == "application/pdf" or (media_type == "application/octet-stream" and body.startswith(b"%PDF-")):
+                title, text, pages = _extract_pdf(body)
+                charset = "utf-8"
+                media_type = "application/pdf"
+            elif media_type == "application/octet-stream":
+                raise SourceCaptureError("Jenis konten sumber tidak didukung")
+            else:
+                title, text, charset = _extract(body, content_type)
             captured_at = datetime.now(timezone.utc).isoformat()
-            return {
+            result = {
                 "schema_version": 1,
                 "requested_url": url,
                 "final_url": current_url,
@@ -376,6 +520,11 @@ def capture_source(
                 "capture_state": "captured",
                 "verification_state": "not_verified",
             }
+            if pages:
+                result["pages"] = pages
+                result["page_count"] = len(pages)
+                result["extraction_state"] = "text_pages_only_no_visual_ocr"
+            return result
     except SourceCaptureError:
         raise
     except (http.client.HTTPException, TimeoutError, OSError) as exc:

@@ -61,7 +61,7 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
 
     def test_media_discovery_rejects_unknown_types_and_invalid_queries(self):
         with self.assertRaises(WorkspaceError):
-            search_media_sources("music", media_type="video")
+            search_media_sources("music", media_type="document")
         with self.assertRaises(WorkspaceError):
             search_media_sources(" ")
 

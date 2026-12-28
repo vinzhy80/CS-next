@@ -2089,4 +2089,19 @@ Physical-device testing and release signing are excluded. Do not request a devic
 - **Result:** **Pass 1 INCOMPLETE** under `ACTIVE_BATCH.md`. Unresolved required items: live semantic multimodal inspection verification, rights-review workflow, video-footage discovery and PDF visual extraction, UI question/skip choices, logo asset, full interactive preview, current-head Android and APK verification. No source regression or placeholder was introduced.
 - **Commit:** `e058b50` — Pass 1 final source commit (recorded in `docs/PASS1_DISPOSITION_MATRIX.md`). Engine and Android source remain unchanged since `67970ce`.
 - **Remaining:** Pass 2 final checks and single product debug APK build have not started.
-- **Next action:** owner decides whether to close the listed product gaps in a new authorized pass; do not start Pass 2 until the frozen Pass 1 source is accepted.
+- **Next action:** record the gap-closure commit SHA, then owner decides on Pass 2 start.
+
+### 2026-12-28 — Pass 1 gap closure: rights review, video search, PDF text, question UI, logo
+
+- **Task:** Close the five Pass 1 gaps listed in `docs/PASS1_DISPOSITION_MATRIX.md`.
+- **Changes:**
+  - `engine/workspace_assets.py`: added `rights_state`/`rights_review` default fields and explicit `review_workspace_asset_rights` (states `verified`, `partially_verified`, `unknown`, `restricted`, `not_permitted`; `verified` requires licence and evidence; reviewer and timestamp recorded; media file untouched). Bridge `workspace_media.rights.review` and capability `workspace_asset_rights_review`; scene manifest exposes review metadata and treats only explicit verified/approved states as accepted.
+  - `engine/research_discovery.py`: `search_media_sources` now accepts `video` and searches Wikimedia Commons (`filetype:video`) via the existing `_get_json` path; results keep provider, licence, attribution, source/landing URL, and `candidate_state: unreviewed`. MCP `cs.search_media` enum/validation updated; agent context prompt updated.
+  - `engine/source_capture.py`: accepts `application/pdf` (and PDF magic under octet-stream), extracts per-page text from page content streams (`FlateDecode` supported, encrypted PDF rejected, page count/text bounds), returns `pages[]`, `page_count`, and `extraction_state: text_pages_only_no_visual_ocr`. No visual OCR is claimed.
+  - `android/.../StudioActivity.kt`: when an agent reply contains a question, shows `AI tentukan sendiri`, `Saya ingin memberikan arahan sendiri` (reveals custom text input), and `Lewati pertanyaan`; each sends an explicit reply.
+  - Logo: added `res/drawable/ic_csnext_logo.xml` (original abstract aperture mark), monochrome variant, adaptive icon `res/mipmap-anydpi-v26/ic_launcher.xml`, vector fallback, `colors.xml`, 48 px `mipmap-mdpi/ic_launcher.png`, and 24 px `drawable-mdpi/ic_csnext_logo_24.png`; `AndroidManifest.xml` references `@mipmap/ic_launcher`.
+  - Docs: updated `docs/PASS1_DISPOSITION_MATRIX.md`; `STATUS.md` and `WORK_INVENTORY.md` notes.
+- **Evidence:** `python3 -m unittest tests.test_pass1_gaps tests.test_research_discovery_provider tests.test_source_capture tests.test_workspace_assets tests.test_bridge tests.test_cs_mcp_server tests.test_creative_workflow tests.test_android_runtime_scripts` — 157 tests OK. Android Kotlin/Robolectric compile and APK build — **NOT VERIFIED** (no JDK/Gradle/Android SDK). Logo PNG checked at 24/48 px by file/dimension test; runtime launcher visual NOT VERIFIED. Live semantic multimodal inspection still NOT VERIFIED.
+- **Commit:** see final report for exact gap-closure SHA (pushed to `main`).
+- **Remaining:** PDF visual/OCR extraction for image-based pages, rights-review Android UI, full interactive preview, live provider semantic inspection, current-head Android compile and Pass 2 APK build.
+- **Next action:** Pass 2 can start only after owner accepts this frozen source; run final checks, then build the product debug APK once.

@@ -891,13 +891,15 @@ def build_scene_media_manifest(
                 terms = [term.casefold() for term in (query or description).split() if len(term) > 2]
                 if terms and sum(term in haystack for term in terms) >= max(1, min(2, len(terms))):
                     candidates.append(asset)
+            accepted_rights = {"verified", "approved", "public_domain"}
             candidate_rows = [{
                 "asset_id": item.get("id"), "title": item.get("title"),
                 "asset_type": item.get("asset_type"), "mime_type": item.get("mime_type"),
                 "rights_state": item.get("rights_state", "unknown"),
+                "rights_review": item.get("rights_review") if isinstance(item.get("rights_review"), dict) else None,
                 "match_basis": "explicit_scene_assignment" if item.get("id") in required_ids else "metadata_suggestion",
             } for item in candidates[:10]]
-            rights_pending = any(item.get("rights_state", "unknown") not in {"approved", "public_domain"} for item in candidates)
+            rights_pending = any(item.get("rights_state", "unknown") not in accepted_rights for item in candidates)
             state = "ready_for_review" if candidate_rows and not rights_pending else (
                 "rights_review_required" if candidate_rows else "asset_needed"
             )
