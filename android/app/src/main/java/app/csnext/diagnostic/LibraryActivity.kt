@@ -1,5 +1,6 @@
 package app.csnext.diagnostic
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -1574,6 +1575,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        TextButton(onClick = { (context as? Activity)?.finish() }) { Text("‹ Kembali ke Project") }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("CONTENT STUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
