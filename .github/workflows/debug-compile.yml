@@ -1,0 +1,39 @@
+name: Debug Kotlin compile
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Compile Kotlin and surface errors
+        shell: bash
+        run: |
+          set +e
+          gradle -p android :app:compileDebugUnitTestKotlin --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next" > compile.log 2>&1
+          status=$?
+          grep -E '^e: |error:|FAILURE|What went wrong|Caused by' compile.log | head -30 | while IFS= read -r line; do
+            clean="${line//%/%25}"
+            echo "::error::${clean:0:900}"
+          done
+          exit $status
