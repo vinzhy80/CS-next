@@ -55,6 +55,16 @@ If your agent session was already running before this instruction changed, reloa
 - Build and verify the personal-use product APK using the repository's supported debug build path. Report build evidence separately from runtime/device verification; do not imply the APK was installed or tested.
 - Report only concrete changes and evidence. If no change was made, say so; if a claim is not verified, label it NOT VERIFIED.
 
+## Owner's operational constraints — 28 December 2026
+
+These constraints apply to the current APK update/setup work and must be read together with the product scope above:
+
+- **Do not shift avoidable work to the owner.** Use available repository and GitHub capabilities directly. Do not present a manual GitHub configuration step as if the requested fix were completed. If an operation genuinely requires owner-only access that the connected tools do not provide, state the exact limitation and what remains blocked.
+- **APK updates must preserve app data.** Keep the product application ID and signing identity stable across builds, and increase versionCode. Never tell the owner to uninstall for an ordinary update. Uninstalling destroys the app-private Debian/PRoot runtime and forces first-run provisioning again.
+- **First-run setup must be understandable.** Show meaningful named stages and explanations, retain the latest known stage while low-level logs continue, show only measured download percentages, and never invent an ETA or an overall percentage. Raw shell logs are not an acceptable user-facing progress experience.
+- **Do not call the update/setup work complete merely because source or documentation changed.** Distinguish source changes, APK build availability, install compatibility, and actual runtime persistence. Do not claim an update-compatible APK exists until the build artifact and signing identity are evidenced.
+- **Honor the owner's explicit test constraint for the task at hand.** If the owner says to complete a specific work item without testing, do not manually run tests or initiate a test workflow for that item. Report it as not tested; do not imply verification. This task-level instruction does not silently rewrite the product's general acceptance policy.
+
 ## Mandatory two-pass completion protocol
 
 - `docs/ACTIVE_BATCH.md` is the sole execution map and authorizes exactly two passes: Pass 1 completes all in-scope product implementation/integration and commits the final source; Pass 2 runs final software acceptance checks and then performs one personal-use product debug APK build.
