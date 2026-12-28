@@ -2,7 +2,7 @@
 
 **Snapshot:** 25 December 2026 · **Latest inspected implementation/test source:** `fa4bd0ef2cb3c3a77095e1d607b791d484c407d8` · subsequent commits in this status pass are documentation-only.
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
-**Readiness verdict:** **NOT RELEASE READY.** Product APK assembly exists in prior workflows, but current-main test/build verification, physical-device product acceptance, clean-install acceptance, owner release signing, and live provider-backed audiovisual semantic analysis remain open. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for scope and acceptance boundaries.
+**Readiness verdict:** **CURRENT PRODUCT READINESS NOT YET VERIFIED.** Current-main test/build evidence and live provider-backed audiovisual semantic analysis must be assessed against the latest source. Physical-device testing, clean-install device acceptance, release signing, and signed-release APK are explicitly outside the owner's scope; they are not blockers or pending tasks. Personal-use product debug APK build remains in scope. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) for scope and acceptance boundaries.
 
 **Current-main verification boundary:** Core workflow #962 passed 479 Python tests and Cybara smoke-harness syntax for commit `ccca70e18a64920661aa07bd61138ec18cd96136`, including scoped Editing MCP lifecycle/scope tests. Android workflow #302 compiled the app/test Kotlin sources, then failed one of six Robolectric tests (`galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract`, `LibraryScreenRobolectricTest.kt:231`, `waitForText` timeout). The run did not proceed to the product APK steps. The Editing create/append/history/restore scenario was not the reported failure. No live device or Cybara Editing-tool acceptance is claimed.
 
@@ -22,7 +22,7 @@ Historical CI/device entries below are evidence only for the exact earlier commi
 
 Android workflow #123 also passed diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK upload. The historical release-variant artifact used the debug signing fallback. Current source removes that fallback; new release packaging is blocked without owner signing secrets. Artifacts are GitHub Actions build outputs; they have not been installed or exercised on the target phone.
 
-## NOT VERIFIED (needs the target Android device)
+## NOT VERIFIED (historical device-specific checks; excluded from owner scope)
 
 - Installing and running the product APK on the Xiaomi M2012K11AG (ARM64).
 - Provisioning from the product app (Debian ARM64/PRoot, CS engine, Cybara ARM64) and its resource use.
@@ -309,3 +309,8 @@ The current render implementation is a bounded set of operations (image scale/cr
 - `StudioFlowRobolectricTest` adds `studioEditsConceptScriptAndScenePlanWithFormsWithoutJson` and `studioCreatesConceptScriptAndScenePlanFromEmptyForms`; the fake workflow now returns normalized Concept `custom_fields`.
 - Checks: Android Kotlin/Robolectric was NOT run locally (no JDK/Android toolchain). CI on `main` for commit `b9a526a` passed: Core tests run `52195285199`, Android diagnostic APK run `52195387075` (Robolectric `testDebugUnitTest` including the new form tests, diagnostic and product debug APK assembly, release-signing guard skipped/asserted), and Android runtime diagnostic APK run `52195892295`. Commit `45b450c` added a temporary compile-diagnostic workflow; it was removed in `b9a526a`.
 - SKIP unchanged: physical-device acceptance, live provider/model runs, owner-signed release APK.
+
+
+## Owner scope clarification (28 December 2026)
+
+Physical-device testing and all release-signing activities (keystore, credentials, signed-release APK) are explicitly excluded. Do not list them as open work, blockers, acceptance gates, or reasons to reduce completion. The in-scope delivery artifact is a personal-use product APK built from current `main`; software/CI verification and APK build evidence must still be reported accurately. Historical references below to device acceptance or owner signing describe past plans/evidence only and do not override this scope.
