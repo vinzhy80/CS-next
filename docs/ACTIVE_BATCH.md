@@ -1,92 +1,92 @@
-# CS-next — Active Execution Batch
+# CS-next — Two-Pass Completion Map
 
 **Canonical branch:** `main`  
-**Owner baseline:** 50%  
-**Active batch:** none assigned. Physical-device testing and release signing are explicitly excluded from the owner's delivery scope; neither is a pending task or completion blocker. Product APK build from current source remains in scope.  
-**Rule:** This file is the single concrete task assignment for the active batch. Root `AGENTS.md` is the entry point; this file defines what agents must actually deliver.
+**Execution limit:** exactly two work passes. A third pass, retry cycle, follow-up batch, or deferred implementation pass means this execution FAILED.  
+**Current assignment:** Pass 1 — complete all in-scope product work. Pass 2 — final verification, then one product debug APK build.  
+**Authority:** this is the only active execution map. The complete product requirements remain in `PRODUCT_SPECIFICATION.md`; `PRODUCT_GOAL.md`, `PRODUCT_ACCEPTANCE.md`, `FLEXIBLE_CONTENT_MODEL.md`, `DECISIONS.md`, `EXECUTION_CONTROL.md`, and the current source/inventory provide the detailed requirements and evidence. This map does not narrow them.
 
-## How to execute
+## Owner's execution rule
 
-1. Read root `AGENTS.md`, this file, `docs/PRODUCT_SPECIFICATION.md`, and the relevant current implementation/evidence in `docs/WORK_INVENTORY.md`.
-2. Inspect the latest `main` source before coding. Reuse working contracts and components; do not rebuild existing functionality.
-3. Implement a complete, user-visible vertical slice. Prefer one integrated workflow over several disconnected features.
-4. Keep work on `main` unless a genuine isolation need exists. Coordinate before editing the same files as another active agent.
-5. Run focused software checks where useful. After implementation, perform the applicable source/CI checks and build the latest personal-use product APK. Do not perform or request physical-device testing; it is outside scope. Do not create or require a signed release APK.
-6. Every task must produce a real update, fix, or addition. If a major blocker prevents one item, mark it **SKIP**, give evidence and a revisit condition, and continue with another useful item in this batch.
-7. Do not start Part 2 until Part 1 is complete, committed, verified to the stated boundary, and reported using **Sudah / Belum / Progres**.
+The owner authorizes no more than two executions:
 
-## Part 1 — Scene Media Readiness (completed in prior batches; see inventory)
+1. **PASS 1 — IMPLEMENT EVERYTHING.** One integrated implementation pass that audits the complete current product, resolves every in-scope gap, integrates all product surfaces, updates evidence/docs, and commits the finished source to `main`. Do not build the APK in Pass 1.
+2. **PASS 2 — FINAL CHECKS + ONE APK BUILD.** From the exact final Pass 1 commit, run the complete applicable software/CI acceptance checks once. Only if they pass, build the personal-use product debug APK once from that exact source and preserve the artifact/evidence. Do not start another implementation cycle.
 
-**Target:** 50% → 60%  
-**Outcome:** A user can move from a saved Project Scene Plan to scene-linked, rights-reviewed media assets inside the Android product app—not merely receive a backend manifest.
+A third pass is failure, not an invitation to split the work into more batches. If Pass 1 cannot close an item, Pass 2 must report the execution as **FAILED / INCOMPLETE**; it must not hide the gap, relabel it complete, or silently defer it. If final checks or the APK build fail in Pass 2, report **FAILED** with the exact evidence. Do not claim success or schedule a third pass.
 
-### Why this is the active slice
+Small, targeted checks during Pass 1 are allowed when they directly support implementation. The comprehensive final check belongs to Pass 2 and must happen before the APK build. The APK must be built only once, after final checks, from the same commit that passed them.
 
-The current inventory shows that Scene Plan media requirements and the `creative.media_manifest` Bridge/MCP operation already exist. The manifest can identify per-scene requirements, candidate Project-visible assets, search queries, and rights constraints. The documented gaps are the Android review surface, explicit rights-clearance workflow, and supported candidate acquisition/import. This batch closes that existing backend-to-user workflow instead of duplicating the already-built editing engine operations.
+## Pass 1 — Complete the product, not just the checklist
 
-### Required user workflow
+### 1. Establish the real scope and baseline
 
-1. Open a Project with a saved Concept/Scene Plan and request or refresh its scene media manifest.
-2. See each scene's media requirements, intended use, visual/audio criteria, candidate assets, source/provenance, license/attribution information when available, and readiness state.
-3. Discover candidates using only existing or newly implemented authorized adapters. Start with the currently supported image/audio discovery path where appropriate. Do not pretend unsupported video-footage discovery exists.
-4. Present rights/access status explicitly. A candidate without sufficient rights evidence remains `rights_review_required`; discovery or download is not rights clearance.
-5. Let the user review and explicitly approve/clear a candidate for its stated use. Persist the decision and its supporting license/attribution/provenance data using the repository's established data contracts; do not invent a weaker shortcut.
-6. Acquire/import only assets whose source access and license permit the intended use. Preserve original source URL, provider, license, attribution, checksum, and acquisition outcome where available.
-7. Let the user attach the imported Project-visible asset to the intended scene. Update readiness so the scene no longer appears asset-missing, while retaining the rights record and asset lineage.
-8. Keep unsupported, unavailable, failed, and unreviewed states visible and truthful. Never silently assign a candidate or mark it cleared.
+- Read `AGENTS.md`, this map, the complete `PRODUCT_SPECIFICATION.md`, `PRODUCT_GOAL.md`, `PRODUCT_ACCEPTANCE.md`, `FLEXIBLE_CONTENT_MODEL.md`, `DECISIONS.md`, `EXECUTION_CONTROL.md`, `WORK_INVENTORY.md`, `STATUS.md`, and relevant architecture/implementation docs.
+- Inspect the actual latest `main` source, tests, workflows, and current CI evidence. Reconcile stale claims; do not treat historical notes, percentages, or documentation as implementation proof.
+- Build a deduplicated requirement-to-code-to-acceptance matrix covering every applicable requirement in Product Specification §§1–21 and every still-open inventory item. Mark each as implemented with evidence, fixed in Pass 1, explicitly out of scope by approved product decision, or unresolved. No silent omissions.
+- Inspect all app screens, Engine, Bridge, MCP/agent contracts, runtime/provisioning, provider paths, persistence, exports, renderers, and workflows as one product. Reuse sound code; replace or remove foundations that block correct behavior.
 
-### Scope
+### 2. Close all product capability gaps
 
-- Android Studio/Research/Library UI needed to inspect and act on the scene media manifest.
-- Required Engine/Bridge/MCP contracts for rights review, authorized acquisition/import, and scene attachment, reusing existing APIs where possible.
-- Supported image/audio discovery and acquisition paths that can be completed safely with current providers.
-- Project/Workspace scoping, source provenance, attribution, license constraints, explicit user approval, persistence, and useful error/retry states.
-- Focused automated tests for the real contracts and UI interaction; final relevant test pass and current-source product APK build after implementation.
+The following domains are mandatory audit and completion lanes. They are not separate batches and must be integrated in this one pass.
 
-### Not required in this batch
+- **Product foundation and security:** app lifecycle, authenticated private loopback Bridge, Workspace/Project isolation, validation, safe file/media handling, provenance, rights/access boundaries, error states, cancellation/retry, and truthful capability reporting.
+- **Workspace and Project:** flexible Workspace DNA, Project brief and overrides, references/Knowledge/media libraries, multiple Projects, extensible metadata, non-destructive edits, persistence, revision lineage, restart/recovery, and user-controlled approvals.
+- **Research and Reference Intelligence:** authorized source discovery/capture, evidence and claim provenance, assessment/uncertainty, direct media preparation, actual image/audio/video modality handoff, timestamp/coverage reporting, semantic analysis when a suitable provider is available, structured persistence and visible results. Never represent metadata/transcript as actual audiovisual inspection. Do not bypass login, DRM, access controls, or platform restrictions.
+- **Adaptive creative intelligence:** outcome/context/DNA/evidence-aware decisions; minimum-sufficient workflow; stage skipping/reordering/repetition/branching; flexible content types; optional Script/narration/presenter/music/captions/video; treatment, Concept, Script, Scene Plan, agent execution and resumable review where genuinely applicable. Meet every materially different case in `FLEXIBLE_CONTENT_MODEL.md`; do not force a single genre or sequence.
+- **Media readiness and rights:** scene-linked requirements, candidate discovery through supported authorized sources, explicit rights/attribution review, user approval, eligible acquisition/import, scene attachment, provenance, and truthful unavailable/failed states.
+- **Production and editing:** non-destructive revisioned Edit Projects; appropriate tracks/clips; clip/track operations; sequencing, trim/split/reorder/move/remove; transitions/composition/text/overlays; audio mix/gain/fades/ducking/loudness where required; preview/render parity; queue/cancel/retry; platform variants; output-specific render paths. Do not call a limited operation set a complete editor.
+- **All deliverable types:** video, audio, still image, animation, carousel, document/article/social copy and extensible custom types. A valid non-video task must not be forced into video scenes. Implement only the format capabilities promised by the specification and expose unsupported capabilities honestly.
+- **Quality, export, and delivery:** content/creative/technical/rights/platform QC as applicable; real output files; checksums and source/revision lineage; captions/subtitles with honest timing/ASR status; export/archive integrity; Open/Share; manual publishing handoff; user final approval. No false claims of upload or scheduling.
+- **Accounts and learning:** multiple Workspace accounts without arbitrary small limits; performance snapshots, comparable trends, evidence-ranked recommendations and clear unavailable connector states. Do not invent metrics or silently mutate DNA. Platform API connectors/automated publishing are not required unless an approved decision and supported authorized integration exist.
+- **Android product experience:** native product entry point, Workspace/Project/Studio/Research/Library/Editing/Performance navigation and task surfaces; usable forms and state feedback; loading/empty/error/retry states; file picker and share/export; accessibility/responsive phone layouts; no diagnostic-only entry path masquerading as product. Verify source and Robolectric/JVM behavior, not physical-device behavior.
+- **Runtime, providers, and cost:** product-managed Debian-compatible ARM64 runtime and private Bridge; Cybara integration as currently decided; truthful provider availability and keyless/BYOK/CLI/OAuth modes where supported; no mandatory on-device LLM; no silent paid provider/infrastructure use; practical resource and security bounds.
+- **Integration and recovery:** ensure screens, agent, Bridge, Engine, MCP, persistence, Jobs, assets, revisions, render outputs, export and publication handoff use matching contracts and IDs end to end. Resolve broken links, stale state, duplicate workflows, and cross-screen inconsistencies.
 
-- Do not implement unsupported video scraping or bypass platform login, DRM, signed URLs, or access controls.
-- Do not claim a license is legally cleared merely because a provider returned a license label. Show the source terms and require explicit user review where the system cannot establish suitability.
-- Do not build a general multi-track editor in this batch; the existing Editing Project/timeline work is separate.
-- Do not add platform auto-publishing, paid services, or a new infrastructure stack.
-- Do not count documentation, test definitions, isolated endpoints, or a backend-only manifest as the delivered outcome.
+### 3. Close the inventory without carrying stale work forward
 
-### Acceptance — all must be demonstrated
+- Re-audit every remaining-work item and historical note in `WORK_INVENTORY.md`; verify against current source before accepting it.
+- Explicitly reconcile A–H and all later dated implementation entries, including scene media readiness, editing/timeline, multimodal reference intelligence, adaptive workflow, account performance, captions, variants, render queue, cross-screen recovery, and Studio artifact forms.
+- Preserve already-working capabilities; do not rebuild or count them twice. Fix regressions and incomplete integration rather than adding duplicate endpoints/screens.
+- For every requirement, record the exact source path/behavior and acceptance evidence. If genuinely impossible because an external capability/credential is unavailable, record **SKIP / NOT VERIFIED**, exact reason and impact. A required acceptance item left unresolved makes the two-pass execution **INCOMPLETE**, not 100%.
+- Update `WORK_INVENTORY.md`, `STATUS.md`, and `SESSION_STATE.md` so they describe the actual final Pass 1 source and distinguish implemented, software-tested, provider-verified, built, and not verified.
 
-- A Project with a saved Scene Plan can open a scene-level media readiness view in the product Android app.
-- The view distinguishes at least: asset needed, candidate found but rights review required, rights reviewed/cleared for stated use, imported/available, attached to scene, and unavailable/failed.
-- A user can inspect a supported candidate's source and license/attribution details, explicitly record the review decision, acquire/import an eligible candidate, and attach it to the correct scene.
-- The resulting Scene Plan/manifest and Project Media Library agree on the linked asset and its provenance; no source asset is destructively modified.
-- Unsupported media types and incomplete rights/access information remain explicit; no false success or automatic clearance.
-- Focused Engine/Bridge/MCP and Android UI tests pass on the final source. A product APK is built from that same final source after the relevant final checks.
-- Report exactly what software checks and APK build were exercised. Physical-device testing and release signing are excluded, not outstanding acceptance items.
+### 4. Pass 1 exit gate
 
-## Remaining batch map
+Pass 1 is complete only when:
+- every applicable Product Specification and Product Acceptance requirement has a disposition and none is silently omitted;
+- all in-scope implementation and integration fixes are committed to `main`;
+- focused checks needed during implementation have been run and failures corrected;
+- no known in-scope regression, placeholder, dead control, mock-only success path, or disconnected backend-only feature is misrepresented as delivered;
+- documentation and inventory match the actual source;
+- the exact final Pass 1 commit SHA is recorded;
+- no APK has been built in Pass 1.
 
-The following are product-outcome lanes, not permission to start them early. At the end of each completed batch, re-check the latest inventory and choose the smallest complete vertical slice that advances the stated outcome without duplicating completed work.
+If any required item remains unresolved, Pass 1 is not complete and the overall two-pass target cannot be reported as successful.
 
-| Batch | Target | Product outcome |
-|---|---:|---|
-| Part 1 — active | 50% → 60% | Scene Media Readiness: review, rights decision, supported acquisition/import, and scene attachment in the Android product app. |
-| Part 2 | 60% → 70% | Reference Intelligence: complete the authorized reference-to-semantic-analysis user loop, including real model inspection of available modalities, timestamped evidence, honest coverage/unknowns, persistence, and visible results. |
-| Part 3 | 70% → 80% | Adaptive Creative Workflow: connect Workspace DNA, Project brief, research/evidence, treatment, Script, Scene Plan, and agent execution into a resumable, user-reviewable workflow across content types. |
-| Part 4 | 80% → 90% | Production & Editing: close the highest-value remaining editing/composition gaps with a usable preview/render/QC/revision workflow; support the required output types without treating video as the only format. |
-| Part 5 | 90% → 100% | Product Integration & Delivery: close cross-screen persistence/recovery and export/handoff gaps, run final product acceptance, and build the installable APK from the final verified `main` source. |
+## Pass 2 — Final verification, then one APK build
 
-Part scopes are reviewed at the transition between batches against the then-current source and inventory. Re-scope only to avoid duplicated work or respond to a material owner decision; record the reason. The overall product specification is never narrowed to fit a batch.
+1. Freeze the exact Pass 1 `main` commit. No source edits after the final verification begins.
+2. Run the complete applicable final software acceptance set against that exact commit: full Python/domain suite; Android Kotlin compile and Robolectric/JVM suite; MCP/Cybara contract and script checks; real-media/FFmpeg checks available in CI; security/validation regressions; product acceptance scenarios that can be exercised without a physical device or unavailable external credentials.
+3. Review every result. Any failure means **FAILED**. Do not bypass, weaken, delete, or relabel a failing test to force green. A check requiring unavailable external credentials must be explicitly **NOT VERIFIED/SKIPPED**, with its product impact stated; it cannot be described as passed.
+4. Only after applicable final checks pass, run the supported product debug APK build **once** from the same frozen commit. Do not build diagnostic APK as a substitute. Do not build a release variant.
+5. Verify build exit status, artifact existence, package/application ID, product launcher/manifest, version, artifact size and SHA-256; upload/preserve the product debug APK artifact and record its exact workflow/run, source commit and download location.
+6. Update `STATUS.md`, `WORK_INVENTORY.md`, and `SESSION_STATE.md` with exact test/build evidence and final disposition. These documentation updates must not change the source commit that was tested/built; if a source change is needed, the two-pass execution has failed rather than silently triggering another build.
 
-## Required report
+## Explicit exclusions — never count as pending work
 
-### Sudah
-- User-visible behavior delivered and how it was exercised.
-- Exact commit SHA(s).
-- Focused checks and final checks with PASS/FAIL/NOT VERIFIED/SKIPPED status.
-- Product APK artifact/build evidence tied to the same final source, if built.
+- Physical-device testing, installation on the owner's phone, device screenshots, clean-install device acceptance, and device-only runtime checks.
+- Release signing, signed-release APK, owner keystore, signing credentials/secrets, and release distribution.
+- Automatic social-platform publishing or analytics connectors where no authorized supported integration has been approved; manual publishing handoff is the required foundation.
+- Paid inference/infrastructure without explicit owner opt-in.
+- Bypassing DRM, login, private access, or platform restrictions.
 
-### Belum
-- Every unfinished or unverified acceptance item.
-- Every SKIP with evidence, impact, and revisit condition.
+These exclusions are not blockers, acceptance gates, SKIPs, or progress deductions. A software/CI test is still in scope. Build target is the personal-use product debug APK.
 
-### Progres
-- Baseline 50%, whether Part 1's 60% target is justified by delivered evidence, and the next authorized batch.
-- Do not increase the percentage based on code volume, documentation, tests alone, or an APK build alone.
+## Required final report
+
+Use only evidence tied to the exact final source:
+
+- **Pass 1:** completion result, all implementation areas closed, commit SHA, unresolved required items (must be none for success).
+- **Pass 2:** exact workflow/run and commit; each final check PASS/FAIL/NOT VERIFIED/SKIPPED; one product debug APK build result; artifact filename, size, SHA-256 and location.
+- **Outcome:** **SUCCESS** only if Pass 1 is complete, Pass 2 applicable checks pass, and the one APK build succeeds. Otherwise **FAILED / INCOMPLETE** with exact remaining items.
+- Never use an unsupported percentage, never call physical testing/signing unfinished, and never claim install/device verification.
