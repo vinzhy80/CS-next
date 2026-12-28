@@ -21,6 +21,7 @@ concurrency:
 jobs:
   product-debug:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout exact source commit
         uses: actions/checkout@v4
