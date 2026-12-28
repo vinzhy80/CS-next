@@ -282,31 +282,31 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
         }
     }
 
-    if (showWorkspace) SimpleDialog("Workspace baru", "Buat Workspace", { showWorkspace = false }, canConfirm = workspaceName.isNotBlank()) {
+    if (showWorkspace) SimpleDialog("Workspace baru", "Buat Workspace", { showWorkspace = false }, {
         perform {
             val created = withContext(Dispatchers.IO) { client().execute("workspace.create", JSONObject().put("name", workspaceName.trim()).put("description", workspaceDescription.trim()).put("dna", JSONObject())) }
             loadWorkspaces()
             selected = created
         }
         showWorkspace = false
-    }) {
+    }, canConfirm = workspaceName.isNotBlank()) {
         OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama Workspace") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
     }
 
-    if (showProject) SimpleDialog("Project baru", "Buat Project", { showProject = false }, canConfirm = projectTitle.isNotBlank()) {
+    if (showProject) SimpleDialog("Project baru", "Buat Project", { showProject = false }, {
         val id = selected?.optString("id").orEmpty()
         perform {
             withContext(Dispatchers.IO) { client().execute("project.create", JSONObject().put("workspace_id", id).put("title", projectTitle.trim()).put("brief", projectBrief.trim())) }
             loadProjects(id)
         }
         showProject = false
-    }) {
+    }, canConfirm = projectTitle.isNotBlank()) {
         OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Nama Project") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief awal") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
     }
 
-    if (showResearch && selected != null && selectedProject != null) SimpleDialog("Catat klaim riset", "Simpan klaim", { showResearch = false }, canConfirm = researchClaim.isNotBlank()) {
+    if (showResearch && selected != null && selectedProject != null) SimpleDialog("Catat klaim riset", "Simpan klaim", { showResearch = false }, {
         val w = selected!!.optString("id")
         val p = selectedProject!!.optString("id")
         perform {
@@ -314,12 +314,12 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             loadProjectData(w, p)
         }
         showResearch = false
-    }) {
+    }, canConfirm = researchClaim.isNotBlank()) {
         OutlinedTextField(researchClaim, { researchClaim = it }, label = { Text("Klaim atau pertanyaan yang perlu diverifikasi") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         Text("Klaim baru disimpan sebagai belum terverifikasi. Tambahkan sumber dan bukti sebelum menyatakan fakta didukung.", color = Muted, fontSize = 11.sp)
     }
 
-    if (showConcept && selected != null && selectedProject != null) SimpleDialog("Kembangkan konsep", "Simpan konsep", { showConcept = false }, canConfirm = conceptAngle.isNotBlank()) {
+    if (showConcept && selected != null && selectedProject != null) SimpleDialog("Kembangkan konsep", "Simpan konsep", { showConcept = false }, {
         val w = selected!!.optString("id")
         val p = selectedProject!!.optString("id")
         perform {
@@ -329,12 +329,12 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             }
         }
         showConcept = false
-    }) {
+    }, canConfirm = conceptAngle.isNotBlank()) {
         OutlinedTextField(conceptAngle, { conceptAngle = it }, label = { Text("Sudut pandang / ide utama") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         OutlinedTextField(conceptHook, { conceptHook = it }, label = { Text("Hook (opsional)") }, modifier = Modifier.fillMaxWidth())
     }
 
-    if (showContent && selected != null && selectedProject != null) SimpleDialog("Draft konten", "Simpan draft", { showContent = false }, canConfirm = contentTitle.isNotBlank()) {
+    if (showContent && selected != null && selectedProject != null) SimpleDialog("Draft konten", "Simpan draft", { showContent = false }, {
         val w = selected!!.optString("id")
         val p = selectedProject!!.optString("id")
         perform {
@@ -346,7 +346,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             loadProjectData(w, p)
         }
         showContent = false
-    }) {
+    }, canConfirm = contentTitle.isNotBlank()) {
         OutlinedTextField(contentTitle, { contentTitle = it }, label = { Text("Judul konten") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(contentType, { contentType = it }, label = { Text("Jenis (article, video, social_post, dll.)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(contentBody, { contentBody = it }, label = { Text("Isi draft") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
