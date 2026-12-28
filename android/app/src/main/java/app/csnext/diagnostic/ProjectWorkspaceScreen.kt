@@ -83,12 +83,14 @@ fun ProjectWorkspaceScreen(
     var scriptLabel by remember { mutableStateOf("") }
     var scriptText by remember { mutableStateOf("") }
     var scriptNotes by remember { mutableStateOf("") }
+    var scriptEditIndex by remember { mutableStateOf(-1) }
     var showScene by remember { mutableStateOf(false) }
     var sceneTitle by remember { mutableStateOf("") }
     var sceneNarration by remember { mutableStateOf("") }
     var sceneVisual by remember { mutableStateOf("") }
     var sceneDuration by remember { mutableStateOf("5") }
     var sceneRequirement by remember { mutableStateOf("") }
+    var sceneEditIndex by remember { mutableStateOf(-1) }
 
     var importType by remember { mutableStateOf("video") }
     var rightsAsset by remember { mutableStateOf<JSONObject?>(null) }
@@ -267,21 +269,44 @@ fun ProjectWorkspaceScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Script", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { scriptLabel = ""; scriptText = ""; scriptNotes = ""; showScript = true }) { Text("Tambah bagian") }
+                        TextButton(onClick = { scriptEditIndex = -1; scriptLabel = ""; scriptText = ""; scriptNotes = ""; showScript = true }) { Text("Tambah bagian") }
                     }
                     (plan?.optJSONArray("script").objects() ?: emptyList()).forEachIndexed { index, part ->
                         StudioCard {
-                            Text(part.optString("label", "Bagian ${index + 1}"), fontWeight = FontWeight.Medium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(part.optString("label", "Bagian ${index + 1}"), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                TextButton(onClick = {
+                                    scriptEditIndex = index; scriptLabel = part.optString("label")
+                                    scriptText = part.optString("text"); scriptNotes = part.optString("notes"); showScript = true
+                                }) { Text("Edit") }
+                                TextButton(onClick = { perform {
+                                    execute("planning.save", JSONObject().put("concept", plan?.optJSONObject("concept") ?: JSONObject().put("angle", "Konsep awal"))
+                                        .put("script", withoutIndex(plan?.optJSONArray("script"), index)).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
+                                } }) { Text("Hapus") }
+                            }
                             Text(part.optString("text"), color = Muted, fontSize = 12.sp, maxLines = 5)
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Scene plan", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { sceneTitle = ""; sceneNarration = ""; sceneVisual = ""; sceneDuration = "5"; sceneRequirement = ""; showScene = true }) { Text("Tambah scene") }
+                        TextButton(onClick = { sceneEditIndex = -1; sceneTitle = ""; sceneNarration = ""; sceneVisual = ""; sceneDuration = "5"; sceneRequirement = ""; showScene = true }) { Text("Tambah scene") }
                     }
                     (plan?.optJSONArray("scenes").objects() ?: emptyList()).forEachIndexed { index, scene ->
                         StudioCard {
-                            Text("Scene ${index + 1} · ${scene.optString("title")}", fontWeight = FontWeight.Medium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Scene ${index + 1} · ${scene.optString("title")}", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                TextButton(onClick = {
+                                    sceneEditIndex = index; sceneTitle = scene.optString("title")
+                                    sceneNarration = scene.optString("narration"); sceneVisual = scene.optString("visual_direction")
+                                    sceneDuration = scene.optString("duration_seconds", "5")
+                                    sceneRequirement = scene.optJSONArray("media_requirements")?.optJSONObject(0)?.optString("description").orEmpty()
+                                    showScene = true
+                                }) { Text("Edit") }
+                                TextButton(onClick = { perform {
+                                    execute("planning.save", JSONObject().put("concept", plan?.optJSONObject("concept") ?: JSONObject().put("angle", "Konsep awal"))
+                                        .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", withoutIndex(plan?.optJSONArray("scenes"), index)))
+                                } }) { Text("Hapus") }
+                            }
                             Text("${scene.optString("duration_seconds")} detik · ${scene.optString("visual_direction")}", color = Muted, fontSize = 12.sp)
                             Text(scene.optString("narration"), fontSize = 12.sp)
                         }
@@ -517,10 +542,11 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(conceptDuration, { conceptDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi target (detik)") })
     }
 
-    if (showScript) StudioDialog("Bagian script", "Tambah bagian", { showScript = false }, {
+    if (showScript) StudioDialog("Bagian script", if (scriptEditIndex >= 0) "Simpan bagian" else "Tambah bagian", { showScript = false }, {
         perform {
             val rows = JSONArray((plan?.optJSONArray("script") ?: JSONArray()).toString())
-            rows.put(JSONObject().put("label", scriptLabel.ifBlank { "Bagian ${rows.length() + 1}" }).put("text", scriptText.trim()).put("notes", scriptNotes.trim()))
+            val part = JSONObject().put("label", scriptLabel.ifBlank { "Bagian " + (rows.length() + 1) }).put("text", scriptText.trim()).put("notes", scriptNotes.trim())
+            if (scriptEditIndex >= 0 && scriptEditIndex < rows.length()) rows.put(scriptEditIndex, part) else rows.put(part)
             val c = plan?.optJSONObject("concept") ?: JSONObject()
             execute("planning.save", JSONObject().put("concept", c).put("script", rows).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
         }
@@ -531,14 +557,14 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(scriptNotes, { scriptNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan produksi") })
     }
 
-    if (showScene) StudioDialog("Tambah scene", "Tambah scene", { showScene = false }, {
+    if (showScene) StudioDialog(if (sceneEditIndex >= 0) "Edit scene" else "Tambah scene", if (sceneEditIndex >= 0) "Simpan scene" else "Tambah scene", { showScene = false }, {
         perform {
             val rows = JSONArray((plan?.optJSONArray("scenes") ?: JSONArray()).toString())
             val scene = JSONObject().put("title", sceneTitle.trim()).put("narration", sceneNarration.trim())
                 .put("visual_direction", sceneVisual.trim()).put("duration_seconds", sceneDuration.toIntOrNull() ?: 5)
                 .put("reference_ids", JSONArray()).put("research_ids", JSONArray()).put("asset_ids", JSONArray())
             if (sceneRequirement.isNotBlank()) scene.put("media_requirements", JSONArray().put(JSONObject().put("media_type", "video").put("description", sceneRequirement.trim()).put("search_query", sceneRequirement.trim())))
-            rows.put(scene)
+            if (sceneEditIndex >= 0 && sceneEditIndex < rows.length()) rows.put(sceneEditIndex, scene) else rows.put(scene)
             execute("planning.save", JSONObject().put("concept", plan?.optJSONObject("concept") ?: JSONObject().put("angle", "Konsep awal"))
                 .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", rows))
         }
@@ -646,6 +672,14 @@ private fun JSONArray?.objects(): List<JSONObject> =
 
 private fun JSONArray?.strings(): List<String> =
     if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { value -> value.isNotBlank() } }
+
+
+private fun withoutIndex(source: JSONArray?, index: Int): JSONArray {
+    val result = JSONArray()
+    if (source == null) return result
+    for (i in 0 until source.length()) if (i != index) result.put(source.opt(i))
+    return result
+}
 
 private fun queryDisplayName(context: Context, uri: Uri): String {
     val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
