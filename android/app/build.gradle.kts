@@ -5,13 +5,18 @@ plugins {
 }
 
 val releaseStoreFile = providers.environmentVariable("CSNEXT_RELEASE_STORE_FILE").orNull
+val productBuild = providers.gradleProperty("productBuild").getOrElse("false").toBoolean()
+val productDebugSigning = providers.gradleProperty("productDebugSigning").getOrElse("false").toBoolean()
+val productDebugStoreFile = providers.environmentVariable("CSNEXT_DEBUG_KEYSTORE_PATH").orNull
+val productDebugStorePassword = providers.environmentVariable("CSNEXT_DEBUG_KEYSTORE_PASSWORD").orNull
+val productDebugKeyAlias = providers.environmentVariable("CSNEXT_DEBUG_KEY_ALIAS").orNull
+val productDebugKeyPassword = providers.environmentVariable("CSNEXT_DEBUG_KEY_PASSWORD").orNull
 
 android {
     namespace = "app.csnext.diagnostic"
     compileSdk = 34
 
     defaultConfig {
-        val productBuild = providers.gradleProperty("productBuild").getOrElse("false").toBoolean()
         applicationId = if (productBuild) {
             providers.gradleProperty("productApplicationId").getOrElse("app.csnext")
         } else {
@@ -45,6 +50,18 @@ android {
         buildConfig = true
     }
 
+    if (productDebugSigning) {
+        require(!productDebugStoreFile.isNullOrBlank()) { "CSNEXT_DEBUG_KEYSTORE_PATH is required for a stable product update signature." }
+        require(!productDebugStorePassword.isNullOrBlank()) { "CSNEXT_DEBUG_KEYSTORE_PASSWORD is required." }
+        require(!productDebugKeyAlias.isNullOrBlank()) { "CSNEXT_DEBUG_KEY_ALIAS is required." }
+        require(!productDebugKeyPassword.isNullOrBlank()) { "CSNEXT_DEBUG_KEY_PASSWORD is required." }
+        signingConfigs.create("productDebug") {
+            storeFile = file(productDebugStoreFile!!)
+            storePassword = productDebugStorePassword
+            keyAlias = productDebugKeyAlias
+            keyPassword = productDebugKeyPassword
+        }
+    }
     if (releaseStoreFile != null) {
         signingConfigs.create("release") {
             storeFile = file(releaseStoreFile)
@@ -54,6 +71,11 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            if (productBuild && productDebugSigning) {
+                signingConfig = signingConfigs.getByName("productDebug")
+            }
+        }
         getByName("release") {
             isMinifyEnabled = false
             // Never silently sign a release variant with the public debug key.
