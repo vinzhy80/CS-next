@@ -247,6 +247,26 @@ class PdfExtractionTests(unittest.TestCase):
         with self.assertRaises(SourceCaptureError):
             _extract_pdf(b"not a pdf")
 
+    def test_image_only_page_is_reported_as_unextracted_limitation(self):
+        pdf = _make_pdf().replace(
+            b"BT <48656C6C6F> Tj ET", b"/Im1 Do",
+        )
+        _title, text, pages = _extract_pdf(pdf)
+        self.assertEqual(len(pages), 3)
+        self.assertEqual(pages[2]["state"], "image_only_or_no_text_extracted")
+        self.assertEqual(pages[2]["text"], "")
+        self.assertNotIn("Hello", text)
+
+    def test_capture_reports_unextracted_page_numbers(self):
+        pdf = _make_pdf().replace(b"BT <48656C6C6F> Tj ET", b"/Im1 Do")
+        connection = _FakeConnection(pdf, {"Content-Type": "application/pdf"})
+        factory = lambda *args, **kwargs: connection
+        result = capture_source("https://example.org/report.pdf",
+                                resolver=_resolver, connection_factory=factory)
+        self.assertEqual(result["page_count"], 3)
+        self.assertEqual(result["unextracted_pages"], [3])
+        self.assertEqual(result["pages"][2]["state"], "image_only_or_no_text_extracted")
+
     def test_capture_source_returns_pages_for_pdf_content_type(self):
         pdf = _make_pdf()
         connection = _FakeConnection(pdf, {"Content-Type": "application/pdf"})
@@ -271,6 +291,18 @@ class AndroidGapTests(unittest.TestCase):
             "answerAgentQuestion",
         ):
             self.assertIn(label, source)
+
+    def test_library_has_workspace_asset_rights_review_controls(self):
+        source = (ROOT / "android/app/src/main/java/app/csnext/diagnostic/LibraryActivity.kt").read_text(encoding="utf-8")
+        for token in (
+            "Tinjau hak",
+            "Simpan review hak",
+            "workspace_media.rights.review",
+            "rights_review_open_",
+            "rights_decision_$value",
+            "Status verified membutuhkan lisensi dan bukti",
+        ):
+            self.assertIn(token, source)
 
     def test_logo_resources_are_original_abstract_and_manifest_references_icon(self):
         manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")

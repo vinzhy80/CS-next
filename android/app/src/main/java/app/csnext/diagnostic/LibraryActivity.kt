@@ -127,6 +127,13 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
     var jobDetail by remember { mutableStateOf("") }
     val projectMedia = remember { mutableStateListOf<ListRow>() }
     val libraryMedia = remember { mutableStateListOf<ListRow>() }
+    var rightsTarget by remember { mutableStateOf<ListRow?>(null) }
+    var rightsDecision by remember { mutableStateOf("partially_verified") }
+    var rightsLicense by remember { mutableStateOf("") }
+    var rightsAttribution by remember { mutableStateOf("") }
+    var rightsEvidence by remember { mutableStateOf("") }
+    var rightsReviewer by remember { mutableStateOf("Studio user") }
+    var rightsStatus by remember { mutableStateOf("") }
     var renderTarget by remember { mutableStateOf<ListRow?>(null) }
     var renderWidth by remember { mutableStateOf("") }
     var renderHeight by remember { mutableStateOf("") }
@@ -1274,6 +1281,29 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             .put("workspace_id", workspaceId)).optJSONArray("assets"))
         "${rows.size} Media di Library Workspace." to { libraryMedia.clear(); libraryMedia.addAll(rows) }
     }
+    fun reviewAssetRights(row: ListRow) {
+        if (rightsDecision == "verified" && (rightsLicense.isBlank() || rightsEvidence.isBlank())) {
+            rightsStatus = "Status verified membutuhkan lisensi dan bukti review."
+            return
+        }
+        runAsync("Menyimpan review hak pakai…") { c ->
+            val payload = JSONObject()
+                .put("workspace_id", workspaceId).put("id", row.id)
+                .put("decision", rightsDecision)
+                .put("reviewer", rightsReviewer.trim().ifBlank { "Studio user" })
+                .put("license", rightsLicense.trim())
+                .put("attribution", rightsAttribution.trim())
+                .put("evidence", rightsEvidence.trim())
+            val updated = c.execute("workspace_media.rights.review", payload)
+            val rows = readAssetRows(c.execute("workspace_media.list", JSONObject()
+                .put("workspace_id", workspaceId)).optJSONArray("assets"))
+            val decision = updated.optString("rights_state")
+            "${row.title}: hak pakai disimpan sebagai $decision." to {
+                libraryMedia.clear(); libraryMedia.addAll(rows)
+                rightsStatus = "Hak pakai ${row.title}: $decision"
+            }
+        }
+    }
     fun linkMedia(row: ListRow) = runAsync("Menautkan media…") { c ->
         c.execute("project.media.link", JSONObject().put("workspace_id", workspaceId)
             .put("project_id", projectId).put("id", row.id))
@@ -1739,7 +1769,49 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                             Text(row.title, style = MaterialTheme.typography.bodyMedium)
                             Text(row.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }
-                        TextButton(onClick = { linkMedia(row) }, enabled = !loading) { Text("Tautkan") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { rightsTarget = row; rightsStatus = "" }, enabled = !loading,
+                                modifier = Modifier.testTag("rights_review_open_${row.id}")) { Text("Tinjau hak") }
+                            TextButton(onClick = { linkMedia(row) }, enabled = !loading) { Text("Tautkan") }
+                        }
+                    }
+                }
+                rightsTarget?.let { asset ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Review hak pakai: ${asset.title}", style = MaterialTheme.typography.titleSmall)
+                            Text("Pilih status setelah memeriksa sumber dan lisensinya. Status verified wajib lisensi dan bukti.",
+                                style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(
+                                    "verified" to "Terverifikasi",
+                                    "partially_verified" to "Sebagian",
+                                    "unknown" to "Belum diketahui",
+                                    "restricted" to "Dibatasi",
+                                    "not_permitted" to "Tidak diizinkan",
+                                ).forEach { (value, label) ->
+                                    TextButton(onClick = { rightsDecision = value; rightsStatus = "" },
+                                        modifier = Modifier.testTag("rights_decision_$value")) {
+                                        Text(if (rightsDecision == value) "• $label" else label)
+                                    }
+                                }
+                            }
+                            OutlinedTextField(rightsLicense, { rightsLicense = it },
+                                label = { Text("Lisensi") }, modifier = Modifier.fillMaxWidth().testTag("rights_license"), singleLine = true)
+                            OutlinedTextField(rightsAttribution, { rightsAttribution = it },
+                                label = { Text("Atribusi") }, modifier = Modifier.fillMaxWidth().testTag("rights_attribution"), singleLine = true)
+                            OutlinedTextField(rightsEvidence, { rightsEvidence = it },
+                                label = { Text("Bukti review (sumber/lisensi)") }, modifier = Modifier.fillMaxWidth().testTag("rights_evidence"))
+                            OutlinedTextField(rightsReviewer, { rightsReviewer = it },
+                                label = { Text("Reviewer") }, modifier = Modifier.fillMaxWidth().testTag("rights_reviewer"), singleLine = true)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { reviewAssetRights(asset) }, enabled = !loading,
+                                    modifier = Modifier.testTag("rights_save")) { Text("Simpan review hak") }
+                                TextButton(onClick = { rightsTarget = null; rightsStatus = "" }, enabled = !loading) { Text("Tutup") }
+                            }
+                            if (rightsStatus.isNotBlank()) Text(rightsStatus, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("rights_status"))
+                        }
                     }
                 }
             }

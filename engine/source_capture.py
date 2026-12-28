@@ -358,9 +358,14 @@ def _extract_pdf(body: bytes) -> tuple[str, str, list[dict[str, Any]]]:
                     stream = _pdf_stream(objects.get(int(ref), b""))
                     if stream is not None:
                         chunks.append(_pdf_text_from_content(stream))
-            text = "\n".join(chunk for chunk in chunks if chunk.strip())
-            if text.strip():
-                pages.append({"page": index + 1, "text": text.strip()})
+            text = "\n".join(chunk for chunk in chunks if chunk.strip()).strip()
+            if text:
+                pages.append({"page": index + 1, "text": text, "state": "text_extracted"})
+            else:
+                pages.append({
+                    "page": index + 1, "text": "", "state": "image_only_or_no_text_extracted",
+                    "limitation": "Visual/OCR page inspection is not available for this page",
+                })
     else:
         chunks = []
         for _number, obj in sorted(objects.items()):
@@ -369,11 +374,10 @@ def _extract_pdf(body: bytes) -> tuple[str, str, list[dict[str, Any]]]:
                 extracted = _pdf_text_from_content(stream)
                 if extracted.strip():
                     chunks.append(extracted.strip())
-        if chunks:
-            pages.append({"page": 1, "text": "\n".join(chunks)})
-    if not pages:
-        raise SourceCaptureError("Teks PDF tidak dapat diekstrak")
-    combined = "\n\n".join(page["text"] for page in pages)
+        if not chunks:
+            raise SourceCaptureError("Teks PDF tidak dapat diekstrak")
+        pages.append({"page": 1, "text": "\n".join(chunks), "state": "text_extracted"})
+    combined = "\n\n".join(page["text"] for page in pages if page["text"])
     if len(combined) > MAX_PDF_TEXT_CHARACTERS:
         raise SourceCaptureError("Teks PDF melampaui batas")
     return "", combined, pages
@@ -523,6 +527,9 @@ def capture_source(
             if pages:
                 result["pages"] = pages
                 result["page_count"] = len(pages)
+                result["unextracted_pages"] = [
+                    page["page"] for page in pages if page.get("state") != "text_extracted"
+                ]
                 result["extraction_state"] = "text_pages_only_no_visual_ocr"
             return result
     except SourceCaptureError:
