@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -172,7 +173,19 @@ fun ProjectWorkspaceScreen(
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri).use { source ->
                             requireNotNull(source) { "File yang dipilih tidak dapat dibuka" }
-                            FileOutputStream(staged!!).use { target -> source.copyTo(target, 1024 * 1024) }
+                            FileOutputStream(staged!!).use { target ->
+                                val buffer = ByteArray(64 * 1024)
+                                var total = 0L
+                                while (true) {
+                                    val read = source.read(buffer)
+                                    if (read < 0) break
+                                    total += read
+                                    require(total <= 512L * 1024L * 1024L) {
+                                        "Ukuran file melebihi batas impor 512 MB. Pilih file yang lebih kecil."
+                                    }
+                                    target.write(buffer, 0, read)
+                                }
+                            }
                         }
                         require(staged!!.length() > 0L) { "File yang dipilih kosong" }
                         val mediaTitle = displayName.substringBeforeLast('.', displayName).take(240).ifBlank { "Imported media" }
@@ -185,19 +198,46 @@ fun ProjectWorkspaceScreen(
         }
     }
 
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Ruang Project", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                Text("Riset → Rencana → Media → Editing → Review", fontSize = 11.sp, color = Muted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("STUDIO PROJECT", fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, color = Muted)
+                Text(tab.label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text(
+                    when (tab) {
+                        StudioTab.RESEARCH -> "Telusuri sumber dan periksa bukti."
+                        StudioTab.PLAN -> "Susun konsep, naskah, dan struktur konten."
+                        StudioTab.MEDIA -> "Kelola aset dan status hak penggunaannya."
+                        StudioTab.EDIT -> "Atur timeline dan proses render."
+                        StudioTab.REVIEW -> "Periksa hasil dan berikan persetujuan."
+                    },
+                    fontSize = 12.sp, color = Muted
+                )
             }
             if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Accent)
-            else TextButton(onClick = { perform { reload() } }) { Text("Muat ulang") }
+            else TextButton(onClick = { perform { reload() } }) { Text("Segarkan") }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             StudioTab.entries.forEach { item ->
-                if (tab == item) Button(onClick = { tab = item }, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(item.label) }
-                else TextButton(onClick = { tab = item }, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)) { Text(item.label, color = Muted) }
+                FilterChip(
+                    selected = tab == item,
+                    onClick = { tab = item },
+                    label = { Text(item.label, maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFFE5EEE8),
+                        selectedLabelColor = Accent
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = tab == item,
+                        borderColor = Color(0xFFDDE4DE),
+                        selectedBorderColor = Color(0xFFB8CDBF)
+                    )
+                )
             }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
@@ -684,8 +724,13 @@ fun ProjectWorkspaceScreen(
 
 @Composable
 private fun StudioCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
