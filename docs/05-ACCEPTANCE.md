@@ -59,7 +59,7 @@ Do not retain stale screenshots or test artifacts as proof of a later implementa
 
 ## Current implementation limits
 
-The Android UI is now connected to Workspace/Project management, source discovery and promotion, source capture, exact-quote evidence review, transcript-based reference signal analysis, concept/script/scene planning, Android document-picker media import, rights review, Project media linking, timeline construction and clip operations, render queue controls, revision restore, and human content approval.
+The Android UI is now connected to Workspace/Project management, source discovery and promotion, source capture, exact-quote evidence review, transcript-based reference signal analysis, concept/script/scene planning, Android document-picker media import, rights review, Project media linking, timeline construction and clip add/trim/split/reorder/remove operations, render queue controls, revision restore, and human content approval.
 
 The following remain incomplete or require further integration:
 - Semantic AI creator analysis is not run by the lexical analysis action; it prepares a prompt for an agent. Do not claim AI analysis until an agent returns and persists a result.
