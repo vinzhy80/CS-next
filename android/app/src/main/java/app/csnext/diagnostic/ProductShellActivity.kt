@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -103,10 +104,11 @@ class ProductShellActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = Color(0xFF33493D),
-                    secondary = Color(0xFF5B665F),
-                    background = Color(0xFFFAFAF8),
-                    surface = Color(0xFFFAFAF8)
+                    primary = Color(0xFF202020),
+                    onPrimary = Color(0xFFFFFFFF),
+                    secondary = Color(0xFF686868),
+                    background = Color(0xFFF7F7F5),
+                    surface = Color(0xFFFFFFFF)
                 )
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -584,361 +586,253 @@ class ProductShellActivity : ComponentActivity() {
             return
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text(
-                        "CONTENT STUDIO",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text("CS-next", style = MaterialTheme.typography.headlineMedium)
+        Surface(Modifier.fillMaxSize(), color = Color(0xFFF7F7F5)) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("CS / CONTENT STUDIO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF777777))
+                        Text(selectedWorkspace?.name ?: "Ruang kreatif", style = MaterialTheme.typography.titleLarge, color = Color(0xFF171717))
+                    }
+                    if (selectedWorkspace != null) {
+                        TextButton(onClick = {
+                            selectedWorkspace = null
+                            selectedProject = null
+                            scope.launch { loadAndResume() }
+                        }, enabled = !loading) { Text("Workspace") }
+                    }
                 }
-            }
-            if (selectedWorkspace == null) {
-                Text("Workspace", style = MaterialTheme.typography.titleLarge)
-                Text("Pilih ruang kerja. DNA, Project, riset, dan media tersimpan di dalam Workspace.")
-                Button(
-                    onClick = { showWorkspaceForm = !showWorkspaceForm },
-                    enabled = !loading
-                ) { Text("Workspace baru") }
-                if (showWorkspaceForm) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+
+                if (selectedWorkspace == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Mulai dari ide.", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF171717))
+                        Text("Pilih ruang kreatif untuk melanjutkan identitas, project, riset, dan media konten.", color = Color(0xFF686868))
+                    }
+                    Button(onClick = { showWorkspaceForm = !showWorkspaceForm }, enabled = !loading) {
+                        Text(if (showWorkspaceForm) "Tutup form" else "Buat Workspace")
+                    }
+                    if (showWorkspaceForm) {
+                        Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("Workspace baru", style = MaterialTheme.typography.titleMedium)
+                                OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama Workspace") }, modifier = Modifier.fillMaxWidth().testTag("workspace_name"), singleLine = true)
+                                OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Arah singkat (opsional)") }, modifier = Modifier.fillMaxWidth().testTag("workspace_description"), minLines = 2)
+                                Button(onClick = {
+                                    scope.launch {
+                                        loading = true
+                                        try {
+                                            val payload = JSONObject().put("name", workspaceName.trim()).put("description", workspaceDescription.trim()).put("dna", JSONObject())
+                                            val createdWorkspace = withContext(Dispatchers.IO) { client().execute("workspace.create", payload) }
+                                            showWorkspaceForm = false
+                                            workspaceName = ""
+                                            workspaceDescription = ""
+                                            status = "Workspace berhasil dibuat."
+                                            val data = withContext(Dispatchers.IO) { client().execute("workspace.list", JSONObject()) }
+                                            workspaces.clear()
+                                            val arr = data.optJSONArray("workspaces")
+                                            if (arr != null) for (i in 0 until arr.length()) {
+                                                val item = arr.optJSONObject(i) ?: continue
+                                                workspaces.add(NamedId(item.optString("id"), item.optString("name").ifBlank { "Workspace" }))
+                                            }
+                                            status = "Daftar Workspace diperbarui."
+                                        } catch (e: Exception) {
+                                            status = "Workspace gagal dibuat."
+                                        } finally { loading = false }
+                                    }
+                                }, enabled = workspaceName.trim().length >= 2 && !loading) { Text("Simpan Workspace") }
+                            }
+                        }
+                    }
+                    Text("Workspace Anda", style = MaterialTheme.typography.titleMedium, color = Color(0xFF222222))
+                    if (workspaces.isEmpty() && !loading) Text("Belum ada Workspace.", color = Color(0xFF777777))
+                    workspaces.forEach { ws ->
+                        Surface(
+                            Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openWorkspaceInternal(ws) } },
+                            color = Color.White, shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Buat Workspace", style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(
-                                workspaceName, { workspaceName = it },
-                                label = { Text("Nama") },
-                                modifier = Modifier.fillMaxWidth().testTag("workspace_name"),
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                workspaceDescription, { workspaceDescription = it },
-                                label = { Text("Deskripsi") },
-                                modifier = Modifier.fillMaxWidth().testTag("workspace_description")
-                            )
+                            Row(Modifier.padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(ws.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF202020))
+                                    Text("Workspace · Buka ruang kreatif", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                }
+                                Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF777777))
+                            }
+                        }
+                    }
+                } else if (selectedProject == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Apa yang ingin dibuat?", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
+                        Text("Mulai dari ide atau brief. CS membantu mengembangkan konten sesuai konteks Workspace.", color = Color(0xFF686868))
+                    }
+                    Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Judul atau ide konten") }, placeholder = { Text("Apa yang ingin dikembangkan?") }, modifier = Modifier.fillMaxWidth().testTag("new_project_title"), singleLine = true)
+                            OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Arahan tambahan (opsional)") }, placeholder = { Text("Tujuan, audiens, format, referensi, batasan…") }, modifier = Modifier.fillMaxWidth().testTag("new_project_brief"), minLines = 3)
                             Button(onClick = {
                                 scope.launch {
                                     loading = true
                                     try {
-                                        val payload = JSONObject().put("name", workspaceName.trim())
-                                            .put("description", workspaceDescription.trim())
-                                            .put("dna", JSONObject())
-                                        val created = withContext(Dispatchers.IO) {
-                                            client().execute("workspace.create", payload)
-                                        }
-                                        showWorkspaceForm = false
-                                        workspaceName = ""
-                                        workspaceDescription = ""
-                                        status = "Workspace dibuat: ${created.optString("name")}"
+                                        val ws = selectedWorkspace!!
                                         val data = withContext(Dispatchers.IO) {
-                                            client().execute("workspace.list", JSONObject())
+                                            client().execute("project.create", JSONObject().put("workspace_id", ws.id).put("title", newProjectTitle.trim()).put("brief", newProjectBrief.trim()))
                                         }
-                                        workspaces.clear()
-                                        val arr = data.optJSONArray("workspaces")
-                                        if (arr != null) for (i in 0 until arr.length()) {
-                                            val o = arr.optJSONObject(i) ?: continue
-                                            workspaces.add(
-                                                NamedId(o.optString("id"), o.optString("name").ifBlank { "Workspace" })
-                                            )
-                                        }
-                                        status = if (workspaces.isEmpty()) "Belum ada Workspace."
-                                        else "${workspaces.size} Workspace tersedia."
-                                    } catch (e: Exception) {
-                                        status = "Gagal membuat Workspace: ${e.message}"
-                                    } finally {
-                                        loading = false
-                                    }
+                                        val createdProject = NamedId(data.optString("id"), data.optString("title").ifBlank { newProjectTitle.trim() })
+                                        projects.add(0, createdProject)
+                                        newProjectTitle = ""
+                                        newProjectBrief = ""
+                                        openProjectInternal(createdProject)
+                                    } catch (e: Exception) { status = "Project gagal dibuat." }
+                                    finally { loading = false }
                                 }
-                            }, enabled = workspaceName.trim().length >= 2 && !loading) { Text("Buat Workspace") }
+                            }, enabled = newProjectTitle.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth()) { Text("Mulai Project") }
                         }
                     }
-                }
-                if (workspaces.isEmpty() && !loading) Text("Belum ada Workspace.")
-                workspaces.forEach { ws ->
-                    Card(modifier = Modifier.fillMaxWidth().clickable(enabled = !loading) {
-                        scope.launch { openWorkspaceInternal(ws) }
-                    }) {
-                        Column(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(ws.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Buka Workspace",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                    }
-                }
-            } else {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleLarge)
-                        Text("Workspace")
-                    }
-                    TextButton(onClick = {
-                        selectedWorkspace = null
-                        selectedProject = null
-                        scope.launch { loadAndResume() }
-                    }, enabled = !loading) { Text("Semua") }
-                }
-                if (selectedProject == null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                    ) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("DNA Workspace", style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                "AI membantu merumuskan identitas dan standar Workspace. Kamu cukup jelaskan kebutuhan; hasilnya bisa ditinjau sebelum disimpan.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedTextField(
-                                dnaPrompt, { dnaPrompt = it },
-                                label = { Text("Ceritakan Workspace ini (opsional)") },
-                                placeholder = { Text("Contoh: studio untuk mengembangkan konten edukasi dan dokumenter...") },
-                                modifier = Modifier.fillMaxWidth().testTag("dna_prompt"),
-                                minLines = 2
-                            )
-                            Button(
-                                onClick = {
-                                    val ws = selectedWorkspace ?: return@Button
-                                    scope.launch {
-                                        dnaGenerating = true
-                                        dnaAssistStatus = "AI sedang menyusun rancangan DNA…"
-                                        try {
-                                            val draft = buildDnaWithAgent(ws.name, dnaPrompt)
-                                            val merged = JSONObject(dnaExtra.toString())
-                                            val keys = draft.keys()
-                                            while (keys.hasNext()) {
-                                                val key = keys.next()
-                                                merged.put(key, draft.get(key))
-                                            }
-                                            setDna(merged)
-                                            showDnaEditor = true
-                                            dnaAssistStatus = "Rancangan siap ditinjau. Periksa dan simpan jika sudah sesuai."
-                                        } catch (e: Exception) {
-                                            dnaAssistStatus = e.message ?: "Gagal menyusun DNA dengan AI."
-                                        } finally {
-                                            dnaGenerating = false
-                                        }
-                                    }
-                                },
-                                enabled = !loading && !dnaGenerating
-                            ) {
-                                if (dnaGenerating) CircularProgressIndicator() else Text("Susun DNA dengan AI")
-                            }
-                            if (dnaAssistStatus.isNotBlank()) {
-                                Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.secondary)
-                            }
-                            if (!showDnaEditor) {
-                                OutlinedButton(
-                                    onClick = { showDnaEditor = true },
-                                    enabled = !loading
-                                ) { Text("Edit DNA manual") }
-                            } else {
-                                Text("Tinjau dan sesuaikan", style = MaterialTheme.typography.titleMedium)
-                                OutlinedTextField(
-                                    dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") },
-                                    modifier = Modifier.fillMaxWidth().testTag("dna_identity")
-                                )
-                                OutlinedTextField(
-                                    dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") },
-                                    modifier = Modifier.fillMaxWidth().testTag("dna_direction")
-                                )
-                                OutlinedTextField(
-                                    dnaCharacter, { dnaCharacter = it }, label = { Text("Karakter") },
-                                    modifier = Modifier.fillMaxWidth().testTag("dna_character")
-                                )
-                                OutlinedTextField(
-                                    dnaRules, { dnaRules = it }, label = { Text("Aturan kerja") },
-                                    modifier = Modifier.fillMaxWidth().testTag("dna_rules"), minLines = 2
-                                )
-                                OutlinedTextField(
-                                    dnaStandards, { dnaStandards = it }, label = { Text("Standar konten") },
-                                    modifier = Modifier.fillMaxWidth().testTag("dna_standards"), minLines = 2
-                                )
-                                Button(onClick = {
-                                    scope.launch {
-                                        loading = true
-                                        try {
-                                            val ws = selectedWorkspace!!
-                                            withContext(Dispatchers.IO) {
-                                                client().execute(
-                                                    "workspace.update_dna",
-                                                    JSONObject().put("workspace_id", ws.id).put("dna", dnaObject())
-                                                )
-                                            }
-                                            dnaAssistStatus = "DNA Workspace tersimpan."
-                                            status = "DNA Workspace tersimpan."
-                                        } catch (e: Exception) {
-                                            dnaAssistStatus = "Gagal menyimpan DNA: " + (e.message ?: "unknown error")
-                                        } finally {
-                                            loading = false
-                                        }
-                                    }
-                                }, enabled = !loading && !dnaGenerating) { Text("Simpan DNA") }
-                                TextButton(onClick = { showDnaEditor = false }) { Text("Tutup editor") }
-                            }
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Project", style = MaterialTheme.typography.titleLarge)
-                        Button(onClick = { showProjectForm = !showProjectForm }) { Text("Project baru") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Project", style = MaterialTheme.typography.titleLarge, color = Color(0xFF222222))
+                        TextButton(onClick = { showProjectForm = !showProjectForm }) { Text("Project manual") }
                     }
                     if (showProjectForm) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    newProjectTitle, { newProjectTitle = it },
-                                    label = { Text("Nama Project") },
-                                    modifier = Modifier.fillMaxWidth().testTag("new_project_title")
-                                )
-                                OutlinedTextField(
-                                    newProjectBrief, { newProjectBrief = it },
-                                    label = { Text("Brief / ide konten") },
-                                    modifier = Modifier.fillMaxWidth().testTag("new_project_brief"),
-                                    minLines = 3
-                                )
+                        Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Nama Project") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Brief konten") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                                 Button(onClick = {
                                     scope.launch {
                                         loading = true
                                         try {
                                             val ws = selectedWorkspace!!
-                                            val data = withContext(Dispatchers.IO) {
-                                                client().execute(
-                                                    "project.create",
-                                                    JSONObject().put("workspace_id", ws.id)
-                                                        .put("title", newProjectTitle.trim())
-                                                        .put("brief", newProjectBrief.trim())
-                                                )
-                                            }
-                                            projects.add(
-                                                0,
-                                                NamedId(data.optString("id"), data.optString("title"))
-                                            )
+                                            val data = withContext(Dispatchers.IO) { client().execute("project.create", JSONObject().put("workspace_id", ws.id).put("title", newProjectTitle.trim()).put("brief", newProjectBrief.trim())) }
+                                            projects.add(0, NamedId(data.optString("id"), data.optString("title")))
                                             newProjectTitle = ""
                                             newProjectBrief = ""
                                             showProjectForm = false
                                             status = "Project dibuat."
-                                        } catch (e: Exception) {
-                                            status = "Gagal membuat Project: ${e.message}"
-                                        } finally {
-                                            loading = false
-                                        }
+                                        } catch (e: Exception) { status = "Project gagal dibuat." }
+                                        finally { loading = false }
                                     }
-                                }, enabled = newProjectTitle.isNotBlank() && !loading) { Text("Simpan Project") }
+                                }, enabled = newProjectTitle.isNotBlank() && !loading) { Text("Simpan") }
                             }
                         }
                     }
-                    if (projects.isEmpty()) {
-                        Text("Belum ada Project. Buat Project dari ide atau brief konten.")
-                    }
+                    if (projects.isEmpty()) Text("Project yang dibuat akan muncul di sini.", color = Color(0xFF777777))
                     projects.forEach { project ->
-                        Card(modifier = Modifier.fillMaxWidth().clickable(enabled = !loading) {
-                            scope.launch { openProjectInternal(project) }
-                        }) {
-                            Column(
-                                Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(project.name, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "Draft · Buka detail",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
+                        Surface(Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openProjectInternal(project) } }, color = Color.White, shape = RoundedCornerShape(10.dp)) {
+                            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(project.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF202020))
+                                    Text("Project · Lanjutkan pekerjaan", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                }
+                                Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF777777))
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFE5E5E2))
+                    Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("DNA Workspace", style = MaterialTheme.typography.titleMedium)
+                                    Text("Identitas, arah, karakter, dan standar konten", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                }
+                                TextButton(onClick = { showDnaEditor = !showDnaEditor }) { Text(if (showDnaEditor) "Tutup" else "Atur") }
+                            }
+                            OutlinedTextField(dnaPrompt, { dnaPrompt = it }, label = { Text("Susun DNA dengan AI (opsional)") }, modifier = Modifier.fillMaxWidth().testTag("dna_prompt"), minLines = 2)
+                            OutlinedButton(onClick = {
+                                val ws = selectedWorkspace ?: return@OutlinedButton
+                                scope.launch {
+                                    dnaGenerating = true
+                                    dnaAssistStatus = "AI sedang menyusun DNA…"
+                                    try {
+                                        val draft = buildDnaWithAgent(ws.name, dnaPrompt)
+                                        val merged = JSONObject(dnaExtra.toString())
+                                        val keys = draft.keys()
+                                        while (keys.hasNext()) { val key = keys.next(); merged.put(key, draft.get(key)) }
+                                        setDna(merged)
+                                        showDnaEditor = true
+                                        dnaAssistStatus = "Rancangan siap ditinjau."
+                                    } catch (e: Exception) { dnaAssistStatus = e.message ?: "Gagal menyusun DNA." }
+                                    finally { dnaGenerating = false }
+                                }
+                            }, enabled = !loading && !dnaGenerating) {
+                                if (dnaGenerating) CircularProgressIndicator(modifier = Modifier.height(18.dp)) else Text("Bantu susun dengan AI")
+                            }
+                            if (dnaAssistStatus.isNotBlank()) Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall, color = Color(0xFF686868))
+                            if (showDnaEditor) {
+                                OutlinedTextField(dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") }, modifier = Modifier.fillMaxWidth().testTag("dna_identity"))
+                                OutlinedTextField(dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") }, modifier = Modifier.fillMaxWidth().testTag("dna_direction"))
+                                OutlinedTextField(dnaCharacter, { dnaCharacter = it }, label = { Text("Karakter") }, modifier = Modifier.fillMaxWidth().testTag("dna_character"))
+                                OutlinedTextField(dnaRules, { dnaRules = it }, label = { Text("Aturan kerja") }, modifier = Modifier.fillMaxWidth().testTag("dna_rules"), minLines = 2)
+                                OutlinedTextField(dnaStandards, { dnaStandards = it }, label = { Text("Standar konten") }, modifier = Modifier.fillMaxWidth().testTag("dna_standards"), minLines = 2)
+                                Button(onClick = {
+                                    scope.launch {
+                                        loading = true
+                                        try {
+                                            val ws = selectedWorkspace!!
+                                            withContext(Dispatchers.IO) { client().execute("workspace.update_dna", JSONObject().put("workspace_id", ws.id).put("dna", dnaObject())) }
+                                            dnaAssistStatus = "DNA Workspace tersimpan."
+                                        } catch (e: Exception) { dnaAssistStatus = "DNA gagal disimpan." }
+                                        finally { loading = false }
+                                    }
+                                }, enabled = !loading && !dnaGenerating) { Text("Simpan DNA") }
                             }
                         }
                     }
                 } else {
-                    TextButton(onClick = { selectedProject = null }) { Text("← Kembali ke Project") }
-                    Text("Detail Project", style = MaterialTheme.typography.titleLarge)
-                    OutlinedTextField(
-                        projectTitle, { projectTitle = it },
-                        label = { Text("Judul") },
-                        modifier = Modifier.fillMaxWidth().testTag("project_title")
-                    )
-                    OutlinedTextField(
-                        projectBrief, { projectBrief = it },
-                        label = { Text("Brief konten") },
-                        modifier = Modifier.fillMaxWidth().testTag("project_brief"),
-                        minLines = 5
-                    )
-                    Button(onClick = {
-                        scope.launch {
-                            loading = true
-                            try {
-                                val ws = selectedWorkspace!!
-                                val pr = selectedProject!!
-                                withContext(Dispatchers.IO) {
-                                    client().execute(
-                                        "project.update",
-                                        JSONObject().put("workspace_id", ws.id)
-                                            .put("project_id", pr.id)
-                                            .put("title", projectTitle.trim())
-                                            .put("brief", projectBrief)
-                                    )
+                    TextButton(onClick = { selectedProject = null }) { Text("‹ Semua Project") }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("PROJECT", style = MaterialTheme.typography.labelSmall, color = Color(0xFF777777))
+                        Text(projectTitle.ifBlank { selectedProject!!.name }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
+                        Text("Brief, riset, media, dan produksi dalam satu ruang kerja.", color = Color(0xFF686868))
+                    }
+                    Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Judul Project") }, modifier = Modifier.fillMaxWidth().testTag("project_title"))
+                            OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief dan arahan konten") }, modifier = Modifier.fillMaxWidth().testTag("project_brief"), minLines = 4)
+                            Button(onClick = {
+                                scope.launch {
+                                    loading = true
+                                    try {
+                                        val ws = selectedWorkspace!!
+                                        val pr = selectedProject!!
+                                        withContext(Dispatchers.IO) { client().execute("project.update", JSONObject().put("workspace_id", ws.id).put("project_id", pr.id).put("title", projectTitle.trim()).put("brief", projectBrief)) }
+                                        status = "Project tersimpan."
+                                    } catch (e: Exception) { status = "Project gagal disimpan." }
+                                    finally { loading = false }
                                 }
-                                status = "Project tersimpan."
-                            } catch (e: Exception) {
-                                status = "Gagal menyimpan Project: ${e.message}"
-                            } finally {
-                                loading = false
-                            }
+                            }, enabled = projectTitle.isNotBlank() && !loading) { Text("Simpan perubahan") }
                         }
-                    }, enabled = projectTitle.isNotBlank() && !loading) { Text("Simpan perubahan") }
+                    }
+                    Text("Lanjutkan pekerjaan", style = MaterialTheme.typography.titleMedium)
                     Button(onClick = {
                         val ws = selectedWorkspace!!
                         val pr = selectedProject!!
-                        startActivity(
-                            Intent(this@ProductShellActivity, StudioActivity::class.java)
-                                .putExtra("workspace_id", ws.id)
-                                .putExtra("project_id", pr.id)
-                        )
+                        startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
                     }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Buka Studio") }
-                    Text("Bagian lain Project", style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(onClick = {
                         val ws = selectedWorkspace!!
                         val pr = selectedProject!!
-                        startActivity(
-                            Intent(this@ProductShellActivity, ResearchActivity::class.java)
-                                .putExtra("workspace_id", ws.id)
-                                .putExtra("project_id", pr.id)
-                        )
+                        startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
                     }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Riset & Sumber") }
                     OutlinedButton(onClick = {
                         val ws = selectedWorkspace!!
                         val pr = selectedProject!!
-                        startActivity(
-                            Intent(this@ProductShellActivity, LibraryActivity::class.java)
-                                .putExtra("workspace_id", ws.id)
-                                .putExtra("project_id", pr.id)
-                        )
+                        startActivity(Intent(this@ProductShellActivity, LibraryActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
                     }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Gallery & Media") }
                 }
-            }
-            if (status.isNotBlank()) {
-                Text(
-                    status,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
+
+                if (loading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.height(16.dp))
+                    Text("Memproses…", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                }
+                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFF686868))
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
