@@ -20,6 +20,17 @@
 
 ## Current product state — evidence-bounded
 
+### Current canonical status (28 December 2026, latest evidence first)
+
+- **Frozen Pass 1 source commit:** `795314d`. Later commits are documentation/evidence only.
+- **Pass 1 in-scope executable source: closed.** Rights review (engine, Bridge, Android Library UI), Wikimedia Commons video footage candidate search, PDF per-page text extraction with `unextracted_pages` reporting, Android Studio question-choice UI, and logo resources are implemented and tested. Matrix: `docs/PASS1_DISPOSITION_MATRIX.md`.
+- **Pass 1 full product sign-off: INCOMPLETE** for external-capability limits only: live provider semantic multimodal inspection NOT VERIFIED (no credentials), PDF visual/OCR NOT IMPLEMENTED, full interactive preview partial (bounded prefix).
+- **Pass 2 verification: PASS** on `795314d` — Core tests run `52204693384` PASS; Android run `52204771931` PASS (Kotlin compile, Robolectric, diagnostic APK, product debug APK).
+- **Product debug APK:** `cs-next-product-debug`, artifact ID `18014147105`, 39,756,499 bytes, archive SHA-256 `836e7ec127c97f25b4ae46a16dac9cf24507ef3aba2ebf7cf9382f5a2efc1aec`, expires 2027-01-11. Not installed/device-tested. Physical-device testing and release signing excluded.
+- Dated log entries below (including earlier "NOT VERIFIED", "not started", or "not compiled" notes) are historical evidence for their named earlier commits and are superseded for current status by this block, `STATUS.md` top section, and `READINESS_ASSESSMENT.md`.
+
+### Earlier bounded notes (historical detail)
+
 - Android product UI source exists, including ProductShell, Studio, Research, and Library surfaces. It is not accurate to describe the product UI as wholly unimplemented. Physical-device product acceptance remains separate and open.
 - A diagnostic Android package has demonstrated Debian ARM64/PRoot, Cybara gateway, provider-backed chat, and scoped CS MCP tool calls on the target Xiaomi Android 13 device (.agent4 evidence). This does not by itself prove the product APK's complete workflow.
 - Workspace/Project/DNA, reusable Workspace libraries and Project links, Research capture/evidence/review foundations, creative artifacts/treatment, scoped MCP tools, Bridge operations, jobs, export foundations, and bounded render operations exist in source to varying degrees. Consult WORK_INVENTORY and STATUS for exact boundaries.
@@ -2116,3 +2127,12 @@ Physical-device testing and release signing are excluded. Do not request a devic
 - **Local evidence:** focused Python run — 148 tests OK.
 - **Remaining:** live provider semantic multimodal inspection NOT VERIFIED (no credentials); PDF visual/OCR extraction for image-based pages NOT IMPLEMENTED; full interactive preview remains bounded (preview prefix render). Physical-device testing and release signing excluded.
 - **Next action:** owner decides whether external provider/OCR capability is added; use the built debug APK for private sideload testing.
+
+### 2026-12-28 — Documentation consistency cleanup for Pass 1 / Pass 2 status and APK evidence
+
+- **Task:** Remove contradictions between "Pass 1 INCOMPLETE" wording and successful CI/APK evidence on `main`.
+- **Changes:** Added a canonical two-pass status block to `STATUS.md`, `SESSION_STATE.md`, `WORK_INVENTORY.md`, and `READINESS_ASSESSMENT.md`; rewrote `READINESS_ASSESSMENT.md` for current evidence; marked superseded audit rows in `PASS1_DISPOSITION_MATRIX.md`. The docs now consistently separate: (1) Pass 1 in-scope executable source closed at `795314d`; (2) Pass 1 full product sign-off incomplete only for external limits (live semantic multimodal NOT VERIFIED, PDF visual/OCR NOT IMPLEMENTED, full interactive preview partial); (3) Pass 2 final verification PASS and one product debug APK built in CI from `795314d` (artifact `18014147105`, SHA-256 `836e7ec127c97f25b4ae46a16dac9cf24507ef3aba2ebf7cf9382f5a2efc1aec`); (4) two-pass outcome FAILED/INCOMPLETE for full-product success per `ACTIVE_BATCH.md`.
+- **Evidence:** Documentation-only change; no source or test behavior changed. Checked by searching for stale contradictory statements across the canonical docs.
+- **Commit:** this documentation commit (source remains frozen at `795314d`).
+- **Remaining:** external-capability items listed above; device testing and release signing excluded.
+- **Next action:** none for documentation; owner decision on external capabilities or sideload test of the APK.

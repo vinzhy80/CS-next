@@ -15,7 +15,7 @@
 | Cybara MCP contract script syntax | **PASS** | `bash -n spikes/cybara/test-mcp-contract.sh` |
 | Runtime rootfs script syntax | **PASS** | `bash -n spikes/android-runtime/install-debian-rootfs.sh` |
 | Android Kotlin compile + Robolectric | **NOT VERIFIED** | No JDK, Gradle, or Android SDK in this environment. CI results recorded in `WORK_INVENTORY.md` belong to older named commits. |
-| Product debug APK build | **NOT VERIFIED** | Same toolchain limit. This belongs to Pass 2 and was not attempted. |
+| Product debug APK build | **PASS in CI** | Not available locally (no JDK/Gradle/Android SDK). Built once on GitHub Actions from frozen commit `795314d`: Android run `52204771931`, artifact `cs-next-product-debug` ID `18014147105`, 39,756,499 bytes, archive SHA-256 `836e7ec127c97f25b4ae46a16dac9cf24507ef3aba2ebf7cf9382f5a2efc1aec`. Not installed/device-tested. |
 | Live provider/model semantic inspection | **NOT VERIFIED** | No provider credentials and no live model session in this environment. |
 | Physical-device testing / release signing | **EXCLUDED / SKIP** | Owner scope exclusion; not a pending task or blocker. |
 
@@ -67,27 +67,28 @@ Status words used below: **Implemented** = working source exists and relevant Py
 
 | Item | Disposition | Evidence | Open / excluded |
 |---|---|---|---|
-| A — Android product app | Implemented in source; current-head Android NOT VERIFIED | `ProductShellActivity.kt`, `StudioActivity.kt`, `LibraryActivity.kt`, `ResearchActivity.kt`; historical CI only | No JDK/Gradle here; device excluded. |
+| A — Android product app | Implemented in source; current-head Android compile/Robolectric PASS in CI | `ProductShellActivity.kt`, `StudioActivity.kt`, `LibraryActivity.kt`, `ResearchActivity.kt`; Android workflow run `52204771931` on `795314d` | Physical-device behavior excluded; not claimed. |
 | B — Media production/export | Implemented in source; Python tested | `render.py`, `editing.py`, `captions.py`, `variants.py`, `render_queue.py`, `export_package.py`, `publication_package.py`; focused + full suites | Editing residual limits listed in §11. |
 | C — Device/extension verification | **SKIP (excluded)** | Owner scope clarification | Not an open task. |
 | D — Release acceptance | Machine scenarios: Python PASS (`tests/test_release_acceptance.py`); human/device part SKIP (excluded) | `tests/test_release_acceptance.py`, `tests/test_workflow_e2e.py` | — |
 | E — Documentation bookkeeping | Fixed in `574f494` and this matrix | Restored six canonical docs; added matrix | — |
 | F — Multimodal URL/Reference intelligence | Partial | See §4 and §20 A–K | PDF visual extraction, social connectors, live semantic inspection NOT VERIFIED. |
 | G — Account performance | Partial | `account_performance.py`; `tests/test_account_performance.py` | Recommendations, retention normalization, platform connectors open. |
-| H — Adaptive Creative Treatment | Implemented in source; Python tested | `creative_intelligence.py`; `tests/test_creative_workflow.py` | Live model treatment quality NOT VERIFIED; Android workflow UI not re-verified here. |
+| H — Adaptive Creative Treatment | Implemented in source; Python tested; Android workflow UI compiled/tested in CI | `creative_intelligence.py`; `StudioActivity.kt`; `tests/test_creative_workflow.py`; Android workflow run `52204771931` on `795314d` | Live model treatment quality NOT VERIFIED (no provider credentials). |
 
-## Explicitly not verified or excluded in this Pass 1 audit
+## Explicitly not verified or excluded (current status)
 
-- Android Kotlin/Robolectric compile and screen tests on current source.
-- Product debug APK build (Pass 2 only; not attempted in Pass 1).
-- Live provider/model semantic visual/audio inspection and live Cybara gateway MCP execution.
-- Platform connectors, licensed music catalogs, ASR, PDF visual/OCR extraction, remote publishing.
-- Physical-device testing and release signing — excluded by owner scope.
+- Live provider/model semantic visual/audio inspection and live Cybara gateway MCP execution — **NOT VERIFIED** (no provider credentials in CI or local environment).
+- PDF visual/OCR extraction for image-based pages — **NOT IMPLEMENTED**; text pages and `unextracted_pages` reporting are implemented and tested.
+- Full interactive preview — **partial**; bounded prefix preview render exists and is tested.
+- Platform connectors, licensed music catalogs, ASR, remote publishing — not implemented/unavailable capabilities.
+- Physical-device testing and release signing — excluded by owner scope; not claimed.
+- Superseded earlier audit notes: Android Kotlin/Robolectric compile, screen tests, and the single product debug APK build are **PASS** in GitHub Actions on frozen commit `795314d` (Core run `52204693384`, Android run `52204771931`, artifact `cs-next-product-debug` ID `18014147105`, archive SHA-256 `836e7ec127c97f25b4ae46a16dac9cf24507ef3aba2ebf7cf9382f5a2efc1aec`).
 
 ## Pass 1 conclusion
 
 - Every Product Specification section §§1–21 and every Product Acceptance case A–K has a recorded disposition above. No section is silently omitted.
-- No engine or Android source change was needed in this audit; source code is unchanged since GitHub `67970ce`.
+- Baseline audit source was GitHub `67970ce`; subsequent gap-closure source is frozen at `795314d`. Documentation commits after `795314d` are evidence-only and do not change source.
 - **Gap-closure update (28 Dec 2026):** implemented and focused-tested the five listed Pass 1 gaps: (1) explicit Workspace asset rights review via engine/Bridge; (2) Wikimedia Commons video footage candidate search through the existing media discovery path, Bridge, and MCP `cs.search_media`; (3) PDF per-page text extraction with page locators in `source_capture`; (4) Android Studio three-option question UI with custom instruction input; (5) original monochrome logo vector/adaptive icon and 24/48 px PNG assets. Focused suite: see `SESSION_STATE.md`.
 - **Follow-up gap closure (28 Dec 2026, single pass):** added Android Workspace asset rights-review UI in `LibraryActivity.kt`; PDF image-only pages now reported in `pages[].state` and `unextracted_pages` with explicit limitation (no fake OCR); Android compile, Robolectric, and product debug APK are verified through GitHub Actions on the pushed commit.
 - **Verification outcome:** current-head Android Kotlin compile, Robolectric tests, and one personal-use product debug APK build succeeded on GitHub Actions for commit `795314d` (Core tests run `52204693384`, Android run `52204771931`). External-capability limits remain unresolved: live semantic multimodal inspection NOT VERIFIED (no provider credentials), PDF visual/OCR extraction of image-based pages NOT IMPLEMENTED, full interactive preview remains bounded (preview prefix render). Physical-device testing and release signing stay excluded. Evidence is recorded in `STATUS.md` and `SESSION_STATE.md`.
