@@ -46,31 +46,10 @@ jobs:
       - name: Download and verify pinned ARM64 bootstrap
         run: bash android/scripts/download-bootstrap.sh
 
-      - name: Configure persistent product signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.CSNEXT_DEBUG_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_PASSWORD }}
-        shell: bash
-        run: |
-          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" ]]; then
-            echo "::error::Configure these GitHub Actions secrets once: CSNEXT_DEBUG_KEYSTORE_BASE64, CSNEXT_DEBUG_KEYSTORE_PASSWORD, and CSNEXT_DEBUG_KEY_ALIAS (the same password is used for the keystore and key)."
-            exit 1
-          fi
-          KEYSTORE_PATH="$RUNNER_TEMP/csnext-product-debug.jks"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          echo "CSNEXT_DEBUG_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-          echo "CSNEXT_DEBUG_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "CSNEXT_DEBUG_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "CSNEXT_DEBUG_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-
       - name: Assemble personal-use product debug APK
         run: |
           gradle -p android :app:assembleDebug --no-daemon \
             -PproductBuild=true \
-            -PproductDebugSigning=true \
             -PproductVersionCode="$GITHUB_RUN_NUMBER" \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
