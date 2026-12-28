@@ -657,7 +657,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "planning.save":
         return save_plan(
             w, p, concept=data.get("concept", {}),
-            script=data.get("script", []), scenes=data.get("scenes", []),
+            script=data.get("script"), scenes=data.get("scenes"),
         )
     if action == "planning.update":
         return update_plan(

@@ -317,8 +317,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
         perform {
             withContext(Dispatchers.IO) {
                 client().execute("planning.save", JSONObject().put("workspace_id", w).put("project_id", p)
-                    .put("concept", JSONObject().put("angle", conceptAngle.trim()).put("hook", conceptHook.trim()))
-                    .put("script", JSONArray()).put("scenes", JSONArray()))
+                    .put("concept", JSONObject().put("angle", conceptAngle.trim()).put("hook", conceptHook.trim())))
             }
         }
         showConcept = false
