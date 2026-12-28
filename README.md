@@ -1,0 +1,31 @@
+# CS-next
+
+CS-next adalah fondasi aplikasi Content Studio yang berjalan sebagai aplikasi Android dengan runtime lokal berbasis Debian ARM64/PRoot dan mesin kerja Python.
+
+Produk ini ditujukan untuk membantu pengguna mengembangkan ide, melakukan riset, merancang, memproduksi, meninjau, dan menyiapkan publikasi konten. Sistem harus fleksibel terhadap genre, format, durasi, kanal, dan jenis media.
+
+## Kondisi implementasi
+
+Repository saat ini memiliki:
+- aplikasi Android berbasis Kotlin dan Jetpack Compose;
+- layanan provisioning runtime lokal;
+- Debian/PRoot dan pengelolaan aset runtime di penyimpanan privat aplikasi;
+- Python engine yang dikemas ke aset APK;
+- authenticated loopback Bridge untuk komunikasi aplikasi dengan engine;
+- modul domain untuk workspace, DNA, referensi, riset, perencanaan, job, media, editing, render, artifact, dan paket publikasi.
+
+UI Android yang baru saat ini masih berupa fondasi layar awal dan status runtime. Keberadaan modul engine tidak berarti seluruh alur produk sudah tersedia melalui UI atau sudah tervalidasi end-to-end.
+
+## Mulai membaca
+
+1. [Instruksi agent](AGENTS.md)
+2. [Tujuan dan ruang lingkup produk](docs/01-PRODUCT.md)
+3. [Pengalaman dan prinsip UI](docs/02-EXPERIENCE.md)
+4. [Arsitektur aktual](docs/03-ARCHITECTURE.md)
+5. [Alur produk](docs/04-WORKFLOWS.md)
+6. [Kriteria penerimaan](docs/05-ACCEPTANCE.md)
+7. [Aturan delivery](docs/06-DELIVERY.md)
+
+## Source of truth
+
+Branch `main` adalah acuan kerja. Kode aktual menentukan kondisi implementasi. Dokumen ini menjelaskan tujuan, batasan, dan cara kerja; dokumen tidak boleh dipakai untuk mengklaim fitur sudah selesai tanpa bukti dari implementasi.
