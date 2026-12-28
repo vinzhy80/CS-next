@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -174,6 +175,10 @@ class ProductShellActivity : ComponentActivity() {
         var bootAttempt by remember { mutableIntStateOf(0) }
         var bootMessage by remember { mutableStateOf("Menyiapkan ruang kerja…") }
         var runtimeDetail by remember { mutableStateOf("") }
+        var runtimeStep by remember { mutableIntStateOf(1) }
+        var runtimeStepTitle by remember { mutableStateOf("Menyiapkan fondasi Linux") }
+        var runtimeStepDetail by remember { mutableStateOf("Mempersiapkan komponen lokal untuk pertama kali.") }
+        var runtimeDownloadPercent by remember { mutableStateOf<Int?>(null) }
         var bootError by remember { mutableStateOf<String?>(null) }
         var status by remember { mutableStateOf("") }
         val workspaces = remember { mutableStateListOf<NamedId>() }
@@ -479,7 +484,14 @@ class ProductShellActivity : ComponentActivity() {
                 val serviceRunning = RuntimeProvisioningService.isRunning
                 if (serviceRunning) sawService = true
                 if (snapshot.message.isNotBlank()) {
-                    withContext(Dispatchers.Main) { runtimeDetail = snapshot.message }
+                    val progress = RuntimeSetupProgressMapper.fromMessage(snapshot.message)
+                    withContext(Dispatchers.Main) {
+                        runtimeStep = progress.step
+                        runtimeStepTitle = progress.title
+                        runtimeStepDetail = progress.detail
+                        runtimeDownloadPercent = progress.downloadPercent
+                        runtimeDetail = ""
+                    }
                 }
                 when (snapshot.phase) {
                     RuntimeStatusStore.Phase.READY -> {
@@ -586,24 +598,53 @@ class ProductShellActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text("CS-next", style = MaterialTheme.typography.headlineLarge)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 if (bootError != null) {
-                    Text("Ruang kerja belum siap", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
-                    Text(bootError ?: "", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(14.dp))
-                    Button(onClick = { bootAttempt++ }) { Text("Coba lagi") }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Ruang kerja belum siap", style = MaterialTheme.typography.titleMedium)
+                            Text(bootError ?: "", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF686868))
+                            Button(onClick = { bootAttempt++ }, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan penyiapan") }
+                        }
+                    }
                 } else {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(14.dp))
-                    Text(bootMessage, style = MaterialTheme.typography.titleMedium)
-                    if (runtimeDetail.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            runtimeDetail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Menyiapkan ruang kerja pertama kali", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Komponen Linux dan mesin lokal dipasang satu kali. Saat APK diperbarui, data dan komponen yang sudah terpasang akan tetap digunakan.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF686868)
+                            )
+                            LinearProgressIndicator(
+                                progress = {
+                                    val fraction = if (runtimeDownloadPercent != null && runtimeStep == RuntimeSetupProgressMapper.TOTAL_STEPS) {
+                                        (runtimeStep - 1 + runtimeDownloadPercent!!.coerceIn(0, 100) / 100f) / RuntimeSetupProgressMapper.TOTAL_STEPS
+                                    } else {
+                                        runtimeStep.toFloat() / RuntimeSetupProgressMapper.TOTAL_STEPS
+                                    }
+                                    fraction.coerceIn(0f, 1f)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("Tahap $runtimeStep dari ${RuntimeSetupProgressMapper.TOTAL_STEPS}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF777777))
+                            Text(runtimeStepTitle, style = MaterialTheme.typography.titleMedium)
+                            Text(runtimeStepDetail, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF686868))
+                            if (runtimeDownloadPercent != null) {
+                                Text("Unduhan komponen Agent: ${runtimeDownloadPercent}%", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Text(
+                                "Proses tetap berjalan di latar belakang. Anda boleh meninggalkan layar ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF777777)
+                            )
+                        }
                     }
                 }
             }
