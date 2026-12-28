@@ -30,6 +30,7 @@ Read this file and the relevant canonical documents before changing the product.
 - Prefer end-to-end user-visible behavior over isolated endpoints, scaffolding, documentation-only progress, or technical dashboards.
 - Preserve working backend capabilities unless evidence shows they are wrong or obstruct the redesign. Rebuild presentation and interaction without gratuitously rewriting domain logic.
 - Remove dead controls, duplicate navigation, fake success states, placeholder features, and setup steps that expose internal machinery.
+- Completely replace the legacy navigation model. Do not reuse the old bottom bar, Home/Inbox/Explore/Copilot tabs, tab order, route assumptions, or visual structure. Design the new navigation from real user journeys, implement it as the sole product navigation, and remove obsolete navigation code. A reskinned or renamed legacy navigation is not an acceptable redesign.
 - Every task must deliver at least one real update, fix, or addition. If a substantial external blocker cannot be removed, record SKIP with exact reason, user impact, and revisit condition, then continue with useful work.
 - Use focused checks during development. Do not repeatedly run broad suites or build APKs after every small change. Run the comprehensive applicable checks at the appropriate final stage, then build the intended product debug APK from the verified source.
 - Do not weaken or delete tests to manufacture a pass. Do not claim tests, builds, commits, provider access, or device verification that did not occur.

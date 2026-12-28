@@ -127,24 +127,37 @@ The app owns routine provisioning, service startup, recovery, and health checks.
 - When possible, let the user see a useful artifact being created while background setup continues.
 - Error messages must say what failed, what it affects, and what the user can do. Keep raw technical details available for diagnostics, not as the primary message.
 
-## 6. Main information architecture
+## 6. Navigation must be reinvented, not carried forward
 
-Navigation should reflect user goals, not internal services. The final navigation can evolve, but must keep these conceptual destinations coherent:
+**Delete and replace the entire legacy navigation model. Do not reuse it, preserve it for familiarity, or merely reskin it.** This includes the old bottom navigation and its Home / Inbox / Explore / Copilot arrangement, its destinations, tab order, visual treatment, routing assumptions, and interaction behavior. These are not the starting point for the new information architecture.
 
-- **Home:** resume work, start a new task, and see the next useful action.
-- **Workspaces:** switch/create workspaces and manage identity, DNA, reusable resources, and accounts.
-- **Projects:** access active and past content assignments and their artifacts.
-- **Studio:** develop and execute the selected Project's creative work.
-- **Research:** discover, capture, inspect, compare, and verify references/evidence.
-- **Library:** reusable media, references, knowledge, and assets.
-- **Editor:** revise and assemble deliverables appropriate to the content type.
-- **Gallery/Deliverables:** review, open, share, export, and trace outputs.
-- **Inbox/Jobs:** see work requiring attention, progress, failures, and resumable tasks.
-- **Explore:** discover ideas, formats, methods, and supported sources without imposing a niche.
-- **Copilot:** a contextual assistant that understands the current Workspace and Project; not a disconnected generic chatbot.
-- **Settings/Providers:** optional configuration and diagnostics separated from creative tasks.
+The new navigation must be designed from user journeys and task relationships after auditing the full product. Do not pre-decide that the replacement must be another bottom bar, a drawer, a sidebar, or a fixed set of tabs. Explore and validate the navigation pattern that best fits a one-handed Android creative tool. It may combine a contextual workspace switcher, task entry, adaptive navigation rail/sheet, direct transitions between related artifacts, and other patterns—but only when each solves a demonstrated usability need.
 
-These are capability areas, not an instruction to put every item in a permanent bottom navigation bar. Use hierarchy, contextual entry points, and progressive disclosure to avoid a crowded mobile shell.
+### Navigation design requirements
+
+- Start from user intent and the user's current context, not a list of backend modules.
+- Make the current Workspace, Project, and active artifact understandable without wasting screen space.
+- Make the most frequent actions reachable quickly and less frequent destinations discoverable without clutter.
+- Preserve navigation state, scroll position, drafts, selections, and editing context when moving between related tasks.
+- Provide clear back behavior and predictable return paths; avoid dead ends and modal stacks.
+- Allow direct movement between related research, creative work, assets, editing, and deliverables without forcing users to return to a generic home screen.
+- Surface background jobs and required attention contextually; do not assume they deserve a permanent primary tab.
+- Keep provider configuration and technical diagnostics out of primary creative navigation.
+- Avoid duplicate destinations, ambiguous labels, hidden essential actions, and navigation that exposes internal service names.
+- Support accessibility, touch ergonomics, narrow screens, orientation changes, and adaptive layouts.
+- Do not preserve legacy route names or tab semantics just to reduce migration work. Migrate valid destination capabilities into the new user-centered structure, then remove obsolete navigation code.
+
+### Required redesign process
+
+1. Inventory every current route, screen, entry point, tab, deep link, and navigation state.
+2. Map real user journeys and identify duplicate, orphaned, confusing, and technically exposed destinations.
+3. Define a new information architecture and navigation model from scratch.
+4. Prototype the critical journeys, including first launch, resume work, create from an idea/reference, switch Workspace, move through research and production, edit an output, recover a failed job, and return to an unfinished task.
+5. Implement the new navigation as the sole product navigation. Do not leave old and new systems running side by side.
+6. Remove obsolete navigation components, route definitions, tab labels, and dead destinations after migrating any still-needed capability.
+7. Validate end-to-end task completion, orientation, state preservation, accessibility, and back behavior.
+
+A redesign is not accepted if the old bottom navigation is still present, even with new styling or renamed tabs.
 
 ## 7. Interaction and motion system
 
