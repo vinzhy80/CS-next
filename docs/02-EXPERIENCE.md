@@ -44,12 +44,13 @@ The Android entry point is `HomeActivity`. It provisions the app-private Debian 
 
 The current interface pass uses a compact Android-first Workspace home, a clear local-runtime status, restrained neutral surfaces, and compact stage chips inside the Project workspace. Project actions remain contextual rather than being spread across a permanent global tab bar. A Workspace management surface now exposes reusable knowledge, references, social-account records, and provider/model metadata. Provider setup is deliberately described as metadata only; it does not imply that OAuth, credentials, or a provider connection has been created. Creation and editing dialogs disable confirmation when required fields are empty or invalid, and media import is bounded to 512 MB per file to prevent an unbounded copy into app cache.
 
-The Project workspace now exposes five connected work areas:
+The Project workspace now exposes six connected work areas:
 
 - **Riset:** create claims, search public sources, promote discovery candidates into the reference library, capture source text, attach exact excerpts, review evidence, and prepare creator/reference analysis from supplied transcripts or notes.
 - **Rencana:** create and revise concepts, script sections, and scene plans; existing sections and scenes can be edited or removed.
 - **Media:** import files through Android's document picker into the Workspace media library, link assets to a Project, and record a human rights/licence review. Imported media defaults to `unknown` rights.
 - **Editing:** build a timeline from a saved scene plan, add linked media clips, trim, split, reorder within a track, remove clips, and submit timeline renders to the local queue.
 - **Review:** inspect render job status and QC payloads, retry/cancel eligible jobs, restore editing revisions, and move content drafts through human review to approval.
+- **Serahkan:** select approved content and a Project-linked social account, create a manual publication handoff archive, verify its manifest and checksums, and save the ZIP through Android's document picker. This is a local export; it does not publish or schedule content remotely.
 
 These flows are connected to existing engine contracts. They do not imply that semantic AI analysis has been executed, that all media licences are verified, or that a render has passed QC. The reference-analysis action stores text signals and prepares an agent prompt; semantic analysis awaits an agent. External social publishing remains a manual handoff. Physical-device usability and long-duration media workflows still require real-device verification.
