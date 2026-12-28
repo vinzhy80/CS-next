@@ -139,6 +139,8 @@ class ProductShellRobolectricTest {
             "project.get" -> JSONObject().put("id", "pr-1").put("title", "Proyek Kopi").put("brief", "Brief awal kopi.")
             "project.update" -> JSONObject().put("id", "pr-1").put("title", data.optString("title"))
                 .put("brief", data.optString("brief"))
+            "job.list" -> JSONObject().put("jobs", JSONArray().put(JSONObject()
+                .put("id", "job-1").put("title", "Riset topik kopi").put("type", "research").put("status", "queued")))
             else -> throw IllegalArgumentException("Unexpected action $action")
         }
     }
@@ -246,6 +248,13 @@ class ProductShellRobolectricTest {
         compose.onNodeWithText("Simpan perubahan").performScrollTo().performClick()
         waitForText("Project tersimpan.")
         assertEquals("Brief baru kopi tubruk", recorded.last { it.first == "project.update" }.second.optString("brief"))
+
+        compose.onNodeWithTag("tab_inbox").performClick()
+        waitForText("Inbox")
+        waitForText("Riset topik kopi")
+        assertTrue("Inbox must load real Workspace jobs", recorded.any { it.first == "job.list" })
+        compose.onNodeWithTag("tab_home").performClick()
+        waitForText("Mulai dari ide.")
 
         var bitmap: android.graphics.Bitmap? = null
         scenario!!.onActivity { activity ->
