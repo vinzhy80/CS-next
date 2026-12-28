@@ -912,10 +912,18 @@ class StudioActivity : Activity() {
         initiallyExpanded: Boolean,
         vararg children: android.view.View
     ): LinearLayout {
+        val density = resources.displayMetrics.density
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 8, 10, 8)
-            setBackgroundColor(android.graphics.Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.WHITE)
+                cornerRadius = 14f * density
+                setStroke(
+                    (density).toInt().coerceAtLeast(1),
+                    android.graphics.Color.rgb(232, 232, 229)
+                )
+            }
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -925,9 +933,17 @@ class StudioActivity : Activity() {
         children.forEach { child -> content.addView(child) }
         val header = Button(this).apply {
             text = if (initiallyExpanded) "$title  −" else "$title  +"
-            contentDescription = "Buka bagian $title"
+            contentDescription = if (initiallyExpanded) "Tutup bagian $title" else "Buka bagian $title"
             isAllCaps = false
             textSize = 14f
+            gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
+            setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
+            setTextColor(android.graphics.Color.rgb(32, 32, 32))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(
+                android.graphics.Color.rgb(242, 242, 239)
+            )
+            minHeight = (48 * density).toInt()
+            elevation = 0f
             setOnClickListener {
                 val shouldExpand = content.visibility != android.view.View.VISIBLE
                 studioSectionControls.forEach { (sectionTitle, controls) ->
