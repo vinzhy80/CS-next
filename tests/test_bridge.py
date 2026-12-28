@@ -330,6 +330,47 @@ class BridgeTests(unittest.TestCase):
             data = response.read()
         self.assertIn(b"Authenticated export body.", data)
 
+    def test_authenticated_handoff_archive_download_returns_zip(self):
+        workspace = create_workspace("Handoff HTTP")
+        project = create_project(workspace["id"], "Handoff HTTP Project")
+        content = create_content(
+            workspace["id"], project["id"], "Approved handoff",
+            content_type="social_post", body="Ready for manual upload.",
+            status="approved",
+        )
+        account = dispatch("workspace_account.create", {
+            "workspace_id": workspace["id"], "platform": "YouTube",
+            "display_name": "Handoff Channel", "handle": "@handoff",
+        })
+        dispatch("project.account.link", {
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "id": account["id"],
+        })
+        status, payload = self.request({
+            "action": "publication.export_handoff",
+            "input": {
+                "workspace_id": workspace["id"], "project_id": project["id"],
+                "id": content["id"], "platform": "YouTube",
+                "account_id": account["id"],
+            },
+        }, token=self.token)
+        self.assertEqual(status, 200)
+        export_id = payload["data"]["id"]
+        query = urlencode({
+            "workspace_id": workspace["id"], "project_id": project["id"],
+            "export_id": export_id, "file": "handoff.zip",
+        })
+        request = Request(
+            self.base + "/v1/export/download?" + query,
+            headers={"Authorization": f"Bearer {self.token}"},
+            method="GET",
+        )
+        with urlopen(request, timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get_content_type(), "application/zip")
+            archive = response.read()
+        self.assertTrue(archive.startswith(b"PK"))
+
     def test_health_endpoint_requires_authentication(self):
         request = Request(self.base + "/v1/health", method="GET")
         with self.assertRaises(HTTPError) as raised:

@@ -1020,7 +1020,10 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                     ):
                         raise ValueError("Parameter download export tidak lengkap atau tidak valid")
                     file_name = query["file"][0]
-                    if file_name not in {"content.md", "manifest.json", "archive.zip"}:
+                    if file_name not in {
+                        "content.md", "manifest.json", "archive.zip",
+                        "handoff.md", "handoff.json", "handoff.zip",
+                    }:
                         raise ValueError("File export tidak valid")
                     stream, size = open_export_file(
                         query["workspace_id"][0],
@@ -1032,6 +1035,9 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                         "content.md": "text/markdown",
                         "manifest.json": "application/json",
                         "archive.zip": "application/zip",
+                        "handoff.md": "text/markdown",
+                        "handoff.json": "application/json",
+                        "handoff.zip": "application/zip",
                     }[file_name]
                     self.send_response(200)
                     self.send_header("Content-Type", mime_type)

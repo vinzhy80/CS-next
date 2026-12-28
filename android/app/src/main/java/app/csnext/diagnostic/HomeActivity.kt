@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -98,6 +99,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     var showWorkspace by remember { mutableStateOf(false) }
     var showProject by remember { mutableStateOf(false) }
     var showDna by remember { mutableStateOf(false) }
+    var showWorkspaceTools by remember { mutableStateOf(false) }
     var workspaceName by remember { mutableStateOf("") }
     var workspaceDescription by remember { mutableStateOf("") }
     var projectTitle by remember { mutableStateOf("") }
@@ -177,16 +179,35 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     }
 
     Surface(Modifier.fillMaxSize(), color = Paper) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("CS-next", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text("CONTENT STUDIO", fontSize = 10.sp, letterSpacing = 2.sp, color = Muted)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("CS-next", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text("CONTENT STUDIO", fontSize = 9.sp, letterSpacing = 1.8.sp, color = Muted)
                 }
-                Text(if (bridge.first == "running") "LOKAL AKTIF" else "MENYIAPKAN", fontSize = 10.sp, letterSpacing = 1.sp, color = Accent, fontWeight = FontWeight.SemiBold)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (bridge.first == "running") Color(0xFFE7F0E9) else Color(0xFFF0F1EE),
+                    border = BorderStroke(1.dp, if (bridge.first == "running") Color(0xFFD2E1D6) else Color(0xFFE3E5E1))
+                ) {
+                    Text(
+                        if (bridge.first == "running") "MESIN SIAP" else "MENYIAPKAN",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        fontSize = 9.sp, letterSpacing = 0.8.sp,
+                        color = if (bridge.first == "running") Accent else Muted,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
-            Text(selected?.optString("name") ?: "Ruang kerja kreatif", fontSize = 26.sp, fontWeight = FontWeight.Medium, color = Ink)
-            Text(if (bridge.first == "running") "Identitas kreatif, referensi, riset, dan pekerjaan konten dalam satu Workspace." else runtime.error.ifBlank { runtime.message.ifBlank { "Menyiapkan mesin kerja lokal…" } }, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(
+                selected?.optString("name") ?: "Ruang kerja kreatif",
+                fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = Ink
+            )
+            Text(
+                if (bridge.first == "running") "Workspace menyimpan DNA, referensi, riset, akun, dan seluruh hasil kerja konten."
+                else runtime.error.ifBlank { runtime.message.ifBlank { "Menyiapkan mesin kerja lokal…" } },
+                color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+            )
 
             if (bridge.first != "running") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
@@ -201,11 +222,11 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(when { selectedProject != null -> "RUANG PROJECT"; selected == null -> "WORKSPACE"; else -> "PROJECT" }, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (selectedProject != null) TextButton(onClick = { selectedProject = null }) { Text("Daftar Project") }
-                    else if (selected != null) TextButton(onClick = { selected = null; projects = emptyList() }) { Text("Semua Workspace") }
+                    else if (selected != null) TextButton(onClick = { selected = null; projects = emptyList(); showWorkspaceTools = false }) { Text("Semua Workspace") }
                     if (selectedProject == null) Button(onClick = {
                         if (selected == null) { workspaceName = ""; workspaceDescription = ""; showWorkspace = true }
                         else { projectTitle = ""; projectBrief = ""; showProject = true }
-                    }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
+                    }, enabled = !busy && !showWorkspaceTools, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
                 if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
@@ -219,30 +240,47 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                     if (workspaces.isEmpty()) Text("Belum ada Workspace. Buat ruang kerja untuk menyimpan DNA, referensi, pengetahuan, akun, dan hasil konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(workspaces, key = { it.optString("id") }) { ws ->
-                            Card(Modifier.fillMaxWidth().clickable { selected = ws }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
-                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable { selected = ws },
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+                            ) {
+                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(ws.optString("name"), fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(ws.optString("description").ifBlank { "Belum ada deskripsi" }, fontSize = 12.sp, color = Muted, maxLines = 2)
-                                    Text("Buka ruang kerja →", fontSize = 12.sp, color = Accent)
+                                    Text(ws.optString("description").ifBlank { "DNA dan arahan kreatif belum diisi." }, fontSize = 12.sp, color = Muted, maxLines = 2)
+                                    Text("Buka Workspace", fontSize = 12.sp, color = Accent, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
                     }
+                } else if (showWorkspaceTools) {
+                    WorkspaceToolsScreen(
+                        workspaceId = selected?.optString("id").orEmpty(),
+                        onBack = { showWorkspaceTools = false },
+                        modifier = Modifier.weight(1f)
+                    )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("DNA WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         TextButton(onClick = { showDna = true }) { Text("Atur DNA") }
+                        TextButton(onClick = { showWorkspaceTools = true }) { Text("Kelola") }
                     }
-                    Text(selected?.optString("description").orEmpty().ifBlank { "DNA dan pekerjaan kreatif Workspace ini." }, color = Muted, fontSize = 13.sp)
-                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk menyimpan brief dan memulai alur konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+                    Text(selected?.optString("description").orEmpty().ifBlank { "Atur identitas Workspace, lalu kelola referensi, pengetahuan, akun, dan provider AI." }, color = Muted, fontSize = 13.sp)
+                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk memulai pekerjaan konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(projects, key = { it.optString("id") }) { project ->
-                            Card(Modifier.fillMaxWidth().clickable { selectedProject = project }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable { selectedProject = project },
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+                            ) {
                                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(project.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(project.optString("brief").ifBlank { "Brief belum diisi" }, color = Muted, fontSize = 12.sp, maxLines = 3)
-                                    Text("Tahap: " + project.optString("status", "draft"), color = Accent, fontSize = 11.sp)
-                                    Text("Buka Project →", color = Accent, fontSize = 11.sp)
+                                    Text(project.optString("brief").ifBlank { "Brief belum diisi." }, color = Muted, fontSize = 12.sp, maxLines = 3)
+                                    Text("Status: " + project.optString("status", "draft"), color = Muted, fontSize = 11.sp)
+                                    Text("Buka Project", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
@@ -259,7 +297,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             selected = created
         }
         showWorkspace = false
-    }) {
+    }, canConfirm = workspaceName.isNotBlank()) {
         OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama Workspace") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
     }
@@ -271,7 +309,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             loadProjects(id)
         }
         showProject = false
-    }) {
+    }, canConfirm = projectTitle.isNotBlank()) {
         OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Nama Project") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief awal") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
     }
@@ -284,7 +322,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             loadProjectData(w, p)
         }
         showResearch = false
-    }) {
+    }, canConfirm = researchClaim.isNotBlank()) {
         OutlinedTextField(researchClaim, { researchClaim = it }, label = { Text("Klaim atau pertanyaan yang perlu diverifikasi") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         Text("Klaim baru disimpan sebagai belum terverifikasi. Tambahkan sumber dan bukti sebelum menyatakan fakta didukung.", color = Muted, fontSize = 11.sp)
     }
@@ -299,7 +337,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             }
         }
         showConcept = false
-    }) {
+    }, canConfirm = conceptAngle.isNotBlank()) {
         OutlinedTextField(conceptAngle, { conceptAngle = it }, label = { Text("Sudut pandang / ide utama") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         OutlinedTextField(conceptHook, { conceptHook = it }, label = { Text("Hook (opsional)") }, modifier = Modifier.fillMaxWidth())
     }
@@ -316,7 +354,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             loadProjectData(w, p)
         }
         showContent = false
-    }) {
+    }, canConfirm = contentTitle.isNotBlank()) {
         OutlinedTextField(contentTitle, { contentTitle = it }, label = { Text("Judul konten") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(contentType, { contentType = it }, label = { Text("Jenis (article, video, social_post, dll.)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(contentBody, { contentBody = it }, label = { Text("Isi draft") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
@@ -353,12 +391,19 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
 }
 
 @Composable
-private fun SimpleDialog(title: String, action: String, dismiss: () -> Unit, confirm: () -> Unit, fields: @Composable () -> Unit) {
+private fun SimpleDialog(
+    title: String,
+    action: String,
+    dismiss: () -> Unit,
+    confirm: () -> Unit,
+    canConfirm: Boolean = true,
+    fields: @Composable () -> Unit
+) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title, fontWeight = FontWeight.SemiBold, color = Ink) },
         text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) { fields() } },
-        confirmButton = { Button(onClick = confirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } },
+        confirmButton = { Button(onClick = confirm, enabled = canConfirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } },
         dismissButton = { TextButton(onClick = dismiss) { Text("Batal") } },
         containerColor = Color.White
     )
