@@ -565,7 +565,7 @@ fun ProjectWorkspaceScreen(
                                 } else {
                                     FilterChip(
                                         selected = deliveryAccountId == accountId,
-                                        onClick = { deliveryAccountId = accountId; handoffId = ""; handoffResult = null },
+                                        onClick = { deliveryAccountId = accountId; deliveryPlatform = account.optString("platform"); handoffId = ""; handoffResult = null },
                                         label = { Text(if (deliveryAccountId == accountId) "Dipilih" else "Pilih") }
                                     )
                                 }
