@@ -531,21 +531,21 @@ fun ProjectWorkspaceScreen(
         }
     }
 
-    if (showClaim) StudioDialog("Klaim riset", "Simpan klaim", { showClaim = false }, canConfirm = claimText.isNotBlank()) {
+    if (showClaim) StudioDialog("Klaim riset", "Simpan klaim", { showClaim = false }, {
         perform { execute("research.create", JSONObject().put("claim", claimText.trim()).put("verdict", "unverified")) }
         showClaim = false
-    }) {
+    }, canConfirm = claimText.isNotBlank()) {
         OutlinedTextField(claimText, { claimText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pernyataan yang perlu diteliti") }, minLines = 3)
     }
 
-    if (showReferenceAnalysis) StudioDialog("Analisis referensi kreator", "Analisis teks", { showReferenceAnalysis = false }, canConfirm = analysisText.isNotBlank()) {
+    if (showReferenceAnalysis) StudioDialog("Analisis referensi kreator", "Analisis teks", { showReferenceAnalysis = false }, {
         perform {
             val result = execute("reference.analyze_text", JSONObject().put("id", analysisReferenceId)
                 .put("text", analysisText.trim()).put("transcript_supplied", true))
             referenceAnalysisPrompt = result.optString("analysis_prompt")
         }
         showReferenceAnalysis = false
-    }) {
+    }, canConfirm = analysisText.isNotBlank()) {
         Text("Tempel transkrip, caption, atau catatan observasi dari sumber yang boleh digunakan. Engine menyimpan sinyal struktur dan menyiapkan prompt untuk agent; analisis semantik AI belum dijalankan pada langkah ini.", color = Muted, fontSize = 11.sp)
         OutlinedTextField(analysisText, { analysisText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Transkrip / teks referensi") }, minLines = 6)
     }
@@ -555,10 +555,10 @@ fun ProjectWorkspaceScreen(
         Text(referenceAnalysisPrompt.take(5000), fontSize = 10.sp, color = Ink)
     }
 
-    if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, canConfirm = evidenceQuote.isNotBlank()) {
+    if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
         perform { execute("research.evidence.add", JSONObject().put("id", selectedResearchId).put("reference_id", evidenceReferenceId).put("quote", evidenceQuote.trim()).put("relation", "supports")) }
         showEvidence = false
-    }) {
+    }, canConfirm = evidenceQuote.isNotBlank()) {
         Text("Kutipan harus cocok persis dengan teks sumber yang sudah ditangkap.", color = Muted, fontSize = 11.sp)
         OutlinedTextField(evidenceQuote, { evidenceQuote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kutipan sumber") }, minLines = 4)
     }
@@ -580,7 +580,7 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(reviewNotes, { reviewNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan review") }, minLines = 2)
     }
 
-    if (showConcept) StudioDialog("Edit konsep", "Simpan konsep", { showConcept = false }, canConfirm = conceptAngle.isNotBlank()) {
+    if (showConcept) StudioDialog("Edit konsep", "Simpan konsep", { showConcept = false }, {
         perform {
             val old = plan?.optJSONObject("concept") ?: JSONObject()
             val concept = JSONObject(old.toString())
@@ -593,7 +593,7 @@ fun ProjectWorkspaceScreen(
                 .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
         }
         showConcept = false
-    }) {
+    }, canConfirm = conceptAngle.isNotBlank()) {
         OutlinedTextField(conceptAngle, { conceptAngle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Sudut pandang utama") }, minLines = 2)
         OutlinedTextField(conceptHook, { conceptHook = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Hook") })
         OutlinedTextField(conceptAudience, { conceptAudience = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Audiens") })
@@ -602,7 +602,7 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(conceptDuration, { conceptDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi target (detik)") })
     }
 
-    if (showScript) StudioDialog("Bagian script", if (scriptEditIndex >= 0) "Simpan bagian" else "Tambah bagian", { showScript = false }, canConfirm = scriptText.isNotBlank()) {
+    if (showScript) StudioDialog("Bagian script", if (scriptEditIndex >= 0) "Simpan bagian" else "Tambah bagian", { showScript = false }, {
         perform {
             val rows = JSONArray((plan?.optJSONArray("script") ?: JSONArray()).toString())
             val part = JSONObject().put("label", scriptLabel.ifBlank { "Bagian " + (rows.length() + 1) }).put("text", scriptText.trim()).put("notes", scriptNotes.trim())
@@ -611,13 +611,13 @@ fun ProjectWorkspaceScreen(
             execute("planning.save", JSONObject().put("concept", c).put("script", rows).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
         }
         showScript = false
-    }) {
+    }, canConfirm = scriptText.isNotBlank()) {
         OutlinedTextField(scriptLabel, { scriptLabel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama bagian") })
         OutlinedTextField(scriptText, { scriptText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Narasi / dialog") }, minLines = 5)
         OutlinedTextField(scriptNotes, { scriptNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan produksi") })
     }
 
-    if (showScene) StudioDialog(if (sceneEditIndex >= 0) "Edit scene" else "Tambah scene", if (sceneEditIndex >= 0) "Simpan scene" else "Tambah scene", { showScene = false }, canConfirm = sceneTitle.isNotBlank() && (sceneDuration.toIntOrNull() ?: 0) > 0) {
+    if (showScene) StudioDialog(if (sceneEditIndex >= 0) "Edit scene" else "Tambah scene", if (sceneEditIndex >= 0) "Simpan scene" else "Tambah scene", { showScene = false }, {
         perform {
             val rows = JSONArray((plan?.optJSONArray("scenes") ?: JSONArray()).toString())
             val existing = if (sceneEditIndex >= 0 && sceneEditIndex < rows.length()) rows.optJSONObject(sceneEditIndex) else null
@@ -632,7 +632,7 @@ fun ProjectWorkspaceScreen(
                 .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", rows))
         }
         showScene = false
-    }) {
+    }, canConfirm = sceneTitle.isNotBlank() && (sceneDuration.toIntOrNull() ?: 0) > 0) {
         OutlinedTextField(sceneTitle, { sceneTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Judul scene") })
         OutlinedTextField(sceneDuration, { sceneDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi (detik)") })
         OutlinedTextField(sceneNarration, { sceneNarration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Narasi") }, minLines = 2)
@@ -683,14 +683,14 @@ fun ProjectWorkspaceScreen(
                 selectedEdit = execute("editing.project.get", JSONObject().put("id", editId))
             }
             removeTarget = null
-        }) {
+    }, canConfirm = (movePosition.toIntOrNull() ?: -1) >= 0) {
             Text("Clip dilepas dari timeline. File media asli tidak dihapus.", color = Muted, fontSize = 12.sp)
             Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, fontWeight = FontWeight.Medium)
         }
     }
 
     moveTarget?.let { clip ->
-        StudioDialog("Pindah urutan clip", "Simpan posisi", { moveTarget = null }, canConfirm = (movePosition.toIntOrNull() ?: -1) >= 0) {
+        StudioDialog("Pindah urutan clip", "Simpan posisi", { moveTarget = null }, {
             val editId = selectedEdit?.optString("id").orEmpty()
             val position = movePosition.toIntOrNull()
                 ?: throw IllegalArgumentException("Posisi harus berupa angka")
@@ -708,7 +708,7 @@ fun ProjectWorkspaceScreen(
     }
 
     trimTarget?.let { clip ->
-        StudioDialog("Trim clip", "Simpan trim", { trimTarget = null }, canConfirm = (trimDuration.toLongOrNull() ?: 0L) > 0L) {
+        StudioDialog("Trim clip", "Simpan trim", { trimTarget = null }, {
             perform {
                 execute("editing.clip.trim", JSONObject().put("id", selectedEdit?.optString("id"))
                     .put("track_id", trimTrackId).put("clip_id", clip.optString("id"))
@@ -716,7 +716,7 @@ fun ProjectWorkspaceScreen(
                 selectedEdit = execute("editing.project.get", JSONObject().put("id", selectedEdit?.optString("id")))
             }
             trimTarget = null
-        }) {
+    }, canConfirm = (trimDuration.toLongOrNull() ?: 0L) > 0L) {
             OutlinedTextField(trimDuration, { trimDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi baru (milidetik)") })
         }
     }
