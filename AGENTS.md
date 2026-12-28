@@ -2,39 +2,6 @@
 
 **READ THIS FILE FIRST. Do not start work until you have read it.**
 
-## Current owner instruction — mandatory
-
-The owner set the current overall completion baseline at **50%**. Finish the remaining work in **five separate execution batches**, in this exact order:
-
-1. **Part 1:** 50% → 60%
-2. **Part 2:** 60% → 70%
-3. **Part 3:** 70% → 80%
-4. **Part 4:** 80% → 90%
-5. **Part 5:** 90% → 100%
-
-**One part = one separate work session/batch.** Do Part 1 only, finish it, commit it, and report it before anyone starts Part 2. Never combine the five parts into one batch. Do not split one part across agents in a way that causes overlapping or competing work. If another agent is already handling the active part, coordinate instead of starting a second implementation.
-
-Each part must deliver a real, usable product capability—not documentation, planning, scaffolding, test-only work, or isolated endpoints. Inspect `main` and current evidence first; do not redo completed features. Work toward the target honestly: percentages are overall product completion, not code volume or percentage of remaining work. Do not claim the target was reached without evidence. If a genuine major blocker prevents one item, record **SKIP**, its evidence and revisit condition, then continue with another useful item within the same part.
-
-Every part must be reported with these exact headings:
-- **Sudah** — working behavior delivered, commit SHA, and checks/evidence.
-- **Belum** — unfinished, unverified, or SKIP items.
-- **Progres** — baseline, completed part, evidence-based current estimate, and next part.
-
-## Critical terminology — do not confuse progress parts with product data
-
-In owner instructions and progress discussions, **"Bagian 1", "Bagian 2", "Bagian 3", "Bagian 4", and "Bagian 5" mean only the five overall product-completion stages listed above**. They do not mean:
-- an item/section/row in a script, storyboard, scene list, plan, document, or UI;
-- a field or record such as `label`, `text`, or `notes`;
-- a function, module, endpoint, database object, workspace, or project;
-- a third implementation subtask inside a feature.
-
-The active owner instruction is **Part 1 (50% → 60%)**. Therefore, if the owner or coordinator says "work on the next part", "Bagian 1", or refers to one of the five numbered completion parts without explicitly naming a product artifact, treat it as the overall completion stage. Do not reinterpret it as a script section or code object because a matching name appears in the source.
-
-Only treat "part/section 3" as a product artifact when the surrounding instruction explicitly identifies that artifact—for example, "scene 3 in this storyboard" or "third section of the script". If the context is genuinely insufficient, ask one concise clarification; do not invent field values or request workspace/project IDs that are not required for the identified task.
-
-**Do not ask the owner for `workspace_id`, `project_id`, `label`, `text`, or `notes` merely because the phrase "Bagian 3" appears.** First identify whether the request refers to the owner-mandated progress schedule. For the current schedule, Part 3 is 70% → 80%, and it is not the active part yet.
-
 ## Repository is the sole source of truth
 
 - The canonical source of truth for CS-next is this repository on the `main` branch: product requirements, owner decisions, agent instructions, implementation, acceptance criteria, and progress evidence must be recorded here.
@@ -70,6 +37,17 @@ If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, fol
 - Work on the canonical `main` branch unless isolation is genuinely required.
 - Never claim work, tests, commits, or verification that did not happen.
 
-**Active position: baseline 50%; Part 1 delivered (60%); Part 2 delivered (70%); Part 3 delivered (80%); Part 4 delivered (90%); Part 5 delivered (100%) on 27 December 2026. Owner instruction excludes large/full tests and the product APK build from the 100% definition; those remain separate final acceptance evidence, together with physical-device acceptance, live provider/model runs, and owner-signed release APK (SKIP).**
 
 If your agent session was already running before this instruction changed, reload this file and stop any work that conflicts with the active part.
+
+
+## Owner communication and truthful execution
+
+- Follow the owner's latest explicit instruction as written. Do not replace it with an assumption, an older plan, an agent's preference, or a convenient interpretation.
+- Keep replies and progress reports concise. Do the work; do not substitute long explanations, repeated plans, or promises for implementation.
+- Ask only when a missing decision genuinely blocks safe or correct execution. Do not ask for information already present in the repository.
+- Never invent the owner's words, decisions, progress, approvals, or intent. If the exact instruction cannot be verified in the repository, say so plainly and ask only if it materially affects the work.
+- Do not use fixed progress percentages or declare completion from historical status notes. Reassess actual current implementation against product requirements and acceptance evidence on `main`; distinguish implemented, tested, built, and device-verified states.
+- A successful APK build does not prove that the product is adaptive, intelligent, or functionally complete. Validate the actual product behavior against `docs/PRODUCT_SPECIFICATION.md` and `docs/FLEXIBLE_CONTENT_MODEL.md`.
+- Do not make release signing or physical-device testing mandatory when the owner explicitly excludes them from the current task. Report them separately as not performed.
+- Report only concrete changes and evidence. If no change was made, say so; if a claim is not verified, label it NOT VERIFIED.
