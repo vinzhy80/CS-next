@@ -945,8 +945,11 @@ class ProductShellActivity : ComponentActivity() {
                                 selectedTab = tab
                                 when (tab) {
                                     "Home" -> navigateHome()
-                                    "Inbox" -> status = if (loading) "Pekerjaan sedang diproses." else "Tidak ada aktivitas tertunda."
-                                    "Explore" -> navigateHome()
+                                    "Inbox" -> status = if (loading) "Pekerjaan sedang diproses." else "Inbox belum memiliki feed aktivitas terintegrasi."
+                                    "Explore" -> {
+                                        selectedProject = null
+                                        status = if (selectedWorkspace != null) "Pilih Project, atur DNA Workspace, atau buka Research dan Library." else "Pilih Workspace untuk menjelajahi konten."
+                                    }
                                     "Copilot" -> {
                                         val ws = selectedWorkspace
                                         val pr = selectedProject
