@@ -1,3 +1,5 @@
+> **Owner scope clarification (28 December 2026):** Physical-device testing and release signing (keystore, credentials, signed-release APK) are excluded from delivery. They are not open tasks, blockers, acceptance gates, or completion deductions. The in-scope APK is a personal-use product APK built from current `main`. Historical device/signing notes below are retained only as records of past work and must not be interpreted as current requirements.
+
 # CS-next Work Inventory
 
 **Snapshot:** 2026-12-26 · **Canonical branch:** `main` · **Latest MCP timeline slice:** `423678335b45a28b46d6f59f13aea88151fa7977` · **Documentation reconciliation:** completed in the current main history
