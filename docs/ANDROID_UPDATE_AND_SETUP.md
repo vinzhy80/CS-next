@@ -19,9 +19,8 @@ Do not commit a signing keystore or its password to this public repository. Conf
 - `CSNEXT_DEBUG_KEYSTORE_BASE64`: base64 encoding of the owner-controlled JKS/PKCS12 keystore.
 - `CSNEXT_DEBUG_KEYSTORE_PASSWORD`: keystore password.
 - `CSNEXT_DEBUG_KEY_ALIAS`: key alias.
-- `CSNEXT_DEBUG_KEY_PASSWORD`: private-key password.
 
-The product APK workflow intentionally stops if these secrets are absent. This is a private sideload update key, not Play Store/release signing.
+Use the same password for the JKS store and private key. The product APK workflow intentionally stops if these secrets are absent. This is a private sideload update key, not Play Store/release signing.
 
 ## One-time migration
 
