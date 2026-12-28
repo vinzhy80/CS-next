@@ -841,22 +841,53 @@ class ProductShellActivity : ComponentActivity() {
                             }, enabled = projectTitle.isNotBlank() && !loading) { Text("Simpan perubahan") }
                         }
                     }
-                    Text("Lanjutkan pekerjaan", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = {
-                        val ws = selectedWorkspace!!
-                        val pr = selectedProject!!
-                        startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
-                    }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Buka Studio") }
-                    OutlinedButton(onClick = {
-                        val ws = selectedWorkspace!!
-                        val pr = selectedProject!!
-                        startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
-                    }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Riset & Sumber") }
-                    OutlinedButton(onClick = {
-                        val ws = selectedWorkspace!!
-                        val pr = selectedProject!!
-                        startActivity(Intent(this@ProductShellActivity, LibraryActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
-                    }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Gallery & Media") }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Lanjutkan pekerjaan", style = MaterialTheme.typography.titleMedium, color = Color(0xFF202020))
+                            Text("Semua alat kerja Project tersedia dari sini.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                            Button(
+                                onClick = {
+                                    val ws = selectedWorkspace!!
+                                    val pr = selectedProject!!
+                                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
+                                },
+                                enabled = !loading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Buka Studio · Produksi") }
+                            HorizontalDivider(color = Color(0xFFE8E8E5))
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Research & referensi", style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
+                                Text("Kumpulkan sumber, analisis referensi, dan verifikasi klaim.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                OutlinedButton(
+                                    onClick = {
+                                        val ws = selectedWorkspace!!
+                                        val pr = selectedProject!!
+                                        startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
+                                    },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Buka Research & Sumber") }
+                            }
+                            HorizontalDivider(color = Color(0xFFE8E8E5))
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Library, Editing & Output", style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
+                                Text("Kelola media, timeline, hasil render, QC, dan paket publikasi.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                OutlinedButton(
+                                    onClick = {
+                                        val ws = selectedWorkspace!!
+                                        val pr = selectedProject!!
+                                        startActivity(Intent(this@ProductShellActivity, LibraryActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
+                                    },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Buka Library & Editing") }
+                            }
+                        }
+                    }
                 }
 
                 if (loading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
