@@ -1,0 +1,28 @@
+name: OpenCode ARM64 smoke
+
+on:
+  push:
+    paths:
+      - "spikes/opencode/**"
+      - "docs/OPENCODE_SPIKE.md"
+      - ".github/workflows/opencode-arm64-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-arm64:
+    # GitHub-hosted ARM64 runner; this validates the same Linux architecture
+    # used by the Debian/PRoot guest, not Android lifecycle integration.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and inspect OpenCode on Linux ARM64
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_FREE_MODEL_ID: ${{ vars.OPENCODE_FREE_MODEL_ID }}
+          OPENCODE_RUN_LIVE: ${{ vars.OPENCODE_RUN_LIVE }}
+        run: |
+          bash spikes/opencode/run-linux-arm64-smoke.sh
