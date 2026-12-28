@@ -103,11 +103,16 @@ from engine.workspaces import (
     WorkspaceError, create_workspace, get_workspace, list_workspaces,
     update_workspace_dna, patch_workspace_dna,
 )
+from engine.conversations import (
+    append_message, create_conversation, get_conversation, list_conversations,
+    update_conversation,
+)
 
 MAX_BODY_BYTES = 256 * 1024
 
 CAPABILITIES = {
     "domain_operations": [
+        "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update",
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
@@ -426,6 +431,21 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
                     raise WorkspaceError("Akun masih dipakai catatan publikasi; ubah atau lepaskan akun dari publikasi sebelum unlink")
         unlink_account_from_project(w, p, item)
         return {"unlinked": True, "account_id": normalized_id}
+
+    if action == "conversation.list":
+        return {"conversations": list_conversations(status=data.get("status"), limit=data.get("limit", 100))}
+    if action == "conversation.create":
+        return create_conversation(
+            data.get("title", ""), workspace_id=data.get("workspace_id"),
+            legacy_project_id=data.get("legacy_project_id"),
+        )
+    if action == "conversation.get":
+        return get_conversation(data.get("conversation_id", item))
+    if action == "conversation.message.append":
+        return append_message(data.get("conversation_id"), data.get("message"))
+    if action == "conversation.update":
+        changes = {key: data[key] for key in ("title", "status") if key in data}
+        return update_conversation(data.get("conversation_id"), **changes)
 
     if action == "workspace.list":
         return {"workspaces": list_workspaces()}
