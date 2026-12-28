@@ -73,10 +73,6 @@
 8. The selection is an architectural decision, not a claim of runtime verification. Before product integration is considered proven, validate the Cybara Linux ARM64 sidecar in the intended embedded Debian userspace, authenticated loopback API, session persistence, provider-backed chat, tool execution, CS Workspace/DNA context injection, process lifecycle, and actual-device resource use. Until those checks run, mark runtime/device compatibility NOT VERIFIED.
 9. Existing CS routing, provider, storage, and orchestration code has no privileged status. Keep, replace, or remove it based on measured quality, portability, cost, and integration effort.
 
-## UX
-
-Calm, compact, legible, native-feeling Android UI. Prioritize workspaces, projects, research, production, media, and editing over decorative statistics. Avoid orange by default, oversized cards, gradients, heavy shadows, subscription panels, clutter, and generic AI-chat/dashboard layouts. Use Indonesian labels in the user-facing app where appropriate.
-
 ## Migration
 
 The old CS repository is evidence and a source of reusable components, not the new product's governing architecture by default. Port only components whose behavior, dependencies, ownership boundaries, and tests have been inspected. Do not copy old generated artifacts, stale instructions, secrets, or unrelated Web/Vercel assumptions.
