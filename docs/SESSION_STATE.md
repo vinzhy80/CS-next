@@ -2054,3 +2054,12 @@ Append a dated entry containing:
 - **Evidence (CI, commit `6ed2df5` on `main`):** Core tests run `52189665646` success; Android diagnostic APK run `52189744968` success (Robolectric `testDebugUnitTest` passed and diagnostic APK assembled); Android runtime diagnostic APK run `52190415086` success.
 - **Remaining / SKIP:** physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets). Captions are text-derived with estimated timing, not speech recognition. Platform publishing connectors stay manual/out of scope.
 - **Next action:** push to `main`, verify Core tests and Android CI workflows, fix any Android compile/Robolectric failures, and record CI results.
+
+### 2026-12-28 — Studio forms for Concept, Script, and Scene Plan
+
+- **Task:** add real forms on the Studio screen so Concept, Script, and Scene Plan drafts can be filled without editing JSON.
+- **Changes:** `StudioActivity` adds native Concept fields, dynamic Script section rows (label, text, notes), and dynamic Scene Plan rows (title, duration, narration, visual/on-screen text/audio/editing direction, transition, production notes) with add/remove rows. Forms populate on `creative.workflow.get` and save through `artifact.update` or `artifact.create` when an artifact is missing. Concept `custom_fields` and existing scene fields (`reference_ids`, `research_ids`, `asset_ids`, `media_requirements`) are preserved. JSON editor remains available. `StudioFlowRobolectricTest` adds form edit and form create tests and normalizes fake Concept data. Commit `8c7e97b` added the feature; `e63c1d6` aligned the fake; `b9a526a` fixed a Kotlin local `text` shadowing compile error and removed temporary diagnostic workflow `45b450c`.
+- **Evidence (CI, commit `b9a526a` on `main`):** Core tests run `52195285199` success; Android diagnostic APK run `52195387075` success (Robolectric `testDebugUnitTest` including new tests, diagnostic and product debug APK assembly, release-signing guard skipped/asserted); Android runtime diagnostic APK run `52195892295` success. Android Kotlin/Robolectric was not run locally (no JDK/Android toolchain).
+- **Commit:** `8c7e97b`, `e63c1d6`, `b9a526a` on `main`.
+- **Remaining / SKIP:** physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets).
+- **Next action:** no further work requested; pending owner direction.

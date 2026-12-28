@@ -519,3 +519,17 @@ The account-performance loop is still partial. Snapshot capture, Project/Content
 
 ### Progres
 - Owner-scope product completion batch implemented, locally tested on `engine` + MCP, and verified by CI on `main` (Core tests + Android Robolectric/APK workflows) at commit `6ed2df5`.
+
+## 28 December — Studio forms for Concept, Script, and Scene Plan
+
+### Sudah
+- `StudioActivity` has native forms for Concept, Script, and Scene Plan instead of requiring JSON editing. Forms load saved workflow artifacts automatically and save through `artifact.update`; a missing artifact is created with `artifact.create` (`script` links `concept_id`; `scene_plan` links `script_id`). Concept `custom_fields` and existing scene link/media fields are preserved on save.
+- Script sections and scenes support add/remove rows from the UI. The existing JSON editor remains available as an advanced fallback.
+- `StudioFlowRobolectricTest` adds update and create form tests; the fake workflow returns normalized Concept `custom_fields`.
+
+### Belum
+- Android Kotlin/Robolectric was not run locally (no JDK/Android toolchain). CI on `main` for commit `b9a526a`: Core tests run `52195285199` success; Android diagnostic APK run `52195387075` success (Robolectric `testDebugUnitTest` including the new form tests, diagnostic and product debug APK assembly); Android runtime diagnostic APK run `52195892295` success.
+- SKIP: physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets).
+
+### Progres
+- Studio draft editing no longer requires JSON for Concept, Script, or Scene Plan; verified by CI on `main` at commit `b9a526a`.
