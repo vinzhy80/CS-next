@@ -853,7 +853,7 @@ class ProductShellActivity : ComponentActivity() {
                                 onClick = {
                                     val ws = selectedWorkspace!!
                                     val pr = selectedProject!!
-                                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
+                                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id).putExtra("workspace_name", ws.name).putExtra("project_title", projectTitle.ifBlank { pr.name }))
                                 },
                                 enabled = !loading,
                                 modifier = Modifier.fillMaxWidth()
@@ -866,7 +866,7 @@ class ProductShellActivity : ComponentActivity() {
                                     onClick = {
                                         val ws = selectedWorkspace!!
                                         val pr = selectedProject!!
-                                        startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
+                                        startActivity(Intent(this@ProductShellActivity, ResearchActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id).putExtra("workspace_name", ws.name).putExtra("project_title", projectTitle.ifBlank { pr.name }))
                                     },
                                     enabled = !loading,
                                     modifier = Modifier.fillMaxWidth()
@@ -880,7 +880,7 @@ class ProductShellActivity : ComponentActivity() {
                                     onClick = {
                                         val ws = selectedWorkspace!!
                                         val pr = selectedProject!!
-                                        startActivity(Intent(this@ProductShellActivity, LibraryActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id))
+                                        startActivity(Intent(this@ProductShellActivity, LibraryActivity::class.java).putExtra("workspace_id", ws.id).putExtra("project_id", pr.id).putExtra("workspace_name", ws.name).putExtra("project_title", projectTitle.ifBlank { pr.name }))
                                     },
                                     enabled = !loading,
                                     modifier = Modifier.fillMaxWidth()
