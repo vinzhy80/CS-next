@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -67,7 +69,17 @@ class LibraryActivity : ComponentActivity() {
                 .apply()
         }
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF202020),
+                    onPrimary = Color(0xFFFFFFFF),
+                    secondary = Color(0xFF686868),
+                    background = Color(0xFFF7F7F5),
+                    surface = Color(0xFFFFFFFF),
+                    onSurface = Color(0xFF202020),
+                    onBackground = Color(0xFF171717)
+                )
+            ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     LibraryScreen(url, token, workspaceId, projectId)
                 }
