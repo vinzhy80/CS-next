@@ -51,11 +51,11 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.CSNEXT_DEBUG_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEY_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_PASSWORD }}
         shell: bash
         run: |
-          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "::error::Configure these GitHub Actions secrets once: CSNEXT_DEBUG_KEYSTORE_BASE64, CSNEXT_DEBUG_KEYSTORE_PASSWORD, CSNEXT_DEBUG_KEY_ALIAS, CSNEXT_DEBUG_KEY_PASSWORD."
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" ]]; then
+            echo "::error::Configure these GitHub Actions secrets once: CSNEXT_DEBUG_KEYSTORE_BASE64, CSNEXT_DEBUG_KEYSTORE_PASSWORD, and CSNEXT_DEBUG_KEY_ALIAS (the same password is used for the keystore and key)."
             exit 1
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/csnext-product-debug.jks"
