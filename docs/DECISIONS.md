@@ -11,6 +11,21 @@
 5. Research, citations, and factual verification remain available throughout the workflow.
 6. The agent is an internal capability of CS, not a separate product the user must operate. CS owns product experience, Workspace, DNA, content-domain data, and user-facing approval. The selected agent runtime owns agent execution, planning, memory, tool orchestration, and session management where its capabilities fit; CS integrates it through a replaceable adapter. Do not duplicate mature runtime capabilities merely to preserve custom architecture.
 
+## Android product UX — owner decision (2026-12-29)
+
+1. The existing Android UI and user journey are rejected as the product experience. Do not preserve the old screen composition, navigation model, onboarding/setup flow, forms, cards, or interaction patterns merely for visual or implementation continuity. Reassess and replace the presentation layer as a coherent product, not a cosmetic restyle.
+2. CS must feel like a usable creative workspace, not a technical configuration console. The user should be able to enter the app and begin a meaningful creative task immediately, without first understanding providers, runtime internals, agent terminology, or infrastructure setup.
+3. Remove mandatory or front-loaded setup from the creative entry path. Workspace creation, DNA configuration, provider setup, and other configuration must be progressive and contextual. Ask only for information necessary for the current action; infer safe defaults and allow later refinement. Never block basic product use on optional setup.
+4. The first screen must answer three questions clearly: where the user is, what they can do now, and how to continue existing work. Give a direct primary action to create or resume content. Do not lead with an empty project form, setup dashboard, diagnostic controls, provider errors, or technical status.
+5. Design the experience around user goals and content artifacts, not around internal modules or a rigid sequence. Let users start from an idea, brief, reference, existing asset, or desired output; reveal relevant tools and stages only when needed. Support interruption, resumption, and movement between related work without losing context.
+6. Navigation must use a small, coherent information architecture with clear labels and consistent destinations. Avoid duplicate entry points, unexplained module names, redundant tabs, and screens that exist only because the backend has a separate endpoint.
+7. Every screen must have a clear purpose, a useful default state, one obvious next action, and concise feedback for loading, empty, success, failure, and recovery. Errors must explain what failed in user language and provide a relevant recovery action; raw provider/runtime errors belong in diagnostics, not the primary creative UI.
+8. The new UI must be designed as a complete system across Home, Workspace, Project, Studio, Research, Library, Editing, Inbox, Explore, Copilot, DNA, provider settings, and other existing product capabilities. Do not rebuild only the screenshot or one landing page while leaving the rest of the app on the rejected interaction model.
+9. Native Android/Jetpack Compose remains the target. Prioritize thumb-reachable actions, readable hierarchy, restrained visual treatment, accessibility, responsive phone layouts, and low cognitive load. Do not use decorative complexity or arbitrary visual conventions as a substitute for usability.
+10. Preserve and reconnect sound backend/domain capabilities. This decision rejects the old UI experience, not useful Engine, Bridge, persistence, runtime, API, or creative functionality. Replace or refactor contracts only where needed for a coherent, reliable user journey.
+11. Provider configuration and agent/runtime setup must be separated from ordinary content creation. Provider/model selection must be validated against the currently discovered provider catalog before use. Missing or unavailable providers must not prevent browsing, drafting, or other tasks that do not require inference.
+12. Acceptance is based on task completion and usability, not screenshot resemblance: a new user can enter and start creating without a setup gauntlet; a returning user can resume work; optional configuration can be deferred; the core journeys are understandable without technical knowledge; and failures provide actionable recovery. A visually different screen that retains the old friction is not a successful redesign.
+
 ## Workspace Knowledge semantics
 
 1. Reference is a source object. Project Research is a working claim/evidence assessment. Workspace Knowledge is a curated finding intended for reuse across Projects. These are separate domain objects.
@@ -36,7 +51,7 @@
 1. Workspace owns canonical reusable media files and their metadata in the Workspace Media Library.
 2. A Project uses a Workspace media asset only after an explicit Project link exists. The link does not copy the file or create a second asset record.
 3. A Workspace asset may be linked to multiple Projects. Unlinking removes only that Project's link; it does not delete the Workspace asset.
-4. Project-local media assets created by older code remain readable as legacy records. New shared media imports use the Workspace library.
+4. Project-local media assets created by older code remain readable as legacy records. They are not moved or deleted automatically. Any future migration must be additive, idempotent, and preserve IDs, source metadata, and Research links.
 5. Content may reference a shared Workspace asset only when it is linked to the same Project. This prevents accidental cross-Project use.
 6. The Project media list includes legacy local assets plus explicitly linked Workspace assets. The Workspace media list shows the complete reusable library.
 7. Bridge media imports accept only files beneath the dedicated CSNEXT_IMPORT_DIR staging root. The Debian launcher mounts an app-private staging directory at /mnt/csimport. Android Storage Access Framework/content-URI integration must copy an explicitly user-selected file into this directory; it is not implemented yet and must not be advertised as a native picker.
@@ -77,17 +92,13 @@
 
 The old CS repository is evidence and a source of reusable components, not the new product's governing architecture by default. Port only components whose behavior, dependencies, ownership boundaries, and tests have been inspected. Do not copy old generated artifacts, stale instructions, secrets, or unrelated Web/Vercel assumptions.
 
-
 ## Android runtime packaging and target SDK
 
 The app-private Debian/PRoot/Cybara executable strategy is coupled to Android's W^X policy. Android 10+ blocks direct execution of files in writable app home directories for apps targeting API 29+. For the current private sideloaded Android 13 target, a targetSdk 28 build is the first compatibility path to test because the legacy CS app uses it for this exact reason. This is not a general recommendation for public Play distribution. A modern-target build requires a different executable packaging/loader design. Do not change targetSdk independently of the runtime packaging architecture.
 
-
 ## Metadata updates must preserve unmentioned DNA fields
 
 Workspace DNA and Project creative overrides are extensible user-owned JSON objects. Existing full-replacement operations remain available for explicit replacement and compatibility. For partial edits, use `workspace.patch_dna` or `project.patch_overrides` with JSON Merge Patch semantics: nested objects merge recursively, `null` removes a key, and arrays/scalars replace. Never reconstruct and overwrite the full object from only the fields currently visible in a partial UI form.
-
-
 
 ## Evidence snapshot semantics
 
