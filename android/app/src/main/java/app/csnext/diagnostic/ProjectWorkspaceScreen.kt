@@ -40,7 +40,7 @@ fun ProjectWorkspaceScreen(
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE) }
     val client = remember(context) {
-        CsBridgeClient("http://127.0.0.1:\${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
+        CsBridgeClient("http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
     }
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(StudioTab.RESEARCH) }
@@ -203,7 +203,7 @@ fun ProjectWorkspaceScreen(
                                 Text(item.optString("claim"), Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                 TextButton(onClick = { selectedResearchId = id }) { Text(if (selected) "Dipilih" else "Pilih") }
                             }
-                            Text("Penilaian: \${item.optString("verdict", "unverified")} · Review: \${item.optJSONObject("human_review")?.optString("decision") ?: "belum"}", color = Muted, fontSize = 11.sp)
+                            Text("Penilaian: ${item.optString("verdict", "unverified")} · Review: ${item.optJSONObject("human_review")?.optString("decision") ?: "belum"}", color = Muted, fontSize = 11.sp)
                             val candidates = item.optJSONArray("discovery_candidates").objects()
                             candidates.forEach { candidate ->
                                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -233,7 +233,7 @@ fun ProjectWorkspaceScreen(
                             }
                             val evidence = item.optJSONArray("evidence").objects()
                             if (evidence.isNotEmpty()) {
-                                Text("\${evidence.size} kutipan bukti tersimpan", color = Muted, fontSize = 11.sp)
+                                Text("${evidence.size} kutipan bukti tersimpan", color = Muted, fontSize = 11.sp)
                                 TextButton(onClick = { selectedResearchId = id; showResearchReview = true }) { Text("Tinjau bukti") }
                             }
                         }
@@ -266,7 +266,7 @@ fun ProjectWorkspaceScreen(
                     }
                     (plan?.optJSONArray("script").objects() ?: emptyList()).forEachIndexed { index, part ->
                         StudioCard {
-                            Text(part.optString("label", "Bagian \${index + 1}"), fontWeight = FontWeight.Medium)
+                            Text(part.optString("label", "Bagian ${index + 1}"), fontWeight = FontWeight.Medium)
                             Text(part.optString("text"), color = Muted, fontSize = 12.sp, maxLines = 5)
                         }
                     }
@@ -276,8 +276,8 @@ fun ProjectWorkspaceScreen(
                     }
                     (plan?.optJSONArray("scenes").objects() ?: emptyList()).forEachIndexed { index, scene ->
                         StudioCard {
-                            Text("Scene \${index + 1} · \${scene.optString("title")}", fontWeight = FontWeight.Medium)
-                            Text("\${scene.optString("duration_seconds")} detik · \${scene.optString("visual_direction")}", color = Muted, fontSize = 12.sp)
+                            Text("Scene ${index + 1} · ${scene.optString("title")}", fontWeight = FontWeight.Medium)
+                            Text("${scene.optString("duration_seconds")} detik · ${scene.optString("visual_direction")}", color = Muted, fontSize = 12.sp)
                             Text(scene.optString("narration"), fontSize = 12.sp)
                         }
                     }
@@ -286,7 +286,7 @@ fun ProjectWorkspaceScreen(
                         val c = p.optJSONObject("concept") ?: JSONObject()
                         execute("planning.save", JSONObject().put("concept", c).put("script", p.optJSONArray("script") ?: JSONArray()).put("scenes", p.optJSONArray("scenes") ?: JSONArray()))
                     } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Simpan Planning") }
-                    Text("Revisi Planning: \${plan?.optInt("revision", 0) ?: 0}", color = Muted, fontSize = 11.sp)
+                    Text("Revisi Planning: ${plan?.optInt("revision", 0) ?: 0}", color = Muted, fontSize = 11.sp)
                 }
                 StudioTab.MEDIA -> {
                     Text("Media Library Workspace", fontWeight = FontWeight.SemiBold)
@@ -295,15 +295,15 @@ fun ProjectWorkspaceScreen(
                         listOf("video", "image", "audio", "document").forEach { type ->
                             OutlinedButton(onClick = { importType = type; picker.launch(arrayOf(
                                 when (type) { "video" -> "video/*"; "image" -> "image/*"; "audio" -> "audio/*"; else -> "*/*" }
-                            )) }) { Text("Impor \${type}") }
+                            )) }) { Text("Impor ${type}") }
                         }
                     }
                     if (workspaceAssets.isEmpty()) Text("Belum ada aset media.", color = Muted, fontSize = 12.sp)
                     workspaceAssets.forEach { asset ->
                         StudioCard {
                             Text(asset.optString("title"), fontWeight = FontWeight.Medium)
-                            Text("\${asset.optString("asset_type")} · \${asset.optString("mime_type")} · \${asset.optLong("size_bytes") / 1024} KB", color = Muted, fontSize = 11.sp)
-                            Text("Hak pakai: \${asset.optString("rights_state", "unknown")}", color = if (asset.optString("rights_state") == "verified") Accent else Muted, fontSize = 12.sp)
+                            Text("${asset.optString("asset_type")} · ${asset.optString("mime_type")} · ${asset.optLong("size_bytes") / 1024} KB", color = Muted, fontSize = 11.sp)
+                            Text("Hak pakai: ${asset.optString("rights_state", "unknown")}", color = if (asset.optString("rights_state") == "verified") Accent else Muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = {
                                     rightsAsset = asset; rightsDecision = "unknown"; rightsLicense = ""
@@ -317,7 +317,7 @@ fun ProjectWorkspaceScreen(
                     }
                     Text("Aset yang tersedia pada Project", fontWeight = FontWeight.SemiBold)
                     projectAssets.forEach { asset ->
-                        Text("\${asset.optString("title")} · \${asset.optString("asset_type")} · \${asset.optString("rights_state", "unknown")}", fontSize = 12.sp, color = Muted)
+                        Text("${asset.optString("title")} · ${asset.optString("asset_type")} · ${asset.optString("rights_state", "unknown")}", fontSize = 12.sp, color = Muted)
                     }
                 }
                 StudioTab.EDIT -> {
@@ -335,22 +335,22 @@ fun ProjectWorkspaceScreen(
                                     perform { selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id"))) }
                                 }) { Text(if (active) "Terpilih" else "Buka") }
                             }
-                            Text("Revisi \${edit.optInt("revision")} · \${edit.optJSONObject("data")?.optString("deliverable_type")}", color = Muted, fontSize = 11.sp)
+                            Text("Revisi ${edit.optInt("revision")} · ${edit.optJSONObject("data")?.optString("deliverable_type")}", color = Muted, fontSize = 11.sp)
                         }
                     }
                     val edit = selectedEdit
                     if (edit != null) {
                         val data = edit.optJSONObject("data") ?: JSONObject()
                         val tracks = data.optJSONArray("tracks").objects()
-                        Text("TIMELINE · \${data.optLong("duration_ms") / 1000.0}s", fontWeight = FontWeight.SemiBold)
+                        Text("TIMELINE · ${data.optLong("duration_ms") / 1000.0}s", fontWeight = FontWeight.SemiBold)
                         tracks.forEach { track ->
                             StudioCard {
-                                Text("\${track.optString("name")} · \${track.optString("track_type")}", fontWeight = FontWeight.Medium)
+                                Text("${track.optString("name")} · ${track.optString("track_type")}", fontWeight = FontWeight.Medium)
                                 track.optJSONArray("clips").objects().forEach { clip ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, fontSize = 12.sp)
-                                            Text("\${clip.optLong("start_ms") / 1000.0}s · \${clip.optLong("duration_ms") / 1000.0}s", color = Muted, fontSize = 10.sp)
+                                            Text("${clip.optLong("start_ms") / 1000.0}s · ${clip.optLong("duration_ms") / 1000.0}s", color = Muted, fontSize = 10.sp)
                                         }
                                         TextButton(onClick = {
                                             trimTarget = clip; trimTrackId = track.optString("id")
@@ -380,10 +380,10 @@ fun ProjectWorkspaceScreen(
                                     .put("clip_type", type).put("asset_id", asset.optString("id")).put("title", asset.optString("title"))
                                     .put("start_ms", start).put("duration_ms", 5000))
                                 selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
-                            } }) { Text("+ \${asset.optString("title")}") }
+                            } }) { Text("+ ${asset.optString("title")}") }
                         }
                         Button(onClick = { perform {
-                            execute("render.queue.submit", JSONObject().put("job_kind", "timeline").put("edit_project_id", edit.optString("id")).put("title", "Render \${edit.optString("title")}"))
+                            execute("render.queue.submit", JSONObject().put("job_kind", "timeline").put("edit_project_id", edit.optString("id")).put("title", "Render ${edit.optString("title")}"))
                         } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Masukkan ke antrean render") }
                     }
                 }
@@ -394,9 +394,9 @@ fun ProjectWorkspaceScreen(
                     renderJobs.forEach { job ->
                         StudioCard {
                             Text(job.optString("title"), fontWeight = FontWeight.Medium)
-                            Text("\${job.optString("status")} · percobaan \${job.optInt("attempt")}", color = Muted, fontSize = 11.sp)
+                            Text("${job.optString("status")} · percobaan ${job.optInt("attempt")}", color = Muted, fontSize = 11.sp)
                             val qc = job.optJSONObject("qc")
-                            if (qc != null) Text("QC: \${qc.toString().take(700)}", fontSize = 10.sp, color = Muted)
+                            if (qc != null) Text("QC: ${qc.toString().take(700)}", fontSize = 10.sp, color = Muted)
                             if (job.optString("status") in setOf("queued", "running", "cancelling")) TextButton(onClick = { perform { execute("render.queue.cancel", JSONObject().put("id", job.optString("id"))) } }) { Text("Batalkan") }
                             if (job.optString("status") in setOf("failed", "cancelled", "interrupted")) TextButton(onClick = { perform { execute("render.queue.retry", JSONObject().put("id", job.optString("id"))) } }) { Text("Coba lagi") }
                         }
@@ -405,7 +405,7 @@ fun ProjectWorkspaceScreen(
                     contents.forEach { content ->
                         StudioCard {
                             Text(content.optString("title"), fontWeight = FontWeight.Medium)
-                            Text("\${content.optString("content_type")} · \${content.optString("status")}", color = Muted, fontSize = 11.sp)
+                            Text("${content.optString("content_type")} · ${content.optString("status")}", color = Muted, fontSize = 11.sp)
                             Row {
                                 if (content.optString("status") in setOf("draft", "idea")) TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "in_review")) } }) { Text("Kirim ke review") }
                                 if (content.optString("status") == "in_review") TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "approved")) } }) { Text("Setujui") }
@@ -421,7 +421,7 @@ fun ProjectWorkspaceScreen(
                         } }) { Text("Muat riwayat revisi") }
                         revisions.forEach { rev ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Revisi \${rev.optInt("revision")}", Modifier.weight(1f), fontSize = 12.sp)
+                                Text("Revisi ${rev.optInt("revision")}", Modifier.weight(1f), fontSize = 12.sp)
                                 TextButton(onClick = { perform {
                                     execute("editing.revision.restore", JSONObject().put("id", selectedEdit!!.optString("id")).put("revision", rev.optInt("revision")))
                                     selectedEdit = execute("editing.project.get", JSONObject().put("id", selectedEdit!!.optString("id")))
@@ -491,7 +491,7 @@ fun ProjectWorkspaceScreen(
     if (showScript) StudioDialog("Bagian script", "Tambah bagian", { showScript = false }, {
         perform {
             val rows = JSONArray((plan?.optJSONArray("script") ?: JSONArray()).toString())
-            rows.put(JSONObject().put("label", scriptLabel.ifBlank { "Bagian \${rows.length() + 1}" }).put("text", scriptText.trim()).put("notes", scriptNotes.trim()))
+            rows.put(JSONObject().put("label", scriptLabel.ifBlank { "Bagian ${rows.length() + 1}" }).put("text", scriptText.trim()).put("notes", scriptNotes.trim()))
             val c = plan?.optJSONObject("concept") ?: JSONObject()
             execute("planning.save", JSONObject().put("concept", c).put("script", rows).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
         }

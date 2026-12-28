@@ -31,10 +31,10 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.security.SecureRandom
 
-private val Ink = Color(0xFF202522)
-private val Muted = Color(0xFF69736D)
+internal val Ink = Color(0xFF202522)
+internal val Muted = Color(0xFF69736D)
 private val Paper = Color(0xFFF7F8F5)
-private val Accent = Color(0xFF315C4A)
+internal val Accent = Color(0xFF315C4A)
 
 class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
