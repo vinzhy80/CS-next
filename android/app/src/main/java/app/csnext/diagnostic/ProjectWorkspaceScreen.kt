@@ -161,7 +161,8 @@ fun ProjectWorkspaceScreen(
                 var staged: File? = null
                 try {
                     val displayName = queryDisplayName(context, uri)
-                    val extension = displayName.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.let { ".$it" } ?: ".bin"
+                    val rawExtension = displayName.substringAfterLast('.', "").lowercase()
+                    val extension = if (Regex("^[a-z0-9]{1,12}$").matches(rawExtension)) ".$rawExtension" else ".bin"
                     staged = File.createTempFile("csnext-media-", extension, context.cacheDir)
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri).use { source ->
@@ -169,7 +170,8 @@ fun ProjectWorkspaceScreen(
                             FileOutputStream(staged!!).use { target -> source.copyTo(target, 1024 * 1024) }
                         }
                         require(staged!!.length() > 0L) { "File yang dipilih kosong" }
-                        client.uploadWorkspaceMedia(workspaceId, displayName.substringBeforeLast('.', displayName), importType, staged!!)
+                        val mediaTitle = displayName.substringBeforeLast('.', displayName).take(240).ifBlank { "Imported media" }
+                        client.uploadWorkspaceMedia(workspaceId, mediaTitle, importType, staged!!)
                     }
                     reload()
                 } catch (e: Exception) { error = e.message ?: "Impor media gagal" }
@@ -562,11 +564,14 @@ fun ProjectWorkspaceScreen(
     if (showScene) StudioDialog(if (sceneEditIndex >= 0) "Edit scene" else "Tambah scene", if (sceneEditIndex >= 0) "Simpan scene" else "Tambah scene", { showScene = false }, {
         perform {
             val rows = JSONArray((plan?.optJSONArray("scenes") ?: JSONArray()).toString())
-            val scene = JSONObject().put("title", sceneTitle.trim()).put("narration", sceneNarration.trim())
-                .put("visual_direction", sceneVisual.trim()).put("duration_seconds", sceneDuration.toIntOrNull() ?: 5)
+            val existing = if (sceneEditIndex >= 0 && sceneEditIndex < rows.length()) rows.optJSONObject(sceneEditIndex) else null
+            val scene = existing?.let { JSONObject(it.toString()) } ?: JSONObject()
                 .put("reference_ids", JSONArray()).put("research_ids", JSONArray()).put("asset_ids", JSONArray())
+            scene.put("title", sceneTitle.trim()).put("narration", sceneNarration.trim())
+                .put("visual_direction", sceneVisual.trim()).put("duration_seconds", sceneDuration.toIntOrNull() ?: 5)
             if (sceneRequirement.isNotBlank()) scene.put("media_requirements", JSONArray().put(JSONObject().put("media_type", "video").put("description", sceneRequirement.trim()).put("search_query", sceneRequirement.trim())))
-            if (sceneEditIndex >= 0 && sceneEditIndex < rows.length()) rows.put(sceneEditIndex, scene) else rows.put(scene)
+            else scene.remove("media_requirements")
+            if (existing != null) rows.put(sceneEditIndex, scene) else rows.put(scene)
             execute("planning.save", JSONObject().put("concept", plan?.optJSONObject("concept") ?: JSONObject().put("angle", "Konsep awal"))
                 .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", rows))
         }
