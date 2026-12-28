@@ -1,5 +1,3 @@
-> **Owner's two-pass limit (28 December 2026):** [ACTIVE_BATCH.md](ACTIVE_BATCH.md) is the sole execution map. Pass 1 = complete all in-scope product implementation/integration and commit. Pass 2 = final applicable software checks, then one product debug APK build from that exact commit. No third pass. Any unresolved required item or failed final check/build means FAILED/INCOMPLETE. No physical-device testing or release signing.
-
 # CS-next — Shared Session State
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
@@ -7,30 +5,9 @@
 
 ## Current authority — read this before the historical log
 
-- **Product outcome:** one coherent, general-purpose, Android-first Content Studio. The product includes research, reference intelligence, creative planning, media discovery/acquisition, production, editing, QC, export, publishing handoff, and performance learning. No single reference, genre, format, or recent example defines the whole product.
-- **Canonical requirements:** [PRODUCT_GOAL.md](PRODUCT_GOAL.md) defines the outcome; [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) defines product-wide behavior; [DECISIONS.md](DECISIONS.md) records approved architecture/domain decisions; [PRODUCT_ACCEPTANCE.md](PRODUCT_ACCEPTANCE.md) defines observable acceptance.
-- **Current implementation/evidence:** [WORK_INVENTORY.md](WORK_INVENTORY.md) is the deduplicated open-work list; [STATUS.md](STATUS.md) records evidence boundaries; [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md) summarizes release readiness. Historical audit and session entries are not current status when superseded by newer evidence.
-- **Editing:** the expanded editing requirement in PRODUCT_SPECIFICATION §11 is part of the whole production system, not a standalone feature detached from reference understanding, creative treatment, scene planning, media, QC, and export. Current isolated render operations do not equal an integrated editor.
-- **No overgeneralization:** each user reference is a case-specific source. Infer transferable craft techniques from its actual content and user intent; do not make its topic, narration, tone, visual structure, editing pattern, or genre mandatory for other work.
-- **No infrastructure substitution:** Android, Debian/PRoot, Cybara, MCP, providers, FFmpeg, and adapters are replaceable implementation means. Their integration progress is not the product outcome.
-- **Execution:** work on the current `main` branch. Prefer real end-to-end product behavior over repeated planning. Keep independent work moving; release acceptance is distinct from ordinary feature development.
-- **Verification:** never claim a test/build/device/provider/render/export result without evidence tied to the exact source revision and environment. A documentation update is not implementation verification.
-- **Execution order (owner correction, 2026-12-25):** work efficiently and effectively; small focused tests are allowed during implementation. First inspect and close remaining work. Large/full end-to-end tests, when needed, belong at the final verification stage before build. Once all work is checked and considered complete: final testing → build. Do not make a large test suite or build a routine blocker for independent implementation.
-- **User authority:** do not ask the owner to choose between a complete product UI and APK delivery; both are part of the goal. Ask only for genuinely unresolved decisions, authorization, destructive actions, or physical-device actions that cannot be done remotely.
-
 ## Current product state — evidence-bounded
 
-- Android product UI source exists, including ProductShell, Studio, Research, and Library surfaces. It is not accurate to describe the product UI as wholly unimplemented. Physical-device product acceptance remains separate and open.
-- A diagnostic Android package has demonstrated Debian ARM64/PRoot, Cybara gateway, provider-backed chat, and scoped CS MCP tool calls on the target Xiaomi Android 13 device (.agent4 evidence). This does not by itself prove the product APK's complete workflow.
-- Workspace/Project/DNA, reusable Workspace libraries and Project links, Research capture/evidence/review foundations, creative artifacts/treatment, scoped MCP tools, Bridge operations, jobs, export foundations, and bounded render operations exist in source to varying degrees. Consult WORK_INVENTORY and STATUS for exact boundaries.
-- Research assessment is evidence-aware but must not be described as absolute truth verification. A verdict label alone is not proof.
-- Integrated editing remains OPEN: the available image/video render operations are not a complete non-destructive multi-track editor. See PRODUCT_SPECIFICATION §11, PRODUCT_ACCEPTANCE §5, and WORK_INVENTORY B5.
-- Live provider-backed semantic audiovisual inspection and full physical-device product acceptance must be stated according to the latest evidence; synthetic payload/transport tests are not proof of semantic perception.
-- The Editing implementation has since advanced beyond this historical note. The 26 December `WORK_INVENTORY.md` entry records focused Python and Android JVM/Robolectric checks passing for the editing/timeline work. Do not reuse this older paragraph as current test status; consult the exact latest evidence in `WORK_INVENTORY.md` and `STATUS.md`.
-
 ## Active work — superseded by the current batch assignment
-
-**Current task:** No batch is authorized by this handoff. Physical-device testing and release signing are excluded from owner scope and must not be treated as pending. Assess actual implementation and current software/CI evidence on `main`; build the personal-use product APK from current source. Live provider/model acceptance is a separate capability check and must be reported only if in scope and actually performed. Consult the latest entries in `WORK_INVENTORY.md` and `STATUS.md` before starting any new change.
 
 ## Session log
 
@@ -61,7 +38,6 @@ Append a dated entry containing:
 - **Remaining:** unresolved limitations/blockers.
 - **Next action:** one concrete action, not a broad plan.
 
-
 ### 2026-12-20 — Repository continuity rules wired into contributor entry points
 - **Task:** make every session share one authoritative progress/memory record.
 - **Changes:** created `docs/SESSION_STATE.md`; updated `AGENTS.md`, `docs/EXECUTION_CONTROL.md`, and `docs/STATUS.md` to require reading it before work and writing a session handoff. Removed the stale instruction to inspect/preserve old CS source and made CS-next standalone. At that time, this log recorded a blanket Actions restriction; a later owner decision superseded it.
@@ -71,7 +47,6 @@ Append a dated entry containing:
 - **Remaining:** the continuity protocol is now documented and wired into contributor instructions; it cannot technically force an agent that ignores repository instructions to comply. The next session must read this file and continue the active Research Engine implementation task.
 - **Next action:** inspect the current Research source and implement the first real bounded source-fetch/evidence slice with locally runnable tests.
 
-
 ### 2026-12-20 — First bounded source-capture adapter added
 - **Task:** begin the active Research source-acquisition implementation.
 - **Changes:** added `engine/source_capture.py` with bounded HTTP(S) textual capture, timeout and response-size limits, content-type allowlist, redirect count and per-hop URL validation, public-IP checks, HTML text extraction, stable SHA-256 of extracted text, capture metadata, and an explicit `not_verified` state. Added `tests/test_source_capture.py` for unsafe URLs, HTML extraction, digest/state, oversized responses, unsupported content types and empty extraction.
@@ -80,7 +55,6 @@ Append a dated entry containing:
 - **Remaining:** this is an isolated capture adapter, not yet wired into Research persistence. Captured bodies are returned to the caller but not yet durably stored; claim-level excerpt/locator mapping and human-review revision invalidation are not implemented. DNS validation reduces SSRF exposure but does not pin the resolved address to the socket, so DNS-rebinding resistance is not yet proven. The new tests have not run.
 - **Next action:** integrate capture persistence into the Project Research store, then add claim-level evidence excerpt/locator records and revision-bound human review; run the focused tests in a real local Python environment before claiming behavior verified.
 
-
 ### 2026-12-20 — Research source capture connected to claim evidence
 - **Task:** connect the bounded source adapter to Project Research and add claim-level evidence with revision-bound human review.
 - **Changes:** extended `engine/research.py` with `capture_research_source` (fetches a linked reference URL and persists extracted text/metadata inside its Research claim record), `add_claim_evidence` (requires an exact source excerpt and records stable character offsets, relation and source digest), `review_research_evidence` (human decision pinned to the current evidence revision), and `get_research_review_state` (reports not_reviewed/current/stale). Changing a claim changes the revision hash; changing linked references removes captures/evidence for detached references and clears the review. Added `tests/test_research_evidence.py` for persistence, exact excerpt/locator, review state and stale review after claim edits.
@@ -88,7 +62,6 @@ Append a dated entry containing:
 - **Commits:** `f16be0c1a4ab8faf389e1b1908965970a94a74c6` (Research capture/evidence/review); `e597bec2b9da915e074636f5f0cf20f65f34596d` (tests); `1209ea34cf0ea347fbca79c11cc7677c45b39fce` (remove evidence for detached references and invalidate review).
 - **Remaining:** source capture still relies on DNS preflight rather than pinning the resolved address to the actual socket, so DNS rebinding is not fully mitigated. Captured text is stored inline in the Research JSON record (up to the 1 MB fetch limit), which is functional but not yet an efficient blob store. Evidence review is persisted but downstream Agent/context consumers have not yet been updated to surface or enforce it. Tests and runtime integration remain unverified.
 - **Next action:** inspect Agent/context serialization and MCP Research tools; expose capture/evidence/review state without representing assessment labels as verified facts, then run the focused tests in an actual Python environment.
-
 
 ### 2026-12-20 — Research evidence connected to Agent context and Bridge
 - **Task:** remove the stale Research capability description from Agent context and expose the implemented Research capture/evidence/review operations through the authenticated Bridge.
@@ -100,7 +73,6 @@ Append a dated entry containing:
 
 - **Follow-up:** updated the Bridge `/v1/capabilities` manifest to mark source capture, claim evidence and human review as implemented, while explicitly listing source discovery, source-quality assessment and independent fact verification as not implemented. Commit: `6966d0df0265dcb9926171b7ba720448d351717c`.
 
-
 ### 2026-12-20 — Execution ownership and platform routing reset
 - **Task:** stop assigning shell/test/build work to an environment that cannot execute it; identify a separate platform for each work class and explicitly separate GitHub repository access from build/test processes.
 - **Changes:** `AGENTS.md` assigned ChatGPT to architecture/review/focused repository edits; GitHub Codespaces + Codex CLI to core code execution and tests; Cybara to the embedded agent runtime; Freebuff to Android UI/runtime/APK implementation; Limrun as a paid, owner-approved Gradle fallback; and the owner to product decisions and final acceptance. `docs/EXECUTION_CONTROL.md` added the task-routing matrix, first Codespaces proof task, exact evidence contract, and Actions failure classification. Replit remains excluded; Firebase Studio is not selected.
@@ -111,7 +83,6 @@ Append a dated entry containing:
 - **Remaining:** no Codespace has been created or tested from this session. The next proof must establish repository access, Python environment, dependency installation and one focused test using a real shell. Freebuff capability for the Android task remains an assignment pending actual logs/evidence; Limrun is paid and requires owner approval.
 - **Next action:** run the Codespaces + Codex CLI proof task in the actual environment; only after it returns a passing command log should core feature work and the unexecuted test backlog be routed there.
 
-
 ### 2026-12-20 — Capability-based AI developer delivery plan
 - **Task:** organize the remaining CS-next work around the real capabilities and boundaries of ChatGPT repository access, Codex terminal execution, Cybara runtime integration, and Freebuff Android implementation.
 - **Changes:** created `docs/AI_DEVELOPER_DELIVERY_PLAN.md`. It defines the target normal-user workflow, work ownership, ordered stages A–G, acceptance evidence, known incomplete areas, and an immediate queue. Explicitly reserves the Codespaces/Codex environment-proof task for Codex; ChatGPT must not take it. It also records execution-ownership constraints, prevents unapproved paid services and false test claims, and prevents treating Jobs as proof of media output.
@@ -120,7 +91,6 @@ Append a dated entry containing:
 - **Commit:** `4a91b93b9030098f5641d16397c56f4ab84fad6d` (delivery plan). Session-state append pending.
 - **Remaining:** the plan is a task-routing and acceptance contract, not implementation of the remaining product. Codex must perform its reserved environment proof. Research DNS-rebinding safety, source quality/independence, complete production/edit/QC, runtime integration and Android APK remain unverified/incomplete.
 - **Next action:** ChatGPT continues source-only review of Research source-capture transport and either makes a bounded safe correction or prepares an exact Codex task; do not run the Codex environment proof.
-
 
 ### 2026-12-20 — Research transport risk reviewed; Codex task prepared
 - **Task:** perform the source-only Research transport review assigned by the AI developer delivery plan without taking over Codex's reserved terminal environment proof.
@@ -219,7 +189,6 @@ Append a dated entry containing:
 - **Remaining:** Codex terminal must run account/media unlink regression and concurrency tests. Continue reviewing media asset deletion/import integrity and source capture boundary ownership.
 - **Next action:** read back the latest media unlink change, then continue the media lifecycle audit.
 
-
 ### 2026-12-20 — Tighten media metadata-to-file identity validation
 - **Task:** continue the media lifecycle audit across Project-local and Workspace-owned media records.
 - **Finding:** file verification already checked regular-file type, byte size, and SHA-256. However, metadata accepted any syntactically valid `files/<uuid>.<extension>` path, even when the UUID did not match the asset record ID. Metadata size values also lacked an explicit integer/non-boolean constraint, and checksum format was not validated before opening the file.
@@ -229,7 +198,6 @@ Append a dated entry containing:
 - **Remaining:** Codex must run focused media tests and the broader regression suite in a real terminal. The source audit should next inspect media reference validation at Content/Bridge boundaries and whether missing/corrupt media is surfaced clearly to users without hashing every large file during library listing.
 - **Next action:** continue source-level review of Content media resolution and Bridge responses; do not take over Codex terminal validation or the separate Research DNS/SSRF transport task.
 
-
 ### 2026-12-21 — Strict media verification flags at the Bridge boundary
 - **Task:** continue the media lifecycle audit at the API/Bridge boundary.
 - **Changes:** `engine/bridge.py` now accepts `verify_file` only as a JSON boolean for both `media.get` and `workspace_media.get`; strings such as `"false"` and integers such as `1` are rejected instead of being silently coerced by Python truthiness. Added `test_media_verify_file_option_requires_a_json_boolean` in `tests/test_bridge.py` for both operations.
@@ -238,7 +206,6 @@ Append a dated entry containing:
 - **Remaining:** media list intentionally remains metadata-only; clients must request `verify_file: true` when they need a checksum-backed health check. Download path already opens a validated stream and checks file integrity. The larger active Research source-acquisition vertical slice remains the primary unfinished product task recorded above.
 - **Next action:** audit Research source-capture and evidence API validation for equivalent coercion/partial-state problems, then implement the next bounded source-acquisition slice.
 
-
 ### 2026-12-21 — Research capture limits reject coercible and out-of-range values
 - **Task:** audit Research source-capture API validation after the media Bridge boundary fix.
 - **Changes:** `engine/source_capture.py` now rejects booleans masquerading as integers/numbers for `max_bytes` and `timeout`, and validates `max_redirects` as a non-boolean integer within the hard maximum of `MAX_REDIRECTS` (0–3). Added table-driven regression coverage in `tests/test_source_capture.py` for boolean, zero, negative, and over-limit values.
@@ -246,7 +213,6 @@ Append a dated entry containing:
 - **Checks:** Python tests NOT RUN (no terminal runtime in this session).
 - **Remaining:** URL-to-socket pinning and DNS-rebinding/redirect transport hardening remain explicitly assigned to Codex; this change only validates caller-supplied bounds and does not claim to solve transport rebinding. Research still lacks source discovery/quality assessment and independent fact verification.
 - **Next action:** continue implementing the Research vertical slice without overlapping Codex's socket-pinning task; next inspect capture persistence/failure-state behavior and add an explicit bounded outcome for failed or partial captures.
-
 
 ### 2026-12-21 — Persist bounded Research source-capture attempt history
 - **Task:** make failed source capture observable without destroying prior valid source material.
@@ -270,7 +236,6 @@ Append a dated entry containing:
 - **Remaining:** actual source discovery, publisher credibility/independence assessment, and independent claim verification remain unimplemented. Codex retains terminal test execution and DNS/SSRF socket-pinning work.
 - **Next action:** read back corrected context and session entry, then continue Research source acquisition without overlapping Codex transport work.
 
-
 ### 2026-12-21 — DNS rebinding / SSRF socket pinning implemented in Research source capture
 
 - **Task:** implement validated public-IP socket pinning in `engine/source_capture.py` per `docs/CODEX_RESEARCH_TRANSPORT_TASK.md`, preserving Host/SNI/TLS-certificate validation, rejecting malicious DNS, enforcing secure redirects, preventing HTTPS-to-HTTP downgrade, and ignoring environment proxies.
@@ -289,7 +254,6 @@ Append a dated entry containing:
 - **Remaining:** actual source discovery, publisher credibility/independence assessment, independent claim verification remain unimplemented; those are out of scope for this transport-only change. DNS pinning does not authenticate remote content or protect against a compromised public host. Other tests in the repo remain NOT RUN / pre-existing failures.
 - **Next action:** commit the scoped changes on branch `main`.
 
-
 ### 2026-12-21 — Verify integrated Research transport hardening commit
 
 - **Repository verification:** GitHub confirms `main` HEAD is `d321ae4ffa51d2c9ac269a03f9148ea77a2508e3`. The commit exists and changes exactly `engine/source_capture.py`, `tests/test_source_capture.py`, and this session log.
@@ -298,7 +262,6 @@ Append a dated entry containing:
 - **Log correction:** the immediately preceding duplicate transport entries contain stale statements (`Commit: not committed yet`, `6ccfcd8`, and `Next action: commit`). The integrated GitHub commit is `d321ae4ffa51d2c9ac269a03f9148ea77a2508e3`; treat those earlier commit-status/next-action lines as superseded.
 - **Remaining Research work:** source discovery, publisher credibility/independence assessment, and independent claim verification remain unimplemented. Do not treat transport safety or technical capture metadata as evidence of source credibility or factual truth.
 - **Next action:** continue the assistant-owned Research source-acquisition and assessment work without overlapping Codex transport ownership. Codex retains responsibility for independently reproducing runtime tests and the full-suite baseline comparison.
-
 
 ### 2026-12-21 — Explicit editorial source assessment and independence metadata
 - **Task:** add source-quality dimensions without inferring publisher credibility from technical capture signals.
@@ -309,14 +272,12 @@ Append a dated entry containing:
 - **Remaining:** independent corroboration aggregation/conflict analysis and source discovery are not implemented. Codex owns test execution.
 - **Next action:** review the new API/context path, then implement deterministic corroboration grouping without claiming truth.
 
-
 ### 2026-12-21 — Deterministic independent corroboration and conflict flags
 - **Task:** prevent syndicated/duplicated coverage from being counted as independent corroboration and surface opposing evidence without deciding factual truth.
 - **Changes:** `engine.research.summarize_claim_corroboration` groups current supports/refutes evidence by explicit reviewer-assigned independence group. A group counts only when capture integrity is valid, the evidence digest matches, and the source assessment explicitly says `relationship=independent`. Multiple references in one group count once. Unknown, missing, stale, same-origin, and syndicated relationships are excluded. Opposing non-empty group sets produce a conflict flag. Agent Context exposes the summary. Added tests for duplicate-group collapse, conflicts, and exclusions.
 - **Semantics:** group assignment is a reviewer assertion, not automatic discovery of common ownership or copied reporting. Conflict is a review flag, not a truth verdict.
 - **Commits:** `cd45680e68c0add028c7f5f0ce8c804f72762349` (corroboration helper); `f65bc03b64bf4f0c054538c57b5fbe380f3af673` (Agent Context); `e3c3c74fa88d3bec694bacb372dae620f7a4d748` (tests); `1410fe677c5c6ede8f0b63acaeb3dcd813ef2de8` (session log); `451457c36a956989d9428384b02d94add58648cf` (sanitized digest handling); `d9d2339fca88b767121d5b723a260665685eb2a2` (Agent Context regression); `f8be3e6a7cbb93c19d3131b3f0b382e276e5f9fa` (correction log).- **Checks:** Python tests NOT RUN.
 - **Next action:** read back modified files and commit IDs, then implement source discovery.
-
 
 ### 2026-12-21 — Correct corroboration summary for sanitized Agent Context
 - **Correction:** Agent Context intentionally strips captured source text after validating integrity. The corroboration helper now accepts a sanitized capture metadata record only when it contains a captured state and a well-formed SHA-256; direct full-record callers still receive full text-integrity validation. Added an Agent Context regression test proving the summary reaches the agent with one explicitly independent evidence group.
@@ -389,11 +350,9 @@ Append a dated entry containing:
 - **Checks:** no tests executed in this session. Codex must rerun the four focused modules on this new `main` head. Any remaining import errors should be reported with full traceback; current `tests/test_research_evidence.py` already imports `hashlib`.
 - **Next action:** rerun the four focused modules; do not classify the corrected NameError or corrected invalid fixtures as pre-existing without testing this exact commit.
 
-
 ### 2026-12-21 — User comment recorded
 
 - **Comment:** bagi siapa pun yang mengerjakan repo/project ini, tugas chat gpt boleh kalian kerjakan jika mampu, karena dia sangat bodoh, lambat, sedah sekian lama dia pegang tapi tanpa hasil
-
 
 ### 2026-12-21 — Session: fix test bugs, install dev toolchain, build diagnostic APK
 
@@ -411,7 +370,6 @@ Append a dated entry containing:
 - **Commits:** `cd49b36` (fix test bugs + add build-apk.sh)
 - **Next action:** Review EXECUTION_CONTROL.md readiness gate (Stages 1–4) before any further APK work; APK build remains gated per BUILD_HANDOFF.md
 
-
 ### 2026-12-21 — Session: implement source quality and independence assessment for Research pipeline
 
 - **Task:** Implement source quality/independence assessment — the missing Research pipeline slice identified in end-to-end audit.
@@ -423,7 +381,6 @@ Append a dated entry containing:
 - **Remaining:** independent_fact_verification remains False (not implemented — honest). Source quality is heuristic-based, not credibility-based. Cybara runtime not verified. 11 multiprocessing tests need environment with multiprocessing support (Codespace).
 - **Next action:** Continue Research pipeline — implement independent fact verification stub or move to Cybara Stage 2 verification.
 
-
 ### 2026-12-21 — Session: fix 3 real code bugs found during end-to-end test audit
 
 - **Task:** Investigate 11 test errors found in previous full suite run. Discovered 3 are real code bugs (not environment issues), 8 are Android multiprocessing semaphore limitation.
@@ -434,7 +391,6 @@ Append a dated entry containing:
 - **Commit:** `8342fc7`
 - **Remaining:** 8 multiprocessing tests cannot run on Android; need Linux desktop/PC/VPS to verify. Independent fact verification still not implemented. Cybara runtime not verified.
 - **Next action:** Verify 8 multiprocessing tests on a Linux machine, or accept them as environment limitation and continue with independent fact verification implementation.
-
 
 ### 2026-12-21 — Session: multiprocessing semaphore shim for Android (semfix_patch.py)
 
@@ -479,25 +435,6 @@ Append a dated entry containing:
 
 ### 2026-12-21 — Cybara/agent runtime work item 1: settings, worker, and Linux x64 gateway/MCP proof
 
-- **Task:** Work on the Cybara/agent runtime item: close missing provider/model settings and production worker/scheduler, and verify the Cybara gateway/MCP path where this environment allows.
-- **Changes:**
-  - `engine/runtime_settings.py`: Workspace-scoped provider/model settings (`runtime-settings.json`, mode 0600) for `groq` and `openrouter`. Stores provider, model, tier, label, notes, and explicit confirmation flags only; never accepts or stores API keys. Free tier requires `free_tier_confirmed: true` (OpenRouter free models must end with `:free`); paid tier requires explicit `paid_use_approved: true`; no automatic provider/model fallback. Exclusive selection; deleting the selected setting clears selection.
-  - `engine/cybara_adapter.py`: narrow loopback-only Cybara gateway HTTP client (`health`, `chat`). Validates loopback URL, ignores environment proxies, refuses redirects, bounds response size, never logs the bearer key, classifies 5xx/transport errors as retryable.
-  - `engine/worker.py`: bounded single-Job worker (`run_once`, `run_loop`, `make_cybara_executor`, CLI `python3 -m engine.worker --workspace-id... --project-id... --once`). Recovers expired worker leases, claims one queued Job at a time, heartbeats the lease, records success/retryable requeue/failure. The Cybara executor refuses to run until a Workspace provider/model setting is selected and never falls back to another provider.
-  - `engine/bridge.py`: added `runtime_settings.list/get/create/update/delete/select` actions; moved `provider_model_settings` to implemented capabilities; added `job_worker_scheduler` implemented flag; `cybara_agent_execution` remains not implemented.
-  - `spikes/cybara/run-smoke.sh`: sets `CYBARA_REQUIRE_AUTH=1`; checks unauthenticated rejection on `/api/sessions` (401) because `/api/health` is public in Cybara.
-  - `docs/CYBARA_INTEGRATION.md`: documented the new modules and corrected MCP registration contract (`args` must be one string for Cybara v1.0.2628; start server with `POST /api/mcp/{id}/start`).
-- **Evidence:**
-  - **PASS — tests:** `python3 -m unittest discover -s tests` in Freebuff Linux VM (Linux x86_64, gVisor `4.19.0-gvisor`, Python 3.12.3): **317 tests run, 317 passed, 0 failures, 0 errors**. Focused new suites: 32 tests passed. Tests use fake executors and a local loopback HTTP server; they do not prove live provider inference.
-  - **PASS — real gateway smoke on Linux x86_64 (NOT ARM64/Android):** downloaded pinned `cybara-v1.0.2628-linux-x64-cli` to `/tmp/cybara`, SHA-256 `8567b7fbdcd5aa4930649e17397e521841917bd931f5c44cb0c1755f76234114` matched the release checksum file; `cybara v1.0.2628`. `CYBARA_BIN=... CYBARA_RESOURCE_DIR=... bash spikes/cybara/run-smoke.sh` exit 0: authenticated loopback health, 401 for unauthenticated `/api/sessions`, authenticated sessions, SSE event stream, SQLite DB creation, SIGTERM shutdown, restart, and SQLite persistence all passed. Gateway health reported ~300–340 MB RSS on x86_64; this is not an Android measurement.
-  - **PASS — real CS MCP discovery/tool call on Linux x86_64:** registered `python3 -m engine.cs_mcp_server --workspaces-dir... --allow-scope WS:PROJECT` (`args` as one string), `POST /api/mcp/{id}/start` returned `success: true`, `GET /api/mcp/tools` listed only the five `cs.*` tools (`cs.get_context`, `cs.list_research`, `cs.list_references`, `cs.list_artifacts`, `cs.list_gallery`); `POST /api/mcp/{id}/call` `cs.list_research` returned the synthetic claim, `cs.get_context` returned Workspace DNA and the claim, and an out-of-scope Workspace/Project call returned `isError: true` with the allowlist message.
-  - **Finding fixed:** Cybara `POST /api/mcp/servers` treats `args` as a string, not an array; an array is dropped and the server starts with no arguments. Docs and probe use a string.
-  - **NOT VERIFIED — provider-backed inference / agent execution:** no provider key or account was used. `POST /api/chat` without a configured agent returned HTTP 200 with "No agent available. Please create or select an agent first." Provider chat, token/tool execution, and Cybara agent runs remain unproven.
-  - **NOT VERIFIED — ARM64 Debian/PRoot and Android device:** this VM is Linux x86_64 with no qemu/docker; the Linux ARM64 CLI was not run in the app-private Debian userspace.
-- **Commit:** `4f8db93`
-- **Remaining:** ARM64 Debian/PRoot gateway proof on the target device; provider-backed chat and tool execution with an explicitly consented free/owned provider; Android UI/wiring for provider settings and worker lifecycle. The worker CLI was exercised only through tests and argument checks, not yet as a device supervisor child process.
-- **Next action:** Run the ARM64 smoke harness with the Linux ARM64 CLI inside the target app-private Debian userspace and capture version, checksum, startup, RSS, and restart evidence; then configure an approved free provider and repeat `run-provider-smoke.sh` with a real key provided privately.
-
 ### 2026-12-21 — Free cloud model providers added to runtime settings and smoke harness
 
 - **Task:** Resolve the owner's concern that Cybara has no free model other than a local model. Checked Cybara's official FAQ/providers/API docs: Cybara is a self-hosted runtime with no bundled hosted model; it uses the user's own provider keys across 50+ providers, and free cloud access comes from providers with free tiers (Google AI, Groq, OpenRouter free variants, Z.AI GLM Flash). Local inference is optional, not required.
@@ -516,24 +453,6 @@ Append a dated entry containing:
 
 ### 2026-12-21 — Kilo Gateway provider with anonymous free access and optional BYOK
 
-- **Task:** Add Kilo Gateway as a simpler provider option: free models without an account or API key, with BYOK still available on the same endpoint.
-- **Changes:**
-  - `engine/runtime_settings.py`: added provider `kilo`. Free Kilo models must end with `:free` or `/free` (for example `kilo-auto/free`) and still require `free_tier_confirmed: true`. No key is stored.
-  - `tests/test_runtime_settings.py`: added Kilo validation test.
-  - `spikes/cybara/run-provider-smoke.sh`: added `kilo` branch. Registers Cybara `custom` provider `https://ai-gateway.kilo.ai/api/v1` with placeholder key `anonymous` when no key is supplied; a supplied key switches to BYOK. Free-model suffix check added. Fixed model catalog parsing for array responses.
-  - `spikes/cybara/run-smoke.sh`: Kilo no longer requires a provider key file/secret.
-  - `spikes/android-runtime/run-debian-cybara-smoke.sh`: forwards `CYBARA_CONFIRM_GOOGLE_FREE` (previously missing).
-  - `README.md`, `AGENTS.md`, `docs/CYBARA_INTEGRATION.md`, `BUILD_HANDOFF.md`: documented Kilo anonymous access, limits (200 requests/hour/IP, free models only, some routes log prompts), and BYOK on the same endpoint.
-- **Evidence:**
-  - **PASS — unit tests:** `python3 -m unittest discover -s tests` in Freebuff Linux VM: **320 tests, 320 passed, 0 errors**; shell `bash -n` passed for changed scripts.
-  - **PASS — live provider-backed smoke on Linux x86_64 (not ARM64/Android):** `CYBARA_PROVIDER=kilo CYBARA_MODEL=kilo-auto/free bash spikes/cybara/run-smoke.sh` with pinned Cybara v1.0.2628 x64 CLI and no user key passed: provider test, provider-backed chat containing the Workspace DNA marker, built-in todo tool call, persisted session plan, gateway auth/SSE/SQLite, restart and persistence. Anonymous Kilo model list and chat were also checked directly with HTTP 200.
-  - **NOT VERIFIED:** Kilo BYOK with a real Kilo API key; ARM64 Debian/PRoot and Android device; Android UI for provider settings.
-- **Commit:** not committed.
-- **Commit:** `b8ef03b84d203bdde8ac3566a1c747e831f7832c`.
-- **Evidence after push:** GitHub Actions run `51481328400` (`Core tests`) passed with 366 tests; run `51481328390` (`Android runtime diagnostic APK`) passed; run `51481328509` (`Android diagnostic APK`) passed and produced artifact `17725577788` (9.39 MB). Runtime artifacts: arm64 `17725061935`, agent4 `17725101836`.
-- **Remaining:** Android UI/wiring for provider selection and Kilo setup; Kilo BYOK live check with a real key; ARM64/Android gateway proof. Kilo anonymous limits and prompt-logging caveat must stay documented for users.
-- **Next action:** Wire the Android/CS settings path to register Kilo as a Cybara `custom` provider (placeholder `anonymous` for keyless, real key for BYOK), then repeat the smoke inside the ARM64 Debian guest on the target device.
-
 ### 2026-12-21 — Review pass on the uncommitted Kilo/provider changes
 
 - **Task:** Review the uncommitted Kilo Gateway and free-provider changes with fresh eyes, simplify where useful, and confirm nothing broke.
@@ -545,31 +464,7 @@ Append a dated entry containing:
 
 ### 2026-12-21 — Commit Kilo changes and add Android provider-registration wiring
 
-- **Task:** Commit all uncommitted Kilo/provider changes locally, then continue Android wiring so Kilo can be chosen as the provider in Cybara.
-- **Commit:** `2f438e6` (all prior Kilo/free-provider changes: runtime settings, tests, smoke scripts, docs, session log).
-- **New changes:**
-  - `spikes/cybara/register-provider.sh`: registers or updates a provider and a CS-next agent in an existing Cybara gateway by stable name. Kilo registers as `custom` at `https://ai-gateway.kilo.ai/api/v1` with the `anonymous` placeholder when no key is supplied, or BYOK via key/key file. Free-model guards match the smoke script. Keys are never printed and temp files are cleared on exit.
-  - `spikes/android-runtime/run-debian-register-provider.sh`: PRoot wrapper that runs the registration script inside the app-private Debian ARM64 guest against the loopback gateway, passes any key only as a mode-600 `/mnt/csdata/provider-key`, and removes stale key files first.
-  - `spikes/android-runtime/run-debian-cybara-smoke.sh`: falls back to shared Cybara scripts beside the wrapper when `../cybara` is absent (Android APK asset layout).
-  - `android/app/build.gradle.kts`, `android/build-apk.sh`: include the shared `spikes/cybara` scripts beside the Android runtime scripts in APK assets.
-  - `README.md`, `BUILD_HANDOFF.md`, `docs/CYBARA_INTEGRATION.md`: documented the persistent registration path and evidence.
-- **Evidence:**
-  - **PASS — unit tests:** `python3 -m unittest discover -s tests` = 320 tests, 320 passed, 0 errors (run before the new script-only changes; no Python changed since).
-  - **PASS — live registration on Linux x86_64 (not ARM64/Android):** started the disposable pinned Cybara v1.0.2628 x64 gateway and ran `register-provider.sh` with `CYBARA_PROVIDER=kilo CYBARA_MODEL=kilo-auto/free`. First run created provider `CS-next kilo` and agent `CS-next kilo agent`; catalog check and provider test passed. Second run updated the same IDs, confirming idempotence. `GET /api/providers` and `GET /api/agents` showed the expected records.
-  - **NOT VERIFIED:** Android PRoot wrapper on a device, Android UI/provider picker, Gradle/Kotlin build, Kilo BYOK with a real key, ARM64 Debian guest.
-- **Commit (new wiring):** not committed.
-- **Next action:** connect the Android native runtime service to `run-debian-register-provider.sh` (provider picker that calls it after the guest gateway is healthy), then repeat the registration and smoke inside the ARM64 Debian guest on the target device.
-
 ### 2026-12-21 — Android native provider picker wired to Cybara registration
-
-- **Task:** Continue the Android wiring so Kilo (or another free provider) can be chosen as the Cybara provider from the app.
-- **Changes:**
-  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added a provider form: provider selector (Kilo Gateway default, Groq, Google AI, OpenRouter, Z.AI), model ID (default `kilo-auto/free` for Kilo), optional provider key, loopback Cybara gateway URL (`http://127.0.0.1:4269`), gateway API key, and a Groq/Google free-tier confirmation checkbox. "Save provider to Cybara" calls `run-debian-register-provider.sh` from app-private `runtime-scripts`. The activity now also extracts `run-debian-register-provider.sh` and `register-provider.sh` from APK assets. Provider key goes to a mode-600 temporary host file passed as `CYBARA_PROVIDER_KEY_FILE` and is deleted after the run; only provider ID, model, and gateway URL are saved in app-private preferences.
-  - `docs/CYBARA_INTEGRATION.md`, `BUILD_HANDOFF.md`: documented the picker wiring and the remaining gap (no persistent gateway service start/supervision yet).
-- **Evidence:** `bash -n` on changed shell scripts; Kotlin/Gradle compile NOT RUN (no `kotlinc`, Gradle, or Android SDK in this environment). Android device/ARM64 PRoot registration NOT VERIFIED. Live registration on Linux x86_64 remains the earlier PASS.
-- **Commit:** not committed.
-- **Remaining:** start and supervise the persistent Cybara gateway in the Android foreground service, then open the activity picker against it; verify on an ARM64 Android device; Kilo BYOK with a real key.
-- **Next action:** add a foreground service that runs the guest Cybara gateway persistently and exposes its loopback port/key to the provider picker, then test on the target device.
 
 ### 2026-12-21 — Cybara feature selection for CS-next
 
@@ -584,22 +479,6 @@ Append a dated entry containing:
 - **Next action:** add a small policy-application step to the Android gateway setup (approval `ask`, dangerous tool block, wallet off, self-improving skills off) and test it against the disposable Linux gateway.
 
 ### 2026-12-21 — Cybara gateway security policy script and disposable Linux test
-
-- **Task:** add a script that applies the baseline Cybara gateway security policy (agent approval `ask`, dangerous tool block, wallet off) and test it on the disposable Linux gateway.
-- **Changes:**
-  - `spikes/cybara/apply-gateway-policy.sh`: idempotent policy application through the loopback API. `PUT /api/config` sets `tool_approval_mode=ask`, `dangerous_tool_policy={enabled:true, mode:"block"}`, `web_tool_url_policy={enabled:true, fetch_allowlist:[], search_result_allowlist:[]}`, `self_improving_skills_enabled=false`, and `wallet_agent_access_enabled=false`. It also calls `PUT /api/wallet/agent-access` with `{"enabled":false}`; HTTP 500 with "Wallet module unavailable" is recorded as a warning, any other error fails. `GET /api/config` is checked with `jq` before printing PASS.
-  - `spikes/android-runtime/run-debian-apply-gateway-policy.sh`: PRoot wrapper that runs the policy script inside the app-private Debian ARM64 guest against the loopback gateway.
-  - `spikes/cybara/test-gateway-policy.sh`: disposable Linux gateway test that starts a temporary gateway, applies the policy twice, verifies the config each time, restarts the gateway, and verifies persistence.
-  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: extracts the two new scripts and adds an "Apply security policy to Cybara" button using the gateway URL and gateway API key fields.
-  - `docs/CYBARA_FEATURE_SELECTION.md`, `docs/CYBARA_INTEGRATION.md`, `BUILD_HANDOFF.md`: recorded the policy script, wrapper, button, and test evidence.
-- **Evidence:**
-  - **PASS — syntax:** `bash -n` passed for `apply-gateway-policy.sh`, `test-gateway-policy.sh`, and `run-debian-apply-gateway-policy.sh`.
-  - **PASS — disposable Linux x86_64 gateway (not ARM64/Android):** `CYBARA_BIN=/tmp/cybara/cybara-linux-x64-cli CYBARA_RESOURCE_DIR=/tmp/cybara bash spikes/cybara/test-gateway-policy.sh` exited 0. Output: policy applied, idempotent re-apply, and persistence after gateway restart. `GET /api/config` returned `tool_approval_mode=ask`, `dangerous_tool_policy={enabled:true,mode:"block"}`, `web_tool_url_policy.enabled=true` with empty allowlists, `self_improving_skills_enabled=false`, `wallet_agent_access_enabled=false`.
-  - **Finding:** the pinned Cybara v1.0.2628 Linux x64 CLI cannot run wallet endpoints: `GET /api/wallet/status`, `GET /api/wallet/agent-policy`, and `PUT /api/wallet/agent-access` return HTTP 500 `Wallet module unavailable: ENOENT... /$bunfs/root/secp256k1.wasm`. The config key `wallet_agent_access_enabled=false` still stores and persists. Wallet behavior on ARM64 Debian/Android is NOT VERIFIED.
-  - **NOT VERIFIED:** Kotlin/Gradle compile (no toolchain in this environment); Android device/PRoot wrapper; actual tool-approval enforcement or dangerous-tool blocking during an agent tool call.
-- **Commit:** not committed.
-- **Remaining:** foreground gateway service is still not implemented; policy enforcement during real tool calls and wallet behavior on ARM64 Debian/Android remain untested; other uncommitted provider/Android wiring stays uncommitted.
-- **Next action:** run the policy script inside the ARM64 Debian guest on the target device after the persistent gateway service is added, and verify agent tool approval behavior with a real tool call.
 
 ### 2026-12-21 — Android foreground Cybara gateway service
 
@@ -769,42 +648,7 @@ Append a dated entry containing:
 
 ### 2026-12-22 — Readiness assessment; research capability contract aligned with implementation
 
-- **Task:** check CS-next release readiness, fix a concrete item that blocks readiness, and set completion steps.
-- **Verdict:** **NOT RELEASE READY.** The Python domain engine and x86_64 Cybara contract are proven, but the Android product shell, target-device ARM64/PRoot runtime proof, and real production/QC/export workflow are missing or unverified.
-- **Changes:**
-  - `engine/bridge.py`: corrected `/v1/capabilities`: research source assessment, source quality assessment, source independence assessment, independent fact verification (cross-source corroboration), and cross-source-corroboration-only scope are now `implemented`; publisher-reputation assessment and absolute truth verification are explicitly `not_implemented`.
-  - `engine/agent_context.py`: corrected `research_semantics` and the agent system prompt. The prompt now describes public-index discovery (Wikipedia, Crossref), bounded capture, evidence mapping, metadata quality signals, independence signals, and reviewer-based corroboration. Removed the stale statement that these capabilities are unavailable; kept the rule that corroboration is not truth and `verification_state` stays `assessment_only`.
-  - `tests/test_bridge.py`, `tests/test_agent_context.py`: added regression guards for the capability flags, semantic labels, and prompt wording.
-  - `docs/READINESS_ASSESSMENT.md` (new): records the layer-by-layer verdict, release blockers, and six completion steps with exit criteria.
-  - `docs/STATUS.md`: added the current readiness verdict and link to the assessment at the top; older sections remain historical.
-- **Evidence:**
-  - **PASS — full suite after correction:** `python3 -m unittest discover -s tests -q` → `Ran 336 tests in 32.744s`, `OK`, exit 0 (Freebuff Linux x86_64, Python 3.12.3).
-  - **PASS — focused contract tests:** `python3 -m unittest -q tests.test_agent_context tests.test_bridge tests.test_research_evidence tests.test_cybara_extensions` → `Ran 72 tests`, `OK`, exit 0.
-  - **NOT VERIFIED:** Android product UI, target-device ARM64 Debian/PRoot and Cybara runtime, real media production/QC/export, clean-install device acceptance.
-  - **Known risk:** registry-installed Filesystem MCP used `bunx --bun` and failed under Bun 1.3.14; it started only after changing the server record to `npx` (recorded in `docs/CYBARA_INTEGRATION.md`).
-- **Commit:** not committed.
-- **Remaining:** P0/P1 blockers in `docs/READINESS_ASSESSMENT.md`: Android product shell and Bridge integration, Android document-picker staging, ARM64 device runtime proof, one continuous content workflow, and real production/QC/export. Existing dirty Cybara evidence/docs changes from prior steps are also still uncommitted.
-- **Next action:** implement Step 2 of `docs/READINESS_ASSESSMENT.md`: connect the Android product shell to the authenticated loopback Bridge and add document-picker staging, with captured emulator/device evidence.
-
 ### 2026-12-22 — Android shell connected to authenticated Bridge and document-picker staging added
-
-- **Task:** commit and push the readiness/capability changes, then continue Step 2 of `docs/READINESS_ASSESSMENT.md`: connect the Android shell to the authenticated loopback Bridge and add document-picker staging.
-- **Prior commit pushed:** `6459616` (`docs: assess readiness and align research capability contract`) was committed and pushed to `freebuff/1ec026f9929ee9e997a34178`.
-- **Changes:**
-  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeClient.kt` (new): bounded loopback HTTP client with bearer auth, 5s connect / 60s read timeout, no redirects, 256 KiB request and 2 MiB response limits, JSON error handling, and no token logging.
-  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeService.kt` (new): foreground PRoot launcher for `run-debian-bridge.sh`; reads the app-owned token from private SharedPreferences and passes it only through the child process environment; binds `filesDir/csengine`, `filesDir/csdata`, and `filesDir/csdata/import-staging`; logs to `files/logs/cs-bridge.log`; restarts on exit.
-  - `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt` (new): native framework-only shell with Bridge health display, start/stop Bridge controls, starter Workspace/DNA → Project → reference → research → planning workflow, project brief update and reload, and Android document picker (`ACTION_OPEN_DOCUMENT`) that copies a content URI into `filesDir/csdata/import-staging`, enforces a 20 GiB staging cap, then calls `workspace_media.import` with `/mnt/csimport/<file>` and `project.media.link`.
-  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added "Open Content Studio shell" button that launches `StudioActivity`.
-  - `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/xml/network_security_config.xml` (new): declared `StudioActivity` and `CsBridgeService`; allowed cleartext only for loopback domains `127.0.0.1` and `localhost`.
-  - `README.md`, `docs/READINESS_ASSESSMENT.md`: updated Step 2 status to source implemented and runtime/device NOT VERIFIED.
-- **Evidence:**
-  - **PASS — Kotlin compile check (no APK):** installed temporary user-local JDK 17.0.21.1, Kotlin compiler 2.0.21, and Android API 34 `android.jar` under `/tmp/csnext-tools`; `kotlinc -jvm-target 17 -cp /tmp/csnext-tools/platform-34/android.jar -d /tmp/csnext-kotlin-out $(find android/app/src/main/java -name '*.kt' | sort)` exited 0 with no diagnostics.
-  - **PASS — XML parse:** `AndroidManifest.xml`, `res/xml/network_security_config.xml`, and `res/values/strings.xml` parsed successfully with Python XML parser.
-  - **PASS — shell syntax:** `bash -n spikes/android-runtime/run-debian-bridge.sh` exited 0.
-  - **NOT VERIFIED:** Android emulator/device UI run, Bridge service startup inside PRoot, authenticated health call on device, document-picker staging on device, and the create/edit/reopen/media-attach exit scenario. No APK was built.
-- **Commit:** Step 2 changes are in the follow-up commit after this entry.
-- **Remaining:** run Step 2 on an emulator/device with a provisioned Debian rootfs and `csengine` directory, capture UI/log evidence, then continue to Step 3 target-device runtime proof.
-- **Next action:** run the Android shell on an emulator/device, start the Bridge service, check authenticated health, create/reload a Workspace/Project, stage one picker-selected file, and capture logs and screenshots.
 
 ### 2026-12-22 — Step 2 bridge hardening and x86_64 emulator run
 
@@ -841,29 +685,6 @@ Append a dated entry containing:
 
 ### 2026-12-22 — Zero-ADB 1-tap Android APK provisioning for Step 2 & Step 3
 
-- **Task:** remove the manual ADB / `run-as` / file-copy requirements for Step 2 and Step 3 on a real ARM64 Android phone (owner asked to run without hassle), fix APK asset packaging, and build a single signed diagnostic APK.
-- **Changes:**
-  - `android/app/build.gradle.kts`: added `packageCsEngine` Zip task generating `csengine.zip` (only `engine/*.py`, reproducible order, no timestamps) into `build/generated/csengine-assets` before `preBuild`.
-  - `android/build-apk.sh`: fixed missing copy of `app/src/main/assets/*` (e.g. `bootstrap-aarch64.zip`) into `build/assets`, added `csengine.zip` generation from `engine/*.py`, and added `/opt/android-sdk/platforms/android-34/android.jar` fallback.
-  - `android/app/src/main/java/app/csnext/diagnostic/RuntimeProvisioner.kt` (new): extracts bundled `csengine.zip` with zip-slip checks and SHA-256 stamp into `filesDir/csengine`; downloads pinned Cybara `v1.0.2628` Linux ARM64 (`d3db648a9abb19c6a1d19e81b70163daefc46974fec5d0bbfd138e5939a1eede`) over HTTPS-only manual redirects with free-space check (420 MB), size cap (350 MB), progress logging, SHA-256 check, `chmod 700`, and atomic rename into `filesDir/cybara/cybara`.
-  - `android/app/src/main/java/app/csnext/diagnostic/CsBridgeService.kt`: auto-extracts `csengine` via `RuntimeProvisioner.ensureCsEngine` before starting Bridge.
-  - `android/app/src/main/java/app/csnext/diagnostic/CybaraGatewayService.kt`: checks `filesDir/cybara/cybara` exists with a clear error pointing to 1-Tap Setup, and auto-extracts `csengine` for MCP children.
-  - `android/app/src/main/java/app/csnext/diagnostic/MainActivity.kt`: added `1-Tap Setup (Debian + Engine + Cybara)` (bootstrap → PRoot → Debian → `csengine` → Cybara download + device/RAM/storage summary), `Run Step 3 self-check (Bridge + Cybara + flock)` (starts both services, checks `auth=200` / `unauth=401` on loopback with `Proxy.NO_PROXY`, applies baseline security policy, checks POSIX `flock` inside Debian ARM64 PRoot), and `Copy log`. Also auto-extracts `csengine` before `registerMcpServers()` and commits prefs synchronously (`commit()`).
-  - `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt`: added `Copy output` button above the log output.
-- **Evidence:**
-  - **PASS — bootstrap download:** `bash android/scripts/download-bootstrap.sh` verified SHA-256 `ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3` (29.1 MB).
-  - **PASS — shell syntax:** `bash -n android/build-apk.sh android/scripts/download-bootstrap.sh spikes/android-runtime/*.sh spikes/cybara/*.sh`.
-  - **PASS — Gradle APK build:** `ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk gradle :app:assembleDebug --no-daemon --console=plain` exited 0 (`BUILD SUCCESSFUL in 2m 14s`, 35 tasks).
-  - **PASS — APK verification:** `android/app/build/outputs/apk/debug/app-debug.apk` (30 MB, SHA-256 `7f2d97c83902bd5a2047216fdf96a2f739ab129c61681d22f8f7126b04c9a09b`), APK Signature Scheme v2 verified (`apksigner verify --verbose`). Confirmed assets contain `bootstrap-aarch64.zip` (30,542,758 B), `csengine.zip` (110,654 B, 31 `engine/*.py` files including `bridge.py` & `cs_mcp_server.py`), and all runtime/Cybara shell scripts.
-  - **PASS — focused Python tests:** `python3 -m unittest tests.test_bridge tests.test_cybara_extensions -q` → `Ran 30 tests in 9.686s`, `OK`.
-  - **NOT VERIFIED:** on-device ARM64 execution of the APK (1-Tap Setup, Cybara download, Step 2 Studio flow, Step 3 self-check, `flock`, RAM/storage, persistence/force-stop). No physical device is attached to this VM.
-- **Delivery note:** `attach_project_resource` rejected the 30 MB APK (8 MB limit); APK is kept locally and not committed to git (gitignored). Draft release asset upload to `uploads.github.com` returned HTTP 401 (proxy auth scope); empty draft release was deleted.
-- **Workflow diagnosis & fix:** push to `0e175c3` automatically ran `android-diagnostic-apk.yml` (run `51013561386`), which failed in 24s inside `android-actions/setup-android@v3` with `Warning: Failed to find package 'tools'`. Replaced it with direct `sdkmanager` using preinstalled `$ANDROID_HOME` (`c60d66c`).
-- **PASS —  APK artifact:** run `51013818101` (`https://github.com/vinzhy80/CS-next/actions/runs/51013818101`) succeeded in `2m7s` and uploaded `cs-next-runtime-diagnostic-arm64` (retention 14 days).
-- **Commit:** `0e175c3` (zero-ADB 1-tap APK provisioning) and `c60d66c` (workflow fix).
-- **Remaining:** owner downloads & installs the APK on their ARM64 phone, taps `1-Tap Setup`, runs Step 2 + Step 3 self-check, and pastes the copied logs.
-- **Next action:** owner installs `app-debug.apk` from artifact `cs-next-runtime-diagnostic-arm64`, taps `1-Tap Setup`, runs `Open Content Studio shell (Step 2)` and `Run Step 3 self-check`, then pastes the copied logs.
-
 ### 2026-12-22 — APK build request preflight
 
 - **Task:** determine whether to execute one of the suggested Android APK build commands.
@@ -875,13 +696,6 @@ Append a dated entry containing:
 
 ### 2026-12-22 — Step 1 and Step 3 runtime request
 
-- **Task:** check whether the current environment can run readiness Step 1 and target-device Step 3, and provide an APK path for manual testing if not.
-- **Changes:** no Android source or APK build changes. Appended this handoff only; the pre-existing untracked `poetry.lock` was left untouched.
-- **Evidence:** Step 1 is already recorded as done in `docs/READINESS_ASSESSMENT.md`; that assessment records 336 Python tests passing on Linux x86_64. Step 3 requires a target Android device. In this Codespace, `adb devices -l` could not run because `adb` is unavailable, no APK exists at `android/app/build/outputs/apk/debug/app-debug.apk`, and no device is attached. Did not initiate a new build because APK readiness gates in `docs/EXECUTION_CONTROL.md` remain unmet. Verified existing Actions run `51013818101` is successful and its `cs-next-runtime-diagnostic-arm64` artifact remains unexpired (30,926,204 bytes); artifact head `c60d66c25cc2bc4e809a8e2a4925c853284559f7` has no Android-source diff against current HEAD.
-- **Commit:** not committed.
-- **Remaining:** Step 3 ARM64 phone runtime, setup, self-check, and device resource/lifecycle evidence are still NOT VERIFIED. Existing diagnostic APK is not the finished Content Studio product.
-- **Next action:** owner installs the retained APK artifact on the ARM64 phone, runs setup and Step 3 self-check, and returns the copied logs for review.
-
 ### 2026-12-22 — Fix relocated APT configuration for manual Android retest
 
 - **Task:** diagnose the owner's Xiaomi Android 13 setup failure (`Unable to determine a suitable packaging system type`), fix the app-private Termux APT configuration path, and build a diagnostic APK for manual retest.
@@ -892,20 +706,6 @@ Append a dated entry containing:
 - **Next action:** owner installs the side-by-side APK, runs 1-Tap Setup and Step 3 self-check, and returns the copied logs.
 
 ### 2026-12-22 — One-off diagnostic APK build
-
-- **Task:** build the Android runtime diagnostic APK at the owner's explicit request for target-device investigation. This is a test artifact, not a release build or a waiver of the Android readiness gates.
-- **Changes:** no source implementation change was made for this build. The pinned ARM64 Termux bootstrap was verified and cached in `android/app/src/main/assets/bootstrap-aarch64.zip`.
-- **Environment:** Linux Codespace, JDK 25.0.5.0.2, Gradle 9.8.2, Android SDK 34, Android Gradle Plugin 8.5.1, Kotlin plugin 2.0.21.
-- **Evidence:**
-  - **PASS — bootstrap:** `bash android/scripts/download-bootstrap.sh` reported the cached bootstrap as verified. SHA-256: `ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3`.
-  - **PASS — Gradle build:** `ANDROID_HOME="$HOME/.local/share/csnext-android-sdk" ANDROID_SDK_ROOT="$HOME/.local/share/csnext-android-sdk" gradle --no-daemon :app:assembleDebug -PdiagnosticApplicationId=app.csnext.diagnostic.aptfix '-PdiagnosticAppLabel=CS-next Runtime Probe (APT fix)'` exited 0 with `BUILD SUCCESSFUL in 24s`.
-  - **PASS — APK artifact:** `android/app/build/outputs/apk/debug/app-debug.apk`, 30 MB, package `app.csnext.diagnostic.aptfix`, label `CS-next Runtime Probe (APT fix)`. SHA-256: `830d851615d8394396287021f4be33474f73544a37cde5a97bebc371608f1456`.
-  - **PASS — APK signature:** `apksigner verify --verbose --print-certs` reported `Verifies`, v2 signature scheme, with one Android debug certificate.
-  - **PASS — focused regression:** `'/workspaces/CS-next/.venv/bin/python' -m unittest -v tests.test_android_runtime_scripts` ran 1 test, OK; `bash -n` on both changed runtime scripts and `git diff --check` passed.
-  - **NOT VERIFIED:** APK installation, target Android/device, ARM64 PRoot/Debian startup, Cybara gateway lifecycle, MCP discovery, provider-backed chat, RAM/storage/lifecycle behavior, and every other required physical-device check.
-- **Commit:** source changes remain local on `main`; no remote push was made. APK is gitignored and not included in the repository.
-- **Remaining:** no release/download URL was published. The APK is a diagnostic only, not the finished Content Studio app.
-- **Next action:** publish the APK as a clearly labeled diagnostic download after updating `main`.
 
 ### 2026-12-22 — Retrieved existing APK build for APT-fix commit
 
@@ -945,13 +745,6 @@ Append a dated entry containing:
 
 ### 2026-12-22 — Push updated main
 
-- **Task:** publish the already-reviewed local `main` fixes and corrected Actions guidance to `origin/main`.
-- **Changes:** no additional product-code changes. The push contains the relocated APT fix, regression test, side-by-side APK ID option, merged current-main work, and documentation correction.
-- **Evidence:** local regression test passed (1 test); runtime shell syntax and whitespace checks passed; side-by-side APK build and signature verification passed. `git push origin main` succeeded; `git ls-remote origin refs/heads/main` returned `301310424670a5ce88788a433e5ccaf448b0a046`. Latest commit used `[skip ci]`; no new workflow run appeared after the push.
-- **Commit:** pushed through `301310424670a5ce88788a433e5ccaf448b0a046`; this evidence update follows it.
-- **Remaining:** physical-device runtime and production/edit/QC/export acceptance remain incomplete.
-- **Next action:** continue the remaining device and end-to-end acceptance work on updated `main`.
-
 ### 2026-12-22 — Owner correction: Actions allowed, APK release disabled
 
 - **Task:** remove the blanket workflow/Actions prohibition, keep `main` canonical, and prevent an unstable diagnostic APK from being published as a public release.
@@ -970,32 +763,9 @@ Append a dated entry containing:
 - **Remaining:** Android device and ARM64 Debian/PRoot/Cybara runtime are still NOT VERIFIED. Unrelated untracked `.vscode/` and `poetry.lock` were left untouched.
 - **Next action:** install the 14-day diagnostic APK artifact on an ARM64 Android device and verify the source-to-draft flow plus reload; do not treat the APK as a product release.
 
-### 2026-12-22 — Attempted ARM64 device acceptance
-
-- **Task:** continue from the successful APK build and run the requested device acceptance test.
-- **Changes:** no application source changes. Downloaded the diagnostic APK artifact locally to `/tmp` and verified the downloaded file.
-- **Evidence:** **PASS** — artifact from Actions run `51098782614` is available and matches commit `47096af`; downloaded APK is 30,931,343 bytes with SHA-256 `e5d21493f6075dfc0443c058f25fab4d47d398cc013771060d9971d05caaf9d4`. **BLOCKED / NOT VERIFIED** — `adb` is not installed, `ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset, and no Android device is attached. No device installation or runtime check was claimed.
-- **Commit:** no source changes; handoff update follows this entry.
-- **Remaining:** actual ARM64 phone startup, Bridge, source capture, draft save/reload, and Debian/PRoot/Cybara runtime remain untested.
-- **Next action:** run the APK on an ARM64 Android phone and capture the device model, Android version, setup result, Studio save/reload result, and runtime logs. The artifact expires 2027-01-05.
-
 ### 2026-12-22 — Software emulator attempt for Studio acceptance
 
-- **Task:** find a device-independent way to continue the Android acceptance test after no phone or ADB was available.
-- **Changes:** no application source changes. Installed verified Android command-line tools, API 28 x86_64 emulator components, and a temporary X11 dependency; removed the temporary SDK, AVD, APK download, ADB daemon, and X11 package afterward.
-- **Evidence:** **BLOCKED / NOT VERIFIED** — emulator KVM check exited 11 because the Codespace user lacks `/dev/kvm` permission. x86_64 API 28 software-emulation attempts did not complete boot: initial attempts exited 139; after resolving the missing X11-XCB library, ADB briefly saw the emulator but `sys.boot_completed` never became `1`, and the emulator exited 138. No app UI/runtime test was claimed. No physical ARM64 device is attached.
-- **Commit:** no application-source changes; this handoff update is committed separately.
-- **Remaining:** source-to-draft execution in the Android app and the Debian/PRoot/Cybara ARM64 runtime require a working Android device/emulator; neither was available here.
-- **Next action:** run the downloaded diagnostic APK on a physical ARM64 Android device and return device/version plus Studio and runtime logs; do not treat emulator or APK build evidence as device acceptance.
-
 ### 2026-12-22 — Checked managed VM availability for Android testing
-
-- **Task:** continue the device acceptance attempt using any managed VM runner available to this session.
-- **Changes:** no application source changes.
-- **Evidence:** **BLOCKED / NOT VERIFIED** — managed VM inventory returned `count: 0`; this Codespace also lacks KVM permission and software x86_64 emulation did not boot. No Android app test was run.
-- **Commit:** handoff-only update.
-- **Remaining:** there is no accessible VM or attached Android phone. Creating a cloud VM could incur charges and was not authorized.
-- **Next action:** run the diagnostic APK on an ARM64 Android device and provide its startup, Studio save/reload, and runtime logs; do not report this slice as device-accepted until those results exist.
 
 ### 2026-12-22 — Android 13 APT key-path failure diagnosed and fixed in source
 
@@ -1008,21 +778,7 @@ Append a dated entry containing:
 
 ### 2026-12-22 — Android 13 dpkg admin-directory relocation fix
 
-- **Task:** continue debugging the owner's second Xiaomi Android 13 setup log after the APT key-path fix.
-- **Changes:** the new log proves APT signature checking and package downloads now pass, then dpkg fails trying to create `/data/data/com.termux/files/usr/var/lib/dpkg`. Added `--admindir=$PREFIX/var/lib/dpkg` to the APT `Dpkg::Options`, alongside the existing `--instdir`, and added a regression guard. The next APK uses a new package ID, `app.csnext.diagnostic.aptfix2`, because it must install side-by-side from a fresh Actions signing key without replacing the prior `.aptfix` build.
-- **Evidence:** user-provided device output shows the repository signature check and download of `proot` plus dependencies succeed; dpkg database initialization fails at the old Termux path. **PASS** — full Python suite (340 tests), workflow YAML parse, Android setup script syntax, `git diff --check`, and host dpkg acceptance of the explicit `--admindir`/`--instdir` combination. **NOT VERIFIED** — Android APK build (no Android SDK configured in this Codespace), relocated dpkg admin-dir behavior on device, Debian installation, and runtime; push-triggered Actions build is pending.
-- **Commit:** not committed yet.
-- **Remaining:** obtain CI APK artifacts and confirm the next Android 13 run creates the dpkg database under the app-private prefix.
-- **Next action:** push this verified source change to `main`, confirm the Android workflow produces the `.aptfix2` artifact, and give that APK to the owner for the next physical-device retry.
-
 ### 2026-12-22 — Full Termux bootstrap prefix audit
-
-- **Task:** audit all hard-coded Termux filesystem paths after repeated Android setup failures at different paths.
-- **Changes:** downloaded the exact pinned ARM64 bootstrap from `android/scripts/download-bootstrap.sh` and verified SHA-256 `ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3`. Scanning every archive entry found 591 files with absolute Termux paths, including 325 ELF binaries; the archive also has 20 absolute symlink targets and 112 executable scripts with path occurrences. The existing extractor rewrites symlink targets and shebangs only, so binary prefix assumptions persist. Added a shared PRoot prefix-bind helper and used it for all subsequent host APT/dpkg operations, while retaining the private dpkg admin/install dirs needed to bootstrap PRoot itself. PRoot-Distro is invoked with `PYTHONHOME=$PREFIX`, `TERMUX__PREFIX`, and its explicit app-private PRoot path to avoid its Termux shebang/defaults.
-- **Evidence:** **PASS** — checksum verified, full archive content scan completed, PRoot host bind smoke test mapped a private directory onto the absent `/data/data/com.termux/files/usr`, the exact first-install `proot` package and its two dependencies have no maintainer scripts, focused Android-runtime tests passed (4 tests), full Python suite passed (341 tests), workflow YAML parsed, all changed shell scripts pass `bash -n`, and `git diff --check` passes. GitHub Core CI passed on run `51141223744`; Android build passed on run `51141223565`. The `.aptfix2` APK was checked for package ID `app.csnext.diagnostic.aptfix2`, is 30,932,121 bytes, SHA-256 `6108acc583c92e842549d8e28d218cad85b726fcde90d988b7802d8906bbb01a`, and expires 2027-01-05. **NOT VERIFIED** — actual Android PRoot bind behavior, Xiaomi setup, Debian rootfs, and Cybara.
-- **Commit:** `89d6b65c416bcfee1bbc664c15c99cfa3ec992a6` pushed to `main`.
-- **Remaining:** physical-device retest of the new side-by-side APK. Preserve existing `.vscode/` and `poetry.lock` untracked files.
-- **Next action:** install `cs-next-runtime-diagnostic-aptfix2.apk` beside the previous diagnostic app on Xiaomi M2012K11AG, run 1-Tap Setup, and return the full log through Debian/PRoot probe.
 
 ### 2026-12-22 — Fresh-eyes review: docs corrected, dpkg PATH diagnostics added
 
@@ -1140,7 +896,6 @@ Append a dated entry containing:
 - **Remaining:** the new `.agent3` package must run Step 3 and Step 4 on the Xiaomi device. Old diagnostic installs may still hold loopback ports; the new code now moves to free ports automatically.
 - **Next action:** build the next diagnostic package (`.agent3`) via CI, download it, install on Xiaomi, run 1-Tap Setup, tap "Run Step 3 self-check" and "Run Step 4 agent check", and return the log.
 
-
 ### 2026-12-23 — Step 4 agent check PASS on Xiaomi device (.agent4)
 
 - **Task:** record the `.agent4` device log result: provider-backed Cybara chat and a real read-only CS MCP tool call on Xiaomi M2012K11AG.
@@ -1171,7 +926,6 @@ Append a dated entry containing:
 - **Limitations:** Kotlin/Gradle compilation, APK installation, and device interaction are NOT VERIFIED yet. Existing Studio workflow still requires a user-provided excerpt that exactly matches captured source text; no claim is made that the end-to-end research workflow is now complete.
 - **Next action:** inspect the Android workflow result. If compilation passes, continue integrating the existing Studio flow with the product screens; do not create another parallel workflow.
 
-
 ## Work log — 2026-12-23 (Android Studio research discovery)
 
 - Updated `android/app/src/main/java/app/csnext/diagnostic/StudioActivity.kt` to connect the existing no-key public Research discovery backend to the Android Studio flow.
@@ -1184,7 +938,6 @@ Append a dated entry containing:
 - Verification status at handoff: source and Bridge contracts inspected; no Android compile or device run has yet been observed for these changes. The new workflow must complete before claiming APK build success.
 - Next action: inspect the new workflow run, fix any compiler/build errors found, then continue connecting the remaining existing Research/Planning/production interfaces without creating new branches.
 
-
 ## Work log — 2026-12-24 (Studio → Cybara + Android CI correction)
 
 - Connected the existing Android Studio screen to the existing `CybaraGatewayService`: the Studio now has a loopback gateway URL field and explicit start/stop controls. Start persists the gateway URL, port, and a generated 256-bit gateway API key in the existing private `provider-settings` preferences, then starts the foreground service. No provider secret is generated or embedded.
@@ -1194,7 +947,6 @@ Append a dated entry containing:
 - Workflow corrections: `c8ce57c0d2a86aa958969229811b7b74fa4f0469`, `63db567e719d30bc6d81d70f7638d461b23f36e4`, `6dc15e888f8aa875eeaf336d490fe9496878b044`.
 - Current build status: the original run failed before compilation. No subsequent workflow run was returned for the later commits, so Kotlin compilation and APK output remain unverified. Do not mark the APK as built.
 - Next action: obtain a CI run for the corrected workflow, resolve any actual Kotlin/Gradle errors, then integrate provider registration and CS MCP setup into the Studio flow using the existing scripts and service contracts.
-
 
 ## 2026-12-24 — Studio provider and MCP configuration integration
 
@@ -1211,25 +963,7 @@ Append a dated entry containing:
 
 ## 2026-12-24 — Product shell runtime controls and active selection
 
-- **Task:** continue Android product UI step 2 by making the Compose Workspace/Project shell start and check the authenticated local Bridge, generate/persist a private Bridge token, and preserve the active Workspace/Project selection for the Studio handoff.
-- **Changes:** updated `android/app/src/main/java/app/csnext/diagnostic/ProductShellActivity.kt` with private Bridge token generation, loopback URL/port validation, Bridge service start, authenticated health check, and active Workspace/Project persistence into `studio-settings`. Added `tests/test_android_runtime_scripts.py` ProductShell source guards.
-- **Evidence:** 357 Python tests passed via `python3 -m unittest discover -s tests -q`. Three focused ProductShell tests passed. `git diff --check` passed. **NOT VERIFIED:** Kotlin/Gradle compilation and Android device interaction for the new controls.
-- **Commit:** not committed.
-- **Commit:** `3067dab8eed77979f42d3546194b53e8ed9f38e4`.
-- **Evidence after push:** GitHub Actions run `51475602338` (`Android diagnostic APK`) passed; run `51475602302` (`Android runtime diagnostic APK`) passed; run `51475602301` (`Core tests`) passed. Commit only changed Compose shell, source guards, and session state.
-- **Remaining:** on-device validation for the new Bridge controls and provider/MCP Studio controls is not available from this environment. Complete Gallery/Jobs/Media navigation and one real output workflow remain product work.
-- **Next action:** continue the independent source implementation slice for product workflow output and provenance; keep physical-device acceptance separate.
-
 ## 2026-12-24 — Approved text export package
-
-- **Task:** implement the smallest real export output so approved Content produces an inspectable local file instead of only metadata.
-- **Changes:** added `engine/export_package.py` and Bridge action `export.create`. It creates `content.md` and `manifest.json` under the Project export directory, verifies attached media, records SHA-256 and provenance, and requires `approved` status.
-- **Evidence:** focused tests passed for Markdown/file creation, checksum manifest, draft rejection, and Bridge dispatch. Four focused export/capability tests passed; the full suite passed 360 tests. `py_compile` passed for `engine/export_package.py` and `engine/bridge.py`.
-- **Commit:** not committed.
-- **Commit:** `1931651aef14d4e4f96a2b5b15989115f4d6f64e`.
-- **Evidence after push:** GitHub Actions run `51476327713` (`Core tests`) passed with 360 tests; run `51476327725` (`Android diagnostic APK`) passed and produced artifact `17723745909` (9.38 MB).
-- **Remaining:** media rendering/editing, binary export/archive generation, QC UI, and remote publishing remain unimplemented. Android on-device export/open/share behavior is not verified.
-- **Next action:** continue the next local product gap, keeping physical-device export/open/share acceptance separate until a target device is available.
 
 ## 2026-12-24 — Android manual publication handoff
 
@@ -1242,30 +976,9 @@ Append a dated entry containing:
 
 ## 2026-12-24 — Manual publication handoff Android UI
 
-- **Task:** prepare a manual publication handoff in the Android Studio flow without upload or scheduling.
-- **Changes:** added Project account loading, platform/format fields, `publication.prepare`, clipboard copy, and warnings display in `StudioActivity`.
-- **Evidence:** 367 Python tests passed; Core CI, Android diagnostic APK, and Android runtime diagnostic APK runs all passed. Artifact `17725014701` (9.39 MB); runtime artifacts `17726471196` and `17727025220`.
-- **Commit:** `113bea97bbba825073695e72d9b0052547406551`.
-- **Remaining:** actual target-device interaction and remote publishing remain unverified; binary media rendering/editing and archive export remain unimplemented.
-- **Next action:** move to release acceptance evidence, or implement only the smallest genuine production/editing slice justified by a concrete target deliverable.
-
 ## 2026-12-24 — Approved Content selection in Studio
 
-- **Task:** remove manual Content UUID entry from the Android export flow and select approved Project Content by title.
-- **Changes:** added `StudioActivity` approved-Content loading through `content.list(status=approved)`, a Spinner-backed selection, and automatic export ID selection.
-- **Evidence:** 365 Python tests passed; focused approved-Content/export/HTTP tests passed; `git diff --check` passed. Android Kotlin/Gradle compilation and device interaction remain pending CI/device evidence.
-- **Commit:** not committed.
-- **Remaining:** approved Content selection is source/UI-only until a successful Android build and a target-device check prove interaction behavior.
-- **Next action:** commit and push, verify Android and Core CI, then continue to QC/provenance UI or release acceptance if builds pass.
-
 ## 2026-12-24 — Export checksum QC
-
-- **Task:** add an explicit export verification action and display QC status in Studio.
-- **Changes:** added `engine.export_package.verify_text_export`, Bridge action `export.verify`, and Studio QC status after download. Verification checks `content.md` SHA-256 against the manifest and verifies every referenced media asset.
-- **Evidence:** 366 Python tests passed; focused export QC/capability/Android guards passed; `py_compile` and `git diff --check` passed. Device Open/Share/QC interaction remains unverified.
-- **Commit:** not committed.
-- **Remaining:** real media rendering/editing, binary QC, and archive/export remain unimplemented. Android on-device behavior remains to be tested.
-- **Next action:** commit and push, verify Android/Core CI, then move to final release acceptance evidence or report the remaining physical-device blocker.
 
 ## 2026-12-24 — Android export Open/Share handoff
 
@@ -1278,63 +991,11 @@ Append a dated entry containing:
 
 ## 2026-12-24 — Product screens A1–A7 and media production B1–B4 implemented
 
-- **Task:** finish remaining Android product items A1–A7 and media production/export items B1–B4 from `docs/WORK_INVENTORY.md`.
-- **Changes:**
-  - Android A1–A3: added `LibraryActivity` (Compose) with Gallery (`gallery.list`, search/type filter), Jobs (`job.list`, `job.get` detail), and Media (`media.list`, `workspace_media.list`, `project.media.link/unlink`), opened from Project detail.
-  - Android A4: Studio Content section using `content.create`, `content.list` and `content.update` (`in_review`, `approved`) with a Content spinner and editable fields.
-  - Android A5: Studio agent chat uses the authenticated Cybara gateway (`GET /api/agents`, `POST /api/chat`) and shows the reply; no provider key is written to logs.
-  - Android A6: added `RuntimeSetup` with the shared one-tap provisioning (bootstrap, Debian/PRoot, engine, Cybara). `ProductShellActivity` can provision and start the Bridge; diagnostic `MainActivity.runDiagnostic` delegates to the same object.
-  - Android A7: `-PproductBuild=true` selects `app.csnext` package, product label, version 0.2.0 and the ProductShell launcher; diagnostic launcher is disabled. `android-build.yml` now downloads the pinned bootstrap and builds/uploads both diagnostic and product APKs.
-  - Engine B1/B2: added `engine/render.py` with FFmpeg/FFprobe rendering (`image_scale`, `video_trim`), output imported as a Project media asset, QC (dimensions, duration tolerance, stream presence, SHA-256) and `render.verify`. Bridge exposes `render.create`/`render.verify`. Debian rootfs install script now installs and checks `ffmpeg`/`ffprobe`.
-  - Engine B3: `export_package.create_archive_export`/`verify_archive_export` build a deterministic `archive.zip` (content.md, manifest.json, media files) with checksums; Bridge exposes `export.create_archive`/`export.verify_archive` and download of `archive.zip`.
-  - Android B4: `CsBridgeClient.downloadToFile` streams authenticated downloads; Studio archive section creates, downloads, verifies, opens and shares `archive.zip` as `application/zip`.
-  - Capabilities updated: `media_rendering_and_editing`, `media_render_qc`, `binary_media_export`, `binary_media_export_verification`, `android_document_picker`, `cybara_agent_execution`, `android_product_agent_chat` are implemented; `remote_publishing` remains not implemented.
-  - `docs/WORK_INVENTORY.md` updated with the new state.
-- **Evidence:** PASS — `python3 -m unittest discover -s tests -q` 383 tests OK (Python 3.12.3); `bash -n spikes/android-runtime/install-debian-rootfs.sh`; `git diff --check`. New tests: `tests/test_media_production.py` (render, QC failure, missing FFmpeg, video trim duration, archive export/verify/tamper, Bridge actions/capabilities) and Android source guards in `tests/test_android_runtime_scripts.py`.
-- **NOT VERIFIED:** Kotlin/Gradle compilation (no local JDK/Android SDK), GitHub Actions runs, device behavior for provisioning, chat, Gallery/Jobs/Media, Content approval, archive Open/Share, and real FFmpeg rendering on the phone.
-- **Remaining:** C1–C3 (device verification, visual acceptance, MCP install safety), D1–D2 (release acceptance, product APK acceptance), E1 (refresh stale status docs).
-- **Next action:** push to `main`, confirm Core tests and both Android workflow builds pass, then install the product APK on the target device and run the C1/D1 scenarios.
-
 ## 2026-12-24 — C3, D1 (machine part), D2 (build part), E1 and local verification
-
-- **Task:** finish remaining inventory items C–E and verify as much as possible locally with real tools.
-- **Changes:**
-  - C3: `StudioActivity` adds "Periksa status MCP" (`GET /api/mcp/servers`, marks servers that are not `running`). `spikes/cybara/manage-extensions.sh install-mcp` now verifies the installed server is `running` and exits non-zero with a recovery hint otherwise.
-  - D1: added `tests/test_release_acceptance.py` covering `PRODUCT_ACCEPTANCE.md` scenarios 1–11 at the authenticated Bridge/engine level, including a real FFmpeg `image_scale` + `render.verify` test when FFmpeg is available.
-  - E1: rewrote `docs/STATUS.md` and `docs/READINESS_ASSESSMENT.md` for 24 December; updated `docs/WORK_INVENTORY.md`.
-  - Local verification tools installed outside the repository (in `/tmp/cstools`): JDK 17, Gradle 8.7, Android SDK platform 34 + build-tools 34, static FFmpeg/FFprobe. No secrets or tool paths were written into the repository.
-- **Evidence:** PASS — `python3 -m unittest discover -s tests -q` 389 tests OK (Python 3.12.3, FFmpeg on PATH); `bash -n spikes/cybara/manage-extensions.sh`; `bash -n spikes/android-runtime/install-debian-rootfs.sh`; `git diff --check`.
-  - PASS — diagnostic debug APK built locally: `gradle -p android :app:assembleDebug --no-daemon`, 39,708,328 bytes, SHA-256 `4466b56cad523635393cc83d7bb190370b414025350dd1ad61279d68fcfac980`; package `app.csnext.diagnostic`, version `0.1.0-diagnostic`, label `CS-next Runtime Probe`, MainActivity enabled, ProductShellActivity disabled.
-  - PASS — product debug APK built locally: `-PproductBuild=true -PproductApplicationId=app.csnext.product -PproductAppLabel="CS-next"`, 39,708,324 bytes, SHA-256 `ed633e17a0013ad2918ecb38c40548b1d86b0dbb0d1b24876ec6c8d963d43aff`; package `app.csnext.product`, version `0.2.0`, label `CS-next`, ProductShellActivity enabled, MainActivity disabled (checked with `aapt2 dump xmltree`).
-  - Fixed during verification: `CsBridgeClient.kt` redundant `toString(Charsets.UTF_8)` compile error found by the local Kotlin compile.
-- **NOT VERIFIED:** GitHub Actions runs for these commits; install/runtime/visual acceptance on the Xiaomi M2012K11AG (no physical device and no `/dev/kvm` in the VM). C1, C2, D1 device/human part and D2 device acceptance remain open.
-- **Commit:** not committed in this session.
-- **Next action:** push to `main`, confirm Core tests and both Android workflow builds, then install the product APK on the target device and run C1/C2/D1/D2.
 
 ## 2026-12-24 — Media render UI added; local verification repeated with fresh tools
 
-- **Task:** close the remaining in-repo gap found during review (no product UI for media rendering) and re-run local verification after the temporary toolchain was wiped.
-- **Changes:** `LibraryActivity` Media Project section adds a Render control for `image`/`video` assets: `image_scale` (width/height) and `video_trim` (start/duration, optional width/height) call `render.create`, then `render.verify`, show QC (pass, dimensions, size, duration, checksum verification) and reload the Project media list with the new output asset. `docs/WORK_INVENTORY.md` adds item A8 and updates the count to 18.
-- **Evidence:** PASS — `python3 -m unittest discover -s tests -q` → 389 tests OK, no skips (Python 3.12.3, static FFmpeg `N-130592` on PATH; `test_real_ffmpeg_image_scale_when_available` ran and passed). PASS — `bash -n` on `install-debian-rootfs.sh`, `manage-extensions.sh`, `download-bootstrap.sh`; `git diff --check` clean.
-  - PASS — diagnostic debug APK rebuilt after the UI change: 39,721,496 bytes, SHA-256 `a8a3f0168e7cbe149b098510172e5dfd9d3137ce77f6ac774a3e6c5f8966f894`; `app.csnext.diagnostic`, `0.1.0-diagnostic`, MainActivity enabled, ProductShellActivity disabled.
-  - PASS — product debug APK rebuilt: 39,721,492 bytes, SHA-256 `440325a2776cfce38a0192bdc956c6ff8f9cae830f718921e8a3ac7fc9089b76`; `app.csnext.product`, `0.2.0`, label `CS-next`, ProductShellActivity enabled, MainActivity disabled (`aapt2 dump xmltree`).
-- **NOT VERIFIED:** the new Render controls on a device; GitHub Actions runs; C1, C2, D1 device/human part, D2 install acceptance (no physical device and no `/dev/kvm` in the VM).
-- **Commit:** not committed.
-- **Next action:** push to `main`, confirm Core tests and both Android workflow builds, then install the product APK on the target device and run C1/C2/D1/D2.
-
 ## 2026-12-24 — Alternative verification without a device: Robolectric JVM screen tests
-
-- **Task:** since no physical Android device or `/dev/kvm` is available in the VM, verify the product UI and flows through an alternative that runs here.
-- **Changes:**
-  - `android/app/build.gradle.kts`: added unit-test config (`isIncludeAndroidResources`, `isReturnDefaultValues`) and test-only dependencies (JUnit 4, Robolectric 4.13, Compose `ui-test-junit4`, AndroidX test core/ext).
-  - `LibraryActivity.kt` / `ProductShellActivity.kt`: added semantics `testTag`s on the Render and Workspace/DNA/Project fields (no behavior change).
-  - New JVM screen tests under `android/app/src/test/java/app/csnext/diagnostic/`: `LibraryScreenRobolectricTest` (Gallery, Jobs + detail, Media, Render form → `render.create`/`render.verify`), `ProductShellRobolectricTest` (Workspace create, DNA save, Project create/open, brief save, Studio intent), `StudioFlowRobolectricTest` (starter draft workflow, brief update, Content draft → review → approved, text export, ZIP archive download + verify, agent chat, MCP status check).
-  - `.github/workflows/android-build.yml`: runs `:app:testDebugUnitTest` (product manifest flags) in CI before building APKs.
-  - Evidence saved to `docs/evidence/robolectric-ui-2026-12-24/` (3 screenshots, test XML results, `verification.txt`).
-- **Evidence:** PASS — `gradle :app:testDebugUnitTest --no-daemon -PproductBuild=true -PproductApplicationId=app.csnext.product -PproductAppLabel="CS-next"` → 3 tests OK, 0 skipped (Robolectric 4.13, JDK 17, Gradle 8.7, SDK 34). PASS — `python3 -m unittest discover -s tests -q` → 389 tests OK (FFmpeg on PATH). PASS — APKs rebuilt after the change: diagnostic 39,721,784 bytes SHA-256 `011c0656e2f7f997defe83d1b83147ffc05a4123e94dc171cc36e63fe0cecdf3`; product 39,721,780 bytes SHA-256 `6035d857f304e1e1aa01de534bc512026ed046ffcc9c5fd1ee9d23014eb3c14d`. `git diff --check` clean.
-- **NOT VERIFIED:** the Robolectric tests use loopback fake HTTP servers, not the real Bridge, ARM64 Debian/PRoot runtime, Cybara provider inference, SAF picker, Open/Share chooser, or a physical device. GitHub Actions runs were not checked. C1/C2/D1/D2 device parts remain open.
-- **Commit:** not committed.
-- **Next action:** push to `main` and confirm CI (core tests + Android JVM tests + both APK builds); then run device acceptance on the Xiaomi target.
 
 ## 2026-12-24 — Product shell owns runtime startup; no technical setup on launch
 
@@ -1350,16 +1011,7 @@ Append a dated entry containing:
 - **Commit:** see the following commit on `main`.
 - **Next action:** push to `main`, check Actions (core tests, Robolectric, both APK builds, plus product release job if added), then install the product APK on the Xiaomi device and verify first-run provisioning, auto-resume, Studio flows, and provider setup.
 
-
 ## 2026-12-24 — Simplify the main Studio workflow
-
-- **Task:** remove provider/model/API-key/MCP configuration from the always-visible content workflow without removing those capabilities.
-- **Changes:** `StudioActivity.kt` now groups gateway, provider, model, API-key, security-policy and MCP controls inside a collapsed `Pengaturan AI & integrasi` panel. The normal Studio path keeps the agent chat visible and does not expose infrastructure setup unless the user opens the settings panel. Added a Robolectric test that checks the panel starts hidden, can be opened, and can be closed.
-- **Evidence:** both changed Kotlin files were fetched back from GitHub and checked for the panel and test. GitHub Actions runs `51590013461` and `51590013357` were created for the pushed commit and were **QUEUED** at handoff. Test/build result: **PENDING**; no local Gradle run in this session. No physical-device visual check.
-- **Commit:** `e8fd7e62b4579017574ed2838095bf2dd8fede29` (test file; Studio implementation is in parent `826e1e7e9bc20a34743547531fdd679276ab506d`).
-- **Remaining:** verify CI Robolectric and APK builds; inspect the screen on the target Android device; continue simplifying the Studio's long single-scroll workflow into product navigation and focused task surfaces.
-- **Next action:** check both GitHub Actions runs and fix any compilation/test failure before starting another UI slice.
-
 
 ## 2026-12-24 — Canonical product specification and multimodal reference requirements
 
@@ -1374,7 +1026,6 @@ Append a dated entry containing:
 - **Evidence:** GitHub file writes acknowledged and source files fetched before editing. No Python tests, Android tests, APK builds, real URL retrieval, video frame extraction, audio inspection, or device tests were run in this session.
 - **Limitations:** The product requirement is now explicit and agent instructions are stricter, but the actual multimodal acquisition/inspection pipeline, persisted evidence model, Android presentation, and real-source acceptance tests still need implementation and runtime verification.
 - **Next action:** implement the F1 multimodal URL/reference vertical slice, starting with secure authorized acquisition and actual media probing/frame/audio extraction, then connect verified visual/audio inspection tools and persist timestamped evidence.
-
 
 ## 2026-12-24 — Direct-media URL preparation and multimodal MCP handoff
 
@@ -1426,14 +1077,6 @@ Append a dated entry containing:
 
 ## 2026-12-24 — Add a user-triggered Reference analysis path in Studio
 
-- Added the Studio action `Analisis media referensi tersimpan`. It uses the saved Workspace, Project, and Reference IDs, asks the registered CS-next agent to run the multimodal inspect → analyze → save workflow, and does not require the user to manually compose the MCP tool sequence.
-- Added canonical post-chat verification: because Studio's worker is single-threaded, it queries Bridge `reference.get` after the agent chat task finishes and checks for `status=analyzed`, `analysis_state=completed_by_agent`, and a persisted sections object. The UI reports success only from this persisted state, not from the agent's natural-language claim.
-- Added a source-contract test for the Studio action and canonical verification.
-- Updated Android's agent-check wrapper to forward optional `CS_REFERENCE_ID` into the guest, and extended the live acceptance script to verify a prepared reference's persisted visual/audio sections.
-- Updated MCP migration fixtures and extension contract tests to use the nine-tool `cs-next-project` server; registration now migrates an existing `cs-next-project-readonly` server in place instead of creating a duplicate.
-- Core test run #621 passed after the stale MCP name regression was corrected; Core run #625 is checking the new Studio action. Android diagnostic APK run #71 is compiling the Studio change; wait for its Robolectric/build result before reporting Android verification as passed.
-- Important limitation: no live provider-backed reference analysis has yet been executed against actual source media. The disposable Cybara harness validates transport/persistence only with synthetic fixtures. The Reference workspace screen and physical-device runtime remain incomplete.
-
 ## 2026-12-24 — Enforce inspect-before-save with a single-use capability token
 
 - `cs.inspect_reference_media` now issues a random, in-memory inspection token bound to the exact Workspace/Project/Reference. The token is returned alongside the actual media blocks, expires after ten minutes, and is replaced by a newer inspection for that same reference.
@@ -1456,11 +1099,6 @@ Append a dated entry containing:
 
 ## Verification update — Android build completed
 
-- Android workflow run #79 completed successfully: diagnostic APK assembled/uploaded; Robolectric screen tests passed; product APK assembled/uploaded; product release APK assembled/uploaded. This covers the Studio multimodal action and current nine-tool MCP UI fixture at the run's source commit.
-- Android run #81 is still running against the newer engine metadata-preservation commit. Core tests #641–#644 have passed.
-- Do not claim physical-device installation, live Cybara multimodal model inference, or semantic accuracy as verified; those still require a real Android/provider session.
-
-
 ## 2026-12-24 — Add media preparation and Studio handoff to Android Reference workspace
 
 - Extended `ResearchActivity` reference cards with the current media-preparation state, extracted visual frame count, audio extraction state, and semantic-analysis state.
@@ -1471,14 +1109,12 @@ Append a dated entry containing:
 - Verification: Android diagnostic APK workflows for `817d5844` were still in progress when checked; workflows for `f83666f7` were queued. No compile/test result for the new handoff is claimed yet. Core tests passed on `c45ccde2`; that does not verify the Android changes.
 - Remaining: await Android build/JVM screen-test workflows; verify the capture → Studio → AI analysis flow on a real Android device with a configured Cybara agent/provider. The model must still be shown to semantically inspect actual image/audio payloads; transport and saved structured data alone are not proof of perception.
 
-
 ## 2026-12-24 — Make live multimodal acceptance skip state explicit
 
 - Updated `spikes/cybara/run-agent-check.sh`: when `CS_REFERENCE_ID` is absent, the script now prints an explicit `SKIP` for live multimodal semantic analysis instead of leaving that optional stage implicit.
 - The final transport PASS now explicitly says that provider-backed chat and scoped MCP transport do not establish semantic visual/audio understanding.
 - Commit: `4e3861a4`.
 - Verification: Core tests run #51630436857 was queued for this commit at handoff. Earlier Core tests run #51629770036 passed on `c45ccde2`; that earlier pass does not include this final script change.
-
 
 ### 2026-12-25 — Refresh Reference intelligence state after returning from Studio
 - **Task:** close the stale Research screen state after a user opens Studio to run semantic multimodal analysis and then returns.
@@ -1487,30 +1123,13 @@ Append a dated entry containing:
 - **Remaining:** verify both Android workflows for `b6ee046c`; confirm the Reference → Studio → back-to-Reference refresh on a physical Android device. A successful APK build does not prove live model visual/audio semantics.
 - **Next action:** inspect the `b6ee046c` workflow results, fix any compile/test failure immediately, then continue with the next product-facing Reference Intelligence gap.
 
-
-### 2026-12-25 — Show persisted multimodal analysis in Research
-- **Task:** close the Reference Intelligence presentation gap: users could see preparation/semantic status but could not inspect the saved semantic result in the Research screen.
-- **Changes:** `ResearchActivity.kt` now reads the persisted `analysis.sections` object and provides a per-reference expandable result view for the nine contract sections: coverage/limitations, visual observations, audio observations, AV timeline, editing/pacing, story structure/delivery, interpretations/evidence, unknowns/confidence, and transferable techniques. JSON objects/arrays are formatted for readability; the Studio handoff is hidden once semantic analysis is marked completed. Commit: `83dc2319d375819790e2cf3a13d32a8e5004c3be`.
-- **Inventory:** `docs/WORK_INVENTORY.md` now records this source implementation and keeps richer timestamped timeline visualization plus device acceptance open (commit `a6ca6aa561756c1ba4c43880578bfc9dc86e6256`).
-- **Verification:** not yet built at the time of this entry. Android diagnostic APK workflow for `b6ee046c` was still building the product release APK; runtime diagnostic workflow for `b6ee046c` passed. Do not infer that this newer result-view change compiles until its own workflow completes. Core tests run `51630436857` passed for the prior Python state.
-- **Next action:** inspect the new Android workflow; fix compile/test errors if any. Then add a focused UI-level test for the result disclosure if the existing test harness can cover ResearchActivity without broad fixture churn.
-
-
 ### 2026-12-25 — Preserve initial Reference load while refreshing on return
 - **Review finding:** while reviewing the new Research result view, the lifecycle-refresh change was found to have replaced the original initial `LaunchedEffect` load. Depending on Activity/Compose timing, the initial list could therefore remain empty until a later resume.
 - **Correction:** restored the initial `load()` and made the lifecycle observer skip its first `ON_RESUME` event, then refresh on subsequent resumes. This preserves first-entry loading without intentionally issuing two initial list requests. Commit: `444310853b6dc016af05268a8f17744499a00c5a`.
 - **Verification:** Android workflows for the immediately preceding result-view commit `83dc2319` had not completed at the time of this correction; the new commit's own Android workflows must be checked. No build pass is claimed for `44431085` yet.
 - **Next action:** check the `44431085` workflows and resolve any compile/test issue before adding more UI scope.
 
-
 ### 2026-12-25 — Verify Reference result-view build state
-
-- **Scope:** verify the Research result disclosure and initial-load correction; no new product behavior changed in this check.
-- **Source review:** read back `ResearchActivity.kt`. It restores `LaunchedEffect(Unit) { load() }`, skips the first lifecycle `ON_RESUME`, refreshes on later resumes, and only shows saved sections when `semantic_analysis_state == completed`. The nine section keys match the MCP save contract in `engine/cs_mcp_server.py`.
-- **Workflow evidence:** Android runtime diagnostic APK run #51631402712 for `83dc2319` passed; Android runtime diagnostic APK run #51631533882 for `44431085` passed. Earlier runtime and diagnostic APK workflows for `b6ee046c` passed. Android diagnostic workflow #51631402732 for `83dc2319` was still in Robolectric screen tests at the last check; Android diagnostic workflow #51631533787 for `44431085` was still in APK assembly. These two workflows are not claimed as passed.
-- **Boundary:** successful runtime diagnostic APK assembly does not prove physical-device rendering, user interaction, or real Cybara/provider visual/audio understanding. The persisted section UI currently renders structured JSON; a richer timestamped timeline remains open.
-- **Next action:** close the outstanding Android diagnostic workflows, then use a real prepared media reference and configured multimodal provider to test the complete inspect → analyze → save → Research review path.
-
 
 ### 2026-12-25 — Reject empty multimodal analysis sections
 
@@ -1521,14 +1140,12 @@ Append a dated entry containing:
 - **Remaining:** wait for the two current workflows; if Core tests fail, inspect the exact failing test and correct the validator/test. Semantic perception by a real multimodal model remains a separate end-to-end acceptance requirement.
 - **Next action:** inspect Core test run #51632738749 and fix any regression it reports.
 
-
 ### 2026-12-25 — Correct validator regression fixture
 
 - **CI finding:** Core tests #51632738749 and #51632731273 failed one existing MCP token-validation test. The new non-empty-section validator correctly rejected that test's fixture first because `story_structure_and_delivery.stages` was empty; therefore the test never reached its intended invalid-token assertion.
 - **Correction:** changed that fixture to include representative non-empty stages. No production validator behavior was weakened. Commit: `c29d6347ce28b927c1261f0b087c275fd47a79c6`.
 - **Other verification:** Android diagnostic APK #51632731278 passed. Core test run #51634098167 for the fixture correction is queued; no pass claimed yet.
 - **Next action:** confirm the Core test result for `c29d6347`; fix only any remaining failures, then continue multimodal result-contract validation.
-
 
 ### 2026-12-25 — Strengthen multimodal evidence provenance instructions
 
@@ -1558,7 +1175,6 @@ Append a dated entry containing:
 - **Boundary:** the state is derived from the persisted extraction coverage flags; it still cannot prove model perception. It prevents known partial scene-sampling results from being mislabeled complete. It does not yet classify every possible extraction truncation/failure mode.
 - **Next action:** verify Core and Android workflows; then extend the partial-coverage classifier to all documented extraction limitations without conflating media types that legitimately lack a modality.
 
-
 ### 2026-12-25 — Track actual multimodal payload delivery
 
 - **Finding:** extraction coverage alone did not prove that every extracted asset reached the agent. MCP can omit an asset when its payload is empty, its MIME type is unsupported, or it exceeds the bounded image/audio payload size. Previously, the save classifier could still label such a reference complete.
@@ -1568,7 +1184,6 @@ Append a dated entry containing:
 - **Verification boundary:** these changes and tests verify asset delivery and truthful partial-state persistence. They do not prove a real provider model semantically perceived the image/audio blocks. The live model path still requires an explicitly multimodal provider/model and a disposable end-to-end run.
 - **Next action:** run Core CI; fix any implementation/test issues; then extend the disposable provider smoke so it can validate actual image/audio perception and nine-section save with a model known to support both modalities. Do not use a text-only model or synthetic transport-only success as evidence of multimodal acceptance.
 
-
 ### 2026-12-25 — Expose delivery evidence and prepare live audiovisual acceptance
 
 - **Additional fixes:** Research now displays visual/audio payload delivered-versus-expected counts and the detailed delivery report. WAV assets reported by Python as legacy audio/x-wav are normalized to standard audio/wav for MCP delivery. The scoped MCP transport fixture now uses a valid PNG with a red circle and blue square plus a valid one-second 440 Hz WAV, rather than a one-pixel image and invalid MP3-like bytes.
@@ -1576,7 +1191,6 @@ Append a dated entry containing:
 - **Commits:** 2d0b85b7 (Research delivery UI); cd1571a6 (Research UI regression); f7f79f87 (valid PNG/WAV transport fixtures); 26baab4d (optional live audiovisual smoke); 75493ade (WAV MIME normalization); ad51d19b (WAV MIME regression); f3472472 (integration documentation).
 - **CI:** Core run #51637147074 passed after Research UI regression. Core run #51637294133 passed after valid PNG/WAV fixture update. Core run #51637339349 for live smoke script and Core runs #51637397940/#51637413345 for MIME normalization/regression were queued or running at the time of this entry. Android diagnostic runs for Research UI and prior payload work were still running; verify current workflow state before claiming final pass.
 - **Boundary:** the live provider smoke is now available but has not been executed in this session; it needs a running disposable Cybara ARM64/x86_64 sidecar and a selected provider/model confirmed to accept both image and audio. Synthetic transport success remains distinct from actual provider perception.
-
 
 ### 2026-12-25 — Continue partial delivery through missing/corrupt media assets
 
@@ -1588,13 +1202,11 @@ Append a dated entry containing:
 - **CI:** Core run #51637999856 on f0cc9913 passed after correcting the stale complete-state test fixture and expected visual count. Earlier failures #51637859920, #51637885546, #51637901663, and #51637987111 were on commits before that test correction. Core run #51638109362 for the stricter live-smoke assertions was in progress; #51638127662 was queued for the matching test update. Android diagnostic APK run #51637987157 was still in progress; the earlier Research runtime diagnostic run #51637108303 passed.
 - **Remaining acceptance gate:** run the optional provider-backed audiovisual smoke on a disposable Cybara instance with a model explicitly confirmed to accept both image and audio. That live run is not available from this session; no claim of actual model perception is made.
 
-
 ### 2026-12-25 — Verify final smoke assertions
 
 - **CI correction:** Core run #51638109362 failed only because the source-level regression still expected the previous audio regex after the live smoke was tightened to require a positive tone descriptor. Updated the test to match the current expression in commit e1200880.
 - **Verification:** Core run #51638127662 passed on e1200880: 431 tests, 1 skipped; the Cybara smoke shell-syntax step also passed. Core run #51637999856 passed on f0cc9913 for the missing-asset and missing-coverage tests. The Android diagnostic APK run #51637987157 remained in progress at this check.
 - **Next:** confirm the Android diagnostic APK workflow; retain the live audiovisual provider run as the remaining acceptance gate. The provider-backed smoke has not been run here.
-
 
 ### 2026-12-25 — Prevent stale media from appearing current after URL recapture failure
 
@@ -1605,7 +1217,6 @@ Append a dated entry containing:
 - **Verification:** both source files were read back from GitHub after the commits. Tests were **not run** in this session; no workflow run was returned for the test commit at the time of this check.
 - **Next:** run the Core test workflow for `b7335e47` and fix any regression before moving to the next Reference/URL gap.
 
-
 ### 2026-12-25 — Fail closed for legacy media inspections without URL provenance
 
 - **Finding:** the stale-inspection safeguard still trusted an old inspection when its source record lacked `requested_url`. Legacy records without provenance cannot be proven to match the current Reference URL.
@@ -1614,7 +1225,6 @@ Append a dated entry containing:
 - **Commits:** `2ea2970f` (fail-closed behavior); `117c5680` (legacy regression test).
 - **Verification:** implementation and test were fetched back from GitHub and inspected. Core workflow lookup for the test commit returned no runs; tests remain unexecuted in this session.
 - **Next:** continue checking the Reference/URL inspection lifecycle for stale-result reuse and evidence integrity; run the repository's Core suite as soon as an executable runner is available.
-
 
 ### 2026-12-25 — Invalidate Reference media at URL edit time
 
@@ -1625,7 +1235,6 @@ Append a dated entry containing:
 - **Verification:** implementation and both tests were fetched back from GitHub and inspected. Core workflow lookup returned no run for the test commit; test execution remains unverified.
 - **Next:** inspect the semantic-save endpoint for stale-source race conditions, then run the full Core suite when a runner is available.
 
-
 ### 2026-12-25 — Bind multimodal save token to the exact inspected media revision
 
 - **Finding:** the single-use token was scoped to a Reference ID but not to the exact media inspection. A Reference could change between inspect and save, allowing observations from old media to be persisted against a newer source. A second read after payload assembly also left a race where the token could accidentally bind to a newer record than the bytes returned to the agent.
@@ -1634,7 +1243,6 @@ Append a dated entry containing:
 - **Commits:** `b3396455` (manifest fingerprint); `b1a13ed4` (revision-bound token); `8d5cbcf5` (regression fixtures/test).
 - **Verification:** implementation and test files were fetched back from GitHub. Core tests workflow run #700 was created and is queued for commit `8d5cbcf5`; result pending.
 - **Next:** inspect the Core workflow result, then cover same-URL inspection mutation if the current test run passes.
-
 
 ### 2026-12-25 — CI verification and same-URL media revision guard
 
@@ -1645,7 +1253,6 @@ Append a dated entry containing:
 - **Current CI:** Core tests run #701 is queued for `cc891675`; final result pending.
 - **Verification boundary:** #700 passed, but it predates the final same-URL regression test. Do not mark the latest test commit as fully verified until #701 completes.
 
-
 ### 2026-12-25 — Close canonical Workspace Reference update bypass
 
 - **Finding:** the Bridge's `workspace_reference.update` action calls `update_workspace_reference` directly, bypassing the Project-level `update_reference` safeguard. A Workspace Library URL edit could therefore leave old prepared media marked current for every linked Project.
@@ -1653,7 +1260,6 @@ Append a dated entry containing:
 - **Regression:** added `test_direct_workspace_reference_url_update_invalidates_media_inspection`.
 - **Commits:** `f76bc52a` (canonical update guard); `9776c261` (regression test).
 - **CI:** Core run #701 passed the standard-library test step and Cybara shell syntax check for commit `cc891675`, including the exact-inspection token tests. The canonical Workspace update fix was committed after that run; its own CI result is still pending.
-
 
 ### 2026-12-25 — Atomic media-revision compare-and-swap; Core CI restored
 
@@ -1664,7 +1270,6 @@ Append a dated entry containing:
 - **Commits:** `c9496a11` (Project-local CAS); `a07834a9` (Workspace CAS); `2d8a69b5` (MCP save preconditions); `7249bae8` / `73148bf3` (CAS tests); `8d4dbbdc` (restore canonical update lock).
 - **Android:** diagnostic APK workflow #118 is still building at the time of this entry; no APK build result claimed yet.
 
-
 ### 2026-12-25 — Source-type provenance and stale-analysis lifecycle
 
 - **Finding:** changing a Reference's declared source type (for example, video → article) could leave media prepared for the previous modality marked current. In addition, the record could retain top-level `analysis_state=completed_by_agent` and `status=analyzed` after its media became stale.
@@ -1673,13 +1278,11 @@ Append a dated entry containing:
 - **CI:** Core run #721 passed **444 tests** and the Cybara smoke-harness syntax check for commit `a09984fa`. The extra capture-provenance assertion was committed afterward as `a89b3e50`; its Core run is pending.
 - **Android:** diagnostic APK workflow #118 has passed diagnostic APK assembly, Robolectric screen tests, and product APK assembly/upload; product release APK assembly is still running. No release APK result claimed yet.
 
-
 ### 2026-12-25 — Final capture provenance assertion and Core re-verification
 
 - **CI correction:** Core run #722 exposed a fixture expectation error, not a production defect: the test created a Reference with the default declared `source_type=website` while FFprobe correctly detected an actual video asset. The test now asserts both values separately: `source_reference_type=website` and `source_asset_type=video`.
 - **Verified:** Core run #723 passed all **444 tests** and the Cybara smoke-harness syntax check for commit `ffe8f2f1`.
 - **Android:** diagnostic APK assembly, Robolectric screen tests, and diagnostic APK upload passed in workflow #123 for the source-type/stale-status implementation. Product APK assembly is in progress; release APK result pending.
-
 
 ### 2026-12-25 — Core pass on final capture-provenance test; Android build progress
 
@@ -1688,50 +1291,15 @@ Append a dated entry containing:
 - **Available workflow artifacts:** `cs-next-android-diagnostic-debug` and `cs-next-product-debug` were listed for run #123. They are build artifacts, not installed or device-tested APKs.
 - **Next:** confirm the product release APK result, then continue the Reference/URL acceptance path toward actual provider-backed audiovisual semantic inspection. Synthetic MCP payload tests do not prove a real provider interpreted the media.
 
-
 ### 2026-12-25 — Original-media locator validation and Android release build confirmed
 
-- **Product gap closed in source:** `cs.save_reference_media_analysis` now rejects descriptive visual/audio/AV timeline claims without an original-media locator (timestamp/time range, frame/image, asset, or source locator). Interpretation/claim records require supporting evidence. This is structural traceability, not proof of semantic correctness.
-- **Regression coverage:** added missing-visual-locator rejection, frame-locator acceptance, missing-audio-locator rejection, and preserved stale URL/inspection token regression behavior by updating those fixtures with explicit frame locators.
-- **CI:** Core #724 initially failed two stale-token tests because their fixtures did not yet include the newly required frame locators. Corrected in `c2bfbbc9`; Core #725 passed all **444 tests** and Cybara smoke-harness syntax check. Run #725: `51644301586`. Core #723 baseline: `51643188266`. Android workflow #124 for code commit `b14a4cf7` remains in progress at this entry.
-- **Android release build:** workflow #123 (`51642887177`, commit `d01a5006`) completed successfully. Diagnostic APK, product debug APK, and product release APK were uploaded. Product release artifact `cs-next-product-release`, artifact ID `17792150383`, SHA-256 `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Build artifact is not device-tested.
-- **Commits:** `b14a4cf7` (validator), `c2bfbbc9` (tests); docs refreshed in commits `0d70c966`, `07777919`, `dadea547` and subsequent corrections.
-- **Remaining acceptance gates:** run Android workflow #124 to completion; execute live provider-backed multimodal analysis with an explicitly selected no-cost/authorized provider and prepared reference; install product release APK and run physical-device acceptance. No real provider semantic inspection is claimed.
-
-
 ### 2026-12-25 — Locator validation CI pass and APK artifact inspection
-
-- **Core CI:** #725 passed 444 tests for observation locator validation. #726 failed one newly added test because the test expected an audio-locator error after the audio timestamp had already been added; the implementation correctly advanced to the inspection-token guard. Corrected in `c1e6afe4`; Core #727 passed **445 tests** and Cybara smoke-harness syntax (`51644711309`). No production behavior was weakened.
-- **Android CI #124** (`51644251554`, code commit `b14a4cf7`): diagnostic APK assembly, Robolectric product-manifest screen tests, and product debug APK build/upload passed; product release-variant assembly was still in progress at the latest poll.
-- **Artifact inspection:** downloaded workflow #123 artifact `17792150383`; ZIP SHA-256 verified as `884a2684f38758fe22d0273dbeaa2db9a720fd626740391624c02267029bdd96`. Extracted `cs-next-product-release.apk` (36,680,615 bytes; Android APK file recognized). This artifact is **debug-signed**, not a proper owner-signed release: Gradle falls back to `signingConfigs.debug` when `CSNEXT_RELEASE_STORE_FILE` is absent, and the workflow configures no release keystore secrets. Do not distribute it as an official release.
-- **Product specification:** §20.J now explicitly requires original-media locators for descriptive visual/audio/timeline observations and supporting evidence for interpretations; save validation enforces this structurally.
-- **Commits:** validator `b14a4cf7`; test fixes `c2bfbbc9`, `c1e6afe4`; product acceptance wording `5d3cd6a8`; status/inventory/readiness updates follow.
-- **Remaining gates:** finish Android #124; install and exercise the APK on the target Xiaomi device; configure owner-controlled release signing; run a real provider-backed multimodal reference test. No real model perception is claimed.
-
-
-### 2026-12-25 — Release signing changed to fail closed
-
-- Removed `signingConfigs.debug` fallback from the Android `release` build type.
-- Added `verifyReleaseSigning`, required by all `package*Release` tasks. It rejects missing keystore file, missing store password/alias/key password, or nonexistent keystore file. Debug variant remains the private test build path.
-- Android workflow now decodes an owner-supplied base64 keystore from `CSNEXT_RELEASE_KEYSTORE_BASE64`, passes the other three credentials from GitHub Actions secrets, and creates/uploads a release APK only when all are configured. Without secrets, release packaging is skipped and CI explicitly attempts `assembleRelease` to verify the expected fail-closed error.
-- Commits: Gradle `55562e72`, conditional signing workflow `15d74d50`, negative CI assertion `24e13232`.
-- Verification: Android workflows #125 (`51645420134`) and #126 (`51645428987`) were running at last poll. #126 includes all three changes. Do not call this CI-verified until #126 completes.
-- Security: keystore and passwords are not stored in Git; only owner-controlled GitHub Actions secrets may supply them.
-
-
-### Release signing CI correction — 2026-12-25
-
-- Android workflows #125–#127 failed before build because `releaseStoreFile` was declared inside the `android {}` DSL scope but referenced by a top-level Gradle task. This was a Gradle Kotlin DSL scope error, not a signing-policy failure.
-- Moved `releaseStoreFile` to the build script top level in commit `3afd3d6b`; no signing fallback was reintroduced.
-- Android workflows #128 (`51645582605`) and runtime workflow #100 (`51645582583`) are queued to verify the corrected script. Do not mark fail-closed release signing verified until #128 succeeds, including the negative unsigned-release assertion.
-
 
 ### 2026-12-25 — Live acceptance script now checks evidence structure
 
 - Extended `spikes/cybara/run-agent-check.sh` so the optional real-provider path does not merely check that nine section keys exist. After a save, it now recursively checks descriptive visual/audio/timeline claims for original-media timestamp/frame/asset locators and checks interpretation claims for non-empty evidence.
 - Locally validated the jq filter with a valid structured sample and a deliberately locator-stripped sample; valid passed, missing-locator sample was rejected. The Core workflow #728 is running to execute the repository test suite and Cybara shell syntax check for this commit.
 - This improves the real-provider acceptance harness but does not execute a real provider. Provider-backed semantic inspection still requires an explicitly configured, authorized provider/agent and a prepared reference.
-
 
 ### 2026-12-25 — Multimodal live-check validator extracted and fixture-tested
 
@@ -1758,7 +1326,6 @@ Append a dated entry containing:
 - Core runs #745–#748 are verifying successive commits; #744 failure is resolved in source but must not be called fixed until the latest run passes.
 - Product spec §20.J now records the same 0–600 second locator bounds.
 
-
 ### 2026-12-25 — Strict locator validation CI confirmed
 
 - Core #748 (`51646808206`) passed the complete Python suite, Cybara shell syntax, and offline jq acceptance fixtures after the timestamp-range changes. Core #745 (`51646738027`), #746 (`51646771488`), and #747 (`51646790619`) also passed; #744 was the earlier expected-to-fail edge-case run that identified unbounded Python integers.
@@ -1766,25 +1333,11 @@ Append a dated entry containing:
 - `validate-reference-analysis.jq` and its offline fixture test enforce the same timeline bounds and evidence requirements in the live provider acceptance harness.
 - Android product workflow #139 (`51646518503`, commit `2fe65c47`) has passed diagnostic APK assembly; Robolectric screen tests were in progress at last poll. Product APK packaging and fail-closed release assertion remain pending in that run.
 
-
 ### 2026-12-25 — Current-source product debug APK artifact captured
-
-- Android product workflow #139 (`51646518503`, commit `2fe65c47`) completed diagnostic APK assembly, Robolectric product-manifest screen tests, product debug APK assembly, and product debug artifact upload. Release packaging was correctly skipped because owner signing secrets are not configured. The separate fail-closed release assertion had already passed in Android #128 (`51645582605`); #139 was still executing the same assertion at the last poll.
-- Downloaded product artifact `17792817195` (`cs-next-product-debug`) and verified its ZIP digest against GitHub: `sha256:2b634ae11029f32fad104180f29d45b0bb0fcbabeeb398bb2c3472861da2e156`. Extracted APK: `/mnt/data/cs-next-product-debug-current.apk`, size 39,429,915 bytes, SHA-256 `45caa053638db7558996520a646325b14384089ff9e3207d8a43ddd44f2d5c63`. It is a private-test/debug-signed APK, not an official release.
-- The #139 APK includes fail-closed release-signing Gradle configuration and the pre-bound multimodal locator validator. It predates the final 0–600 second timeline bound and the latest jq validator update; do not treat it as the current-source test package. Android workflow #142, triggered by the latest Cybara script fixture update and checking out the accumulated main-branch source, is the current-source APK candidate.
-- Physical installation and runtime acceptance on the user's Poco F3 remain unverified. No provider-backed semantic media inspection was executed.
-
 
 **Artifact correction:** #139's extracted APK is a valid private-test build, but it predates the final 0–600 second timestamp bound and matching jq validator. The authoritative current-source build is Android #142 (`51646790659`); its product artifact must be fetched and verified before distributing the test APK link.
 
-
 ### 2026-12-25 — Current-source product APK verified and extracted
-
-- Android workflow #142 (`51646790659`, commit `801fd55f`) passed diagnostic APK assembly and Robolectric product-manifest screen tests; product debug APK assembly and upload also passed. Release APK creation was correctly skipped because owner signing secrets are not configured. The workflow's final negative `assembleRelease` assertion was still in progress at the last poll; the same assertion had already passed in #128.
-- Downloaded current-source product artifact ID `17793581244`; ZIP SHA-256 verified against GitHub: `4b5f04f5a22f394d622b1e3ff421f6269892e9153ac6c47682f7f630409c537e`. Extracted APK `/mnt/data/cs-next-product-debug-validated.apk`, 39,429,842 bytes, SHA-256 `b30df6fc345e51862ca25c07fc9fd2ef05ef276abe838e0acc4952773e4272b4`.
-- This APK includes the 0–600 second MCP locator bound, matching jq validator, live agent acceptance checks, and fail-closed release signing source. It is a debug-signed private-test APK, not an official release.
-- Device install/launch, embedded Debian runtime startup, real provider-backed multimodal semantic inspection, and owner-signed release remain unverified/open.
-
 
 ### 2026-12-25 — B1a: bounded video speed rendering
 
@@ -1794,20 +1347,9 @@ Append a dated entry containing:
 - Core CI run #750 (`51690887910`, commit `590e7449811e76255308f3f6921c5f821d84c9e6`) passed the full standard-library test suite and Cybara shell/validator checks.
 - Branch: `feat/video-speed-render`. Next action: expose B1a in the Android render form and add a Robolectric interaction test before treating it as product-complete.
 
-
 ### 2026-12-25 — B1a: Android speed control connected
 
-- Added a video render mode switch in `LibraryActivity`: existing trim mode remains available; speed mode accepts 0.5×–2× and sends `render.create` with `operation=video_speed` and `speed_factor`.
-- Added stable UI test tags and a Robolectric scenario that selects a video asset, switches to speed mode, submits 2.0×, checks the Bridge payload, verifies the render, and reloads the new media row.
-- Updated `docs/WORK_INVENTORY.md` to distinguish source/UI implementation from physical-device and real-media verification.
-- Android product-manifest Robolectric run is pending a pull request because the workflow only runs for main pushes or pull requests. Core run #750 passed before these Android-only changes; PR CI must verify the combined branch.
-- Next action: inspect PR CI, fix any UI/test failures, then verify actual FFmpeg output and target-device interaction.
-
 ### 2026-12-25 — B1a Android CI diagnosis and correction
-
-- Android workflow #144 (`51691240764`) built the diagnostic APK successfully; Robolectric failed one Gallery/Jobs/Media test at its wait-for-text helper. Inspection showed the test expected `Render Foto sampel`, but the fake Bridge and rendered Media row title are `Render sampel`. This is a stale test expectation, not a production rendering defect and not a failure of the new speed-control scenario.
-- Corrected the assertion to match the actual Media row title. Android CI must rerun against this correction commit. Core CI #752 passed 447 tests on feature head `04caf44d`.
-- B1a remains partially verified: engine/Core CI pass; Android APK assembly pass; Robolectric rerun pending; actual FFmpeg output and physical-device interaction open. PR #2 remains draft/open and unmerged.
 
 ### 2026-12-25 — G1 account performance snapshot foundation
 
@@ -1818,41 +1360,13 @@ Append a dated entry containing:
 
 ### 2026-12-25 — G1 account performance scope and validation follow-up
 
-- Extended performance snapshots with optional Project/Content/variant attribution. Attribution is accepted only when all three fields are present, the Content belongs to that Project, and the account is linked to the Project. Bridge recording accepts the attribution fields.
-- `agent_context.py` now includes up to five latest performance snapshots for each active account linked to the current Project when the user instruction is performance-related. Unlinked accounts are excluded. Agent instructions explicitly prohibit invented metrics, invalid period comparisons, unsupported causal claims, and presenting manual imports as platform-verified.
-- Added tests for linked-account scoping in agent context, content-variant attribution, and malformed source types. CI exposed two implementation/test issues: the shared account ID validator accepts one argument, and the all-account ordering test needed to filter the selected account before comparing its periods. Both were corrected; the source-type guard also rejects non-string values safely.
-- Core CI #51693249662 passed on commit `8abcfd62` (456 tests; includes content attribution test). Core #51693231268 passed on `9d0cc51a`. Latest source/test commits still require their own CI confirmation; runs #51693281038 and #51693287112 were pending/in progress at the last poll.
-- B1a Android verification is independently complete at the CI/JVM level: Android workflow #51692596501 passed, including Robolectric, product debug APK assembly/upload, and the fail-closed unsigned-release assertion. Owner-signed release output was correctly skipped because signing secrets are not configured. Real FFmpeg speed rendering and physical-device testing remain open.
-
 ### 2026-12-25 — Account performance Core verification update
-
-- Core CI #51693287112 and #51693301179 passed **458 tests** on commits `85301272` and `2997315a`, respectively. This covers the initial account snapshot, Bridge, Project/Content attribution, and relevant agent-context inclusion.
-- Follow-up hardening added explicit numeric-overflow handling and a regression case for extremely large integer metrics. Core run #51693445586 for commit `29b71aaf` is in progress; do not claim that final hardening test passed until it completes.
-- Android diagnostic workflow #51692596501 passed all stages including Robolectric and the unsigned-release fail-closed assertion. Newer Android build runs for the analytics additions are still running; no physical-device test is claimed.
 
 ### 2026-12-25 — G2 performance comparison implementation
 
-- Work item: **G2 — deterministic account performance comparison**. Added `compare_account_performance` to `engine/account_performance.py` and exposed Bridge action `workspace_account.performance.compare`.
-- The comparison validates same-account snapshots and chronological non-overlapping periods. It calculates raw deltas for shared metrics, percentage changes only when period lengths match and baseline is non-zero, and engagement rate by reach only when reach plus likes/comments/shares/saves exist in both snapshots. Provenance and explicit limitations are returned; no causal inference or source trust upgrade occurs.
-- `engine/agent_context.py` now attaches the latest two-snapshot comparison for linked Project accounts when the instruction is performance-related. Incompatible periods produce an explicit unavailability reason.
-- Added tests for equal/unequal period lengths, zero baseline, account mismatch, overlapping periods, Bridge exposure, and agent-context delivery. CI pending for this new G2 commit.
-- Project-wide progress map remains: A1–A8 product surfaces implemented in source; B1a speed rendering implemented and Android CI passed but physical-device/real-media verification open; B2–B4 render QC and export package flows implemented in source with device acceptance open; C1–C2 device and visual acceptance open; C3 extension safety implemented; D1–D2 machine/JVM and APK build gates largely passed but clean-device/human acceptance and owner signing remain open; E1 documentation refresh done; F1 media preparation implemented but device/model delivery unverified; F2 semantic multimodal understanding partially implemented but live provider-backed end-to-end understanding remains open; G1 account snapshots/attribution/agent context implemented and Core+Android CI passed; G2 deterministic two-period comparison implemented, multi-period trend/learning loop remains open; G3 Android performance workspace and G4 authorized platform analytics connectors not implemented.
-- Do not treat this session's G2 comparison as completion of the full performance intelligence loop. Next broad priorities should include G2 multi-period and content-cohort analysis, then G3 Android UI, while keeping B1a device/real-media and F2 live semantic acceptance visible as independent acceptance tracks. Never let one subtask block progress in all other areas.
-
 ### 2026-12-25 — G2 expanded to multi-period trend summaries
 
-- Added `analyze_account_performance_trend` and Bridge action `workspace_account.performance.trend`. It evaluates 3–24 recent snapshots. A direction is produced only when each observation has the metric and all periods have equal duration and do not overlap; incomplete or incomparable series are explicitly withheld.
-- Relevant performance-related agent context now carries both the latest two-period comparison and, when at least three snapshots exist, the bounded trend summary. These outputs are descriptive only: not predictive, not causal, and not a judgment that every upward metric is good.
-- New regression coverage includes three-period direction, missing metric coverage, unequal period duration, Bridge trend action, and context delivery. CI first found a stale assertion that expected the oldest snapshot to remain first; updated the assertion to match the newest-first API contract. Latest correction CI pending.
-- Current cross-area map: B1a video speed rendering is source-implemented and passed Android CI #51692596501; real FFmpeg media and physical-device verification remain open. G1 snapshot/attribution/context foundation passed Core+Android CI #51693542768/#51693542709. G2 two-period comparison and bounded multi-period trends are implemented in source; CI for the expanded trend branch pending. G3 Android performance UI and G4 authorized platform connectors remain unimplemented. Existing A1–A8 product surfaces, B2–B4 export/render-QC paths, C3 extension safety, D1–D2 machine/JVM/APK build gates, E1 docs, F1 media preparation, and F2 partially implemented semantic multimodal workflow remain in the project-wide inventory; physical device, live provider semantics, proper owner signing, and several full-product acceptance gates remain open.
-- Do not wait for one feature's CI to be the only workstream. After G2 CI is green, next work should move to another open product area (for example G3 Android performance surface or F2 live semantic acceptance preparation) while preserving B1a device verification and the complete remaining-scope map.
-
 ### 2026-12-25 — G3 initial Android performance workspace
-
-- Added a `Performa akun` section in `LibraryActivity` for accounts linked to the active Project. It loads linked accounts, accepts manual period and views/reach/likes/comments/shares/saves metrics, records snapshots through Bridge, and shows recent snapshot history plus descriptive trend summary.
-- The surface labels input as manual and explicitly does not claim automatic platform analytics access. Robolectric fake-Bridge test covers linked-account loading and manual snapshot submission. Latest Android/Core CI is pending.
-- G3 is partial, not complete: richer visual comparison, content-level drill-down, platform export import/edit, and physical-device acceptance remain open. G2 trend/compare still does not provide content cohort or retention analysis. G4 platform connectors remain unimplemented.
-- Keep broad work moving: while G3 CI runs, maintain B1a real-media/device acceptance and F2 live-provider semantic verification as independent workstreams; do not make one CI failure halt all other product areas.
 
 ### 2026-12-25 — verification update
 
@@ -1866,35 +1380,11 @@ Append a dated entry containing:
 - Android diagnostic workflow #51695597163 on `573b6cc2` remains in progress at diagnostic APK assembly; Robolectric screen tests and product APK stages are not yet verified. Android runtime diagnostic #51695421457 passed on earlier commit `2aeb85c`, before the final UI test assertions.
 - Work inventory is current on the active feature branch; latest documentation-only checkpoint is `7998b3a4`. PR #2 remains open/draft and is not merged. Re-check branch head and CI before the next code write.
 
-
 ### 2026-12-25 — Reconcile performance scope and current Android CI evidence
-
-- **Task:** continue CS-next implementation without allowing one screen-test failure to displace the product-wide roadmap; reconcile stale performance inventory claims against the actual source.
-- **Changes:** no production-source changes in this entry. Confirmed `analyze_content_performance_cohorts` exists in `engine/account_performance.py`, with Bridge exposure, Agent-context integration, and tests for latest-snapshot-per-content, cohort means/ranking, incomparable periods, and Bridge/context delivery. Updated `docs/WORK_INVENTORY.md` so cohort analysis is counted as implemented, not open; clarified that retention normalization and evidence-ranked recommendations remain open. Updated latest Android CI evidence: workflow #51695754924 built the diagnostic APK, then failed one Robolectric screen test; product APK steps were skipped. Core CI #51695597398 passed 465 tests on `573b6cc2`.
-- **Evidence:** inspected the current feature-branch source for the cohort engine and tests; inspected the full failing Android job log. The log confirms one timeout in `galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` at the shared `waitForText` helper but does not expose which label timed out. No physical-device test was run or required for this work.
-- **Commit:** `753f0429c1708926641069075d6ed0ca128d6c0f` (inventory correction).
-- **Remaining:** diagnose the screen test without changing product behavior speculatively; continue independent product work across media editing, multimodal intelligence, Android creative workspace, and account-performance learning. The cohort implementation is present; retention normalization and evidence-ranked recommendations are still open.
-- **Next action:** inspect the current media-render UI/engine path and implement the next useful editing capability while preserving the broader product roadmap.
-
 
 ### 2026-12-25 — B1b crop/framing engine implementation
 
-- Implemented allowlisted image_crop and video_crop operations in engine/render.py, reachable through the existing authenticated render.create Bridge action.
-- Crop rectangles require integer x/y/width/height, non-negative coordinates, dimensions within existing limits, and source-frame bounds validated using FFprobe before FFmpeg runs. QC requires exact requested output dimensions; video crop also checks duration against the probed source duration.
-- Added two focused tests covering image and video crop filter arguments, image/video output asset types, output verification, duration preservation, invalid/missing options, negative coordinates, and out-of-bounds rectangles.
-- Documentation inventory now distinguishes engine/Bridge implementation from still-missing Android crop controls and real-media verification. No physical-device test was required for this source-level work.
-- CI is expected to run from the feature branch after the source/test commits; report pass/fail only after reading the workflow result. PR #2 remains open/draft/unmerged.
-- Project-wide priorities remain: finish useful editing surfaces (crop UI, then clip assembly/overlays/audio), preserve the multimodal live-provider acceptance track, continue account-performance retention/recommendation work, and keep Android runtime/release acceptance visible without making them blockers for independent development.
-
-
 ### 2026-12-25 — B1b crop/framing Android surface
-
-- Added image_crop and video_crop to engine/render.py and the existing authenticated render.create action. Crop requires a complete integer rectangle, non-negative X/Y, and a rectangle fully inside the probed source frame. QC checks exact crop dimensions; video crop also checks that duration is preserved within tolerance. Original input remains unchanged and output is imported as a new Media Asset.
-- Added Android LibraryActivity Crop mode for image and video assets, including X/Y/width/height fields. Existing image scale, video trim, and video speed paths remain available.
-- Added two Core tests and Robolectric payload coverage. Core CI run #862 passed 471 tests after correcting the test mock scope for the out-of-bounds video case. PR Android workflow #217 is queued/pending for the updated UI test; runtime diagnostic workflow #125 is also queued. No physical-device test was run or required.
-- PR #2 remains open, draft, and unmerged. Do not merge without explicit owner instruction.
-- Broad remaining priorities: real-media FFmpeg verification; advanced clip assembly, overlays/captions, and audio editing; live provider-backed multimodal semantics; retention normalization and evidence-ranked account-performance recommendations; platform analytics connectors; and device/release acceptance. Keep these as parallel workstreams rather than allowing the Android test to halt unrelated development.
-
 
 ### 2026-12-25 — Render form usability follow-up
 
@@ -1902,29 +1392,9 @@ Append a dated entry containing:
 - Robolectric crop interaction test was adjusted so the original image-scale assertions still target the first render call, then separately assert the image_crop payload. Current Android product-manifest workflow #217 was triggered before that final assertion correction and is still in progress; it is not evidence for the latest test-file state. A newer Android CI result is still required.
 - Core CI #862 passed 471 tests on the crop engine/test correction commit. PR #2 remains draft/open/unmerged. The current branch is a feature branch; no merge was performed.
 
-
 ### 2026-12-25 — Overall product direction reset and execution priorities fixed
 
-- **Task:** establish one consistent product and execution direction for CS-next; reconcile current repository state before further implementation.
-- **Direction:** CS-next is one Android-first, general-purpose Content Intelligence & Production System, built on two connected foundations: Adaptive Content Creation & Production Intelligence and Adaptive Human–AI Interaction Intelligence. The primary experience is a visual/content-preview-first Creative Workspace with integrated conversational assistance, not a chat-only app or technical runtime console. Workspace DNA has Core, Creative, and Adaptive layers; Project brief/instructions override Workspace defaults for the active work. The workflow is flexible across content types and formats, with Research and provenance available throughout.
-- **Execution priorities:** P0 core creation loop and real multimodal reference understanding; P1 complete media composition/editing and QC; P2 evidence-backed performance learning and authorized distribution integrations. Runtime, Debian/PRoot, Engine, Cybara, MCP, Bridge, FFmpeg and providers are replaceable infrastructure. Diagnostic APK remains separate, with the required one-tap test sequence and exactly two controls (UJI SEMUA, COPY LOG). Device checks are reserved for hardware-dependent behavior; independent source work continues.
-- **Repository action:** updated docs/EXECUTION_CONTROL.md on canonical main to make these product foundations, priorities, cost/security boundaries, and verification rules explicit. Commit: 9224709a1d1fe13968d0087fb97308e1c65516f6. Read-back confirmed the new content and blob SHA 5406bea6ab1191bd6a10bae5f1addf001466b52a.
-- **Source state inspected:** canonical main head before this documentation commit was d69a00e418ab71bd93bab9bd8036049a4122d948; feat/video-speed-render is divergent (92 commits ahead, 2 behind) and must not be treated as integrated or merged blindly. Its latest inventory snapshot is on that feature branch, so current inventory/status documentation needs reconciliation with canonical main before being used as current evidence.
-- **Runtime finding:** spikes/android-runtime/install-debian-rootfs.sh still installs Debian ffmpeg as part of mandatory base provisioning. The supplied device log showed a large dependency resolution list but ended before the install result; no failure or completed installation can be inferred from that truncated log. Do not change the binary source or claim a provisioning fix until the replacement is pinned, license-reviewed, checksum-verified, and smoke-tested inside PRoot.
-- **Verification:** GitHub read-back of the updated execution guidance PASS. No source-code tests, Android build, or device run performed in this documentation/direction task.
-- **Remaining:** reconcile the feature-branch changes against main; then implement the next highest-value source slice with separate functional evidence for Engine, Bridge, Cybara/MCP, and actual media rendering. Live multimodal provider perception and physical-device product acceptance remain distinct open acceptance items.
-- **Next action:** audit the 92-commit feature-branch delta against canonical main, classify each change by product value and test evidence, and integrate only verified, non-conflicting capabilities before selecting the next source change.
-
-
 ### 2026-12-25 — Canonical branch audit and evidence reconciliation
-
-- **Task:** determine whether feat/video-speed-render contains product implementation missing from main and correct stale current-state documentation.
-- **Changes:** audited the ten paths reported by GitHub's main-vs-feature comparison. Engine/account_performance.py, engine/agent_context.py, engine/bridge.py, engine/render.py, Android LibraryActivity, tests/test_account_performance.py, tests/test_media_production.py and the other compared implementation files were identical across both refs. The only functional test difference was LibraryScreenRobolectricTest.kt: main has the correct video_crop mock/assertion; the feature branch has the stale image_crop expectation. No unintegrated product capability was found in the compared source. Do not merge the feature branch blindly or delete it without owner authorization.
-- **Documentation:** reconciled docs/WORK_INVENTORY.md to canonical main and documented the branch audit and current-main verification boundary (commit 5483061c87a4c5abe8a4befff28f75962af9d249). Rewrote docs/STATUS.md so older CI/device results are explicitly historical and current main remains NOT VERIFIED until checks are tied to d69a00e (commit 45d9d8adefb9c29288c232e1d336ada309c23c0c). Both files were read back after commit.
-- **Verification:** GitHub source comparisons and read-back PASS. No code tests, APK build, or device test run in this branch/documentation audit.
-- **Remaining:** no current-main CI status evidence is available for d69a00e. Physical-device product acceptance, owner release signing, live provider-backed audiovisual semantic analysis, and complete multi-clip/overlay/audio production remain open. The FFmpeg apt dependency expansion is confirmed in the install script, but the supplied device log is truncated before its result; actual install failure is NOT VERIFIED.
-- **Next action:** start the P0 multimodal acceptance slice by auditing spikes/cybara/test-mcp-contract.sh and run-agent-check.sh against the actual provider/model capability, then strengthen the live acceptance path so a PASS proves the model received and interpreted real image/audio payloads—not merely that MCP transport and save validation succeeded.
-
 
 ### 2026-12-25 — Multimodal live-acceptance harness audit
 
@@ -1934,7 +1404,6 @@ Append a dated entry containing:
 - **Decision:** preserve the distinction between transport PASS, structured-save PASS, and live semantic-perception PASS. Do not collapse these into one agent/runtime status. The real acceptance must include a multi-frame video with an actual audio track, original timestamps, and content-specific assertions that are not disclosed in the prompt.
 - **Verification:** read-only source audit of both scripts and the shared jq validator. No live provider run, media generation, code change, or test execution in this audit.
 - **Next action:** implement a disposable multi-frame video+audio challenge fixture in the Cybara acceptance harness, then run it with an explicitly confirmed free multimodal model; require correct frame-specific visual details, audio characteristics, and timeline locators before reporting semantic PASS.
-
 
 ## 2026-12-25 — Adaptive creative treatment implementation
 
@@ -1946,7 +1415,6 @@ Append a dated entry containing:
 - **Execution constraint:** owner requested no testing. No tests, builds, analyzers, or device checks were run. Do not claim this implementation is verified.
 - **Next implementation:** connect persisted treatment to Script and Scene Plan generation with lineage, then add scene-level asset matching/rights state and content-type-specific QC. Do not divert into documentation-only work.
 
-
 ## 2026-12-25 — Evidence-linked creative pattern learning
 
 - Added cross-reference synthesis prompt generation that distinguishes shared patterns, unique techniques, incompatible choices and synthesis opportunities.
@@ -1954,13 +1422,11 @@ Append a dated entry containing:
 - Exposed Bridge actions `creative.patterns.prepare/save` and scoped MCP tools `cs.prepare_creative_pattern_synthesis` / `cs.save_creative_patterns`. Cybara agent instructions and MCP catalog contract expectations were updated to 16 tools.
 - No tests/builds/device checks were run, per explicit owner instruction.
 
-
 ## 2026-12-25 — Scene-level production planning links
 
 - Extended `engine/planning.py` Scene Plan records with Project-resolved media `asset_ids`, structured `media_requirements`, visual/audio criteria, intended use, rights constraints, search query, audio direction, editing direction and transitions.
 - Extended adaptive treatment scenes to retain asset IDs and media requirements, and updated agent instructions to map those into Scene Plans. The scoped Script/Scene Plan artifact tool pins Scene Plans to the exact Script version.
 - No tests, builds, or device checks were run, per explicit instruction. Media discovery/acquisition, rights verification, timeline composition, and final QC remain open.
-
 
 ### 2026-12-25 — Resume implementation; correct Editing evidence boundary
 
@@ -1972,7 +1438,6 @@ Append a dated entry containing:
 - **Remaining:** review the new test file for compatibility and run it in an available Python environment; implement Android Editing Project UI and timeline interactions; connect Edit Project data to an actual renderer/preview; complete editing acceptance scenarios. Live multimodal semantic acceptance and performance learning work also remain open.
 - **Next action:** inspect the Android product UI/Bridge client patterns and add a minimal functional Editing Project surface that can list, create, update, and restore revisions without pretending timeline rendering exists.
 
-
 ### 2026-12-25 — Initial Android Editing Project surface
 
 - **Task:** connect the existing revisioned Editing Project model to the Android product UI with a small, honest first vertical slice.
@@ -1982,91 +1447,22 @@ Append a dated entry containing:
 - **Remaining:** extend UI to append/manage multiple clips and tracks; add timeline editing operations and actual preview/render consumption; inspect and execute focused tests in an available environment. The newly added `tests/test_editing.py` also remains NOT RUN.
 - **Next action:** inspect and implement a safe append-clip operation in the Android Editing Project UI, preserving existing clip order and revision history.
 
-
 ### 2026-12-25 — Sequential clip append and focused UI coverage
-
-- **Task:** make the initial Android Editing Project surface useful beyond creating an empty/single-clip record.
-- **Changes:** `LibraryActivity.kt` can now append a selected video/image/audio asset to an existing Edit Project. It reuses the compatible track or creates one, positions the new clip after the current end of that track, and saves through `editing.project.update`, which creates a new revision. Commit: `07e91791807f4c596eb35d5c383eff5d88fd3d4e`. Added a Robolectric scenario to create a project, append a second clip, inspect the revision list, and restore a prior revision; commit `08cccab7ecdc49a5ca67bfc5b29858a36ddbb96d`, with assertion wording corrected in `b82f0b47eb13d47dd87f0d306cb9f062737bbfd0`. WORK_INVENTORY updated in `13783cd0205a051e525a57dc8684172c3c836b67`.
-- **Evidence:** GitHub read/write acknowledgement and source diff inspection. Append logic calculates the next start from the maximum end time in the selected track; the Editing Project update persists as a new revision.
-- **Tests/build:** Robolectric test added but **NOT RUN**. Python Editing tests remain **NOT RUN**. No Kotlin compile, full suite, APK build, or physical-device check.
-- **Remaining:** interactive clip position editing (split/trim/reorder/ripple), track management, preview/render integration, audio mixing, and full editing QC remain open. The current UI supports sequential append only and explicitly discloses that no timeline preview/render exists.
-- **Next action:** review and harden timeline append semantics (track ordering, maximum duration, media-type compatibility) with focused tests before expanding editing controls.
 
 ### 2026-12-26 — Android screen test scroll fix; JVM suite and product debug APK verified locally
 
-- **Task:** find and fix the failing Robolectric screen test that blocked the Android workflow at `main` head `b5cf282`.
-- **Cause:** `LibraryScreenRobolectricTest.galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract` clicked `render_button_asset-image-1` without scrolling. After the Performa akun card was added, the Media Project card is below the viewport, so the click did not land and `waitForText("Render gambar (ubah ukuran)")` timed out. Reproduced locally (`AssertionError: Text not found within 15000ms: Render gambar (ubah ukuran)`).
-- **Changes:** test-only. Added `performScrollTo()` before the Job row click, the Render button click, and the render width input in `LibraryScreenRobolectricTest.kt`. No production UI behavior changed.
-- **Evidence (local, JDK 17, Android SDK platform 34, Gradle 8.7, product flags):**
-  - Baseline `:app:testDebugUnitTest`: 7 tests, 1 failed (the timeout above).
-  - After fix `:app:testDebugUnitTest --tests LibraryScreenRobolectricTest`: 4 passed.
-  - Full `:app:testDebugUnitTest`: Library 4 + ProductShell 1 + StudioFlow 2 = 7 tests, 0 failures.
-  - `:app:assembleDebug` with `-PproductBuild=true`: PASS, `app-debug.apk` 39,855,350 bytes, SHA-256 `cbb1d2759a3bfdd6cfbf75d535570ffda1491c90e6fd890b009628b2658da040`. Debug-signed, not installed on a device.
-- **Commit:** not committed yet (working tree change only).
-- **Remaining:** CI rerun on `main` after push; physical-device acceptance, owner-signed release, live multimodal semantic acceptance, and integrated timeline editing/preview/render remain open.
-- **Next action:** commit and push the test fix so the Android workflow can rebuild the current source.
-
 ### 2026-12-26 — Bounded timeline sequence render (engine, Bridge, Android)
-
-- **Task:** continue the Editing vertical slice by connecting the revisioned Edit Project to a real media output.
-- **Changes:** `engine/render.py` gains `render_edit_project` and `verify_timeline_render` (bounded: one enabled contiguous video/image track, video-only MP4); `engine/bridge.py` exposes `render.timeline` / `render.timeline.verify` and `timeline_sequence_video_render`; Android `LibraryActivity` Editing Project has "Render timeline", QC/verify status, revision-stale hint, and media refresh. `tests/test_timeline_render.py` added; `LibraryScreenRobolectricTest` editing scenario extended. Docs: WORK_INVENTORY B5, STATUS.
-- **Evidence:** Python `test_timeline_render test_editing test_media_production test_bridge` — 45 tests pass, including real FFmpeg output. Android `:app:testDebugUnitTest` — 7 tests pass (Library 4, ProductShell 1, StudioFlow 2).
-- **Evidence (final):** full Python suite 485 tests OK; Cybara shell syntax + analysis validator OK; Android `:app:testDebugUnitTest` 7/7; `:app:assembleDebug` product debug APK 40,183,436 bytes SHA-256 `f2f42f53f22479589c6d112cee6f4ef76d428700f8e3ff847a4e4d9a0ac66f9a`.
-- **Commit:** timeline render commit pushed to `main` right after `a0b9966`.
-- **Remaining / SKIP:** audio mixing, transitions, keyframes, multi-track compositing, preview, split/reorder UI, and an MCP tool for timeline render are not implemented. Physical-device acceptance, owner release signing, and live multimodal provider acceptance stay SKIP (device/credentials/provider unavailable remotely).
-- **Next action:** extend timeline editing semantics in engine + Android (split/reorder/trim clip operations) or add a scoped MCP tool for timeline render, then rerun the focused checks.
 
 ### 2026-12-26 — Timeline audio mix
 
-- **Task:** add audio support to timeline render and report it in QC.
-- **Changes:** `engine/render.py` mixes audio from video clips with sound and from enabled, unmuted audio tracks (atrim, adelay, 48 kHz stereo, amix normalize=0, apad/atrim to timeline duration, AAC 128k); QC adds `has_audio`, `audio_expected`, `audio_source_count`, `audio_codec` and fails when expected audio is missing; record adds `audio_included` and `audio_sources`; `verify_timeline_render` returns audio fields. `engine/bridge.py` adds capability `timeline_audio_mix`. Android LibraryActivity status shows audio codec/source count or "tanpa audio". `tests/test_timeline_render.py` extended (10 tests, real FFmpeg audio mix); `LibraryScreenRobolectricTest` updated.
-- **Evidence:** Python `tests.test_timeline_render` 10/10 OK; Android LibraryScreenRobolectricTest 4/4 OK.
-- **Commit:** pushed to `main` (after `a3e36fd`).
-- **Remaining:** gain/volume, fades, ducking, loudness/clipping QC, keyframed audio, preview, transitions/keyframes, visual multi-track compositing, device acceptance.
-- **Next action:** run a bounded gain/fade or loudness QC increment, or add timeline operations UI (split/reorder) with focused tests.
-
 ### 2026-12-26 — Timeline clip and track operations
-
-- **Task:** continue the Editing vertical slice with clip/track operations a user can run from the Android UI.
-- **Changes:** `engine/editing.py` adds `split_edit_clip`, `trim_edit_clip`, `move_edit_clip`, `remove_edit_clip`, `add_edit_track`, `update_edit_track` (each commits a new revision, enforces locked tracks / archived projects / clip-track compatibility / ripple contiguity). `engine/bridge.py` exposes `editing.clip.split|trim|move|remove` and `editing.track.add|update` plus capabilities `timeline_clip_operations`, `timeline_track_management`. Android `LibraryActivity` gains "Kelola timeline" with track Mute/Lock/move-target buttons, clip select/reorder/split/trim/remove controls, and add-empty-track by type. Tests: `tests/test_editing.py` extended; `LibraryScreenRobolectricTest.editingTimelineManagesClipsAndTracksThroughTheBridgeContract` added.
-- **Evidence:** Python `tests.test_editing tests.test_timeline_render` 20/20 OK. Android `:app:testDebugUnitTest --tests LibraryScreenRobolectricTest` 5/5 OK.
-- **Remaining / SKIP:** snapping, playhead, drag gesture, linked audio, per-clip property UI, undo/redo beyond revision restore, MCP tools for these operations, audio gain/fades/loudness QC, preview, transitions/keyframes, multi-track compositing, device acceptance (SKIP: no device), owner-signed release (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
-- **Next action:** add audio gain/fade and loudness/clipping QC to timeline render, or a drag-free playhead/snap model next.
 
 ### 2026-12-26 — Timeline audio gain, fade, and peak QC
 
-- **Task:** add per-clip gain/fade and clipping/loudness QC to timeline editing and render.
-- **Changes:** `engine/editing.py` validates audio clip properties (`gain_db` -60..24, `fade_in_ms`/`fade_out_ms` within clip, total fade <= duration, video/audio clips only), adds revisioned `update_edit_clip`, hands fades across split and clamps them on split/trim. `engine/render.py` applies `volume`/`afade` per audio source, measures output with FFmpeg `volumedetect`, reports `audio_mean_dbfs`/`audio_peak_dbfs`/`audio_clipping`, and fails QC on clipping (> -0.1 dBFS) or unmeasurable levels; `audio_sources` and `render.timeline.verify` include the new fields. `engine/bridge.py` adds `editing.clip.update` and capability `timeline_audio_gain_fade_qc`. Android `LibraryActivity` loads/saves clip gain and fades and shows peak dBFS in render status.
-- **Evidence:** Python `tests.test_editing tests.test_timeline_render` 24/24 OK; Android `LibraryScreenRobolectricTest` 5/5 OK (Gradle BUILD SUCCESSFUL).
-- **Remaining / SKIP:** ducking, loudness targets, track gain/pan, keyframed audio, audio-only deliverables, preview, transitions/keyframes, multi-track compositing, playhead/snap/drag, device acceptance (SKIP: no device), owner release signing (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials).
-- **Next action:** track-level/ducking or preview/playhead model, or MCP tools for timeline operations.
-
 ### 2026-12-26 — Scene Plan build to Edit Project, audio-only render, Android output
-
-- **Task:** finish Issue #4 vertical slice — Scene Plan + scene media manifest → multi-clip Edit Project → render + QC → output shown in Android.
-- **Changes:** `engine/editing.py` adds `build_edit_project_from_plan`, `_build_edit_payload_from_scenes`, `_scene_manifest_from_plan`, `list_scene_plan_builds` (`builds.json`, max 200); `engine/planning.py` accepts `media_requirements[].asset_assignment`; `engine/render.py` adds audio deliverables (`deliverable_type == "audio"` → AAC m4a, QC without dimensions, `amix` fix for 2+ audio clips, guards for visual/audio track mismatch); `engine/bridge.py` adds `editing.project.from_scene_plan`, `editing.project.builds.list`, `render.timeline` with `output_kind: "audio"`; capabilities `timeline_audio_only_render`, `scene_plan_to_edit_project_build`, `scene_plan_media_manifest`. Android `LibraryActivity` adds "Build dari Scene Plan", manifest summary, build history, audio-only render request, audio-only QC display, and "Putar hasil render" (download via `/v1/media/download` + FileProvider chooser). Tests: `tests/test_editing.py` ScenePlanBuildTests; `tests/test_timeline_render.py` AudioOnlyTimelineRenderTests; `tests/test_bridge.py` build+render+verify+audio-only; `LibraryScreenRobolectricTest.scenePlanBuildShowsBuildSummaryHistoryAndRenderedOutput`.
-- **Evidence:** Python `tests.test_bridge tests.test_editing tests.test_timeline_render` 59/59 OK. Android `:app:testDebugUnitTest --tests LibraryScreenRobolectricTest` — 6/6 tests OK (JDK 17, SDK 34, Gradle 8.7, product flags).
-- **Remaining / SKIP:** Android compile/Robolectric run and device acceptance (SKIP: no toolchain/device here), owner release signing (SKIP: secrets), live multimodal provider acceptance (SKIP: credentials); preview, transitions/keyframes, multi-track compositing, playhead/snap/drag, ducking, loudness target, MCP tools for timeline render remain open.
 
 ### 2026-12-27 — Product completion: render queue, platform variants, captions, still/carousel overlays
 
-- **Task:** finish the product now without physical-device tests or release signing.
-- **Changes:** added `engine/render_queue.py` (durable single-worker queue, cancel kills active subprocess, retry, interrupted reconciliation, verify before completed); extended `engine/render.py` with still/carousel media-overlay and text compositing and cancel scope; added `engine/variants.py` (7 platform presets, separate adapted Edit Project, duration-limit trim warnings, master revision staleness); added `engine/captions.py` (text-derived captions from Script/Scene Plan or timeline text, estimated timing, SRT export with overlap warnings); wired Bridge actions/capabilities and six MCP tools (43 total); extended Android `LibraryActivity` with queue, variant, and caption/SRT controls plus fake Bridge handlers and a new Robolectric test; added `renders/` FileProvider cache path; added `tests/test_product_completion.py`.
-- **Evidence (local):** `python3 -m unittest discover -s tests` — 573 tests OK; `tests.test_product_completion tests.test_edit_delivery_plan tests.test_timeline_render tests.test_bridge tests.test_editing tests.test_cs_mcp_server tests.test_creative_workflow` — 140 tests OK; `bash -n spikes/cybara/test-mcp-contract.sh` OK. Android Kotlin/Robolectric not run locally (no JDK/Android toolchain).
-- **Evidence (CI, commit `6ed2df5` on `main`):** Core tests run `52189665646` success; Android diagnostic APK run `52189744968` success (Robolectric `testDebugUnitTest` passed and diagnostic APK assembled); Android runtime diagnostic APK run `52190415086` success.
-- **Remaining / SKIP:** physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets). Captions are text-derived with estimated timing, not speech recognition. Platform publishing connectors stay manual/out of scope.
-- **Next action:** push to `main`, verify Core tests and Android CI workflows, fix any Android compile/Robolectric failures, and record CI results.
-
 ### 2026-12-28 — Studio forms for Concept, Script, and Scene Plan
 
-- **Task:** add real forms on the Studio screen so Concept, Script, and Scene Plan drafts can be filled without editing JSON.
-- **Changes:** `StudioActivity` adds native Concept fields, dynamic Script section rows (label, text, notes), and dynamic Scene Plan rows (title, duration, narration, visual/on-screen text/audio/editing direction, transition, production notes) with add/remove rows. Forms populate on `creative.workflow.get` and save through `artifact.update` or `artifact.create` when an artifact is missing. Concept `custom_fields` and existing scene fields (`reference_ids`, `research_ids`, `asset_ids`, `media_requirements`) are preserved. JSON editor remains available. `StudioFlowRobolectricTest` adds form edit and form create tests and normalizes fake Concept data. Commit `8c7e97b` added the feature; `e63c1d6` aligned the fake; `b9a526a` fixed a Kotlin local `text` shadowing compile error and removed temporary diagnostic workflow `45b450c`.
-- **Evidence (CI, commit `b9a526a` on `main`):** Core tests run `52195285199` success; Android diagnostic APK run `52195387075` success (Robolectric `testDebugUnitTest` including new tests, diagnostic and product debug APK assembly, release-signing guard skipped/asserted); Android runtime diagnostic APK run `52195892295` success. Android Kotlin/Robolectric was not run locally (no JDK/Android toolchain).
-- **Commit:** `8c7e97b`, `e63c1d6`, `b9a526a` on `main`.
-- **Remaining / SKIP:** physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets).
-- **Next action:** no further work requested; pending owner direction.
-
-
 ## Owner scope clarification (28 December 2026)
-
-Physical-device testing and release signing are excluded. Do not request a device, ask for keystore/signing credentials, or report either as an unfinished requirement. The product APK target is the personal-use debug build; build success does not imply device runtime verification.
