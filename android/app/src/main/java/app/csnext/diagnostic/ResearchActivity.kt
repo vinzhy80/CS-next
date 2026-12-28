@@ -74,6 +74,7 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
     var assessment by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Referensi dan Research Project.") }
     var loading by remember { mutableStateOf(false) }
+    var selectedResearchTab by remember { mutableStateOf("Referensi") }
 
     fun base() = JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
     fun load() {
@@ -136,11 +137,17 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Research & References", style = MaterialTheme.typography.headlineSmall)
-        Text("Sumber, catatan, dan klaim terhubung ke Project aktif.")
+        Text("Research", style = MaterialTheme.typography.headlineMedium)
+        Text("Kumpulkan sumber dan verifikasi klaim dalam satu ruang kerja.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { load() }, enabled = !loading) { Text("Muat ulang") }
+            listOf("Referensi", "Klaim").forEach { tab ->
+                if (selectedResearchTab == tab) Button(onClick = { selectedResearchTab = tab }) { Text(tab) }
+                else TextButton(onClick = { selectedResearchTab = tab }) { Text(tab) }
+            }
+            TextButton(onClick = { load() }, enabled = !loading) { Text("Perbarui") }
         }
+        if (loading) Text("Memuat data…", style = MaterialTheme.typography.bodySmall)
+        if (selectedResearchTab == "Referensi") {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tambah referensi", style = MaterialTheme.typography.titleMedium)
@@ -181,7 +188,9 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             val audioDelivery = payloadDelivery?.optJSONObject("audio")
             val sections = analysis?.optJSONObject("sections")
             var showAnalysis by remember(ref.optString("id")) { mutableStateOf(false) }
-            Card(Modifier.fillMaxWidth()) {
+            }
+        if (selectedResearchTab == "Klaim") {
+        Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(ref.optString("title"), style = MaterialTheme.typography.titleMedium)
                     Text(ref.optString("source_url"), style = MaterialTheme.typography.bodySmall)
@@ -297,6 +306,7 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                     if (item.optString("assessment").isNotBlank()) Text(item.optString("assessment"))
                 }
             }
+        }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }

@@ -114,6 +114,7 @@ private fun clipFitsTrack(clipType: String, trackType: String): Boolean = when (
 private fun LibraryScreen(url: String, token: String, workspaceId: String, projectId: String) {
     var status by remember { mutableStateOf("Pilih muat data di bawah.") }
     var loading by remember { mutableStateOf(false) }
+    var activeLibraryTab by remember { mutableStateOf("Gallery") }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val settings = context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE)
@@ -1575,12 +1576,22 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("CONTENT STUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Gallery, Jobs & Media", style = MaterialTheme.typography.headlineSmall)
+                Text("Galeri & aktivitas", style = MaterialTheme.typography.titleLarge)
             }
             TextButton(onClick = { loadGallery(); loadJobs(); loadMedia() }, enabled = !loading) { Text("Muat semua") }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
 
+        Text("Ruang media", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("Temukan hasil, kelola media, dan lanjutkan editing tanpa memenuhi layar dengan semua alat sekaligus.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Gallery", "Jobs", "Media", "Editing", "Performa").forEach { tab ->
+                if (activeLibraryTab == tab) Button(onClick = { activeLibraryTab = tab }) { Text(tab) }
+                else TextButton(onClick = { activeLibraryTab = tab }) { Text(tab) }
+            }
+        }
+        if (activeLibraryTab == "Gallery") {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Gallery", style = MaterialTheme.typography.titleMedium)
@@ -1601,6 +1612,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             }
         }
 
+        if (activeLibraryTab == "Jobs") {
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Jobs", style = MaterialTheme.typography.titleMedium)
@@ -1615,6 +1628,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             }
         }
 
+        if (activeLibraryTab == "Performa") {
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Performa akun", style = MaterialTheme.typography.titleMedium)
@@ -1654,6 +1669,8 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
             }
         }
 
+        if (activeLibraryTab == "Media") {
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Media Project", style = MaterialTheme.typography.titleMedium)
@@ -1688,7 +1705,9 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                     }
                 }
                 renderTarget?.let { asset ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    if (activeLibraryTab == "Editing") {
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 if (renderMode == "crop") {
@@ -2302,6 +2321,7 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
                 if (editSummary.isNotBlank()) Text(editSummary, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("editing_summary"))
             }
+        }
         }
     }
 }
