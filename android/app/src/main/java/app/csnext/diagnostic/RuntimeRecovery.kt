@@ -192,7 +192,7 @@ internal object RuntimeSetupProgressMapper {
     fun fromMessage(message: String): RuntimeSetupProgress {
         val value = message.trim()
         val normalized = value.lowercase()
-        val percent = Regex("""cybara download:\s*(\\d+)%""", RegexOption.IGNORE_CASE)
+        val percent = Regex("""cybara download:\s*(\d+)%""", RegexOption.IGNORE_CASE)
             .find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 100)
 
         return when {
