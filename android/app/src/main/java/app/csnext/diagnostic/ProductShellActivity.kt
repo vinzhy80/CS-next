@@ -996,7 +996,10 @@ class ProductShellActivity : ComponentActivity() {
                             onClick = {
                                 selectedTab = tab
                                 when (tab) {
-                                    "Home" -> navigateHome()
+                                    "Home" -> {
+                                        if (selectedProject != null) selectedProject = null
+                                        status = if (selectedWorkspace != null) "Workspace aktif: ${selectedWorkspace!!.name}" else "Pilih Workspace untuk melanjutkan."
+                                    }
                                     "Inbox" -> {
                                         if (selectedWorkspace == null) status = "Pilih Workspace untuk melihat aktivitas."
                                         else scope.launch {
