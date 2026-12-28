@@ -802,7 +802,7 @@ class StudioActivity : Activity() {
             setPadding(18, 18, 18, 24)
             setBackgroundColor(android.graphics.Color.rgb(247, 247, 245))
             addView(TextView(this@StudioActivity).apply {
-                text = "Studio"
+                text = "CS-next Studio"
                 textSize = 27f
                 setTextColor(android.graphics.Color.rgb(23, 23, 23))
                 setPadding(0, 0, 0, 3)

@@ -616,7 +616,7 @@ class ProductShellActivity : ComponentActivity() {
                         Text("Pilih ruang kreatif untuk melanjutkan identitas, project, riset, dan media konten.", color = Color(0xFF686868))
                     }
                     Button(onClick = { showWorkspaceForm = !showWorkspaceForm }, enabled = !loading) {
-                        Text(if (showWorkspaceForm) "Tutup form" else "Buat Workspace")
+                        Text(if (showWorkspaceForm) "Tutup form" else "Workspace baru")
                     }
                     if (showWorkspaceForm) {
                         Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -646,7 +646,7 @@ class ProductShellActivity : ComponentActivity() {
                                             status = "Workspace gagal dibuat."
                                         } finally { loading = false }
                                     }
-                                }, enabled = workspaceName.trim().length >= 2 && !loading) { Text("Simpan Workspace") }
+                                }, enabled = workspaceName.trim().length >= 2 && !loading) { Text("Buat Workspace") }
                             }
                         }
                     }
@@ -696,7 +696,7 @@ class ProductShellActivity : ComponentActivity() {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Project", style = MaterialTheme.typography.titleLarge, color = Color(0xFF222222))
-                        TextButton(onClick = { showProjectForm = !showProjectForm }) { Text("Project manual") }
+                        TextButton(onClick = { showProjectForm = !showProjectForm }) { Text("Project baru") }
                     }
                     if (showProjectForm) {
                         Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -717,7 +717,7 @@ class ProductShellActivity : ComponentActivity() {
                                         } catch (e: Exception) { status = "Project gagal dibuat." }
                                         finally { loading = false }
                                     }
-                                }, enabled = newProjectTitle.isNotBlank() && !loading) { Text("Simpan") }
+                                }, enabled = newProjectTitle.isNotBlank() && !loading) { Text("Simpan Project") }
                             }
                         }
                     }
@@ -741,7 +741,7 @@ class ProductShellActivity : ComponentActivity() {
                                     Text("DNA Workspace", style = MaterialTheme.typography.titleMedium)
                                     Text("Identitas, arah, karakter, dan standar konten", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
                                 }
-                                TextButton(onClick = { showDnaEditor = !showDnaEditor }) { Text(if (showDnaEditor) "Tutup" else "Atur") }
+                                TextButton(onClick = { showDnaEditor = !showDnaEditor }) { Text(if (showDnaEditor) "Tutup" else "Edit DNA manual") }
                             }
                             OutlinedTextField(dnaPrompt, { dnaPrompt = it }, label = { Text("Susun DNA dengan AI (opsional)") }, modifier = Modifier.fillMaxWidth().testTag("dna_prompt"), minLines = 2)
                             OutlinedButton(onClick = {
@@ -761,7 +761,7 @@ class ProductShellActivity : ComponentActivity() {
                                     finally { dnaGenerating = false }
                                 }
                             }, enabled = !loading && !dnaGenerating) {
-                                if (dnaGenerating) CircularProgressIndicator(modifier = Modifier.height(18.dp)) else Text("Bantu susun dengan AI")
+                                if (dnaGenerating) CircularProgressIndicator(modifier = Modifier.height(18.dp)) else Text("Susun DNA dengan AI")
                             }
                             if (dnaAssistStatus.isNotBlank()) Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall, color = Color(0xFF686868))
                             if (showDnaEditor) {
@@ -787,7 +787,7 @@ class ProductShellActivity : ComponentActivity() {
                 } else {
                     TextButton(onClick = { selectedProject = null }) { Text("‹ Semua Project") }
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("PROJECT", style = MaterialTheme.typography.labelSmall, color = Color(0xFF777777))
+                        Text("Detail Project", style = MaterialTheme.typography.labelSmall, color = Color(0xFF777777))
                         Text(projectTitle.ifBlank { selectedProject!!.name }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
                         Text("Brief, riset, media, dan produksi dalam satu ruang kerja.", color = Color(0xFF686868))
                     }
