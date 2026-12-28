@@ -616,7 +616,7 @@ class ProductShellActivity : ComponentActivity() {
                 if (bootError != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171C24))
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Ruang kerja belum siap", style = MaterialTheme.typography.titleMedium)
@@ -627,7 +627,7 @@ class ProductShellActivity : ComponentActivity() {
                 } else {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171C24))
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Menyiapkan ruang kerja pertama kali", style = MaterialTheme.typography.titleMedium)
@@ -712,7 +712,7 @@ class ProductShellActivity : ComponentActivity() {
                                 Text("Belum ada pekerjaan tercatat.", color = Color(0xFF8993A2))
                             } else {
                                 inboxJobs.forEach { job ->
-                                    Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(job.first, style = MaterialTheme.typography.titleSmall, color = Color(0xFFE7EAF0))
                                             Text(job.second.ifBlank { "Status belum tersedia" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
@@ -731,7 +731,7 @@ class ProductShellActivity : ComponentActivity() {
                         Text(if (showWorkspaceForm) "Tutup form" else "Workspace baru")
                     }
                     if (showWorkspaceForm) {
-                        Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text("Workspace baru", style = MaterialTheme.typography.titleMedium)
                                 OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama Workspace") }, modifier = Modifier.fillMaxWidth().testTag("workspace_name"), singleLine = true)
@@ -773,7 +773,7 @@ class ProductShellActivity : ComponentActivity() {
                     workspaces.forEach { ws ->
                         Surface(
                             Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openWorkspaceInternal(ws) } },
-                            color = Color.White, shape = RoundedCornerShape(10.dp)
+                            color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp)
                         ) {
                             Row(Modifier.padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -789,7 +789,7 @@ class ProductShellActivity : ComponentActivity() {
                         Text("Apa yang ingin dibuat?", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
                         Text("Mulai dari ide atau brief. CS membantu mengembangkan konten sesuai konteks Workspace.", color = Color(0xFFA2AAB6))
                     }
-                    Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Judul atau ide konten") }, placeholder = { Text("Apa yang ingin dikembangkan?") }, modifier = Modifier.fillMaxWidth().testTag("new_project_title"), singleLine = true)
                             OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Arahan tambahan (opsional)") }, placeholder = { Text("Tujuan, audiens, format, referensi, batasan…") }, modifier = Modifier.fillMaxWidth().testTag("new_project_brief"), minLines = 3)
@@ -817,7 +817,7 @@ class ProductShellActivity : ComponentActivity() {
                         TextButton(onClick = { showProjectForm = !showProjectForm }) { Text("Project baru") }
                     }
                     if (showProjectForm) {
-                        Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(newProjectTitle, { newProjectTitle = it }, label = { Text("Nama Project") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(newProjectBrief, { newProjectBrief = it }, label = { Text("Brief konten") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
@@ -843,7 +843,7 @@ class ProductShellActivity : ComponentActivity() {
                     }
                     if (projects.isEmpty()) Text("Project yang dibuat akan muncul di sini.", color = Color(0xFF8993A2))
                     projects.forEach { project ->
-                        Surface(Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openProjectInternal(project) } }, color = Color.White, shape = RoundedCornerShape(10.dp)) {
+                        Surface(Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openProjectInternal(project) } }, color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp)) {
                             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(project.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
@@ -854,7 +854,7 @@ class ProductShellActivity : ComponentActivity() {
                         }
                     }
                     HorizontalDivider(color = Color(0xFF2B313B))
-                    Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f)) {
@@ -911,7 +911,7 @@ class ProductShellActivity : ComponentActivity() {
                         Text(projectTitle.ifBlank { selectedProject!!.name }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
                         Text("Brief, riset, media, dan produksi dalam satu ruang kerja.", color = Color(0xFFA2AAB6))
                     }
-                    Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Judul Project") }, modifier = Modifier.fillMaxWidth().testTag("project_title"))
                             OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief dan arahan konten") }, modifier = Modifier.fillMaxWidth().testTag("project_brief"), minLines = 4)
@@ -931,7 +931,7 @@ class ProductShellActivity : ComponentActivity() {
                     }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171C24)),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
