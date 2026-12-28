@@ -192,7 +192,6 @@ class ProductShellRobolectricTest {
 
     @Test
     fun workspaceDnaProjectBriefAndNavigationWorkAgainstTheBridgeContract() {
-        waitForText("CS-next")
         // The product shell starts the runtime by itself and loads Workspaces.
         waitForText("Belum ada Workspace.")
         assertTrue(
@@ -234,13 +233,12 @@ class ProductShellRobolectricTest {
         compose.onNodeWithTag("new_project_brief").performTextInput("Ide konten kopi tubruk")
         compose.onNodeWithText("Simpan Project").performScrollTo().performClick()
         waitForText("Project dibuat.")
-        compose.onNodeWithText("Proyek Kopi").performScrollTo().performClick()
         waitForText("Detail Project")
 
         // System Back from Project returns to the Workspace overview.
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitForText("Apa yang ingin dibuat?")
-        compose.onNodeWithText("Proyek Kopi").performScrollTo().performClick()
+        compose.onNode(hasText("Proyek Kopi") and hasClickAction()).performScrollTo().performClick()
         waitForText("Detail Project")
 
         compose.onNodeWithTag("project_brief").performScrollTo().performTextClearance()

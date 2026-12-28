@@ -9,6 +9,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -610,9 +611,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun editingProjectCreatesTimelineAppendsClipAndRestoresRevision() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
         compose.onNodeWithTag("editing_create").performScrollTo().performClick()
         waitForText("Edit Project tersimpan", substring = true)
@@ -653,9 +655,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun editingQueueVariantsAndCaptionsWorkThroughTheBridgeContract() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
         compose.onNodeWithTag("editing_create").performScrollTo().performClick()
         waitForText("Edit Project tersimpan", substring = true)
@@ -694,9 +697,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun editingTimelineManagesClipsAndTracksThroughTheBridgeContract() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
         compose.onNodeWithTag("editing_create").performScrollTo().performClick()
         waitForText("Edit Project tersimpan", substring = true)
@@ -786,9 +790,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun scenePlanBuildShowsBuildSummaryHistoryAndRenderedOutput() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_build_scene_plan").performScrollTo().performClick()
         waitForText("Build dari Scene Plan revisi 3", substring = true)
         waitForText("5 media diterima", substring = true)
@@ -811,9 +816,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun editingTimelineAddsTextAndOverlayLayersThroughTheBridgeContract() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
         compose.onNodeWithTag("editing_create").performScrollTo().performClick()
         waitForText("Edit Project tersimpan", substring = true)
@@ -847,9 +853,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun libraryRecoversSavedEditProjectAndRenderedOutputAfterRestart() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_asset_asset-video-1").performScrollTo().performClick()
         compose.onNodeWithTag("editing_create").performScrollTo().performClick()
         waitForText("Edit Project tersimpan", substring = true)
@@ -861,7 +868,8 @@ class LibraryScreenRobolectricTest {
 
         recordedActions.clear()
         launchLibrary()
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_load").performScrollTo().performClick()
         waitForText("Timeline · revisi", substring = true)
         assertTrue(recordedActions.any { it.first == "editing.project.get" && it.second.optString("id") == "edit-1" })
@@ -874,7 +882,8 @@ class LibraryScreenRobolectricTest {
     fun libraryClearsStaleSavedEditProjectWhenItNoLongerExists() {
         studioPrefs().edit().putString("edit_project_id", "edit-missing").commit()
         launchLibrary()
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("editing_load").performScrollTo().performClick()
         waitForText("0 Edit Project.")
         assertEquals("", studioPrefs().getString("edit_project_id", ""))
@@ -886,9 +895,10 @@ class LibraryScreenRobolectricTest {
     @Test
     fun videoSpeedControlCallsTheBridgeWithValidatedSpeedAndRefreshesMedia() {
         includeVideo = true
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
-        waitForText("Klip sampel")
+        waitForText("Foto sampel")
+        compose.onAllNodesWithText("Media")[0].performClick()
         compose.onNodeWithTag("render_button_asset-video-1").performScrollTo().performClick()
         waitForText("Render video (potong durasi)")
         compose.onNodeWithTag("render_mode_speed").performScrollTo().performClick()
@@ -922,7 +932,8 @@ class LibraryScreenRobolectricTest {
 
     @Test
     fun performanceWorkspaceLoadsLinkedAccountAndRecordsManualSnapshot() {
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
+        compose.onNodeWithText("Akun").performClick()
         compose.onNodeWithText("Muat akun tertaut").performScrollTo().performClick()
         waitForText("Channel utama", substring = true)
         compose.onNodeWithTag("performance_period_start").performScrollTo().performTextInput("2026-12-01")
@@ -942,10 +953,11 @@ class LibraryScreenRobolectricTest {
 
     @Test
     fun galleryJobsMediaAndRenderControlsWorkAgainstTheBridgeContract() {
-        waitForText("Gallery, Jobs & Media")
+        waitForText("Galeri & aktivitas")
         compose.onNodeWithText("Muat semua").performClick()
         waitForText("Naskah kopi")
         waitForText("Foto sampel")
+        compose.onNodeWithText("Antrean").performClick()
         waitForText("Riset kopi")
 
         // Jobs detail is loaded when a Job row is clicked.
@@ -953,6 +965,7 @@ class LibraryScreenRobolectricTest {
         waitForText("Detail Job dimuat.")
 
         // Open the render form for the image asset and request a 320px scale.
+        compose.onNodeWithText("Media").performScrollTo().performClick()
         compose.onNodeWithTag("render_button_asset-image-1").performScrollTo().performClick()
         waitForText("Render gambar (ubah ukuran)")
         compose.onNodeWithTag("render_width").performScrollTo().performTextInput("320")
