@@ -28,8 +28,6 @@ android {
         } else {
             providers.gradleProperty("diagnosticAppLabel").getOrElse("CS-next Runtime Probe")
         }
-        manifestPlaceholders["diagnosticLauncherEnabled"] = if (productBuild) "false" else "true"
-        manifestPlaceholders["productLauncherEnabled"] = if (productBuild) "true" else "false"
         buildConfigField("boolean", "PRODUCT_BUILD", productBuild.toString())
         minSdk = 24
         // Private sideload diagnostic only: needed for app-private executable
@@ -169,5 +167,4 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
 }
 
-// The diagnostic uses Android framework APIs only; no runtime libraries are required.
-// Product shell adds Compose for the Workspace/Project screens.
+// The Android product experience is Compose-based; the local Python engine is bundled as an asset.
