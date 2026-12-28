@@ -60,7 +60,7 @@ Status meanings:
 
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
-| E-01 | PARTIAL | Extend timeline UI beyond add/trim/split/remove: clip move/reorder, track management, duration/position editing, mute/volume, fades, transitions, and supported effects. | Timeline operations persist and produce the expected rendered result. |
+| E-01 | PARTIAL | Extend timeline UI beyond add/trim/split/remove: clip reorder is now exposed; track management, cross-track movement, duration/position editing, mute/volume, fades, transitions, and supported effects remain. | Timeline operations persist and produce the expected rendered result. |
 | E-02 | PARTIAL | Expose existing engine support for supported clip properties, transitions, text/image overlays, and adaptive edit planning through validated UI controls. | Each control maps to an allowlisted domain operation and round-trips through persisted state. |
 | E-03 | TODO | Add timeline zoom, playhead, scrubbing, preview frames, snapping, and visual track/clip representation. | User can navigate and inspect a timeline at phone width. |
 | E-04 | PARTIAL | Verify and complete caption workflow: generation, manual edit, timing, style, track placement, SRT export and burn-in where supported. | Captions remain editable and appear correctly in the rendered output. |
