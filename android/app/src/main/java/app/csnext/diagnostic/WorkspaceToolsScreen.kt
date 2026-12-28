@@ -261,7 +261,12 @@ fun WorkspaceToolsScreen(
             showProvider = false
         }
     }) {
-        OutlinedTextField(providerId, { providerId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID provider") })
+        Text("Pilih provider", color = Muted, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("groq", "openrouter", "google", "z.ai", "kilo").forEach { value ->
+                FilterChip(selected = providerId == value, onClick = { providerId = value }, label = { Text(value) })
+            }
+        }
         OutlinedTextField(providerModel, { providerModel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID model") })
         OutlinedTextField(providerLabel, { providerLabel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama tampilan") })
         Text("Provider yang didukung: groq, openrouter, google, z.ai, kilo. Tier berbayar tidak ditawarkan di sini.", color = Muted, fontSize = 11.sp)
