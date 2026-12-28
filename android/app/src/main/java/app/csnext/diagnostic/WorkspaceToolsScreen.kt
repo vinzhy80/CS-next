@@ -264,17 +264,13 @@ fun WorkspaceToolsScreen(
         OutlinedTextField(providerId, { providerId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID provider") })
         OutlinedTextField(providerModel, { providerModel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID model") })
         OutlinedTextField(providerLabel, { providerLabel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama tampilan") })
+        Text("Provider yang didukung: groq, openrouter, google, z.ai, kilo. Tier berbayar tidak ditawarkan di sini.", color = Muted, fontSize = 11.sp)
+        Text("Model gratis tertentu memiliki format ID khusus: OpenRouter harus berakhiran :free, Kilo :free atau /free, dan Z.AI menggunakan model GLM Flash.", color = Muted, fontSize = 11.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Kategori", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
-            listOf("free", "paid").forEach { value ->
-                TextButton(onClick = { providerTier = value; if (value != "free") freeTierConfirmed = false }) { Text(if (providerTier == value) "[$value]" else value) }
-            }
-        }
-        if (providerTier == "free") Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = freeTierConfirmed, onCheckedChange = { freeTierConfirmed = it })
             Text("Saya sudah memastikan batas dan ketentuan tier gratis provider ini.", fontSize = 11.sp, color = Muted)
         }
-        Text("Ini hanya menyimpan metadata konfigurasi. Tidak ada API key, OAuth, atau autentikasi yang dibuat otomatis.", color = Muted, fontSize = 11.sp)
+        Text("Ini hanya menyimpan metadata konfigurasi. Tidak ada API key, OAuth, autentikasi, atau penggunaan berbayar yang dibuat otomatis.", color = Muted, fontSize = 11.sp)
     }
 }
 
