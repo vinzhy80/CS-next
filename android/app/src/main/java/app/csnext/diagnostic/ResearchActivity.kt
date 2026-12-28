@@ -1,5 +1,6 @@
 package app.csnext.diagnostic
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -137,6 +138,7 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        TextButton(onClick = { (context as? Activity)?.finish() }) { Text("‹ Kembali ke Project") }
         Text("Research", style = MaterialTheme.typography.headlineMedium)
         Text("Kumpulkan sumber dan verifikasi klaim dalam satu ruang kerja.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
