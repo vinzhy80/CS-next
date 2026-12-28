@@ -61,9 +61,9 @@ class LibraryActivity : ComponentActivity() {
         val workspaceId = intent.getStringExtra("workspace_id").orEmpty()
             .ifBlank { studioPrefs.getString("workspace_id", "").orEmpty() }
         val projectId = intent.getStringExtra("project_id").orEmpty()
+            .ifBlank { studioPrefs.getString("project_id", "").orEmpty() }
         val workspaceName = intent.getStringExtra("workspace_name").orEmpty()
         val projectTitle = intent.getStringExtra("project_title").orEmpty()
-            .ifBlank { studioPrefs.getString("project_id", "").orEmpty() }
         if (workspaceId.isNotBlank() && projectId.isNotBlank()) {
             studioPrefs.edit()
                 .putString("workspace_id", workspaceId)
