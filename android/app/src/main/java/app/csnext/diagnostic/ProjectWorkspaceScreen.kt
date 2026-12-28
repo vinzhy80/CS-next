@@ -106,6 +106,8 @@ fun ProjectWorkspaceScreen(
     var trimTarget by remember { mutableStateOf<JSONObject?>(null) }
     var trimTrackId by remember { mutableStateOf("") }
     var trimDuration by remember { mutableStateOf("") }
+    var removeTarget by remember { mutableStateOf<JSONObject?>(null) }
+    var removeTrackId by remember { mutableStateOf("") }
 
     fun input(extra: JSONObject = JSONObject()): JSONObject =
         JSONObject(extra.toString()).put("workspace_id", workspaceId).put("project_id", projectId)
