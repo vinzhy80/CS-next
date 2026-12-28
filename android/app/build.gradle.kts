@@ -29,8 +29,9 @@ android {
         // Private sideload diagnostic only: needed for app-private executable
         // files on Android 10+. This is not a Play Store distribution setting.
         targetSdk = 28
-        versionCode = 1
-        versionName = if (productBuild) "0.3.0" else "0.1.0-diagnostic"
+        // Increment product versionCode for every sideloaded update.
+        versionCode = if (productBuild) 2 else 1
+        versionName = if (productBuild) "0.3.1" else "0.1.0-diagnostic"
     }
 
     compileOptions {
