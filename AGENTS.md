@@ -53,3 +53,12 @@ If your agent session was already running before this instruction changed, reloa
 - **Release signing, owner keystore, and signed-release APK are excluded from the CS-next delivery scope. Do not request credentials, create signing tasks, or count their absence as unfinished work.**
 - Build and verify the personal-use product APK using the repository's supported debug build path. Report build evidence separately from runtime/device verification; do not imply the APK was installed or tested.
 - Report only concrete changes and evidence. If no change was made, say so; if a claim is not verified, label it NOT VERIFIED.
+
+## Mandatory two-pass completion protocol
+
+- `docs/ACTIVE_BATCH.md` is the sole execution map and authorizes exactly two passes: Pass 1 completes all in-scope product implementation/integration and commits the final source; Pass 2 runs final software acceptance checks and then performs one personal-use product debug APK build.
+- Do not split work into more batches, ask the owner to authorize a third pass, or start another implementation/build cycle. A third pass means the two-pass execution FAILED.
+- Pass 1 must audit the complete Product Specification and Acceptance requirements against current source and reconcile every open inventory item. No feature, screen, integration, deliverable type, or acceptance gap may be silently ignored.
+- Do not build an APK during Pass 1. In Pass 2, freeze the Pass 1 commit, run final applicable checks first, then build the product debug APK exactly once from that same commit.
+- Any unresolved required item, final-check failure, or APK build failure means FAILED/INCOMPLETE. Do not hide gaps as SKIP or claim success without evidence.
+- Physical-device testing and release signing remain explicitly excluded, not pending work or blockers. The only APK target is the personal-use product debug APK.
