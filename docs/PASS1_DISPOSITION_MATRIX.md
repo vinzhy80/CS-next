@@ -2,7 +2,8 @@
 
 **Audit date:** 2026-12-28 · **Gap-closure update:** 2026-12-28 (rights review, video footage search, PDF page text extraction, UI question choices, logo assets)
 **Audited GitHub `main` commit:** `67970ce6b3e0cda3a20586b986a6276dfa50d357`
-**Pass 1 final source commit (frozen for Pass 2 candidate):** `77fd2a0` (gap-closure implementation; docs after this commit are evidence-only)  
+**Pass 1 final source commit (frozen for Pass 2):** `795314d` (includes gap-closure follow-up; docs after this commit are evidence-only)
+**Pass 2 verification and product APK:** GitHub Actions Core tests run `52204693384` PASS; Android diagnostic APK run `52204771931` PASS (Robolectric `testDebugUnitTest` + product debug APK `cs-next-product-debug`, artifact `18014147105`, 39,756,499 bytes, SHA-256 `836e7ec127c97f25b4ae46a16dac9cf24507ef3aba2ebf7cf9382f5a2efc1aec`)  
 **Pass 1 documentation repair commit:** `574f494` (canonical docs restored; no engine or Android source changed)
 **Authority:** `AGENTS.md`, `docs/ACTIVE_BATCH.md`, `docs/PRODUCT_SPECIFICATION.md`, `docs/PRODUCT_ACCEPTANCE.md`, `docs/FLEXIBLE_CONTENT_MODEL.md`.
 
@@ -89,4 +90,4 @@ Status words used below: **Implemented** = working source exists and relevant Py
 - No engine or Android source change was needed in this audit; source code is unchanged since GitHub `67970ce`.
 - **Gap-closure update (28 Dec 2026):** implemented and focused-tested the five listed Pass 1 gaps: (1) explicit Workspace asset rights review via engine/Bridge; (2) Wikimedia Commons video footage candidate search through the existing media discovery path, Bridge, and MCP `cs.search_media`; (3) PDF per-page text extraction with page locators in `source_capture`; (4) Android Studio three-option question UI with custom instruction input; (5) original monochrome logo vector/adaptive icon and 24/48 px PNG assets. Focused suite: see `SESSION_STATE.md`.
 - **Follow-up gap closure (28 Dec 2026, single pass):** added Android Workspace asset rights-review UI in `LibraryActivity.kt`; PDF image-only pages now reported in `pages[].state` and `unextracted_pages` with explicit limitation (no fake OCR); Android compile, Robolectric, and product debug APK are verified through GitHub Actions on the pushed commit.
-- **Execution status:** live semantic multimodal inspection remains NOT VERIFIED (no provider credentials); PDF visual/OCR extraction of image-based pages remains NOT IMPLEMENTED; full interactive preview remains bounded (preview prefix render). Final CI/APK evidence is recorded in `STATUS.md` and `SESSION_STATE.md`.
+- **Verification outcome:** current-head Android Kotlin compile, Robolectric tests, and one personal-use product debug APK build succeeded on GitHub Actions for commit `795314d` (Core tests run `52204693384`, Android run `52204771931`). External-capability limits remain unresolved: live semantic multimodal inspection NOT VERIFIED (no provider credentials), PDF visual/OCR extraction of image-based pages NOT IMPLEMENTED, full interactive preview remains bounded (preview prefix render). Physical-device testing and release signing stay excluded. Evidence is recorded in `STATUS.md` and `SESSION_STATE.md`.
