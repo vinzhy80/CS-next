@@ -209,33 +209,11 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
                 if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
                 if (selectedProject != null) {
-                    Text(selectedProject?.optString("brief").orEmpty().ifBlank { "Brief belum ditetapkan." }, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { researchClaim = ""; showResearch = true }, modifier = Modifier.weight(1f)) { Text("Tambah riset") }
-                        OutlinedButton(onClick = { conceptAngle = ""; conceptHook = ""; showConcept = true }, modifier = Modifier.weight(1f)) { Text("Kembangkan ide") }
-                    }
-                    Button(onClick = { contentTitle = ""; contentBody = ""; contentType = "article"; showContent = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Buat draft konten") }
-                    Text("RISET", fontSize = 10.sp, letterSpacing = 1.4.sp, color = Muted, fontWeight = FontWeight.SemiBold)
-                    if (researchItems.isEmpty()) Text("Belum ada klaim riset yang dicatat.", color = Muted, fontSize = 12.sp)
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(researchItems, key = { it.optString("id") }) { item ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(item.optString("claim"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Text("Status bukti: " + item.optString("verdict", "unverified"), color = Muted, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                        item { Text("DRAFT KONTEN", fontSize = 10.sp, letterSpacing = 1.4.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
-                        items(contentItems, key = { it.optString("id") }) { item ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(item.optString("title"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Text(item.optString("content_type") + " · " + item.optString("status"), color = Muted, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                    }
+                    ProjectWorkspaceScreen(
+                        workspaceId = selected?.optString("id").orEmpty(),
+                        projectId = selectedProject?.optString("id").orEmpty(),
+                        modifier = Modifier.weight(1f)
+                    )
                 } else if (selected == null) {
                     if (workspaces.isEmpty()) Text("Belum ada Workspace. Buat ruang kerja untuk menyimpan DNA, referensi, pengetahuan, akun, dan hasil konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
