@@ -189,7 +189,7 @@ internal data class RuntimeSetupProgress(
 internal object RuntimeSetupProgressMapper {
     const val TOTAL_STEPS = 7
 
-    fun fromMessage(message: String): RuntimeSetupProgress {
+    fun fromMessage(message: String): RuntimeSetupProgress? {
         val value = message.trim()
         val normalized = value.lowercase()
         val percent = Regex("""cybara download:\s*(\d+)%""", RegexOption.IGNORE_CASE)
@@ -218,8 +218,7 @@ internal object RuntimeSetupProgressMapper {
                 )
             "runtime lokal siap" in normalized ->
                 RuntimeSetupProgress(7, "Penyelesaian", "Seluruh komponen lokal sudah siap.")
-            else ->
-                RuntimeSetupProgress(4, "Menyiapkan Debian ARM64", "Pemasangan sistem lokal sedang berjalan. Detail teknis disembunyikan agar proses tetap mudah dipahami.")
+            else -> null
         }
     }
 }
