@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
@@ -202,6 +203,29 @@ class ProductShellActivity : ComponentActivity() {
 
         fun client(): CsBridgeClient = CsBridgeClient(url, token)
         fun studioPrefs() = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+
+        fun navigateHome() {
+            selectedProject = null
+            selectedWorkspace = null
+            showWorkspaceForm = false
+            showProjectForm = false
+            showDnaEditor = false
+            studioPrefs().edit()
+                .remove("workspace_id")
+                .remove("project_id")
+                .remove("reference_id")
+                .remove("research_id")
+                .commit()
+            status = "Pilih Workspace untuk melanjutkan."
+        }
+
+        BackHandler(enabled = selectedWorkspace != null) {
+            if (selectedProject != null) {
+                selectedProject = null
+            } else {
+                navigateHome()
+            }
+        }
 
         suspend fun buildDnaWithAgent(workspaceName: String, userContext: String): JSONObject =
             withContext(Dispatchers.IO) {
@@ -602,11 +626,11 @@ class ProductShellActivity : ComponentActivity() {
                         Text(selectedWorkspace?.name ?: "Ruang kreatif", style = MaterialTheme.typography.titleLarge, color = Color(0xFF171717))
                     }
                     if (selectedWorkspace != null) {
-                        TextButton(onClick = {
-                            selectedWorkspace = null
-                            selectedProject = null
-                            scope.launch { loadAndResume() }
-                        }, enabled = !loading) { Text("Workspace") }
+                        TextButton(
+                            onClick = { navigateHome() },
+                            enabled = !loading,
+                            modifier = Modifier.testTag("navigate_home")
+                        ) { Text("‹ Home") }
                     }
                 }
 
