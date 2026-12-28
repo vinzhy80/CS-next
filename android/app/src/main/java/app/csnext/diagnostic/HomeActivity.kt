@@ -119,10 +119,12 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             val currentBridge = RuntimeStatusStore.readBridge(context)
             bridge = currentBridge
             if (RuntimeSetup.isRuntimeReady(context) && currentBridge.first != "running" && !CsBridgeService.isRunning) onStartBridge()
-            if (currentBridge.first == "running") {
-                try { loadWorkspaces() } catch (e: Exception) { error = e.message ?: "Bridge tidak dapat dihubungi" }
-            }
-            delay(5000)
+            delay(1500)
+        }
+    }
+    LaunchedEffect(bridge.first) {
+        if (bridge.first == "running") {
+            try { loadWorkspaces() } catch (e: Exception) { error = e.message ?: "Bridge tidak dapat dihubungi" }
         }
     }
     LaunchedEffect(selected?.optString("id"), bridge.first) {
