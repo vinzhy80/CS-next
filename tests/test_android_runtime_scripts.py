@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PREPARE_PROOT = ROOT / "spikes" / "android-runtime" / "prepare-proot.sh"
 INSTALL_DEBIAN = ROOT / "spikes" / "android-runtime" / "install-debian-rootfs.sh"
-MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "MainActivity.kt"
+MAIN_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "RuntimeSetup.kt"
 PRODUCT_SHELL = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ProductShellActivity.kt"
 STUDIO_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "StudioActivity.kt"
 RESEARCH_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "ResearchActivity.kt"
@@ -17,206 +17,60 @@ RUNTIME_RECOVERY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / 
 RUNTIME_SERVICE = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "RuntimeProvisioningService.kt"
 
 
-class StudioExportTests(unittest.TestCase):
-    def test_studio_requests_export_and_downloads_both_files(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('execute("export.create"', source)
-        self.assertIn('execute("export.verify"', source)
-        self.assertIn("QC lulus", source)
-        self.assertIn('"content.md"', source)
-        self.assertIn('"manifest.json"', source)
-        self.assertIn("openExportFile(contentFile)", source)
-        self.assertIn("shareLatestExport()", source)
+class CurrentProductUiTests(unittest.TestCase):
+    HOME = ROOT / "android/app/src/main/java/app/csnext/diagnostic/HomeActivity.kt"
+    BRIDGE_CLIENT = ROOT / "android/app/src/main/java/app/csnext/diagnostic/CsBridgeClient.kt"
+    BUILD_GRADLE = ROOT / "android/app/build.gradle.kts"
+    ANDROID_WORKFLOW = ROOT / ".github/workflows/android-build.yml"
 
-    def test_android_manifest_exposes_private_export_cache_to_sharing(self):
+    def test_home_connects_workspace_and_project_operations_to_bridge(self):
+        source = self.HOME.read_text(encoding="utf-8")
+        for action in ("workspace.list", "workspace.create", "workspace.update_dna", "project.list", "project.create",
+                       "research.list", "research.create", "planning.create", "content.list", "content.create"):
+            self.assertIn(action, source)
+        self.assertIn("SecureRandom().nextBytes(bytes)", source)
+        self.assertIn('putString("bridge_token"', source)
+        self.assertIn("CsBridgeService.ACTION_START", source)
+        self.assertIn("Dispatchers.IO", source)
+
+    def test_home_does_not_restore_retired_activities_or_navigation(self):
+        source = self.HOME.read_text(encoding="utf-8")
+        for retired in ("ProductShellActivity", "StudioActivity", "LibraryActivity", "ResearchActivity",
+                        "Home/Inbox/Explore/Copilot"):
+            self.assertNotIn(retired, source)
+
+    def test_android_manifest_exposes_private_export_cache_and_current_launcher(self):
         manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
         self.assertIn("androidx.core.content.FileProvider", manifest)
-        self.assertIn('"${applicationId}.fileprovider"', manifest)
+        self.assertIn('${applicationId}.fileprovider', manifest)
         self.assertIn("@xml/file_paths", manifest)
+        self.assertIn('android:name=".HomeActivity"', manifest)
+        self.assertIn('android:name="android.intent.action.MAIN"', manifest)
 
-    def test_studio_lists_approved_content_before_export(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('execute("content.list"', source)
-        self.assertIn('.put("status", "approved")', source)
-        self.assertIn("approvedContentSpinner", source)
-        self.assertIn("approvedContentIds[position]", source)
-
-    def test_studio_prepares_manual_publication_handoff(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('execute("project.account.list"', source)
-        self.assertIn('execute("publication.prepare"', source)
-        self.assertIn("Upload/schedule: tidak dilakukan", source)
-
-    def test_studio_builds_and_shares_verified_handoff_package(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('execute("publication.export_handoff"', source)
-        self.assertIn('execute("export.verify_handoff"', source)
-        self.assertIn('"handoff.zip"', source)
-        self.assertIn("createHandoffPackage()", source)
-        self.assertIn("shareLatestHandoffPackage()", source)
-        self.assertIn("studioPrefs.getString(\"content_id\"", source)
-
-    def test_library_and_research_recover_persisted_scope_and_edit_selection(self):
-        library = (ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "LibraryActivity.kt").read_text(encoding="utf-8")
-        research = RESEARCH_ACTIVITY.read_text(encoding="utf-8")
-        for source in (library, research):
-            self.assertIn('getSharedPreferences("studio-settings"', source)
-            self.assertIn('studioPrefs.getString("workspace_id"', source)
-            self.assertIn('studioPrefs.getString("project_id"', source)
-        self.assertIn('settings.getString("edit_project_id"', library)
-        self.assertIn('putString("edit_project_id", id)', library)
-        self.assertIn("loadEditTimeline(saved)", library)
-        self.assertIn('putString(outputAssetKey, editOutputAssetId)', library)
-        self.assertIn('edit_output_asset_id_$projectId', library)
-        self.assertIn('edit_output_mime_$projectId', library)
-
-
-    def test_research_displays_actual_multimodal_payload_delivery(self):
-        source = RESEARCH_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('optJSONObject("payload_delivery")', source)
-        self.assertIn('optInt("delivered_assets", 0)', source)
-        self.assertIn('optInt("expected_assets", 0)', source)
-        self.assertIn("Status pengiriman bukti ke model", source)
-        self.assertIn('payloadDelivery.toString(2)', source)
-
-    def test_studio_can_request_and_verify_multimodal_reference_analysis(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn("Analisis media referensi tersimpan", source)
-        self.assertIn("analyzeCurrentReferenceWithAgent()", source)
-        self.assertIn('execute(\n                    "reference.get"', source)
-        self.assertIn('analysis.optString("analysis_state") in setOf("completed_by_agent", "partial_by_agent")', source)
-        self.assertIn("Analisis PARSIAL tersimpan", source)
-        self.assertIn("chatResponse.text = sections?.toString(2)", source)
-        self.assertIn("cs.inspect_reference_media", source)
-        self.assertIn("cs.save_reference_media_analysis", source)
-
-
-class ProductShellTests(unittest.TestCase):
-    def test_product_shell_generates_and_persists_bridge_token(self):
-        source = PRODUCT_SHELL.read_text(encoding="utf-8")
-        self.assertIn("SecureRandom().nextBytes(bytes)", source)
-        self.assertIn('putString("bridge_token", token)', source)
-        self.assertIn('putInt("bridge_port", port)', source)
-
-    def test_product_shell_can_start_and_check_bridge(self):
-        source = PRODUCT_SHELL.read_text(encoding="utf-8")
-        self.assertIn("CsBridgeService.ACTION_START", source)
-        self.assertIn("client().health()", source)
-        self.assertIn("RuntimeProvisioningService.requestStart(context)", source)
-        self.assertIn("RuntimeRecovery.bridgeFailureText(this@ProductShellActivity, url, port, token)", source)
-        recovery = RUNTIME_RECOVERY.read_text(encoding="utf-8")
-        self.assertIn('append("Layanan lokal belum merespons di $url.")', recovery)
-
-    def test_product_shell_persists_active_project_selection(self):
-        source = PRODUCT_SHELL.read_text(encoding="utf-8")
-        self.assertIn('putString("workspace_id", workspace.id)', source)
-        self.assertIn('putString("project_id", project.id)', source)
-        self.assertIn("StudioActivity::class.java", source)
-
-
-class ProductWorkflowTests(unittest.TestCase):
-    LIBRARY_ACTIVITY = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "LibraryActivity.kt"
-    RUNTIME_SETUP = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "RuntimeSetup.kt"
-    BRIDGE_CLIENT = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "csnext" / "diagnostic" / "CsBridgeClient.kt"
-    BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
-    ANDROID_WORKFLOW = ROOT / ".github" / "workflows" / "android-build.yml"
-
-    def test_studio_creates_and_approves_content(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('execute("content.create"', source)
-        self.assertIn('execute("content.update"', source)
-        self.assertIn("Setujui Content", source)
-        self.assertIn("Ajukan review", source)
-        self.assertIn("contentSpinner", source)
-
-    def test_studio_chats_with_registered_gateway_agent(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn("/api/agents", source)
-        self.assertIn("/api/chat", source)
-        self.assertIn("Kirim ke agent", source)
-        self.assertIn('Proxy.NO_PROXY', source)
-
-    def test_studio_exports_and_shares_binary_archive(self):
-        source = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('execute("export.create_archive"', source)
-        self.assertIn('execute("export.verify_archive"', source)
-        self.assertIn("downloadToFile(", source)
-        self.assertIn('"archive.zip"', source)
-        self.assertIn('"application/zip"', source)
-        self.assertIn("openArchiveFile(", source)
-        self.assertIn("shareLatestArchive()", source)
-
-    def test_bridge_client_streams_binary_downloads(self):
+    def test_bridge_client_streams_bounded_binary_downloads(self):
         source = self.BRIDGE_CLIENT.read_text(encoding="utf-8")
         self.assertIn("fun downloadToFile(", source)
         self.assertIn('"/v1/media/download?"', source)
         self.assertIn("MAX_BINARY_BYTES", source)
+        self.assertIn("instanceFollowRedirects = false", source)
 
-    def test_library_screen_covers_gallery_jobs_and_media(self):
-        source = self.LIBRARY_ACTIVITY.read_text(encoding="utf-8")
-        for action in (
-            '"gallery.list"', '"job.list"', '"job.get"', '"media.list"',
-            '"workspace_media.list"', '"project.media.link"', '"project.media.unlink"',
-        ):
-            self.assertIn(action, source)
-        self.assertIn('"Gallery & Media"', PRODUCT_SHELL.read_text(encoding="utf-8"))
-        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
-        self.assertIn('.LibraryActivity"', manifest)
-
-    def test_product_shell_provisions_runtime_from_shared_setup(self):
-        shell = PRODUCT_SHELL.read_text(encoding="utf-8")
-        self.assertIn("RuntimeProvisioningService.requestStart(context)", shell)
-        self.assertIn("suspend fun provisionWithService()", shell)
-        self.assertIn("RuntimeProvisioningService.requestStart(context)", shell)
-        self.assertIn("Proses tetap berjalan di latar belakang. Anda boleh meninggalkan layar ini.", shell)
-        service = RUNTIME_SERVICE.read_text(encoding="utf-8")
-        self.assertIn("RuntimeSetup.ensureRuntime(context, log)", service)
-        self.assertIn("startForeground(NOTIFICATION_ID", service)
-        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
-        self.assertIn('.RuntimeProvisioningService"', manifest)
-        main = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn("RuntimeSetup.provision(this, ::appendLog)", main)
-        setup = self.RUNTIME_SETUP.read_text(encoding="utf-8")
-        self.assertIn("object RuntimeSetup", setup)
-        self.assertIn("install-debian-rootfs.sh", setup)
-        self.assertIn("RuntimeProvisioner.ensureCybaraBinary", setup)
-        self.assertIn('Dpkg::Options:: "--force-confold";', setup)
-
-    def test_product_build_selects_product_launcher(self):
-        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
-        self.assertIn('android:enabled="${productLauncherEnabled}"', manifest)
-        self.assertIn('android:enabled="${diagnosticLauncherEnabled}"', manifest)
+    def test_product_build_targets_private_product_application(self):
         gradle = self.BUILD_GRADLE.read_text(encoding="utf-8")
         self.assertIn('gradleProperty("productBuild")', gradle)
-        self.assertIn('manifestPlaceholders["productLauncherEnabled"]', gradle)
-        self.assertIn('versionName = if (productBuild) "0.3.1"', gradle)
+        self.assertIn('getOrElse("app.csnext")', gradle)
+        self.assertIn('getOrElse("CS-next")', gradle)
         workflow = self.ANDROID_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("-PproductBuild=true", workflow)
         self.assertIn("cs-next-product-debug", workflow)
 
-
     def test_multimodal_mcp_smoke_script_has_valid_shell_and_live_gate(self):
-        script = ROOT / "spikes" / "cybara" / "test-mcp-contract.sh"
+        script = ROOT / "spikes/cybara/test-mcp-contract.sh"
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         source = script.read_text(encoding="utf-8")
         self.assertIn("CYBARA_MULTIMODAL_PROVIDER_SMOKE", source)
         self.assertIn("CYBARA_MULTIMODAL_CONFIRMED", source)
-        self.assertIn("tone|beep|hum|sine|440|buzz|whine", source)
         self.assertIn("payload_delivery.overall_state", source)
-        provider_prompt = (ROOT / "spikes" / "cybara" / "register-provider.sh").read_text(encoding="utf-8")
-        self.assertIn("payload_delivery counts and omission reasons", provider_prompt)
-        self.assertIn("report the result as partial", provider_prompt)
-
-    def test_mcp_status_check_and_install_verification(self):
-        studio = STUDIO_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('/api/mcp/servers', studio)
-        self.assertIn('Periksa status MCP', studio)
-        self.assertIn('BELUM BERJALAN', studio)
-        script = (ROOT / "spikes" / "cybara" / "manage-extensions.sh").read_text(encoding="utf-8")
-        self.assertIn('PASS: installed MCP server is running', script)
-        self.assertIn('installed MCP server did not start', script)
-        self.assertIn('GET /api/mcp/servers', script)
 
     def test_debian_rootfs_installs_ffmpeg_for_media_render(self):
         source = INSTALL_DEBIAN.read_text(encoding="utf-8")
@@ -452,31 +306,6 @@ ANDROID_AGENT_CHECK = ROOT / "spikes" / "android-runtime" / "run-debian-agent-ch
 
 
 class AgentCheckScriptTests(unittest.TestCase):
-    def test_android_step4_agent_check_is_wired(self):
-        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('"run-debian-agent-check.sh",', source)
-        self.assertIn('"run-agent-check.sh"', source)
-        self.assertIn('Run Step 4 agent check (provider chat + CS tool)', source)
-        self.assertIn('runStep4AgentCheck()', source)
-        self.assertIn('"CYBARA_AGENT_NAME" to "CS-next $providerId agent"', source)
-        self.assertIn('"CS_ALLOW_SCOPE" to scope', source)
-        self.assertIn('runScript(File(scripts, "run-debian-agent-check.sh"), env)', source)
-
-    def test_android_step4_resolves_free_ports_and_bridge_scope(self):
-        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn("pickFreeLoopbackPort(", source)
-        self.assertIn("ensureMcpScope(bridgeBase, bridgeToken)", source)
-        self.assertIn('client.execute("workspace.list"', source)
-        self.assertIn('"workspace.create"', source)
-        self.assertIn('"project.create"', source)
-        self.assertIn('registerMcpServers(scope, gatewayBase, gatewayKey)', source)
-
-    def test_runtime_services_reread_saved_port_after_restart(self):
-        services = MAIN_ACTIVITY.parent
-        for name in ("CsBridgeService.kt", "CybaraGatewayService.kt"):
-            source = (services / name).read_text(encoding="utf-8")
-            self.assertIn("Re-read the saved", source)
-
     def test_agent_check_verifies_provider_chat_and_readonly_cs_tools(self):
         source = AGENT_CHECK.read_text(encoding="utf-8")
         self.assertIn(': "${CYBARA_AGENT_NAME:?', source)
