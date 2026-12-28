@@ -1,3 +1,5 @@
+> **Owner's two-pass limit (28 December 2026):** [ACTIVE_BATCH.md](ACTIVE_BATCH.md) is the sole execution map. Pass 1 = complete all in-scope product implementation/integration and commit. Pass 2 = final applicable software checks, then one product debug APK build from that exact commit. No third pass. Any unresolved required item or failed final check/build means FAILED/INCOMPLETE. No physical-device testing or release signing.
+
 # CS-next — Shared Session State
 
 **Repository:** `vinzhy80/CS-next` · **Branch:** `main`
