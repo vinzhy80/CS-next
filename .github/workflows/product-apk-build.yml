@@ -46,10 +46,33 @@ jobs:
       - name: Download and verify pinned ARM64 bootstrap
         run: bash android/scripts/download-bootstrap.sh
 
+      - name: Configure persistent product signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CSNEXT_DEBUG_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Actions secret: CSNEXT_DEBUG_${name#KEYSTORE_} (configure the four CSNEXT_DEBUG_* signing secrets once)."
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/csnext-product-debug.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "CSNEXT_DEBUG_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "CSNEXT_DEBUG_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "CSNEXT_DEBUG_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "CSNEXT_DEBUG_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Assemble personal-use product debug APK
         run: |
           gradle -p android :app:assembleDebug --no-daemon \
             -PproductBuild=true \
+            -PproductDebugSigning=true \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
 
