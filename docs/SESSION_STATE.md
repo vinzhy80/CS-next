@@ -2087,6 +2087,6 @@ Physical-device testing and release signing are excluded. Do not request a devic
 - **Changes:** Added `docs/PASS1_DISPOSITION_MATRIX.md`. Linked it from `WORK_INVENTORY.md` and `STATUS.md`. No engine or Android source changed.
 - **Evidence:** Full Python suite — 573 tests OK; `bash -n` MCP contract and rootfs scripts — OK; Android compile/Robolectric and APK build — NOT VERIFIED (no JDK/Gradle/Android SDK); live multimodal provider inspection — NOT VERIFIED; physical-device/release-signing — excluded/SKIP.
 - **Result:** **Pass 1 INCOMPLETE** under `ACTIVE_BATCH.md`. Unresolved required items: live semantic multimodal inspection verification, rights-review workflow, video-footage discovery and PDF visual extraction, UI question/skip choices, logo asset, full interactive preview, current-head Android and APK verification. No source regression or placeholder was introduced.
-- **Commit:** Pass 1 frozen source commit remains `574f494`; the matrix/docs commit SHA is recorded in the final report.
+- **Commit:** `e058b50` — Pass 1 final source commit (recorded in `docs/PASS1_DISPOSITION_MATRIX.md`). Engine and Android source remain unchanged since `67970ce`.
 - **Remaining:** Pass 2 final checks and single product debug APK build have not started.
 - **Next action:** owner decides whether to close the listed product gaps in a new authorized pass; do not start Pass 2 until the frozen Pass 1 source is accepted.

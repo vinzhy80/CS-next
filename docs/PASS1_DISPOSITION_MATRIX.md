@@ -2,6 +2,7 @@
 
 **Audit date:** 2026-12-28
 **Audited GitHub `main` commit:** `67970ce6b3e0cda3a20586b986a6276dfa50d357`
+**Pass 1 final source commit (frozen for Pass 2 candidate):** `e058b50` (matrix added; engine and Android source unchanged since `67970ce`)  
 **Pass 1 documentation repair commit:** `574f494` (canonical docs restored; no engine or Android source changed)
 **Authority:** `AGENTS.md`, `docs/ACTIVE_BATCH.md`, `docs/PRODUCT_SPECIFICATION.md`, `docs/PRODUCT_ACCEPTANCE.md`, `docs/FLEXIBLE_CONTENT_MODEL.md`.
 
