@@ -873,7 +873,9 @@ class StudioActivity : Activity() {
                     bridgeStatus, bridgeUrlInput, startBridgeButton, checkHealthButton, stopBridgeButton
                 ))
             }
-            addView(collapsibleSection("Log teknis", false, copyOutputButton, output))
+            if (!BuildConfig.PRODUCT_BUILD) {
+                addView(collapsibleSection("Log teknis", false, copyOutputButton, output))
+            }
         }
         setContentView(ScrollView(this).apply { addView(form) })
 
