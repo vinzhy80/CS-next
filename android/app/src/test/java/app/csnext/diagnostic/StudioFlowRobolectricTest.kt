@@ -59,6 +59,11 @@ class StudioFlowRobolectricTest {
     private var workflowStepCalls = 0
     @Volatile
     private var failWorkflowGet = false
+    @Volatile
+    private var omitArtifacts = false
+    private var createdConceptArtifact: JSONObject? = null
+    private var createdScriptArtifact: JSONObject? = null
+    private var createdScenePlanArtifact: JSONObject? = null
 
     private fun readLine(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -253,7 +258,8 @@ class StudioFlowRobolectricTest {
             "export.verify_handoff" -> JSONObject().put("verified", true).put("media_checksum_count", 0)
             "creative.workflow.get" -> if (failWorkflowGet) {
                 throw IllegalStateException("workflow unavailable")
-            } else JSONObject()
+            } else {
+                val response = JSONObject()
                 .put("workspace", JSONObject().put("id", workspaceId).put("name", "Studio Saya")
                     .put("dna", JSONObject().put("identity", "Edukasi kopi")))
                 .put("project", JSONObject().put("id", projectId).put("title", "Proyek Kopi")
@@ -288,6 +294,15 @@ class StudioFlowRobolectricTest {
                     .put("blockers", JSONArray().put("Concept masih berstatus draft.")))
                 .put("jobs", JSONObject().put("total", 1).put("recent", JSONArray().put(JSONObject()
                     .put("id", "18181818-1818-1818-1818-181818181818").put("type", "creative").put("status", "queued"))))
+                if (omitArtifacts) {
+                    val artifacts = JSONObject()
+                    createdConceptArtifact?.let { artifacts.put("concept", it) }
+                    createdScriptArtifact?.let { artifacts.put("script", it) }
+                    createdScenePlanArtifact?.let { artifacts.put("scene_plan", it) }
+                    response.put("artifacts", artifacts)
+                }
+                response
+            }
             "creative.workflow.prepare_step" -> {
                 workflowStepCalls += 1
                 when (workflowStepCalls) {
@@ -317,14 +332,29 @@ class StudioFlowRobolectricTest {
                 .put("status", data.optString("status"))
             "artifact.update" -> JSONObject().put("id", data.optString("id"))
                 .put("data", data.opt("data"))
-            "artifact.create" -> JSONObject()
-                .put("id", when (data.optString("artifact_type")) {
+            "artifact.create" -> {
+                val artifactType = data.optString("artifact_type")
+                val artifactId = when (artifactType) {
                     "concept" -> "22222222-2222-2222-2222-222222222222"
                     "script" -> "20202020-2020-2020-2020-202020202020"
                     else -> "21212121-2121-2121-2121-212121212121"
-                })
-                .put("artifact_type", data.optString("artifact_type"))
-                .put("title", data.optString("title"))
+                }
+                if (omitArtifacts) {
+                    val artifact = JSONObject().put("id", artifactId)
+                        .put("title", data.optString("title"))
+                        .put("status", "draft")
+                        .put("data", data.opt("data"))
+                    when (artifactType) {
+                        "concept" -> createdConceptArtifact = artifact
+                        "script" -> createdScriptArtifact = artifact
+                        "scene_plan" -> createdScenePlanArtifact = artifact
+                    }
+                }
+                JSONObject()
+                    .put("id", artifactId)
+                    .put("artifact_type", artifactType)
+                    .put("title", data.optString("title"))
+            }
             "workspace.update_dna" -> JSONObject().put("id", workspaceId)
                 .put("dna", data.optJSONObject("dna"))
             "research.evidence.review" -> JSONObject().put("state", "current")
@@ -335,6 +365,10 @@ class StudioFlowRobolectricTest {
 
     @Before
     fun setUp() {
+        omitArtifacts = false
+        createdConceptArtifact = null
+        createdScriptArtifact = null
+        createdScenePlanArtifact = null
         server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         workers.execute {
             while (!server.isClosed) {
@@ -391,6 +425,22 @@ class StudioFlowRobolectricTest {
         allViews().filterIsInstance<EditText>().firstOrNull { it.hint?.toString() == hint }
             ?: throw AssertionError("Field not found: $hint")
 
+    private fun fieldsWithHint(hint: String): List<EditText> =
+        allViews().filterIsInstance<EditText>().filter { it.hint?.toString() == hint }
+
+    private fun relaunchWithSavedProject() {
+        waitFor("CS-next Studio")
+        scenario?.close()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("studio-settings", Context.MODE_PRIVATE).edit()
+            .putString("workspace_id", workspaceId)
+            .putString("project_id", projectId)
+            .commit()
+        scenario = ActivityScenario.launch(Intent(context, StudioActivity::class.java))
+        scenario!!.onActivity { activity = it }
+        idle()
+    }
+
     private fun hasText(part: String): Boolean =
         allViews().any { it is TextView && it !is Button && it !is EditText && it.text.toString().contains(part) }
 
@@ -411,6 +461,115 @@ class StudioFlowRobolectricTest {
     private fun click(text: String) {
         button(text).performClick()
         idle()
+    }
+
+    @Test
+    fun studioEditsConceptScriptAndScenePlanWithFormsWithoutJson() {
+        relaunchWithSavedProject()
+        waitFor("Brief: Panduan kopi tubruk")
+        waitFor("Creative workflow loaded: concept=15151515-1515-1515-1515-151515151515")
+
+        assertEquals("Edukasi", field("Concept: angle (wajib)").text.toString())
+        field("Concept: angle (wajib)").setText("Edukasi santai")
+        field("Concept: hook (opsional)").setText("Seduh kopi tubruk dalam 3 menit")
+        field("Concept: target audiens").setText("Peminum kopi rumahan")
+        field("Concept: janji konten").setText("Panduan praktis")
+        field("Concept: format").setText("guide")
+        field("Concept: durasi target (detik)").setText("90")
+        field("Concept: pembeda").setText("Langkah singkat")
+        field("Concept: struktur narasi").setText("Pembuka - Langkah - Penutup")
+        click("Simpan Concept")
+        waitFor("Catatan: Draf concept tersimpan.")
+        val conceptUpdate = actions.last { it.first == "artifact.update" }.second
+        assertEquals("15151515-1515-1515-1515-151515151515", conceptUpdate.optString("id"))
+        val conceptData = conceptUpdate.optJSONObject("data") ?: JSONObject()
+        assertEquals("Edukasi santai", conceptData.optString("angle"))
+        assertEquals("Seduh kopi tubruk dalam 3 menit", conceptData.optString("hook"))
+        assertEquals("Peminum kopi rumahan", conceptData.optString("audience"))
+        assertEquals("Panduan praktis", conceptData.optString("promise"))
+        assertEquals("guide", conceptData.optString("format"))
+        assertEquals(90, conceptData.optInt("duration_seconds"))
+        assertEquals("Langkah singkat", conceptData.optString("differentiator"))
+        assertEquals("Pembuka - Langkah - Penutup", conceptData.optString("structure"))
+        assertEquals("Panduan kopi tubruk", conceptData.optJSONObject("custom_fields")?.optString("brief"))
+
+        val scriptFields = fieldsWithHint("Teks Script")
+        assertEquals(1, scriptFields.size)
+        assertEquals("Kopi tubruk diseduh dengan air mendidih.", scriptFields[0].text.toString())
+        scriptFields[0].setText("Naskah pembuka baru")
+        click("Tambah bagian Script")
+        val expandedScriptFields = fieldsWithHint("Teks Script")
+        assertEquals(2, expandedScriptFields.size)
+        expandedScriptFields[1].setText("Tutup dengan air mendidih.")
+        fieldsWithHint("Catatan bagian")[1].setText("Catatan tambahan")
+        click("Simpan Script")
+        waitFor("Catatan: Draf script tersimpan.")
+        val scriptUpdate = actions.last { it.first == "artifact.update" }.second
+        assertEquals("16161616-1616-1616-1616-161616161616", scriptUpdate.optString("id"))
+        val scriptData = scriptUpdate.optJSONArray("data") ?: JSONArray()
+        assertEquals(2, scriptData.length())
+        assertEquals("Pembuka", scriptData.optJSONObject(0)?.optString("label"))
+        assertEquals("Naskah pembuka baru", scriptData.optJSONObject(0)?.optString("text"))
+        assertEquals("Bagian 2", scriptData.optJSONObject(1)?.optString("label"))
+        assertEquals("Tutup dengan air mendidih.", scriptData.optJSONObject(1)?.optString("text"))
+        assertEquals("Catatan tambahan", scriptData.optJSONObject(1)?.optString("notes"))
+
+        field("Scene: durasi detik").setText("45")
+        field("Scene: narasi").setText("Narasi scene kopi")
+        click("Tambah scene")
+        val sceneTitles = fieldsWithHint("Scene: judul")
+        assertEquals(2, sceneTitles.size)
+        sceneTitles[1].setText("Penyajian")
+        val sceneDurations = fieldsWithHint("Scene: durasi detik")
+        sceneDurations[1].setText("15")
+        click("Simpan Scene Plan")
+        waitFor("Catatan: Draf scene_plan tersimpan.")
+        val sceneUpdate = actions.last { it.first == "artifact.update" }.second
+        assertEquals("17171717-1717-1717-1717-171717171717", sceneUpdate.optString("id"))
+        val sceneData = sceneUpdate.optJSONArray("data") ?: JSONArray()
+        assertEquals(2, sceneData.length())
+        assertEquals("Persiapan", sceneData.optJSONObject(0)?.optString("title"))
+        assertEquals(45, sceneData.optJSONObject(0)?.optInt("duration_seconds"))
+        assertEquals("Narasi scene kopi", sceneData.optJSONObject(0)?.optString("narration"))
+        assertEquals("Penyajian", sceneData.optJSONObject(1)?.optString("title"))
+        assertEquals(15, sceneData.optJSONObject(1)?.optInt("duration_seconds"))
+    }
+
+    @Test
+    fun studioCreatesConceptScriptAndScenePlanFromEmptyForms() {
+        omitArtifacts = true
+        relaunchWithSavedProject()
+        waitFor("Brief: Panduan kopi tubruk")
+
+        field("Concept: angle (wajib)").setText("Angle form baru")
+        field("Concept: target audiens").setText("Pemula")
+        click("Simpan Concept")
+        waitFor("Catatan: Draf concept tersimpan.")
+        val conceptCreate = actions.last { it.first == "artifact.create" }.second
+        assertEquals("concept", conceptCreate.optString("artifact_type"))
+        assertEquals("Concept", conceptCreate.optString("title"))
+        assertEquals("Angle form baru", conceptCreate.optJSONObject("data")?.optString("angle"))
+        assertEquals("Pemula", conceptCreate.optJSONObject("data")?.optString("audience"))
+
+        fieldsWithHint("Teks Script")[0].setText("Naskah dari form")
+        click("Simpan Script")
+        waitFor("Catatan: Draf script tersimpan.")
+        val scriptCreate = actions.last { it.first == "artifact.create" }.second
+        assertEquals("script", scriptCreate.optString("artifact_type"))
+        assertEquals("22222222-2222-2222-2222-222222222222", scriptCreate.optString("concept_id"))
+        assertEquals("Naskah dari form",
+            scriptCreate.optJSONArray("data")?.optJSONObject(0)?.optString("text"))
+
+        fieldsWithHint("Scene: judul")[0].setText("Pembuka")
+        fieldsWithHint("Scene: durasi detik")[0].setText("20")
+        click("Simpan Scene Plan")
+        waitFor("Catatan: Draf scene_plan tersimpan.")
+        val sceneCreate = actions.last { it.first == "artifact.create" }.second
+        assertEquals("scene_plan", sceneCreate.optString("artifact_type"))
+        assertEquals("20202020-2020-2020-2020-202020202020", sceneCreate.optString("script_id"))
+        assertEquals("Pembuka",
+            sceneCreate.optJSONArray("data")?.optJSONObject(0)?.optString("title"))
+        assertEquals(20, sceneCreate.optJSONArray("data")?.optJSONObject(0)?.optInt("duration_seconds"))
     }
 
     @Test

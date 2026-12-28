@@ -28,6 +28,27 @@ import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
 
+private class ScriptFormRow(
+    val container: LinearLayout,
+    val label: EditText,
+    val text: EditText,
+    val notes: EditText,
+)
+
+private class SceneFormRow(
+    val container: LinearLayout,
+    val base: JSONObject,
+    val title: EditText,
+    val duration: EditText,
+    val narration: EditText,
+    val visualDirection: EditText,
+    val onScreenText: EditText,
+    val audioDirection: EditText,
+    val editingDirection: EditText,
+    val transition: EditText,
+    val productionNotes: EditText,
+)
+
 /**
  * Native Content Studio shell for the authenticated loopback Bridge.
  *
@@ -91,6 +112,27 @@ class StudioActivity : Activity() {
     private lateinit var loadScenePlanEditorButton: Button
     private lateinit var workflowArtifactInput: EditText
     private lateinit var saveWorkflowArtifactButton: Button
+    private lateinit var conceptAngleField: EditText
+    private lateinit var conceptHookField: EditText
+    private lateinit var conceptAudienceField: EditText
+    private lateinit var conceptPromiseField: EditText
+    private lateinit var conceptFormatField: EditText
+    private lateinit var conceptDurationField: EditText
+    private lateinit var conceptDifferentiatorField: EditText
+    private lateinit var conceptStructureField: EditText
+    private lateinit var saveConceptFormButton: Button
+    private lateinit var scriptSectionsContainer: LinearLayout
+    private lateinit var addScriptSectionButton: Button
+    private lateinit var saveScriptFormButton: Button
+    private lateinit var sceneRowsContainer: LinearLayout
+    private lateinit var addSceneRowButton: Button
+    private lateinit var saveScenePlanFormButton: Button
+    private lateinit var workflowFormStatus: TextView
+    private val scriptRows = mutableListOf<ScriptFormRow>()
+    private val sceneRows = mutableListOf<SceneFormRow>()
+    private var latestConceptData: JSONObject? = null
+    private var latestScriptData: JSONArray? = null
+    private var latestScenePlanData: JSONArray? = null
     private var latestResearchForReviewId = ""
     private var latestConceptJson = ""
     private var latestScriptJson = ""
@@ -429,6 +471,43 @@ class StudioActivity : Activity() {
             isEnabled = false
             setOnClickListener { saveWorkflowArtifactEdit() }
         }
+        conceptAngleField = textField("Concept: angle (wajib)", "")
+        conceptHookField = textField("Concept: hook (opsional)", "")
+        conceptAudienceField = textField("Concept: target audiens", "")
+        conceptPromiseField = textField("Concept: janji konten", "")
+        conceptFormatField = textField("Concept: format", "")
+        conceptDurationField = textField("Concept: durasi target (detik)", "")
+        conceptDifferentiatorField = textField("Concept: pembeda", "")
+        conceptStructureField = textField("Concept: struktur narasi", "")
+        saveConceptFormButton = Button(this).apply {
+            text = "Simpan Concept"
+            setOnClickListener { saveConceptForm() }
+        }
+        scriptSectionsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addScriptSectionButton = Button(this).apply {
+            text = "Tambah bagian Script"
+            setOnClickListener { addScriptSectionRow(null) }
+        }
+        saveScriptFormButton = Button(this).apply {
+            text = "Simpan Script"
+            setOnClickListener { saveScriptForm() }
+        }
+        sceneRowsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addSceneRowButton = Button(this).apply {
+            text = "Tambah scene"
+            setOnClickListener { addSceneRow(null) }
+        }
+        saveScenePlanFormButton = Button(this).apply {
+            text = "Simpan Scene Plan"
+            setOnClickListener { saveScenePlanForm() }
+        }
+        workflowFormStatus = TextView(this).apply {
+            text = "Isi form Concept, Script, dan Scene Plan lalu simpan."
+            textSize = 12f
+            setPadding(0, 4, 0, 8)
+        }
+        addScriptSectionRow(null)
+        addSceneRow(null)
         saveBriefButton = Button(this).apply {
             text = "Simpan perubahan ide"
             setOnClickListener { saveBrief() }
@@ -708,6 +787,25 @@ class StudioActivity : Activity() {
             addView(loadScenePlanEditorButton)
             addView(workflowArtifactInput)
             addView(saveWorkflowArtifactButton)
+            addView(sectionLabel("Form Concept"))
+            addView(conceptAngleField)
+            addView(conceptHookField)
+            addView(conceptAudienceField)
+            addView(conceptPromiseField)
+            addView(conceptFormatField)
+            addView(conceptDurationField)
+            addView(conceptDifferentiatorField)
+            addView(conceptStructureField)
+            addView(saveConceptFormButton)
+            addView(sectionLabel("Form Script"))
+            addView(scriptSectionsContainer)
+            addView(addScriptSectionButton)
+            addView(saveScriptFormButton)
+            addView(sectionLabel("Form Scene Plan"))
+            addView(sceneRowsContainer)
+            addView(addSceneRowButton)
+            addView(saveScenePlanFormButton)
+            addView(workflowFormStatus)
             addView(sectionLabel("Draf tersimpan"))
             addView(saveBriefButton)
             addView(reloadButton)
@@ -993,6 +1091,9 @@ class StudioActivity : Activity() {
                 latestConceptJson = formatArtifactJson(concept?.opt("data"))
                 latestScriptJson = formatArtifactJson(script?.opt("data"))
                 latestScenePlanJson = formatArtifactJson(scenePlan?.opt("data"))
+                latestConceptData = concept?.optJSONObject("data")?.let { JSONObject(it.toString()) }
+                latestScriptData = script?.optJSONArray("data")?.let { JSONArray(it.toString()) }
+                latestScenePlanData = scenePlan?.optJSONArray("data")?.let { JSONArray(it.toString()) }
                 val dnaText = dna?.let { obj ->
                     when {
                         obj.length() == 0 -> ""
@@ -1014,6 +1115,9 @@ class StudioActivity : Activity() {
                     saveWorkflowArtifactButton.isEnabled = workflowEditArtifactId.isNotBlank()
                     workflowDnaInput.setText(dnaText)
                     workflowBriefInput.setText(briefText)
+                    populateConceptForm(latestConceptData)
+                    populateScriptForm(latestScriptData)
+                    populateScenePlanForm(latestScenePlanData)
                 }
                 workflowLoadedKey = "$workspaceId:$projectId"
                 appendLog("Creative workflow loaded: concept=$latestConceptId script=$latestScriptId scene_plan=$latestScenePlanId")
@@ -1104,6 +1208,313 @@ class StudioActivity : Activity() {
                 appendLog("FAIL workflow artifact update: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 runOnUiThread { saveWorkflowArtifactButton.isEnabled = workflowEditArtifactId.isNotBlank() }
+            }
+        }
+    }
+
+    private fun jsonText(obj: JSONObject?, key: String): String =
+        if (obj == null || !obj.has(key) || obj.isNull(key)) "" else obj.opt(key)?.toString().orEmpty()
+
+    private fun populateConceptForm(data: JSONObject?) {
+        conceptAngleField.setText(jsonText(data, "angle"))
+        conceptHookField.setText(jsonText(data, "hook"))
+        conceptAudienceField.setText(jsonText(data, "audience"))
+        conceptPromiseField.setText(jsonText(data, "promise"))
+        conceptFormatField.setText(jsonText(data, "format"))
+        conceptDurationField.setText(jsonText(data, "duration_seconds"))
+        conceptDifferentiatorField.setText(jsonText(data, "differentiator"))
+        conceptStructureField.setText(jsonText(data, "structure"))
+    }
+
+    private fun addScriptSectionRow(existing: JSONObject?) {
+        val label = textField("Label bagian", jsonText(existing, "label"))
+        val text = textField("Teks Script", jsonText(existing, "text"))
+        val notes = textField("Catatan bagian", jsonText(existing, "notes"))
+        val remove = Button(this).apply { text = "Hapus bagian" }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8, 0, 8)
+            addView(label)
+            addView(text)
+            addView(notes)
+            addView(remove)
+        }
+        val row = ScriptFormRow(container, label, text, notes)
+        remove.setOnClickListener {
+            scriptRows.remove(row)
+            scriptSectionsContainer.removeView(container)
+        }
+        scriptRows.add(row)
+        scriptSectionsContainer.addView(container)
+    }
+
+    private fun populateScriptForm(data: JSONArray?) {
+        scriptRows.clear()
+        scriptSectionsContainer.removeAllViews()
+        if (data != null) {
+            for (index in 0 until data.length()) {
+                val item = data.optJSONObject(index) ?: continue
+                addScriptSectionRow(item)
+            }
+        }
+        if (scriptRows.isEmpty()) addScriptSectionRow(null)
+    }
+
+    private fun addSceneRow(existing: JSONObject?) {
+        val base = existing?.let { JSONObject(it.toString()) } ?: JSONObject()
+        val title = textField("Scene: judul", jsonText(existing, "title"))
+        val duration = textField(
+            "Scene: durasi detik",
+            if (existing != null && existing.has("duration_seconds") && !existing.isNull("duration_seconds"))
+                existing.opt("duration_seconds")?.toString().orEmpty() else ""
+        )
+        val narration = textField("Scene: narasi", jsonText(existing, "narration"))
+        val visualDirection = textField("Scene: arahan visual", jsonText(existing, "visual_direction"))
+        val onScreenText = textField("Scene: teks layar", jsonText(existing, "on_screen_text"))
+        val audioDirection = textField("Scene: arahan audio", jsonText(existing, "audio_direction"))
+        val editingDirection = textField("Scene: arahan editing", jsonText(existing, "editing_direction"))
+        val transition = textField("Scene: transisi", jsonText(existing, "transition"))
+        val productionNotes = textField("Scene: catatan produksi", jsonText(existing, "production_notes"))
+        val remove = Button(this).apply { text = "Hapus scene" }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8, 0, 8)
+            addView(title)
+            addView(duration)
+            addView(narration)
+            addView(visualDirection)
+            addView(onScreenText)
+            addView(audioDirection)
+            addView(editingDirection)
+            addView(transition)
+            addView(productionNotes)
+            addView(remove)
+        }
+        val row = SceneFormRow(
+            container, base, title, duration, narration, visualDirection,
+            onScreenText, audioDirection, editingDirection, transition, productionNotes
+        )
+        remove.setOnClickListener {
+            sceneRows.remove(row)
+            sceneRowsContainer.removeView(container)
+        }
+        sceneRows.add(row)
+        sceneRowsContainer.addView(container)
+    }
+
+    private fun populateScenePlanForm(data: JSONArray?) {
+        sceneRows.clear()
+        sceneRowsContainer.removeAllViews()
+        if (data != null) {
+            for (index in 0 until data.length()) {
+                val item = data.optJSONObject(index) ?: continue
+                addSceneRow(item)
+            }
+        }
+        if (sceneRows.isEmpty()) addSceneRow(null)
+    }
+
+    private fun saveConceptForm() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            workflowFormStatus.text = "Buat atau pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        val angle = conceptAngleField.text.toString().trim()
+        if (angle.isEmpty()) {
+            workflowFormStatus.text = "Isi Concept angle terlebih dahulu."
+            return
+        }
+        val durationRaw = conceptDurationField.text.toString().trim()
+        val duration = if (durationRaw.isEmpty()) null else durationRaw.toIntOrNull()
+        if (durationRaw.isNotEmpty() && (duration == null || duration !in 1..86400)) {
+            workflowFormStatus.text = "Durasi Concept harus bilangan bulat 1–86400 detik."
+            return
+        }
+        val data = JSONObject()
+            .put("angle", angle)
+            .put("hook", conceptHookField.text.toString().trim())
+            .put("audience", conceptAudienceField.text.toString().trim())
+            .put("promise", conceptPromiseField.text.toString().trim())
+            .put("format", conceptFormatField.text.toString().trim())
+            .put("differentiator", conceptDifferentiatorField.text.toString().trim())
+            .put("structure", conceptStructureField.text.toString().trim())
+        if (duration != null) data.put("duration_seconds", duration)
+        latestConceptData?.optJSONObject("custom_fields")?.let {
+            data.put("custom_fields", JSONObject(it.toString()))
+        }
+        val existingId = latestConceptId
+        saveConceptFormButton.isEnabled = false
+        worker.execute {
+            try {
+                val payload = JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("data", data)
+                if (existingId.isNotBlank()) {
+                    payload.put("id", existingId)
+                    bridgeClient(url).execute("artifact.update", payload)
+                } else {
+                    payload.put("artifact_type", "concept")
+                    payload.put("title", projectTitleInput.text.toString().trim().ifBlank { "Concept" })
+                    bridgeClient(url).execute("artifact.create", payload)
+                }
+                appendLog("PASS concept form saved")
+                workflowNotice = "Draf concept tersimpan."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    workflowFormStatus.text = "Gagal menyimpan Concept: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL concept form save: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveConceptFormButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun saveScriptForm() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            workflowFormStatus.text = "Buat atau pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        val items = JSONArray()
+        var number = 0
+        for (row in scriptRows) {
+            val rawLabel = row.label.text.toString().trim()
+            val rawText = row.text.text.toString().trim()
+            val rawNotes = row.notes.text.toString().trim()
+            if (rawLabel.isEmpty() && rawText.isEmpty() && rawNotes.isEmpty()) continue
+            number += 1
+            if (rawText.isEmpty()) {
+                workflowFormStatus.text = "Teks bagian Script ke-$number wajib diisi."
+                return
+            }
+            items.put(JSONObject()
+                .put("label", rawLabel.ifEmpty { "Bagian $number" })
+                .put("text", rawText)
+                .put("notes", rawNotes))
+        }
+        if (items.length() == 0) {
+            workflowFormStatus.text = "Tambahkan minimal satu bagian Script."
+            return
+        }
+        val existingId = latestScriptId
+        saveScriptFormButton.isEnabled = false
+        worker.execute {
+            try {
+                val payload = JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("data", items)
+                if (existingId.isNotBlank()) {
+                    payload.put("id", existingId)
+                    bridgeClient(url).execute("artifact.update", payload)
+                } else {
+                    payload.put("artifact_type", "script")
+                    payload.put("title", "Script")
+                    if (latestConceptId.isNotBlank()) payload.put("concept_id", latestConceptId)
+                    bridgeClient(url).execute("artifact.create", payload)
+                }
+                appendLog("PASS script form saved")
+                workflowNotice = "Draf script tersimpan."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    workflowFormStatus.text = "Gagal menyimpan Script: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL script form save: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveScriptFormButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun saveScenePlanForm() {
+        val url = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            workflowFormStatus.text = "Buat atau pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        val existingId = latestScenePlanId
+        if (existingId.isBlank() && latestScriptId.isBlank()) {
+            workflowFormStatus.text = "Simpan Script terlebih dahulu sebelum Scene Plan."
+            return
+        }
+        val items = JSONArray()
+        var number = 0
+        for (row in sceneRows) {
+            val rawTitle = row.title.text.toString().trim()
+            val rawDuration = row.duration.text.toString().trim()
+            val narration = row.narration.text.toString().trim()
+            val visualDirection = row.visualDirection.text.toString().trim()
+            val onScreenText = row.onScreenText.text.toString().trim()
+            val audioDirection = row.audioDirection.text.toString().trim()
+            val editingDirection = row.editingDirection.text.toString().trim()
+            val transition = row.transition.text.toString().trim()
+            val productionNotes = row.productionNotes.text.toString().trim()
+            val allBlank = rawTitle.isEmpty() && rawDuration.isEmpty() && narration.isEmpty() &&
+                visualDirection.isEmpty() && onScreenText.isEmpty() && audioDirection.isEmpty() &&
+                editingDirection.isEmpty() && transition.isEmpty() && productionNotes.isEmpty()
+            if (allBlank) continue
+            number += 1
+            val duration = if (rawDuration.isEmpty()) 1 else rawDuration.toIntOrNull()
+            if (duration == null || duration !in 1..86400) {
+                workflowFormStatus.text = "Durasi Scene ke-$number harus bilangan bulat 1–86400 detik."
+                return
+            }
+            val scene = JSONObject(row.base.toString())
+            scene.put("title", rawTitle.ifEmpty { "Scene $number" })
+            scene.put("duration_seconds", duration)
+            scene.put("narration", narration)
+            scene.put("visual_direction", visualDirection)
+            scene.put("on_screen_text", onScreenText)
+            scene.put("audio_direction", audioDirection)
+            scene.put("editing_direction", editingDirection)
+            scene.put("transition", transition)
+            scene.put("production_notes", productionNotes)
+            items.put(scene)
+        }
+        if (items.length() == 0) {
+            workflowFormStatus.text = "Tambahkan minimal satu scene."
+            return
+        }
+        saveScenePlanFormButton.isEnabled = false
+        worker.execute {
+            try {
+                val payload = JSONObject()
+                    .put("workspace_id", workspaceId)
+                    .put("project_id", projectId)
+                    .put("data", items)
+                if (existingId.isNotBlank()) {
+                    payload.put("id", existingId)
+                    bridgeClient(url).execute("artifact.update", payload)
+                } else {
+                    payload.put("artifact_type", "scene_plan")
+                    payload.put("title", "Scene Plan")
+                    payload.put("script_id", latestScriptId)
+                    bridgeClient(url).execute("artifact.create", payload)
+                }
+                appendLog("PASS scene_plan form saved")
+                workflowNotice = "Draf scene_plan tersimpan."
+                loadCreativeWorkflow()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    workflowFormStatus.text = "Gagal menyimpan Scene Plan: ${e.message ?: e.javaClass.simpleName}"
+                }
+                appendLog("FAIL scene_plan form save: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                runOnUiThread { saveScenePlanFormButton.isEnabled = true }
             }
         }
     }
