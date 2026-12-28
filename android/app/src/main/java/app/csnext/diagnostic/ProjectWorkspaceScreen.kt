@@ -30,7 +30,7 @@ import java.io.FileOutputStream
 import java.net.URLEncoder
 
 private enum class StudioTab(val label: String) {
-    RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review")
+    RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review"), DELIVER("Serahkan")
 }
 
 @Composable
