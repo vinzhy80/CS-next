@@ -789,133 +789,85 @@ class StudioActivity : Activity() {
             }
         }
 
+        val copyOutputButton = Button(this).apply {
+            text = "Salin log teknis"
+            setOnClickListener {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("CS-next Studio log", output.text))
+                appendLog("Output copied to clipboard.")
+            }
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 16, 16, 16)
+            setPadding(18, 18, 18, 24)
+            setBackgroundColor(android.graphics.Color.rgb(247, 247, 245))
             addView(TextView(this@StudioActivity).apply {
-                text = "CS-next Studio"
-                textSize = 22f
-                setPadding(0, 0, 0, 12)
+                text = "Studio"
+                textSize = 27f
+                setTextColor(android.graphics.Color.rgb(23, 23, 23))
+                setPadding(0, 0, 0, 3)
             })
-            addView(sectionLabel("Buat draf dari ide dan sumber"))
-            addView(workflowStatus)
-            addView(workspaceNameInput)
-            addView(projectTitleInput)
-            addView(briefInput)
-            addView(referenceTitleInput)
-            addView(referenceUrlInput)
-            addView(researchClaimInput)
-            addView(sectionLabel("Temukan sumber publik"))
-            addView(discoveryQueryInput)
-            addView(discoverButton)
-            addView(discoveryStatus)
-            addView(promoteCandidateButton)
-            addView(sectionLabel("AI Agent"))
-            addView(chatAgentNameInput)
-            addView(chatMessageInput)
-            addView(sendChatButton)
-            addView(analyzeReferenceButton)
-            addView(chatResponse)
-            addView(questionChoicePanel)
-            addView(aiSettingsToggle)
-            addView(aiSettingsPanel)
-            addView(evidenceExcerptInput)
-            addView(conceptAngleInput)
-            addView(draftScriptInput)
-            addView(createStarterButton)
-            addView(sectionLabel("Creative Workflow (review & resume)"))
-            addView(creativeWorkflowStatus)
-            addView(loadCreativeWorkflowButton)
-            addView(approveConceptButton)
-            addView(approveScriptButton)
-            addView(approveScenePlanButton)
-            addView(runWorkflowStepButton)
-            addView(workflowDnaInput)
-            addView(saveWorkflowDnaButton)
-            addView(workflowBriefInput)
-            addView(saveWorkflowBriefButton)
-            addView(reviewResearchButton)
-            addView(loadConceptEditorButton)
-            addView(loadScriptEditorButton)
-            addView(loadScenePlanEditorButton)
-            addView(workflowArtifactInput)
-            addView(saveWorkflowArtifactButton)
-            addView(sectionLabel("Form Concept"))
-            addView(conceptAngleField)
-            addView(conceptHookField)
-            addView(conceptAudienceField)
-            addView(conceptPromiseField)
-            addView(conceptFormatField)
-            addView(conceptDurationField)
-            addView(conceptDifferentiatorField)
-            addView(conceptStructureField)
-            addView(saveConceptFormButton)
-            addView(sectionLabel("Form Script"))
-            addView(scriptSectionsContainer)
-            addView(addScriptSectionButton)
-            addView(saveScriptFormButton)
-            addView(sectionLabel("Form Scene Plan"))
-            addView(sceneRowsContainer)
-            addView(addSceneRowButton)
-            addView(saveScenePlanFormButton)
-            addView(workflowFormStatus)
-            addView(sectionLabel("Draf tersimpan"))
-            addView(saveBriefButton)
-            addView(reloadButton)
-            addView(sectionLabel("Content dan persetujuan"))
-            addView(contentTitleInput)
-            addView(contentTypeInput)
-            addView(contentSummaryInput)
-            addView(contentBodyInput)
-            addView(saveContentButton)
-            addView(loadContentButton)
-            addView(contentSpinner)
-            addView(reviewContentButton)
-            addView(approveContentButton)
-            addView(contentStatus)
+            addView(TextView(this@StudioActivity).apply {
+                text = "Kembangkan ide, kelola referensi, dan lanjutkan produksi konten."
+                textSize = 14f
+                setTextColor(android.graphics.Color.rgb(104, 104, 104))
+                setPadding(0, 0, 0, 14)
+            })
+            addView(collapsibleSection(
+                "Mulai & arah konten", true,
+                workflowStatus, workspaceNameInput, projectTitleInput, briefInput,
+                chatAgentNameInput, chatMessageInput, sendChatButton, analyzeReferenceButton,
+                chatResponse, questionChoicePanel, createStarterButton
+            ))
+            addView(collapsibleSection(
+                "Riset & referensi", false,
+                referenceTitleInput, referenceUrlInput, researchClaimInput,
+                discoveryQueryInput, discoverButton, discoveryStatus, promoteCandidateButton,
+                evidenceExcerptInput, reviewResearchButton
+            ))
+            addView(collapsibleSection(
+                "Pengembangan kreatif", false,
+                creativeWorkflowStatus, loadCreativeWorkflowButton,
+                approveConceptButton, approveScriptButton, approveScenePlanButton,
+                runWorkflowStepButton, workflowDnaInput, saveWorkflowDnaButton,
+                workflowBriefInput, saveWorkflowBriefButton,
+                loadConceptEditorButton, loadScriptEditorButton, loadScenePlanEditorButton,
+                workflowArtifactInput, saveWorkflowArtifactButton,
+                conceptAngleInput, draftScriptInput,
+                conceptAngleField, conceptHookField, conceptAudienceField, conceptPromiseField,
+                conceptFormatField, conceptDurationField, conceptDifferentiatorField,
+                conceptStructureField, saveConceptFormButton,
+                scriptSectionsContainer, addScriptSectionButton, saveScriptFormButton,
+                sceneRowsContainer, addSceneRowButton, saveScenePlanFormButton, workflowFormStatus
+            ))
+            addView(collapsibleSection(
+                "Konten & persetujuan", false,
+                contentTitleInput, contentTypeInput, contentSummaryInput, contentBodyInput,
+                saveContentButton, loadContentButton, contentSpinner,
+                reviewContentButton, approveContentButton, contentStatus,
+                saveBriefButton, reloadButton
+            ))
+            addView(collapsibleSection(
+                "Media, ekspor & publikasi", false,
+                pickButton, stagedStatus,
+                exportContentIdInput, loadApprovedContentButton, approvedContentStatus,
+                approvedContentSpinner, createExportButton, shareExportButton, exportStatus,
+                createArchiveButton, archiveStatus, openArchiveButton, shareArchiveButton,
+                publicationPlatformInput, publicationFormatInput, loadPublicationAccountsButton,
+                publicationAccountSpinner, preparePublicationButton, publicationStatus,
+                createHandoffButton, handoffPackageStatus, shareHandoffButton
+            ))
+            addView(collapsibleSection(
+                "AI & integrasi", false,
+                aiSettingsToggle, aiSettingsPanel
+            ))
             if (!BuildConfig.PRODUCT_BUILD) {
-                addView(sectionLabel("Koneksi lokal"))
-                addView(bridgeStatus)
-                addView(startBridgeButton)
-                addView(checkHealthButton)
-                addView(stopBridgeButton)
+                addView(collapsibleSection(
+                    "Koneksi lokal & diagnostik", false,
+                    bridgeStatus, bridgeUrlInput, startBridgeButton, checkHealthButton, stopBridgeButton
+                ))
             }
-            addView(sectionLabel("Media"))
-            addView(pickButton)
-            addView(stagedStatus)
-            addView(sectionLabel("Export lokal"))
-            addView(exportContentIdInput)
-            addView(loadApprovedContentButton)
-            addView(approvedContentStatus)
-            addView(approvedContentSpinner)
-            addView(createExportButton)
-            addView(shareExportButton)
-            addView(exportStatus)
-            addView(sectionLabel("Export arsip media"))
-            addView(createArchiveButton)
-            addView(archiveStatus)
-            addView(openArchiveButton)
-            addView(shareArchiveButton)
-            addView(sectionLabel("Handoff publikasi manual"))
-            addView(publicationPlatformInput)
-            addView(publicationFormatInput)
-            addView(loadPublicationAccountsButton)
-            addView(publicationAccountSpinner)
-            addView(preparePublicationButton)
-            addView(publicationStatus)
-            addView(createHandoffButton)
-            addView(handoffPackageStatus)
-            addView(shareHandoffButton)
-            addView(sectionLabel("Output"))
-            addView(Button(this@StudioActivity).apply {
-                text = "Copy output"
-                setOnClickListener {
-                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("CS-next Studio log", output.text))
-                    appendLog("Output copied to clipboard.")
-                }
-            })
-            addView(output)
+            addView(collapsibleSection("Log teknis", false, copyOutputButton, output))
         }
         setContentView(ScrollView(this).apply { addView(form) })
 
@@ -944,6 +896,42 @@ class StudioActivity : Activity() {
             if (!CybaraGatewayService.isRunning) startCybaraFromStudio()
             checkHealth()
         }
+    }
+
+
+    private fun collapsibleSection(
+        title: String,
+        initiallyExpanded: Boolean,
+        vararg children: android.view.View
+    ): LinearLayout {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 8, 10, 8)
+            setBackgroundColor(android.graphics.Color.WHITE)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (initiallyExpanded) android.view.View.VISIBLE else android.view.View.GONE
+            setPadding(4, 8, 4, 4)
+        }
+        children.forEach { child -> content.addView(child) }
+        val header = Button(this).apply {
+            text = if (initiallyExpanded) "$title  −" else "$title  +"
+            contentDescription = "Tampilkan atau sembunyikan $title"
+            setOnClickListener {
+                val expanded = content.visibility != android.view.View.VISIBLE
+                content.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                text = if (expanded) "$title  −" else "$title  +"
+            }
+        }
+        panel.addView(header)
+        panel.addView(content)
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = 12 }
+        panel.layoutParams = params
+        return panel
     }
 
     private fun ensureCybaraApiKey(): String {
