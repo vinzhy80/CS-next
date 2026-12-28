@@ -20,7 +20,46 @@ The design should feel like a contemporary creative instrument: confident, expre
 
 Do not prescribe one universal layout, card system, color palette, or screen template for the entire product. Create a design system with clear principles and reusable primitives, then compose each surface for its purpose.
 
-## 2. UX must be designed from user goals
+## 2. Unique interactive layouts: every area earns its own interaction model
+
+**All primary areas must have purpose-designed layouts and interactions.** Do not clone one page template and change its heading, icon, and data. Uniqueness is required at the level of composition, information hierarchy, navigation within the area, and direct manipulation—not merely colors or decoration.
+
+The areas must still share a coherent design language: typography roles, spacing logic, motion principles, accessibility semantics, feedback behavior, and component quality. Reuse reliable primitives and interaction conventions, not whole-page compositions that do not fit the task.
+
+### Area-specific interaction intent
+
+- **Home — activity-driven:** a living entry point that prioritizes resume, create, and the next relevant action. Content adapts to current work; do not turn it into a metrics dashboard.
+- **Workspace — identity-driven:** an explorable creative environment for DNA, references, knowledge, resources, and connected accounts. Support contextual editing and review rather than a long settings form.
+- **Projects — task-driven:** make active work, status, next actions, and deliverables easy to scan, resume, sort, and manage. Keep project identity and Workspace context clear.
+- **Studio — creation-driven:** organize the creative process around the selected outcome and current artifact. Let the work surface adapt to writing, visual, audio, video, or mixed-media tasks.
+- **Research — exploration-driven:** support source discovery, comparison, inspection, evidence tracing, and claim review. Make provenance and uncertainty accessible without overwhelming the main view.
+- **Library — collection-driven:** make assets and knowledge easy to browse, search, filter, preview, reuse, and understand in context.
+- **Editor — direct-manipulation-driven:** prioritize the artifact and its natural editing controls. Use a timeline, canvas, text surface, or other specialized surface only when appropriate to the deliverable.
+- **Gallery/Deliverables — output-driven:** foreground previews, versions, readiness, export, sharing, and lineage. Avoid turning finished work into rows of administrative metadata.
+- **Inbox/Jobs — attention-driven:** surface what needs the user's attention, what is running, what failed, and what can resume. Group and prioritize by actionable consequence, not internal job codes.
+- **Explore — discovery-driven:** support curiosity and useful discovery without imposing a fixed genre or flooding the user with generic templates.
+- **Copilot — context-driven:** provide assistance in the current Workspace/Project and relevant artifact. It must understand context and offer actionable changes, not become a disconnected chat destination.
+- **Settings/Providers — configuration-driven:** use clear, compact, predictable controls, explanations, validation, and recovery. Technical complexity belongs here, not in creative screens.
+
+These are interaction intentions, not mandatory screen layouts. Designers must discover the best composition for each actual workflow and validate it against user tasks.
+
+### Interaction patterns to explore where appropriate
+
+Use a purposeful mix of direct manipulation, inline editing, contextual toolbars, expandable detail, split or layered work surfaces, adaptive panels, searchable collections, preview-first selection, draggable/reorderable objects, timeline or canvas interaction, and focused conversational input. Do not force all patterns into every area.
+
+Interactions must:
+- expose clear affordances and immediate feedback;
+- preserve work and selection when users move between related areas;
+- support undo/recovery for meaningful destructive or rearrangement actions where feasible;
+- avoid hidden gesture-only functionality for essential actions;
+- remain usable on narrow Android screens and with one hand;
+- provide accessible labels, touch targets, focus behavior, and reduced-motion support;
+- avoid modal chains and navigation detours for routine actions;
+- distinguish selection, editing, running, saving, and completion states.
+
+A screen may be visually different from its neighbors when its task requires it. It must not become unfamiliar in basic operation. Novelty must never make navigation, controls, or system status ambiguous.
+
+## 3. UX must be designed from user goals
 
 Design the journey before designing isolated screens. Map:
 - user intent and entry points;
