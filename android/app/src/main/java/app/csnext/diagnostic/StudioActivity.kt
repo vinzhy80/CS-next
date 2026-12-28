@@ -952,7 +952,7 @@ class StudioActivity : Activity() {
             setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
             setTextColor(android.graphics.Color.rgb(231, 234, 240))
             backgroundTintList = android.content.res.ColorStateList.valueOf(
-                android.graphics.Color.rgb(43, 49, 59))
+                android.graphics.Color.rgb(43, 49, 59)
             )
             minimumHeight = (48 * density).toInt()
             elevation = 0f
