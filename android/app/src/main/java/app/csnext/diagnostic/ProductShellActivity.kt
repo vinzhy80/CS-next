@@ -641,7 +641,7 @@ class ProductShellActivity : ComponentActivity() {
                                                 val item = arr.optJSONObject(i) ?: continue
                                                 workspaces.add(NamedId(item.optString("id"), item.optString("name").ifBlank { "Workspace" }))
                                             }
-                                            status = "Daftar Workspace diperbarui."
+                                            status = "${workspaces.size} Workspace tersedia."
                                         } catch (e: Exception) {
                                             status = "Workspace gagal dibuat."
                                         } finally { loading = false }
@@ -709,10 +709,12 @@ class ProductShellActivity : ComponentActivity() {
                                         try {
                                             val ws = selectedWorkspace!!
                                             val data = withContext(Dispatchers.IO) { client().execute("project.create", JSONObject().put("workspace_id", ws.id).put("title", newProjectTitle.trim()).put("brief", newProjectBrief.trim())) }
-                                            projects.add(0, NamedId(data.optString("id"), data.optString("title")))
+                                            val createdProject = NamedId(data.optString("id"), data.optString("title").ifBlank { newProjectTitle.trim() })
+                                            projects.add(0, createdProject)
                                             newProjectTitle = ""
                                             newProjectBrief = ""
                                             showProjectForm = false
+                                            openProjectInternal(createdProject)
                                             status = "Project dibuat."
                                         } catch (e: Exception) { status = "Project gagal dibuat." }
                                         finally { loading = false }
