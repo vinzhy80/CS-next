@@ -211,7 +211,7 @@ fun ProjectWorkspaceScreen(
                                     Text(candidate.optString("canonical_url"), fontSize = 10.sp, color = Muted)
                                     Text(candidate.optString("snippet"), fontSize = 11.sp, color = Muted, maxLines = 3)
                                     if (candidate.optString("candidate_state") != "promoted") {
-                                        TextButton(onClick = { perform { execute("research.discovery.promote", JSONObject().put("item_id", id).put("candidate_id", candidate.optString("id"))) } }) { Text("Simpan sebagai referensi") }
+                                        TextButton(onClick = { perform { execute("research.discovery.promote", JSONObject().put("id", id).put("candidate_id", candidate.optString("id"))) } }) { Text("Simpan sebagai referensi") }
                                     } else Text("Sudah masuk referensi", color = Accent, fontSize = 11.sp)
                                 }
                                 HorizontalDivider()
@@ -226,7 +226,7 @@ fun ProjectWorkspaceScreen(
                                             Text(ref?.optString("title") ?: refId, fontSize = 12.sp)
                                             Text(ref?.optString("source_url").orEmpty(), fontSize = 10.sp, color = Muted, maxLines = 1)
                                         }
-                                        TextButton(onClick = { perform { execute("research.capture_source", JSONObject().put("item_id", id).put("reference_id", refId)) } }) { Text("Tangkap") }
+                                        TextButton(onClick = { perform { execute("research.capture_source", JSONObject().put("id", id).put("reference_id", refId)) } }) { Text("Tangkap") }
                                         TextButton(onClick = { selectedResearchId = id; evidenceReferenceId = refId; evidenceQuote = ""; showEvidence = true }) { Text("Kutip") }
                                     }
                                 }
@@ -240,7 +240,7 @@ fun ProjectWorkspaceScreen(
                     }
                     val chosen = research.firstOrNull { it.optString("id") == selectedResearchId }
                     if (chosen != null) {
-                        Button(onClick = { perform { execute("research.discovery.search", JSONObject().put("item_id", selectedResearchId).put("query", searchText.trim()).put("provider", "wikipedia").put("limit", 8)) } }, enabled = searchText.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Cari sumber untuk klaim terpilih") }
+                        Button(onClick = { perform { execute("research.discovery.search", JSONObject().put("id", selectedResearchId).put("query", searchText.trim()).put("provider", "wikipedia").put("limit", 8)) } }, enabled = searchText.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Cari sumber untuk klaim terpilih") }
                     }
                 }
                 StudioTab.PLAN -> {
@@ -310,7 +310,7 @@ fun ProjectWorkspaceScreen(
                                     rightsUrl = ""; rightsSource = ""; rightsAttribution = ""; rightsEvidence = ""
                                 }) { Text("Review hak") }
                                 val linked = projectAssets.any { it.optString("id") == asset.optString("id") }
-                                if (!linked) TextButton(onClick = { perform { execute("project.media.link", JSONObject().put("item_id", asset.optString("id"))) } }) { Text("Tautkan ke Project") }
+                                if (!linked) TextButton(onClick = { perform { execute("project.media.link", JSONObject().put("id", asset.optString("id"))) } }) { Text("Tautkan ke Project") }
                                 else Text("Tertaut", color = Accent, fontSize = 12.sp)
                             }
                         }
@@ -332,7 +332,7 @@ fun ProjectWorkspaceScreen(
                                 Text(edit.optString("title"), Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                 TextButton(onClick = {
                                     selectedEdit = edit
-                                    perform { selectedEdit = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id"))) }
+                                    perform { selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id"))) }
                                 }) { Text(if (active) "Terpilih" else "Buka") }
                             }
                             Text("Revisi \${edit.optInt("revision")} · \${edit.optJSONObject("data")?.optString("deliverable_type")}", color = Muted, fontSize = 11.sp)
@@ -364,22 +364,22 @@ fun ProjectWorkspaceScreen(
                         projectAssets.forEach { asset ->
                             val type = asset.optString("asset_type")
                             if (type in setOf("video", "image", "audio")) TextButton(onClick = { perform {
-                                var fresh = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id")))
+                                var fresh = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                                 val currentTracks = fresh.optJSONObject("data")?.optJSONArray("tracks").objects()
                                 val expectedTrack = if (type == "audio") "audio" else if (type == "image") "image" else "video"
                                 var track = currentTracks.firstOrNull { it.optString("track_type") == expectedTrack }
                                 if (track == null) {
-                                    val made = execute("editing.track.add", JSONObject().put("item_id", edit.optString("id")).put("name", expectedTrack.replaceFirstChar { it.uppercase() }).put("track_type", expectedTrack))
+                                    val made = execute("editing.track.add", JSONObject().put("id", edit.optString("id")).put("name", expectedTrack.replaceFirstChar { it.uppercase() }).put("track_type", expectedTrack))
                                     track = made.optJSONObject("track") ?: made
-                                    fresh = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id")))
+                                    fresh = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                                     track = fresh.optJSONObject("data")?.optJSONArray("tracks").objects().firstOrNull { it.optString("id") == track?.optString("id") } ?: track
                                 }
                                 val clips = track?.optJSONArray("clips").objects() ?: emptyList()
                                 val start = clips.maxOfOrNull { it.optLong("start_ms") + it.optLong("duration_ms") } ?: 0L
-                                execute("editing.clip.add", JSONObject().put("item_id", edit.optString("id")).put("track_id", track?.optString("id"))
+                                execute("editing.clip.add", JSONObject().put("id", edit.optString("id")).put("track_id", track?.optString("id"))
                                     .put("clip_type", type).put("asset_id", asset.optString("id")).put("title", asset.optString("title"))
                                     .put("start_ms", start).put("duration_ms", 5000))
-                                selectedEdit = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id")))
+                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                             } }) { Text("+ \${asset.optString("title")}") }
                         }
                         Button(onClick = { perform {
@@ -397,8 +397,8 @@ fun ProjectWorkspaceScreen(
                             Text("\${job.optString("status")} · percobaan \${job.optInt("attempt")}", color = Muted, fontSize = 11.sp)
                             val qc = job.optJSONObject("qc")
                             if (qc != null) Text("QC: \${qc.toString().take(700)}", fontSize = 10.sp, color = Muted)
-                            if (job.optString("status") in setOf("queued", "running", "cancelling")) TextButton(onClick = { perform { execute("render.queue.cancel", JSONObject().put("item_id", job.optString("id"))) } }) { Text("Batalkan") }
-                            if (job.optString("status") in setOf("failed", "cancelled", "interrupted")) TextButton(onClick = { perform { execute("render.queue.retry", JSONObject().put("item_id", job.optString("id"))) } }) { Text("Coba lagi") }
+                            if (job.optString("status") in setOf("queued", "running", "cancelling")) TextButton(onClick = { perform { execute("render.queue.cancel", JSONObject().put("id", job.optString("id"))) } }) { Text("Batalkan") }
+                            if (job.optString("status") in setOf("failed", "cancelled", "interrupted")) TextButton(onClick = { perform { execute("render.queue.retry", JSONObject().put("id", job.optString("id"))) } }) { Text("Coba lagi") }
                         }
                     }
                     Text("DRAFT UNTUK REVIEW", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
@@ -407,8 +407,8 @@ fun ProjectWorkspaceScreen(
                             Text(content.optString("title"), fontWeight = FontWeight.Medium)
                             Text("\${content.optString("content_type")} · \${content.optString("status")}", color = Muted, fontSize = 11.sp)
                             Row {
-                                if (content.optString("status") in setOf("draft", "idea")) TextButton(onClick = { perform { execute("content.update", JSONObject().put("item_id", content.optString("id")).put("status", "in_review")) } }) { Text("Kirim ke review") }
-                                if (content.optString("status") == "in_review") TextButton(onClick = { perform { execute("content.update", JSONObject().put("item_id", content.optString("id")).put("status", "approved")) } }) { Text("Setujui") }
+                                if (content.optString("status") in setOf("draft", "idea")) TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "in_review")) } }) { Text("Kirim ke review") }
+                                if (content.optString("status") == "in_review") TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "approved")) } }) { Text("Setujui") }
                                 if (content.optString("status") == "approved") Text("Disetujui", color = Accent, fontSize = 12.sp)
                             }
                         }
@@ -416,15 +416,15 @@ fun ProjectWorkspaceScreen(
                     if (selectedEdit != null) {
                         Text("RIWAYAT REVISI EDITING", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = { perform {
-                            val result = execute("editing.revisions.list", JSONObject().put("item_id", selectedEdit!!.optString("id")))
+                            val result = execute("editing.revisions.list", JSONObject().put("id", selectedEdit!!.optString("id")))
                             revisions = result.optJSONArray("revisions").objects()
                         } }) { Text("Muat riwayat revisi") }
                         revisions.forEach { rev ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Revisi \${rev.optInt("revision")}", Modifier.weight(1f), fontSize = 12.sp)
                                 TextButton(onClick = { perform {
-                                    execute("editing.revision.restore", JSONObject().put("item_id", selectedEdit!!.optString("id")).put("revision", rev.optInt("revision")))
-                                    selectedEdit = execute("editing.project.get", JSONObject().put("item_id", selectedEdit!!.optString("id")))
+                                    execute("editing.revision.restore", JSONObject().put("id", selectedEdit!!.optString("id")).put("revision", rev.optInt("revision")))
+                                    selectedEdit = execute("editing.project.get", JSONObject().put("id", selectedEdit!!.optString("id")))
                                 } }) { Text("Pulihkan") }
                             }
                         }
@@ -442,7 +442,7 @@ fun ProjectWorkspaceScreen(
     }
 
     if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
-        perform { execute("research.evidence.add", JSONObject().put("item_id", selectedResearchId).put("reference_id", evidenceReferenceId).put("quote", evidenceQuote.trim()).put("relation", "supports")) }
+        perform { execute("research.evidence.add", JSONObject().put("id", selectedResearchId).put("reference_id", evidenceReferenceId).put("quote", evidenceQuote.trim()).put("relation", "supports")) }
         showEvidence = false
     }) {
         Text("Kutipan harus cocok persis dengan teks sumber yang sudah ditangkap.", color = Muted, fontSize = 11.sp)
@@ -450,15 +450,15 @@ fun ProjectWorkspaceScreen(
     }
 
     if (showResearchReview) StudioDialog("Review bukti", "Terima bukti", { showResearchReview = false }, {
-        perform { execute("research.evidence.review", JSONObject().put("item_id", selectedResearchId).put("reviewer", reviewer).put("decision", "accepted").put("notes", reviewNotes)) }
+        perform { execute("research.evidence.review", JSONObject().put("id", selectedResearchId).put("reviewer", reviewer).put("decision", "accepted").put("notes", reviewNotes)) }
         showResearchReview = false
     }, secondary = {
         TextButton(onClick = {
-            perform { execute("research.evidence.review", JSONObject().put("item_id", selectedResearchId).put("reviewer", reviewer).put("decision", "needs_revision").put("notes", reviewNotes)) }
+            perform { execute("research.evidence.review", JSONObject().put("id", selectedResearchId).put("reviewer", reviewer).put("decision", "needs_revision").put("notes", reviewNotes)) }
             showResearchReview = false
         }) { Text("Perlu revisi") }
         TextButton(onClick = {
-            perform { execute("research.evidence.review", JSONObject().put("item_id", selectedResearchId).put("reviewer", reviewer).put("decision", "rejected").put("notes", reviewNotes)) }
+            perform { execute("research.evidence.review", JSONObject().put("id", selectedResearchId).put("reviewer", reviewer).put("decision", "rejected").put("notes", reviewNotes)) }
             showResearchReview = false
         }) { Text("Tolak") }
     }) {
@@ -525,7 +525,7 @@ fun ProjectWorkspaceScreen(
     rightsAsset?.let { asset ->
         StudioDialog("Review hak penggunaan", "Simpan review", { rightsAsset = null }, {
             perform {
-                val review = JSONObject().put("item_id", asset.optString("id")).put("reviewer", reviewer)
+                val review = JSONObject().put("id", asset.optString("id")).put("reviewer", reviewer)
                     .put("decision", rightsDecision).put("license", rightsLicense).put("license_url", rightsUrl)
                     .put("source_url", rightsSource).put("attribution", rightsAttribution).put("evidence", rightsEvidence)
                 if (rightsCommercial != "unknown") review.put("commercial_use", rightsCommercial == "yes")
@@ -560,10 +560,10 @@ fun ProjectWorkspaceScreen(
     trimTarget?.let { clip ->
         StudioDialog("Trim clip", "Simpan trim", { trimTarget = null }, {
             perform {
-                execute("editing.clip.trim", JSONObject().put("item_id", selectedEdit?.optString("id"))
+                execute("editing.clip.trim", JSONObject().put("id", selectedEdit?.optString("id"))
                     .put("track_id", trimTrackId).put("clip_id", clip.optString("id"))
                     .put("duration_ms", trimDuration.toLongOrNull() ?: throw IllegalArgumentException("Durasi harus angka")))
-                selectedEdit = execute("editing.project.get", JSONObject().put("item_id", selectedEdit?.optString("id")))
+                selectedEdit = execute("editing.project.get", JSONObject().put("id", selectedEdit?.optString("id")))
             }
             trimTarget = null
         }) {
