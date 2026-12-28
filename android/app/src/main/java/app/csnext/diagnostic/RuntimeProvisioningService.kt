@@ -85,7 +85,11 @@ class RuntimeProvisioningService : Service() {
                 if (!stopping) {
                     lastLine = line
                     RuntimeStatusStore.write(this, RuntimeStatusStore.Phase.RUNNING, line)
-                    updateNotification(line)
+                    val progress = RuntimeSetupProgressMapper.fromMessage(line)
+                    val notificationText = progress?.let {
+                        "Tahap ${it.step}/${RuntimeSetupProgressMapper.TOTAL_STEPS}: ${it.title}"
+                    } ?: "Menyiapkan komponen lokal…"
+                    updateNotification(notificationText)
                     Log.i("CsNextRuntime", line)
                 }
             }
