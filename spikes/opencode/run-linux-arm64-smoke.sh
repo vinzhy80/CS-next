@@ -92,7 +92,9 @@ if [[ "${OPENCODE_RUN_LIVE:-0}" != "1" && -z "${OPENCODE_API_KEY:-}" ]]; then
 fi
 
 OUTPUT="$(mktemp)"
-trap 'rm -f "$CATALOG" "$OUTPUT"' EXIT
+WORK_DIR="$(mktemp -d)"
+trap 'rm -f "$CATALOG" "$OUTPUT"; rm -rf "$WORK_DIR"' EXIT
+cd "$WORK_DIR"
 PROMPT="Reply with exactly this token and nothing else: CSNEXT_OPENCODE_LIVE_OK"
 timeout "${OPENCODE_TIMEOUT_SECONDS:-180}" "$OPENCODE_BIN" run \
   --model "opencode/$MODEL_ID" \
