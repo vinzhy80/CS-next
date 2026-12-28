@@ -188,9 +188,7 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
             val audioDelivery = payloadDelivery?.optJSONObject("audio")
             val sections = analysis?.optJSONObject("sections")
             var showAnalysis by remember(ref.optString("id")) { mutableStateOf(false) }
-            }
-        if (selectedResearchTab == "Klaim") {
-        Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(ref.optString("title"), style = MaterialTheme.typography.titleMedium)
                     Text(ref.optString("source_url"), style = MaterialTheme.typography.bodySmall)
@@ -299,7 +297,9 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         Text("Daftar Research", style = MaterialTheme.typography.titleLarge)
         if (research.isEmpty()) Text("Belum ada klaim Research.")
         research.forEach { item ->
-            Card(Modifier.fillMaxWidth()) {
+            }
+        if (selectedResearchTab == "Klaim") {
+        Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(item.optString("claim"), style = MaterialTheme.typography.titleMedium)
                     Text("Status: ${item.optString("verdict", "unverified")}", style = MaterialTheme.typography.bodySmall)
