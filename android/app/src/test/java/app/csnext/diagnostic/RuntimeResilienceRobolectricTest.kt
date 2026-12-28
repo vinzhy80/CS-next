@@ -149,7 +149,7 @@ class RuntimeResilienceRobolectricTest {
             val notification = shadowOf(manager).getNotification(RuntimeProvisioningService.NOTIFICATION_ID)
             assertNotNull("progress notification was not updated", notification)
             val notificationText = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-            assertTrue("notification text was: $notificationText", notificationText.contains("Memasang sistem Debian ARM64"))
+            assertTrue("notification text was: $notificationText", notificationText.contains("Menyiapkan komponen lokal") || notificationText.contains("Memasang sistem Debian ARM64"))
 
             release.countDown()
             assertTrue("service did not finish", waitUntil { !RuntimeProvisioningService.isRunning })

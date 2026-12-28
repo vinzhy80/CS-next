@@ -1653,19 +1653,71 @@ class StudioActivity : Activity() {
         }
     }
 
-    private fun askAgent(gatewayUrl: String, gatewayKey: String, agentName: String, message: String): String {
+    private fun fetchAgentList(gatewayUrl: String, gatewayKey: String): JSONArray {
         val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
-        val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
+        return agents.optJSONArray("agents") ?: agents.optJSONArray("data")
             ?: agents.optJSONArray("items") ?: JSONArray()
+    }
+
+    private fun startGatewayForAi(gatewayUrl: String, gatewayKey: String) {
+        try {
+            if (!Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl)) return
+            val port = Uri.parse(gatewayUrl).port
+            if (port !in 1024..65535) return
+            val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+            prefs.edit().putString("gateway_url", gatewayUrl).putInt("gateway_port", port)
+                .putString("gateway_api_key", gatewayKey).apply()
+            val intent = Intent(this, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+        } catch (e: Exception) {
+            appendLog("WARN start gateway for AI: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    private fun askAgent(gatewayUrl: String, gatewayKey: String, agentName: String, message: String): String {
+        var list: JSONArray? = null
+        var lastError: Exception? = null
+        try {
+            list = fetchAgentList(gatewayUrl, gatewayKey)
+        } catch (e: Exception) {
+            lastError = e
+        }
+        if (list == null) {
+            // The gateway is not answering yet. Start it and retry so AI actions
+            // from Studio do not fail only because the service was stopped.
+            appendLog("INFO gateway not ready; starting Cybara and retrying")
+            startGatewayForAi(gatewayUrl, gatewayKey)
+            val deadline = System.currentTimeMillis() + 45_000
+            while (System.currentTimeMillis() < deadline && list == null) {
+                try {
+                    list = fetchAgentList(gatewayUrl, gatewayKey)
+                } catch (e: Exception) {
+                    lastError = e
+                    Thread.sleep(700)
+                }
+            }
+        }
+        val agents = list ?: throw IllegalStateException(
+            "AI lokal belum siap: " + (lastError?.message ?: lastError?.javaClass?.simpleName ?: "gateway tidak merespons")
+        )
         var agentId = ""
-        for (index in 0 until list.length()) {
-            val item = list.optJSONObject(index) ?: continue
+        val availableNames = mutableListOf<String>()
+        for (index in 0 until agents.length()) {
+            val item = agents.optJSONObject(index) ?: continue
             val id = item.optString("id")
             if (id.isBlank()) continue
-            if (agentName.isBlank() || item.optString("name") == agentName) { agentId = id; break }
+            val name = item.optString("name")
+            if (name.isNotBlank()) availableNames.add(name)
+            if (agentName.isBlank() || name == agentName) { agentId = id; break }
         }
         if (agentId.isBlank() && agentName.isNotBlank()) {
-            throw IllegalStateException("Agent '$agentName' belum terdaftar. Simpan provider ke Cybara terlebih dahulu.")
+            val names = availableNames.distinct().joinToString(", ")
+            throw IllegalStateException(
+                "Agent '$agentName' belum terdaftar" +
+                    (if (names.isNotBlank()) " (tersedia: $names)" else "") +
+                    ". Buka Pengaturan AI & integrasi, lalu simpan provider ke Cybara."
+            )
         }
         if (agentId.isBlank()) throw IllegalStateException("Belum ada agent Cybara yang terdaftar.")
         val payload = JSONObject().put("agentId", agentId).put("message", message)
@@ -1858,14 +1910,19 @@ Tujuan:
                 } finally {
                     lastChatSessionId = previousSession
                 }
-                val generated = parseAgentJson(reply) as? JSONObject
+                val parsed = parseAgentJson(reply) as? JSONObject
                     ?: throw IllegalStateException("Respons AI bukan objek JSON DNA.")
+                if (parsed.has("needs_clarification")) {
+                    val question = parsed.optString("needs_clarification").trim()
+                    if (question.isNotBlank()) throw IllegalStateException("AI perlu klarifikasi: $question")
+                }
+                val generated = parsed.optJSONObject("dna") ?: parsed.optJSONObject("workspace_dna") ?: parsed
                 check(generated.length() > 0) { "AI mengembalikan DNA kosong." }
                 val merged = JSONObject(existingDna.toString())
                 val keys = generated.keys()
                 while (keys.hasNext()) {
                     val key = keys.next()
-                    merged.put(key, generated.opt(key))
+                    if (!generated.isNull(key)) merged.put(key, generated.get(key))
                 }
                 runOnUiThread {
                     workflowDnaInput.setText(merged.toString(2))
@@ -1875,7 +1932,11 @@ Tujuan:
             } catch (e: Exception) {
                 val reason = e.message ?: e.javaClass.simpleName
                 runOnUiThread {
-                    workflowDnaAiStatus.text = "Gagal menyusun DNA: " + reason + ". Draf lama tidak diubah."
+                    workflowDnaAiStatus.text = if (reason.startsWith("AI perlu klarifikasi")) {
+                        reason
+                    } else {
+                        "Gagal menyusun DNA: $reason. Draf lama tidak diubah."
+                    }
                 }
                 appendLog("FAIL AI Workspace DNA draft: " + e.javaClass.simpleName + ": " + reason)
             } finally {

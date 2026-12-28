@@ -177,37 +177,39 @@ The exact colors and typography should be derived from the user's supplied Stitc
 
 This is not a command to make every screen monochrome, identical, or lifeless. The visual system should have personality through composition, rhythm, typography, and context-specific content while remaining coherent.
 
-## 6. Current implementation findings (source inspected on main, 28 Dec 2026)
+## 6. Current implementation findings (source updated on main, 28 Dec 2026)
 
-The current app is not yet a faithful implementation of this map. Recent work mainly changed colors and the bottom navigation surface; that is not a complete UI redesign.
+The product UI is still being closed against this map. The 28 December update fixed the DNA AI failure path and made the four primary destinations behave differently. Android checks for this update are NOT VERIFIED in the local session (no JDK/Android SDK); see `SESSION_STATE.md` for the evidence boundary.
 
-Observed in ProductShellActivity.kt:
-- The four bottom destinations exist.
-- Inbox loads Workspace jobs and has a basic empty state, but the surface is sparse and activity-oriented grouping is incomplete.
-- Home and Explore are not distinct enough: both route through the same Workspace/Project selection content; Explore is not yet a genuine discovery/overview surface.
-- Home does not yet provide the required activity-first resume surface.
-- Copilot immediately launches StudioActivity and resets the selected tab to Home. This is a transition, not a persistent conversation destination in the primary navigation.
-- The Project view groups Studio, Research, and Library as large stacked sections/cards. This is functional access but lacks a composed Project workbench and contextual progressive disclosure.
-- Current status/progress feedback is largely a single status line and spinner; work-step visibility and state hierarchy need improvement.
+Observed in `ProductShellActivity.kt` (after the 28 Dec update):
+- Home, Inbox, Explore, and Copilot now render distinct content.
+- Explore is a separate discovery surface: Workspace switcher with active state, Workspace description, DNA summary with a shortcut to edit DNA, and Project list. Home keeps the Project start form, Project list, and DNA editor.
+- Inbox loads jobs for the selected Workspace, or for all loaded Workspaces when none is selected. Status text is localized (`Menunggu`, `Berjalan`, `Selesai`, `Gagal`, `Dibatalkan`) and there is a refresh control. Direct project navigation from a job row is still missing.
+- Copilot no longer resets the selected tab to Home. It keeps the active Workspace/Project context, opens Studio for the active Project, and shows a context panel on return. It is still a bridge to Studio rather than a full in-shell conversation surface.
+- The header now shows the active Project under the Workspace name; status text turns red on failure strings.
+- DNA AI drafting in the product shell now reuses an existing Cybara agent instead of re-registering a provider on every click. Provider registration runs only when no agent exists. Script failures now include the last output lines, and provider preferences are saved only after registration succeeds. The draft parser accepts top-level or wrapped JSON and strips code fences/prose.
+- Home now shows a "Lanjutkan pekerjaan" resume card for the active Project with `Lanjutkan Project` and `Buka Studio` actions, and keeps the active Project id when returning from another tab. It still needs real recent-output, pending-approval, and next-action data from the Bridge.
 
 Observed in the other source files:
-- ResearchActivity.kt has a working reference/research path and correctly distinguishes prepared media from completed multimodal analysis in its status copy. Its layout remains form/card-heavy and needs a deliberate information hierarchy.
-- LibraryActivity.kt contains substantial media, jobs, gallery, and editing functionality. Preserve these capabilities while redesigning their presentation; do not replace them with a static mockup.
-- StudioActivity.kt contains extensive existing Android view-based workflow behavior. It is not safe to replace it with a chat mockup. Refactor the presentation incrementally around real operations and preserve working Bridge actions and persistence.
-- The app's dark palette is now applied across several surfaces, but color consistency alone does not satisfy the reference or screen contracts.
+- `ResearchActivity.kt` has a working reference/research path and correctly distinguishes prepared media from completed multimodal analysis in its status copy. Its layout remains form/card-heavy.
+- `LibraryActivity.kt` contains substantial media, jobs, gallery, and editing functionality. Preserve these capabilities while redesigning presentation; do not replace them with a static mockup.
+- `StudioActivity.kt` contains extensive existing Android view-based workflow behavior. The 28 Dec update also makes AI actions start the Cybara gateway and retry when it is not yet running, reports available agent names when the requested agent is missing, and accepts wrapped DNA JSON. The workflow screen is still a long stacked View list and needs progressive disclosure.
+- The dark palette is applied across surfaces, but reusable visual tokens/components are not yet extracted.
 
-## 7. Implementation priorities
+## 7. Corrected implementation plan
 
-1. Make Home and Explore distinct destinations while preserving Workspace/Project persistence and navigation.
-2. Make Home activity-first and state-aware using actual jobs, active Project, recent outputs, and pending work.
-3. Turn Inbox into a useful cross-project attention queue with real state and direct context navigation.
-4. Make Copilot a coherent contextual chat/work surface; preserve Studio functionality and do not silently lose the current Project when entering/leaving it.
-5. Redesign the Project workspace as a compact, coherent hub; retain access to all existing Research, Studio, Library, Editing, QC, Export, and Publishing operations.
-6. Redesign Reference → Studio around source identity, media-preparation state, actual frame/audio extraction evidence, separate AI analysis states, and a traceable handoff.
-7. Establish reusable visual tokens and components, then apply them consistently to Studio, Research, Library, Jobs, and dialogs/sheets.
-8. Refine micro-interactions, loading/empty/error/retry states, keyboard behavior, accessibility, and small-screen layout.
+Ordered by user-visible impact. Do not implement these as disconnected cosmetic passes; keep working Bridge actions and persistence.
 
-Do not implement these as disconnected cosmetic passes. Build a coherent interaction model and share components/tokens across screens. Do not remove functionality to simplify the surface.
+1. **DNA AI reliability (done in source, Android check NOT VERIFIED).** Reuse an existing agent; register only when no agent exists; include real script error detail; save provider prefs only on success; robust JSON parsing; clear Indonesian status with error/info colors.
+2. **Primary navigation separation (done in source, Android check NOT VERIFIED).** Home, Explore, Inbox, and Copilot have distinct content and keep Workspace/Project context when moving between them.
+3. **Inbox as an attention queue (partial).** Add direct open action per job and group rows by state (waiting/running/failed/completed) once the Bridge exposes a safe navigation target.
+4. **Home activity-first (next).** Use real jobs, recent outputs, and pending work to show one resume action, then the Project entry form below it. Keep the current empty state.
+5. **Studio workbench (next).** Split the long StudioActivity form into collapsible sections in order: current status/next action, DNA/brief, research, workflow artifacts, media/editing, QC/export/publishing, advanced AI settings. Keep advanced provider/MCP controls collapsed by default.
+6. **Reference → Studio (next).** Put reference identity, media-preparation state, frame/audio counts, and separate AI analysis states at the top with a clear continue-to-Studio action.
+7. **Shared tokens/components.** Extract colors, spacing, cards, section headers, status lines, and buttons so Studio, Research, Library, Jobs, and dialogs match ProductShell.
+8. **Interaction and accessibility pass.** Verify loading/empty/error/retry states, keyboard behavior, system back, narrow widths, and larger font sizes in Robolectric/JVM tests and CI.
+
+Do not remove functionality to simplify the surface. Do not claim UI behavior from this document alone; record test/build evidence separately in `STATUS.md`, `WORK_INVENTORY.md`, and `SESSION_STATE.md`.
 
 ## 8. Acceptance criteria for UI work
 
