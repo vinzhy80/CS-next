@@ -27,6 +27,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URLEncoder
 
 private enum class StudioTab(val label: String) {
     RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review")
@@ -57,6 +58,15 @@ fun ProjectWorkspaceScreen(
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
     var renderJobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var revisions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var workspaceAccounts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var projectAccounts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var deliveryContentId by remember { mutableStateOf("") }
+    var deliveryPlatform by remember { mutableStateOf("") }
+    var deliveryFormat by remember { mutableStateOf("") }
+    var deliveryAccountId by remember { mutableStateOf("") }
+    var handoffId by remember { mutableStateOf("") }
+    var handoffResult by remember { mutableStateOf<JSONObject?>(null) }
+    var deliveryNotice by remember { mutableStateOf("") }
 
     var showClaim by remember { mutableStateOf(false) }
     var claimText by remember { mutableStateOf("") }
@@ -131,7 +141,9 @@ fun ProjectWorkspaceScreen(
             val ep = client.execute("editing.project.list", input())
             val q = client.execute("render.queue.list", input())
             val pl = try { client.execute("planning.get", input()) } catch (_: Exception) { JSONObject() }
-            listOf(r, refs, wa, pa, co, ep, q, pl)
+            val accounts = client.execute("workspace_account.list", JSONObject().put("workspace_id", workspaceId))
+            val linkedAccounts = client.execute("project.account.list", input())
+            listOf(r, refs, wa, pa, co, ep, q, pl, accounts, linkedAccounts)
         }
         research = loaded[0].optJSONArray("research").objects()
         references = loaded[1].optJSONArray("references").objects()
@@ -141,7 +153,10 @@ fun ProjectWorkspaceScreen(
         edits = loaded[5].optJSONArray("edit_projects").objects()
         renderJobs = loaded[6].optJSONArray("jobs").objects()
         plan = loaded[7].takeIf { it.has("revision") }
+        workspaceAccounts = loaded[8].optJSONArray("accounts").objects()
+        projectAccounts = loaded[9].optJSONArray("accounts").objects()
         selectedEdit = selectedEdit?.let { old -> edits.firstOrNull { it.optString("id") == old.optString("id") } }
+        if (deliveryContentId.isBlank()) deliveryContentId = contents.firstOrNull { it.optString("status") == "approved" }?.optString("id").orEmpty()
     }
 
     fun perform(block: suspend () -> Unit) {
@@ -157,6 +172,38 @@ fun ProjectWorkspaceScreen(
         loading = true
         try { reload() } catch (e: Exception) { error = e.message ?: "Data Project gagal dimuat" }
         finally { loading = false }
+    }
+
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null && handoffId.isNotBlank()) {
+            scope.launch {
+                loading = true
+                deliveryNotice = ""
+                var staged: File? = null
+                try {
+                    val query = listOf(
+                        "workspace_id" to workspaceId,
+                        "project_id" to projectId,
+                        "export_id" to handoffId,
+                        "file_name" to "handoff.zip"
+                    ).joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+                    staged = File.createTempFile("csnext-handoff-", ".zip", context.cacheDir)
+                    withContext(Dispatchers.IO) {
+                        client.downloadToFile("/v1/export/download?$query", staged!!, 2L * 1024L * 1024L * 1024L)
+                        context.contentResolver.openOutputStream(uri, "w").use { output ->
+                            requireNotNull(output) { "Lokasi penyimpanan tidak dapat dibuka" }
+                            staged!!.inputStream().use { input -> input.copyTo(output) }
+                        }
+                    }
+                    deliveryNotice = "Paket ZIP berhasil disimpan ke lokasi yang dipilih."
+                } catch (e: Exception) {
+                    deliveryNotice = e.message ?: "Paket ZIP gagal disimpan."
+                } finally {
+                    staged?.delete()
+                    loading = false
+                }
+            }
+        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -483,6 +530,70 @@ fun ProjectWorkspaceScreen(
                             execute("render.queue.submit", JSONObject().put("job_kind", "timeline").put("edit_project_id", edit.optString("id")).put("title", "Render ${edit.optString("title")}"))
                         } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Masukkan ke antrean render") }
                     }
+                }
+                StudioTab.DELIVER -> {
+                    Text("Paket serah-terima", fontWeight = FontWeight.SemiBold)
+                    Text("Hanya konten yang sudah disetujui yang dapat dibuatkan paket. CS menyiapkan file untuk unggah manual; CS tidak menerbitkan konten ke platform.", color = Muted, fontSize = 12.sp)
+                    val approvedContent = contents.filter { it.optString("status") == "approved" }
+                    if (approvedContent.isEmpty()) {
+                        Text("Belum ada konten berstatus disetujui. Selesaikan Review terlebih dahulu.", color = Muted, fontSize = 12.sp)
+                    } else {
+                        Text("PILIH KONTEN", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                        approvedContent.forEach { content ->
+                            FilterChip(
+                                selected = deliveryContentId == content.optString("id"),
+                                onClick = { deliveryContentId = content.optString("id"); handoffId = ""; handoffResult = null },
+                                label = { Text(content.optString("title").ifBlank { "Tanpa judul" }, maxLines = 1) }
+                            )
+                        }
+                        OutlinedTextField(deliveryPlatform, { deliveryPlatform = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Platform tujuan") }, singleLine = true)
+                        OutlinedTextField(deliveryFormat, { deliveryFormat = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Format / variant (opsional)") }, singleLine = true)
+                        Text("AKUN WORKSPACE", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                        if (workspaceAccounts.isEmpty()) Text("Tambahkan akun di Kelola Workspace sebelum membuat handoff.", color = Muted, fontSize = 11.sp)
+                        workspaceAccounts.forEach { account ->
+                            val accountId = account.optString("id")
+                            val linked = projectAccounts.any { it.optJSONObject("account")?.optString("id") == accountId }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(account.optString("display_name"), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    Text("${account.optString("platform")} · ${account.optString("handle")}", fontSize = 10.sp, color = Muted)
+                                }
+                                if (!linked) {
+                                    TextButton(onClick = { perform { execute("project.account.link", JSONObject().put("id", accountId)) } }) { Text("Tautkan") }
+                                } else {
+                                    FilterChip(
+                                        selected = deliveryAccountId == accountId,
+                                        onClick = { deliveryAccountId = accountId; handoffId = ""; handoffResult = null },
+                                        label = { Text(if (deliveryAccountId == accountId) "Dipilih" else "Pilih") }
+                                    )
+                                }
+                            }
+                        }
+                        Button(
+                            onClick = { perform {
+                                val result = execute("publication.export_handoff", JSONObject()
+                                    .put("id", deliveryContentId).put("platform", deliveryPlatform.trim())
+                                    .put("account_id", deliveryAccountId).put("format", deliveryFormat.trim()))
+                                handoffId = result.optString("id")
+                                handoffResult = execute("export.verify_handoff", JSONObject().put("id", handoffId))
+                                deliveryNotice = if (handoffResult?.optBoolean("verified") == true) "Paket dibuat dan checksum berhasil diverifikasi." else "Paket dibuat, tetapi verifikasi belum berhasil."
+                            } },
+                            enabled = deliveryContentId.isNotBlank() && deliveryPlatform.isNotBlank() && deliveryAccountId.isNotBlank() && !loading,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                        ) { Text("Buat dan verifikasi paket") }
+                    }
+                    if (handoffId.isNotBlank()) {
+                        StudioCard {
+                            Text("Paket siap", fontWeight = FontWeight.SemiBold)
+                            Text("ID: $handoffId", color = Muted, fontSize = 10.sp)
+                            Text("Verifikasi: ${if (handoffResult?.optBoolean("verified") == true) "Lulus" else "Belum lulus"}", color = if (handoffResult?.optBoolean("verified") == true) Accent else Muted, fontSize = 12.sp)
+                            val warnings = handoffResult?.optJSONArray("warnings").strings()
+                            if (warnings.isNotEmpty()) Text("Catatan: ${warnings.joinToString()}", color = Muted, fontSize = 11.sp)
+                            Button(onClick = { exportPicker.launch("CS-next-handoff.zip") }, enabled = handoffResult?.optBoolean("verified") == true && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Simpan ZIP ke perangkat") }
+                        }
+                    }
+                    if (deliveryNotice.isNotBlank()) Text(deliveryNotice, color = Muted, fontSize = 12.sp)
                 }
                 StudioTab.REVIEW -> {
                     Text("Review, QC, dan persetujuan", fontWeight = FontWeight.SemiBold)
