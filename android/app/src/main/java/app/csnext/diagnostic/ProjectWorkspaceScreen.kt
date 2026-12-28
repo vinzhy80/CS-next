@@ -108,6 +108,9 @@ fun ProjectWorkspaceScreen(
     var trimTarget by remember { mutableStateOf<JSONObject?>(null) }
     var trimTrackId by remember { mutableStateOf("") }
     var trimDuration by remember { mutableStateOf("") }
+    var moveTarget by remember { mutableStateOf<JSONObject?>(null) }
+    var moveTrackId by remember { mutableStateOf("") }
+    var movePosition by remember { mutableStateOf("0") }
     var removeTarget by remember { mutableStateOf<JSONObject?>(null) }
     var removeTrackId by remember { mutableStateOf("") }
 
@@ -402,6 +405,7 @@ fun ProjectWorkspaceScreen(
                                             trimTarget = clip; trimTrackId = track.optString("id")
                                             trimDuration = clip.optString("duration_ms")
                                         }) { Text("Trim") }
+                                        TextButton(onClick = { moveTarget = clip; moveTrackId = track.optString("id"); movePosition = track.optJSONArray("clips").objects().indexOfFirst { it.optString("id") == clip.optString("id") }.coerceAtLeast(0).toString() }) { Text("Pindah urutan") }
                                         TextButton(onClick = { perform {
                                             val splitAt = clip.optLong("start_ms") + clip.optLong("duration_ms") / 2
                                             execute("editing.clip.split", JSONObject().put("id", edit.optString("id"))
@@ -642,6 +646,24 @@ fun ProjectWorkspaceScreen(
         }) {
             Text("Clip dilepas dari timeline. File media asli tidak dihapus.", color = Muted, fontSize = 12.sp)
             Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, fontWeight = FontWeight.Medium)
+        }
+    }
+
+    moveTarget?.let { clip ->
+        StudioDialog("Pindah urutan clip", "Simpan posisi", { moveTarget = null }, {
+            val editId = selectedEdit?.optString("id").orEmpty()
+            val position = movePosition.toIntOrNull()
+                ?: throw IllegalArgumentException("Posisi harus berupa angka")
+            perform {
+                execute("editing.clip.move", JSONObject().put("id", editId)
+                    .put("track_id", moveTrackId).put("clip_id", clip.optString("id"))
+                    .put("position", position))
+                selectedEdit = execute("editing.project.get", JSONObject().put("id", editId))
+            }
+            moveTarget = null
+        }) {
+            Text("Posisi dimulai dari 0. Clip lain pada track yang sama akan bergeser mengikuti urutan baru.", color = Muted, fontSize = 12.sp)
+            OutlinedTextField(movePosition, { movePosition = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Indeks posisi") }, singleLine = true)
         }
     }
 
