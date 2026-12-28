@@ -426,7 +426,7 @@ Maintain a master production and independently versioned deliverable/platform va
 
 Changing one variant MUST NOT silently change another. When a master changes, identify dependent variants and the exact components that may be stale. Preserve source IDs, asset provenance, revision identity, and approval history.
 
-## 18. Runtime, AI providers, and device constraints
+## 17. Runtime, AI providers, and device constraints
 
 - Primary delivery is an installable Android APK with a private embedded Debian-compatible ARM64 runtime and authenticated loopback Bridge.
 - The app manages provisioning and normal startup. Ordinary users must not need a laptop, ADB, Termux, shell commands, Bridge URLs, or tokens.
@@ -437,7 +437,7 @@ Changing one variant MUST NOT silently change another. When a master changes, id
 - Plan conservatively for the target Poco F3 Android device; bound memory, background work, concurrency, and temporary storage. Practical available RAM may be materially lower than installed RAM.
 - Cybara is the selected agent runtime in the current architecture decision. Do not restart broad agent-platform comparisons without a concrete acceptance failure or material new evidence.
 
-## 19. Agent implementation and specification discipline
+## 18. Agent implementation and specification discipline
 
 Every agent working on CS-next MUST:
 1. Read `AGENTS.md`, this specification, `docs/PRODUCT_GOAL.md`, relevant architecture decisions, and the current session state before changing product behavior.
@@ -453,7 +453,7 @@ Every agent working on CS-next MUST:
 
 When requirements conflict, follow §2. If the conflict cannot be resolved from precedence, stop only the conflicting operation, report the exact conflict, and continue independent work.
 
-## 20. Acceptance tests for reference and URL understanding
+## 19. Acceptance tests for reference and URL understanding
 
 The following are release-blocking acceptance scenarios for a claim of complete Reference/URL Intelligence:
 
@@ -514,7 +514,7 @@ The following are release-blocking acceptance scenarios for a claim of complete 
 - Expected: reject unsafe access, enforce byte/duration/time limits, persist exact failure codes, and use text-only fallback only when actual page text can be captured.
 - Fail if the system bypasses login/DRM, follows unsafe redirects, downloads arbitrary unbounded content, or labels partial text capture as video inspection.
 
-## 21. Current implementation boundary
+## 20. Current implementation boundary
 
 This document defines approved product requirements; it does not claim they are already implemented.
 
