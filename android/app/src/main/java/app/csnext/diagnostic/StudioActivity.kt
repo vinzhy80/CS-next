@@ -801,7 +801,7 @@ class StudioActivity : Activity() {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 18, 18, 24)
-            setBackgroundColor(android.graphics.Color.rgb(247, 247, 245))
+            setBackgroundColor(android.graphics.Color.rgb(13, 17, 23))
             addView(Button(this@StudioActivity).apply {
                 text = "‹ Kembali ke Project"
                 isAllCaps = false
@@ -810,7 +810,7 @@ class StudioActivity : Activity() {
             addView(TextView(this@StudioActivity).apply {
                 text = "CS-next Studio"
                 textSize = 27f
-                setTextColor(android.graphics.Color.rgb(23, 23, 23))
+                setTextColor(android.graphics.Color.rgb(241, 243, 246))
                 setPadding(0, 0, 0, 3)
             })
             val activeProjectContext = listOf(
@@ -821,14 +821,14 @@ class StudioActivity : Activity() {
                 addView(TextView(this@StudioActivity).apply {
                     text = activeProjectContext
                     textSize = 12f
-                    setTextColor(android.graphics.Color.rgb(104, 104, 104))
+                    setTextColor(android.graphics.Color.rgb(162, 170, 182))
                     setPadding(0, 0, 0, 5)
                 })
             }
             addView(TextView(this@StudioActivity).apply {
                 text = "Kembangkan ide, kelola referensi, dan lanjutkan produksi konten."
                 textSize = 14f
-                setTextColor(android.graphics.Color.rgb(104, 104, 104))
+                setTextColor(android.graphics.Color.rgb(162, 170, 182))
                 setPadding(0, 0, 0, 14)
             })
             addView(collapsibleSection(
@@ -929,11 +929,11 @@ class StudioActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 8, 10, 8)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(android.graphics.Color.WHITE)
+                setColor(android.graphics.Color.rgb(23, 28, 36))
                 cornerRadius = 14f * density
                 setStroke(
                     (density).toInt().coerceAtLeast(1),
-                    android.graphics.Color.rgb(232, 232, 229)
+                    android.graphics.Color.rgb(43, 49, 59)
                 )
             }
         }
@@ -950,9 +950,9 @@ class StudioActivity : Activity() {
             textSize = 14f
             gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
             setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
-            setTextColor(android.graphics.Color.rgb(32, 32, 32))
+            setTextColor(android.graphics.Color.rgb(231, 234, 240))
             backgroundTintList = android.content.res.ColorStateList.valueOf(
-                android.graphics.Color.rgb(242, 242, 239)
+                android.graphics.Color.rgb(43, 49, 59))
             )
             minimumHeight = (48 * density).toInt()
             elevation = 0f
@@ -997,11 +997,17 @@ class StudioActivity : Activity() {
             hint = hintText
             setText(initial)
             setSingleLine(false)
+            setTextColor(android.graphics.Color.rgb(231, 234, 240))
+            setHintTextColor(android.graphics.Color.rgb(137, 147, 162))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(
+                android.graphics.Color.rgb(80, 91, 108)
+            )
         }
 
     private fun sectionLabel(value: String): TextView = TextView(this).apply {
         text = value
         textSize = 16f
+        setTextColor(android.graphics.Color.rgb(231, 234, 240))
         setPadding(0, 16, 0, 4)
     }
 
