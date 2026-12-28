@@ -67,6 +67,10 @@ fun ProjectWorkspaceScreen(
     var reviewNotes by remember { mutableStateOf("") }
     var showEvidence by remember { mutableStateOf(false) }
     var showResearchReview by remember { mutableStateOf(false) }
+    var showReferenceAnalysis by remember { mutableStateOf(false) }
+    var analysisReferenceId by remember { mutableStateOf("") }
+    var analysisText by remember { mutableStateOf("") }
+    var referenceAnalysisPrompt by remember { mutableStateOf("") }
 
     var conceptAngle by remember { mutableStateOf("") }
     var conceptHook by remember { mutableStateOf("") }
@@ -228,6 +232,7 @@ fun ProjectWorkspaceScreen(
                                         }
                                         TextButton(onClick = { perform { execute("research.capture_source", JSONObject().put("id", id).put("reference_id", refId)) } }) { Text("Tangkap") }
                                         TextButton(onClick = { selectedResearchId = id; evidenceReferenceId = refId; evidenceQuote = ""; showEvidence = true }) { Text("Kutip") }
+                                        TextButton(onClick = { analysisReferenceId = refId; analysisText = ""; showReferenceAnalysis = true }) { Text("Analisis kreator") }
                                     }
                                 }
                             }
@@ -356,6 +361,13 @@ fun ProjectWorkspaceScreen(
                                             trimTarget = clip; trimTrackId = track.optString("id")
                                             trimDuration = clip.optString("duration_ms")
                                         }) { Text("Trim") }
+                                        TextButton(onClick = { perform {
+                                            val splitAt = clip.optLong("start_ms") + clip.optLong("duration_ms") / 2
+                                            execute("editing.clip.split", JSONObject().put("id", edit.optString("id"))
+                                                .put("track_id", track.optString("id")).put("clip_id", clip.optString("id")).put("at_ms", splitAt))
+                                            selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                        } }) { Text("Split") }
+                                        TextButton(onClick = { removeTarget = clip; removeTrackId = track.optString("id") }) { Text("Hapus") }
                                     }
                                 }
                             }
@@ -439,6 +451,23 @@ fun ProjectWorkspaceScreen(
         showClaim = false
     }) {
         OutlinedTextField(claimText, { claimText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pernyataan yang perlu diteliti") }, minLines = 3)
+    }
+
+    if (showReferenceAnalysis) StudioDialog("Analisis referensi kreator", "Analisis teks", { showReferenceAnalysis = false }, {
+        perform {
+            val result = execute("reference.analyze_text", JSONObject().put("id", analysisReferenceId)
+                .put("text", analysisText.trim()).put("transcript_supplied", true))
+            referenceAnalysisPrompt = result.optString("analysis_prompt")
+        }
+        showReferenceAnalysis = false
+    }) {
+        Text("Tempel transkrip, caption, atau catatan observasi dari sumber yang boleh digunakan. Engine menyimpan sinyal struktur dan menyiapkan prompt untuk agent; analisis semantik AI belum dijalankan pada langkah ini.", color = Muted, fontSize = 11.sp)
+        OutlinedTextField(analysisText, { analysisText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Transkrip / teks referensi") }, minLines = 6)
+    }
+
+    if (referenceAnalysisPrompt.isNotBlank()) StudioDialog("Prompt analisis siap", "Tutup", { referenceAnalysisPrompt = "" }, { referenceAnalysisPrompt = "" }) {
+        Text("Prompt siap diteruskan ke agent yang terhubung. Hasil analisis AI belum diklaim selesai.", color = Muted, fontSize = 11.sp)
+        Text(referenceAnalysisPrompt.take(5000), fontSize = 10.sp, color = Ink)
     }
 
     if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
@@ -554,6 +583,20 @@ fun ProjectWorkspaceScreen(
                     TextButton(onClick = { rightsDecision = value }) { Text(if (rightsDecision == value) "[$value]" else value, fontSize = 9.sp) }
                 }
             }
+        }
+    }
+
+    removeTarget?.let { clip ->
+        StudioDialog("Hapus clip", "Hapus clip", { removeTarget = null }, {
+            val editId = selectedEdit?.optString("id").orEmpty()
+            perform {
+                execute("editing.clip.remove", JSONObject().put("id", editId).put("track_id", removeTrackId).put("clip_id", clip.optString("id")))
+                selectedEdit = execute("editing.project.get", JSONObject().put("id", editId))
+            }
+            removeTarget = null
+        }) {
+            Text("Clip dilepas dari timeline. File media asli tidak dihapus.", color = Muted, fontSize = 12.sp)
+            Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, fontWeight = FontWeight.Medium)
         }
     }
 
