@@ -2079,4 +2079,14 @@ Physical-device testing and release signing are excluded. Do not request a devic
 - **Evidence:** `python3 -m unittest discover -s tests` — 573 tests OK on this source tree (Python 3.12.3, real FFmpeg available). Shell syntax checks for `spikes/cybara/test-mcp-contract.sh` and `spikes/android-runtime/install-debian-rootfs.sh` — see command result. Android Kotlin/Robolectric compile and product debug APK build — **NOT VERIFIED** in this environment (no JDK, Gradle, or Android SDK). No physical-device or release-signing check was performed or required.
 - **Commit:** see the commit that adds this entry (documentation-only change; no engine source change).
 - **Remaining:** Pass 1 is not yet closed: a full requirement-to-code-to-acceptance disposition matrix for Product Specification §§1–21 and every open inventory item has not been recorded, and Pass 2 final checks plus the single product debug APK build have not run. Live provider semantic inspection and platform connectors remain unavailable capabilities, not delivered features.
-- **Next action:** complete the Pass 1 disposition matrix for Product Specification §§1–21 against the current source, then record the frozen Pass 1 commit before Pass 2.
+- **Next action:** record the Pass 1 commit SHA and push the documentation result to `main`.
+
+### 2026-12-28 — Pass 1 disposition matrix recorded
+
+- **Task:** Complete the Pass 1 audit deliverable: requirement-to-code-to-acceptance disposition matrix for Product Specification §§1–21, acceptance cases A–K, and inventory A–H.
+- **Changes:** Added `docs/PASS1_DISPOSITION_MATRIX.md`. Linked it from `WORK_INVENTORY.md` and `STATUS.md`. No engine or Android source changed.
+- **Evidence:** Full Python suite — 573 tests OK; `bash -n` MCP contract and rootfs scripts — OK; Android compile/Robolectric and APK build — NOT VERIFIED (no JDK/Gradle/Android SDK); live multimodal provider inspection — NOT VERIFIED; physical-device/release-signing — excluded/SKIP.
+- **Result:** **Pass 1 INCOMPLETE** under `ACTIVE_BATCH.md`. Unresolved required items: live semantic multimodal inspection verification, rights-review workflow, video-footage discovery and PDF visual extraction, UI question/skip choices, logo asset, full interactive preview, current-head Android and APK verification. No source regression or placeholder was introduced.
+- **Commit:** Pass 1 frozen source commit remains `574f494`; the matrix/docs commit SHA is recorded in the final report.
+- **Remaining:** Pass 2 final checks and single product debug APK build have not started.
+- **Next action:** owner decides whether to close the listed product gaps in a new authorized pass; do not start Pass 2 until the frozen Pass 1 source is accepted.

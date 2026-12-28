@@ -4,6 +4,8 @@
 
 # CS-next Work Inventory
 
+> **Pass 1 disposition matrix (28 December 2026):** [PASS1_DISPOSITION_MATRIX.md](PASS1_DISPOSITION_MATRIX.md) records the requirement-by-requirement audit of Product Specification §§1–21, acceptance cases A–K, and inventory A–H for source at `67970ce` / docs repair `574f494`. Result: **INCOMPLETE** — gaps and NOT VERIFIED items are listed there.
+
 **Snapshot:** 2026-12-26 · **Canonical branch:** `main` · **Latest MCP timeline slice:** `423678335b45a28b46d6f59f13aea88151fa7977` · **Documentation reconciliation:** completed in the current main history
 **Purpose:** one deduplicated list of remaining work from current code to a usable product. Each work item is counted once. `STATUS.md`, `READINESS_ASSESSMENT.md`, and `SESSION_STATE.md` are evidence records; dated notes appended below are historical unless reflected in the current summary tables. The canonical product requirements remain in `PRODUCT_SPECIFICATION.md`.
 

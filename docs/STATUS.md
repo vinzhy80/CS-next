@@ -2,7 +2,7 @@
 
 # CS-next — Current Status
 
-**Snapshot:** 28 December 2026 · **Audited GitHub `main` commit:** `67970ce6b3e0cda3a20586b986a6276dfa50d357` · implementation source unchanged by this documentation pass.
+**Snapshot:** 28 December 2026 · **Audited GitHub `main` commit:** `67970ce6b3e0cda3a20586b986a6276dfa50d357` · **Pass 1 disposition matrix:** [PASS1_DISPOSITION_MATRIX.md](PASS1_DISPOSITION_MATRIX.md) (result: **INCOMPLETE**, unresolved items recorded). implementation source unchanged by this documentation pass.
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
 **Readiness verdict:** **TWO-PASS EXECUTION INCOMPLETE.** Fresh local verification on this tree: full Python suite **PASS** (573 tests OK, Python 3.12.3, real FFmpeg available). Android Kotlin/Robolectric compile and the personal-use product debug APK build are **NOT VERIFIED** here (no JDK, Gradle, or Android SDK in this environment). Pass 1 has no recorded requirement-disposition matrix yet; Pass 2 has not started. Physical-device testing and release signing are excluded from owner scope. See [WORK_INVENTORY.md](WORK_INVENTORY.md) and [READINESS_ASSESSMENT.md](READINESS_ASSESSMENT.md).
 
