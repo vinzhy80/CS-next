@@ -25,6 +25,7 @@ UI Android kini memiliki area Project untuk riset dan referensi, perencanaan kon
 5. [Alur produk](docs/04-WORKFLOWS.md)
 6. [Kriteria penerimaan](docs/05-ACCEPTANCE.md)
 7. [Aturan delivery](docs/06-DELIVERY.md)
+8. [Daftar seluruh pekerjaan tersisa](docs/07-REMAINING-WORK.md)
 
 ## Source of truth
 
