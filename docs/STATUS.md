@@ -2,8 +2,10 @@
 
 # CS-next — Current Status
 
-**Snapshot:** 28 December 2026 · **Pass 1/Pass 2 verified+build source commit:** `795314d` · **Current `main` HEAD:** `58e5eca` (adds multimodal provider verification harness/tests/manual workflow and docs only; no product-behavior change) · **Audited baseline:** `67970ce6b3e0cda3a20586b986a6276dfa50d357` · **Pass 1 disposition matrix:** [PASS1_DISPOSITION_MATRIX.md](PASS1_DISPOSITION_MATRIX.md).
+**Snapshot:** 28 December 2026 · **Pass 1/Pass 2 verified+build source commit:** `795314d` · **Current `main` HEAD:** `1ab0cf5` (adds Android Studio accordion UX improvement and makes UI/UX explicitly part of overall progress) · **Audited baseline:** `67970ce6b3e0cda3a20586b986a6276dfa50d357` · **Pass 1 disposition matrix:** [PASS1_DISPOSITION_MATRIX.md](PASS1_DISPOSITION_MATRIX.md).
 **Repository:** `vinzhy80/CS-next` · canonical integration branch: `main`
+
+> **UI/UX progress update (28 December 2026):** UI/UX is part of the same overall 0–100% product-completion assessment; it is not optional polish or excluded from progress. Recent Android UI work includes the Workspace/Project shell, focused Research tabs, compact Library tabs, clearer creation actions, and a single-open accordion in Studio (`4fade7a`). The Studio screen still uses legacy Android View widgets; the accordion reduces simultaneous on-screen complexity but does not constitute a full Compose redesign. The latest Core tests workflow for `4fade7a` is still in progress (`52214809793`); no current-HEAD product APK build or visual acceptance is verified. Earlier build/test evidence below remains tied to its named historical commits.
 
 ## Canonical two-pass status (single source for status wording)
 
