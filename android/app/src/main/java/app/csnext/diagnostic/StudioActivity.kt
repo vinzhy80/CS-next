@@ -813,6 +813,18 @@ class StudioActivity : Activity() {
                 setTextColor(android.graphics.Color.rgb(23, 23, 23))
                 setPadding(0, 0, 0, 3)
             })
+            val activeProjectContext = listOf(
+                intent.getStringExtra("workspace_name").orEmpty(),
+                intent.getStringExtra("project_title").orEmpty()
+            ).filter { it.isNotBlank() }.joinToString(" · ")
+            if (activeProjectContext.isNotBlank()) {
+                addView(TextView(this@StudioActivity).apply {
+                    text = activeProjectContext
+                    textSize = 12f
+                    setTextColor(android.graphics.Color.rgb(104, 104, 104))
+                    setPadding(0, 0, 0, 5)
+                })
+            }
             addView(TextView(this@StudioActivity).apply {
                 text = "Kembangkan ide, kelola referensi, dan lanjutkan produksi konten."
                 textSize = 14f
