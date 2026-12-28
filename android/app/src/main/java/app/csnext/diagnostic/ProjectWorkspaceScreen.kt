@@ -531,14 +531,14 @@ fun ProjectWorkspaceScreen(
         }
     }
 
-    if (showClaim) StudioDialog("Klaim riset", "Simpan klaim", { showClaim = false }, {
+    if (showClaim) StudioDialog("Klaim riset", "Simpan klaim", { showClaim = false }, canConfirm = claimText.isNotBlank()) {
         perform { execute("research.create", JSONObject().put("claim", claimText.trim()).put("verdict", "unverified")) }
         showClaim = false
     }) {
         OutlinedTextField(claimText, { claimText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pernyataan yang perlu diteliti") }, minLines = 3)
     }
 
-    if (showReferenceAnalysis) StudioDialog("Analisis referensi kreator", "Analisis teks", { showReferenceAnalysis = false }, {
+    if (showReferenceAnalysis) StudioDialog("Analisis referensi kreator", "Analisis teks", { showReferenceAnalysis = false }, canConfirm = analysisText.isNotBlank()) {
         perform {
             val result = execute("reference.analyze_text", JSONObject().put("id", analysisReferenceId)
                 .put("text", analysisText.trim()).put("transcript_supplied", true))
@@ -555,7 +555,7 @@ fun ProjectWorkspaceScreen(
         Text(referenceAnalysisPrompt.take(5000), fontSize = 10.sp, color = Ink)
     }
 
-    if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
+    if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, canConfirm = evidenceQuote.isNotBlank()) {
         perform { execute("research.evidence.add", JSONObject().put("id", selectedResearchId).put("reference_id", evidenceReferenceId).put("quote", evidenceQuote.trim()).put("relation", "supports")) }
         showEvidence = false
     }) {
@@ -580,7 +580,7 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(reviewNotes, { reviewNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan review") }, minLines = 2)
     }
 
-    if (showConcept) StudioDialog("Edit konsep", "Simpan konsep", { showConcept = false }, {
+    if (showConcept) StudioDialog("Edit konsep", "Simpan konsep", { showConcept = false }, canConfirm = conceptAngle.isNotBlank()) {
         perform {
             val old = plan?.optJSONObject("concept") ?: JSONObject()
             val concept = JSONObject(old.toString())
@@ -602,7 +602,7 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(conceptDuration, { conceptDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi target (detik)") })
     }
 
-    if (showScript) StudioDialog("Bagian script", if (scriptEditIndex >= 0) "Simpan bagian" else "Tambah bagian", { showScript = false }, {
+    if (showScript) StudioDialog("Bagian script", if (scriptEditIndex >= 0) "Simpan bagian" else "Tambah bagian", { showScript = false }, canConfirm = scriptText.isNotBlank()) {
         perform {
             val rows = JSONArray((plan?.optJSONArray("script") ?: JSONArray()).toString())
             val part = JSONObject().put("label", scriptLabel.ifBlank { "Bagian " + (rows.length() + 1) }).put("text", scriptText.trim()).put("notes", scriptNotes.trim())
@@ -617,7 +617,7 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(scriptNotes, { scriptNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan produksi") })
     }
 
-    if (showScene) StudioDialog(if (sceneEditIndex >= 0) "Edit scene" else "Tambah scene", if (sceneEditIndex >= 0) "Simpan scene" else "Tambah scene", { showScene = false }, {
+    if (showScene) StudioDialog(if (sceneEditIndex >= 0) "Edit scene" else "Tambah scene", if (sceneEditIndex >= 0) "Simpan scene" else "Tambah scene", { showScene = false }, canConfirm = sceneTitle.isNotBlank() && (sceneDuration.toIntOrNull() ?: 0) > 0) {
         perform {
             val rows = JSONArray((plan?.optJSONArray("scenes") ?: JSONArray()).toString())
             val existing = if (sceneEditIndex >= 0 && sceneEditIndex < rows.length()) rows.optJSONObject(sceneEditIndex) else null
@@ -690,7 +690,7 @@ fun ProjectWorkspaceScreen(
     }
 
     moveTarget?.let { clip ->
-        StudioDialog("Pindah urutan clip", "Simpan posisi", { moveTarget = null }, {
+        StudioDialog("Pindah urutan clip", "Simpan posisi", { moveTarget = null }, canConfirm = (movePosition.toIntOrNull() ?: -1) >= 0) {
             val editId = selectedEdit?.optString("id").orEmpty()
             val position = movePosition.toIntOrNull()
                 ?: throw IllegalArgumentException("Posisi harus berupa angka")
@@ -708,7 +708,7 @@ fun ProjectWorkspaceScreen(
     }
 
     trimTarget?.let { clip ->
-        StudioDialog("Trim clip", "Simpan trim", { trimTarget = null }, {
+        StudioDialog("Trim clip", "Simpan trim", { trimTarget = null }, canConfirm = (trimDuration.toLongOrNull() ?: 0L) > 0L) {
             perform {
                 execute("editing.clip.trim", JSONObject().put("id", selectedEdit?.optString("id"))
                     .put("track_id", trimTrackId).put("clip_id", clip.optString("id"))
@@ -741,13 +741,14 @@ private fun StudioDialog(
     dismiss: () -> Unit,
     confirm: () -> Unit,
     secondary: (@Composable RowScope.() -> Unit)? = null,
+    canConfirm: Boolean = true,
     fields: @Composable ColumnScope.() -> Unit
 ) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title, color = Ink, fontWeight = FontWeight.SemiBold) },
         text = { Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp), content = fields) },
-        confirmButton = { Row(verticalAlignment = Alignment.CenterVertically) { secondary?.invoke(this); Button(onClick = confirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } } },
+        confirmButton = { Row(verticalAlignment = Alignment.CenterVertically) { secondary?.invoke(this); Button(onClick = confirm, enabled = canConfirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } } },
         dismissButton = { TextButton(onClick = dismiss) { Text("Batal") } },
         containerColor = Color.White
     )
