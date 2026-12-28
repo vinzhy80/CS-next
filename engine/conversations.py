@@ -121,7 +121,7 @@ def _message(value: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(value, dict) or set(value) - {"role", "content", "attachments", "metadata"}:
         raise WorkspaceError("Message memiliki field yang tidak didukung")
     role = value.get("role")
-    if role not in _ROLES:
+    if not isinstance(role, str) or role not in _ROLES:
         raise WorkspaceError("Role Message tidak valid")
     content = _text(value.get("content", ""), "Isi Message", 60_000, required=role in {"user", "assistant"})
     attachments = value.get("attachments", [])
