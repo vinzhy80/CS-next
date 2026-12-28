@@ -71,6 +71,7 @@ jobs:
           gradle -p android :app:assembleDebug --no-daemon \
             -PproductBuild=true \
             -PproductDebugSigning=true \
+            -PproductVersionCode="$GITHUB_RUN_NUMBER" \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
 
