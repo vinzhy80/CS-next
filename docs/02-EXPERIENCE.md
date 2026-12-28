@@ -38,8 +38,8 @@ The product should be organized around meaningful work, not a collection of arbi
 
 These are product domains, not a mandate to implement five permanent bottom-navigation tabs. Navigation must follow actual task context and screen constraints.
 
-## Current UI baseline
+## Current UI implementation
 
-The old product shell and its old navigation activities have been removed. The current Android entry point is `HomeActivity`, which provides a minimal starting screen and runtime state presentation. This is only a foundation; it is not yet the complete Content Studio experience.
+The Android entry point is `HomeActivity`. It provisions and monitors the app-private runtime, starts the authenticated local Bridge, and connects to the Python engine. The current screen supports creating and selecting Workspaces, editing core DNA fields, creating Projects, and opening a Project workspace to record unverified research claims, save a concept angle/hook, and create draft content.
 
-New UI work must build a coherent product experience from this baseline. Do not treat the current runtime status screen as the final information architecture.
+This is the first connected product slice, not the complete Content Studio. Research source discovery and evidence review, full concept/script/scene planning, media import and rights review, editing timeline, rendering, QC, account management, and delivery/export still need dedicated user-facing flows. Do not present these areas as complete merely because the engine or Bridge supports them.

@@ -59,4 +59,6 @@ Do not retain stale screenshots or test artifacts as proof of a later implementa
 
 ## Current known limitation
 
-The current new UI is a runtime-oriented foundation screen. The full workspace, research, planning, production, review, and delivery experience is not yet established by that screen. Engine modules must be individually connected and verified before their corresponding UI workflows can be accepted.
+The Android UI now connects runtime startup, Bridge access, Workspace creation/selection, editable DNA fields, Project creation, unverified research-claim capture, concept angle/hook persistence, and draft-content creation/listing. These are source-level integrations; their end-to-end behavior on a physical device remains unverified.
+
+The remaining product surface is substantial: source discovery and capture, reference analysis, claim evidence and source assessment, adaptive plans/scripts/scenes, workspace knowledge and accounts, media import/rights review, editing timeline and render queue, review/QC, and verified publication handoff/export. Each needs an actual UI flow connected to the existing engine contracts and evidence appropriate to the operation.
