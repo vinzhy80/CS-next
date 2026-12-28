@@ -1,3 +1,5 @@
+> **Execution control (28 December 2026):** The only authorized completion plan is the two-pass map in [ACTIVE_BATCH.md](ACTIVE_BATCH.md): Pass 1 closes all in-scope product work; Pass 2 runs final software checks and then builds the personal-use product debug APK once from the same frozen commit. More than two passes is FAILED. This notice does not assert that either pass has been executed or that current readiness is verified. Physical-device testing and release signing are excluded.
+
 # CS-next — Current Status
 
 **Snapshot:** 25 December 2026 · **Latest inspected implementation/test source:** `fa4bd0ef2cb3c3a77095e1d607b791d484c407d8` · subsequent commits in this status pass are documentation-only.
