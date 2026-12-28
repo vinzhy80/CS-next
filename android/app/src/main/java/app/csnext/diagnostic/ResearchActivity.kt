@@ -46,6 +46,8 @@ class ResearchActivity : ComponentActivity() {
         val workspaceId = intent.getStringExtra("workspace_id").orEmpty()
             .ifBlank { studioPrefs.getString("workspace_id", "").orEmpty() }
         val projectId = intent.getStringExtra("project_id").orEmpty()
+        val workspaceName = intent.getStringExtra("workspace_name").orEmpty()
+        val projectTitle = intent.getStringExtra("project_title").orEmpty()
             .ifBlank { studioPrefs.getString("project_id", "").orEmpty() }
         if (workspaceId.isNotBlank() && projectId.isNotBlank()) {
             studioPrefs.edit()
@@ -66,7 +68,7 @@ class ResearchActivity : ComponentActivity() {
                 )
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    ResearchScreen(url, token, workspaceId, projectId)
+                    ResearchScreen(url, token, workspaceId, projectId, workspaceName, projectTitle)
                 }
             }
         }
@@ -74,7 +76,7 @@ class ResearchActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ResearchScreen(url: String, token: String, workspaceId: String, projectId: String) {
+private fun ResearchScreen(url: String, token: String, workspaceId: String, projectId: String, workspaceName: String, projectTitle: String) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val references = remember { mutableStateListOf<JSONObject>() }
@@ -151,7 +153,14 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         TextButton(onClick = { (context as? Activity)?.finish() }) { Text("‹ Kembali ke Project") }
-        Text("Research", style = MaterialTheme.typography.headlineMedium)
+        if (projectTitle.isNotBlank()) {
+            Text(
+                listOf(workspaceName, projectTitle).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
+                Text("Research", style = MaterialTheme.typography.headlineMedium)
         Text("Kumpulkan sumber dan verifikasi klaim dalam satu ruang kerja.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Referensi", "Klaim").forEach { tab ->
