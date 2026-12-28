@@ -58,6 +58,31 @@ import java.net.Proxy
 import java.net.URL
 import java.security.SecureRandom
 
+private data class InboxJob(val title: String, val meta: String, val workspaceName: String)
+
+/** Reads a JSON object from an agent reply that may include a code fence or prose. */
+private fun parseAgentJsonObject(reply: String): JSONObject? {
+    val trimmed = reply.trim()
+    val cleaned = if (trimmed.startsWith("```")) {
+        trimmed.removePrefix("```json").removePrefix("```").substringBeforeLast("```").trim()
+    } else trimmed
+    try {
+        if (cleaned.startsWith("{")) return JSONObject(cleaned)
+    } catch (_: Exception) {
+        // Fall through to a bounded slice around the first object.
+    }
+    val start = cleaned.indexOf('{')
+    val end = cleaned.lastIndexOf('}')
+    if (start >= 0 && end > start) {
+        try {
+            return JSONObject(cleaned.substring(start, end + 1))
+        } catch (_: Exception) {
+            return null
+        }
+    }
+    return null
+}
+
 /**
  * Product entry screen for the CS-next Content Studio.
  *
@@ -187,12 +212,15 @@ class ProductShellActivity : ComponentActivity() {
         var bootError by remember { mutableStateOf<String?>(null) }
         var status by remember { mutableStateOf("") }
         var selectedTab by remember { mutableStateOf("Home") }
-        val inboxJobs = remember { mutableStateListOf<Pair<String, String>>() }
+        val inboxJobs = remember { mutableStateListOf<InboxJob>() }
         var inboxWorkspaceId by remember { mutableStateOf("") }
+        var inboxLoaded by remember { mutableStateOf(false) }
+        var workspaceOverviewDescription by remember { mutableStateOf("") }
         val workspaces = remember { mutableStateListOf<NamedId>() }
         val projects = remember { mutableStateListOf<NamedId>() }
         var selectedWorkspace by remember { mutableStateOf<NamedId?>(null) }
         var selectedProject by remember { mutableStateOf<NamedId?>(null) }
+        var activeProjectId by remember { mutableStateOf(savedProjectId.trim()) }
         var workspaceName by remember { mutableStateOf("") }
         var workspaceDescription by remember { mutableStateOf("") }
         var dnaIdentity by remember { mutableStateOf("") }
@@ -203,6 +231,7 @@ class ProductShellActivity : ComponentActivity() {
         var dnaExtra by remember { mutableStateOf(JSONObject()) }
         var dnaPrompt by remember { mutableStateOf("") }
         var dnaAssistStatus by remember { mutableStateOf("") }
+        var dnaAssistIsError by remember { mutableStateOf(false) }
         var dnaGenerating by remember { mutableStateOf(false) }
         var showDnaEditor by remember { mutableStateOf(false) }
         var projectTitle by remember { mutableStateOf("") }
@@ -216,13 +245,28 @@ class ProductShellActivity : ComponentActivity() {
 
         fun client(): CsBridgeClient = CsBridgeClient(url, token)
         fun studioPrefs() = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        fun openStudio(ws: NamedId, pr: NamedId) {
+            startActivity(
+                Intent(this@ProductShellActivity, StudioActivity::class.java)
+                    .putExtra("workspace_id", ws.id)
+                    .putExtra("project_id", pr.id)
+                    .putExtra("workspace_name", ws.name)
+                    .putExtra("project_title", projectTitle.ifBlank { pr.name })
+            )
+        }
 
         fun navigateHome() {
             selectedProject = null
             selectedWorkspace = null
+            activeProjectId = ""
             showWorkspaceForm = false
             showProjectForm = false
             showDnaEditor = false
+            workspaceOverviewDescription = ""
+            dnaAssistStatus = ""
+            dnaAssistIsError = false
+            inboxLoaded = false
+            inboxJobs.clear()
             studioPrefs().edit()
                 .remove("workspace_id")
                 .remove("project_id")
@@ -240,7 +284,7 @@ class ProductShellActivity : ComponentActivity() {
             }
         }
 
-        suspend fun buildDnaWithAgent(workspaceName: String, userContext: String): JSONObject =
+        suspend fun buildDnaWithAgent(workspaceName: String, workspaceDescription: String, existingDna: JSONObject, userContext: String): JSONObject =
             withContext(Dispatchers.IO) {
                 val prefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
                 var gatewayKey = prefs.getString("gateway_api_key", "").orEmpty().trim()
@@ -257,8 +301,6 @@ class ProductShellActivity : ComponentActivity() {
                 require(Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$").matches(gatewayUrl)) {
                     "Alamat gateway AI lokal tidak valid"
                 }
-                val providerConfigured = !prefs.getString("provider", "").isNullOrBlank()
-                val provider = prefs.getString("provider", "").orEmpty().ifBlank { "kilo" }
                 val port = Uri.parse(gatewayUrl).port
                 check(port in 1024..65535) { "Port gateway AI tidak valid" }
                 prefs.edit().putString("gateway_url", gatewayUrl).putInt("gateway_port", port).commit()
@@ -276,42 +318,80 @@ class ProductShellActivity : ComponentActivity() {
                         Thread.sleep(700)
                     }
                 }
-                check(healthy) { "AI lokal belum siap. Periksa status runtime dan provider." }
+                check(healthy) { "AI lokal belum siap. Periksa koneksi dan status runtime, lalu coba lagi." }
 
-                if (!providerConfigured) {
-                    CybaraConfiguration.registerProvider(
-                        this@ProductShellActivity, "kilo", "kilo-auto/free", "",
-                        gatewayUrl, gatewayKey, false
-                    ) { Log.i("CsNextDNA", it) }
+                fun fetchAgents(): List<Pair<String, String>> {
+                    val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
+                    val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
+                        ?: agents.optJSONArray("items") ?: JSONArray()
+                    val result = mutableListOf<Pair<String, String>>()
+                    for (i in 0 until list.length()) {
+                        val item = list.optJSONObject(i) ?: continue
+                        val id = item.optString("id")
+                        if (id.isNotBlank()) result.add(id to item.optString("name"))
+                    }
+                    return result
                 }
 
-                val agents = gatewayRequest("GET", "$gatewayUrl/api/agents", gatewayKey, null)
-                val list = agents.optJSONArray("agents") ?: agents.optJSONArray("data")
-                    ?: agents.optJSONArray("items") ?: JSONArray()
+                val provider = prefs.getString("provider", "").orEmpty().trim().ifBlank { "kilo" }
+                val model = prefs.getString("model", "").orEmpty().trim()
+                    .ifBlank { if (provider == "kilo") "kilo-auto/free" else "" }
                 val expectedName = "CS-next $provider agent"
-                var agentId = ""
-                for (i in 0 until list.length()) {
-                    val item = list.optJSONObject(i) ?: continue
-                    if (item.optString("name") == expectedName) {
-                        agentId = item.optString("id")
-                        break
+                fun pickAgent(agents: List<Pair<String, String>>): String =
+                    agents.firstOrNull { it.second == expectedName }?.first
+                        ?: agents.firstOrNull()?.first.orEmpty()
+
+                var agentId = pickAgent(fetchAgents())
+                if (agentId.isBlank()) {
+                    // Register the default free Kilo provider only when no agent
+                    // exists. Existing agents are reused without re-registering.
+                    if (provider != "kilo") {
+                        throw IllegalStateException(
+                            "Provider $provider belum siap. Buka Studio, lalu Pengaturan AI & integrasi untuk menyimpan provider."
+                        )
+                    }
+                    try {
+                        CybaraConfiguration.registerProvider(
+                            this@ProductShellActivity, "kilo", model.ifBlank { "kilo-auto/free" }, "",
+                            gatewayUrl, gatewayKey, false
+                        ) { Log.i("CsNextDNA", it) }
+                    } catch (e: Exception) {
+                        val detail = e.message?.trim().orEmpty().takeIf { it.isNotBlank() }
+                        throw IllegalStateException(
+                            "Penyiapan otomatis provider Kilo gagal" +
+                                (if (detail != null) ": $detail" else "") +
+                                ". Periksa koneksi internet, lalu coba lagi atau simpan provider di Studio."
+                        )
+                    }
+                    agentId = pickAgent(fetchAgents())
+                    check(agentId.isNotBlank()) {
+                        "Agent AI belum terdaftar setelah penyiapan provider. Buka Studio untuk menyimpan provider."
                     }
                 }
-                if (agentId.isBlank() && list.length() > 0) agentId = list.optJSONObject(0)?.optString("id").orEmpty()
-                check(agentId.isNotBlank()) { "Belum ada agent AI terdaftar. Selesaikan penyiapan AI satu kali terlebih dahulu." }
 
                 val prompt = """
-                    Susun rancangan DNA Workspace Content Studio berdasarkan informasi berikut.
-                    Nama Workspace: $workspaceName
-                    Keterangan pengguna: ${userContext.ifBlank { "(belum ada keterangan tambahan)" }}
+CSNEXT_WORKSPACE_DNA_JSON_V1
 
-                    Jangan mengarang fakta, target audiens, niche, gaya, platform, atau preferensi yang tidak diberikan.
-                    Bila informasi yang hilang benar-benar menghalangi rancangan yang berguna, ajukan SATU pertanyaan klarifikasi dan keluarkan JSON:
-                    {"needs_clarification":"pertanyaan singkat"}
-                    Jika cukup, keluarkan JSON valid saja, tanpa Markdown, dengan bentuk:
-                    {"dna":{"identity":"...","direction":"...","character":"...","rules":"...","content_standards":"..."}}
-                    Isi dengan rumusan operasional yang spesifik dari konteks yang tersedia. Tandai bagian yang belum ditentukan sebagai fleksibel, jangan membuatnya menjadi aturan wajib. DNA adalah preferensi Workspace, bukan batas yang mengalahkan instruksi terbaru pengguna.
-                """.trimIndent()
+Susun atau perbaiki draf Creative DNA untuk Workspace CS-next berikut.
+Kembalikan HANYA satu objek JSON valid, tanpa markdown fence, tanpa pembuka/penutup.
+
+Konteks Workspace:
+Nama: $workspaceName
+Deskripsi: ${workspaceDescription.ifBlank { "(belum ada deskripsi)" }}
+Arahan pengguna: ${userContext.ifBlank { "(belum ada keterangan tambahan)" }}
+
+DNA yang sudah ada:
+${existingDna.toString(2)}
+
+Tujuan:
+- Rumuskan identitas kreatif yang dapat dipakai ulang lintas Project.
+- Isi hanya field yang didukung konteks, misalnya identity, audience, voice, direction, visual_language, content_standards, preferences, dan open_questions.
+- Pertahankan field khusus yang sudah ada; jangan hapus atau ubah makna field yang tidak terkait.
+- Jangan mengarang fakta, demografi, preferensi, sumber, atau aturan yang tidak diberikan.
+- Tandai bagian yang belum ditentukan sebagai fleksibel; jangan jadikan aturan wajib.
+- Jangan mengunci Workspace ke satu genre, topik, format, durasi, platform, atau gaya produksi.
+- Jika konteks belum cukup, isi open_questions dengan pertanyaan singkat dan tetap hasilkan draf berguna.
+""".trimIndent()
                 val response = gatewayRequest(
                     "POST", "$gatewayUrl/api/chat", gatewayKey,
                     JSONObject().put("agentId", agentId).put("message", prompt)
@@ -319,14 +399,19 @@ class ProductShellActivity : ComponentActivity() {
                 val parts = mutableListOf<String>()
                 collectAgentText(response, parts)
                 val raw = parts.distinct().joinToString("\n").ifBlank { response.toString() }
-                val start = raw.indexOf('{')
-                val end = raw.lastIndexOf('}')
-                check(start >= 0 && end > start) { "Agent tidak mengembalikan rancangan DNA terstruktur: " + raw.take(500) }
-                val result = JSONObject(raw.substring(start, end + 1))
+                val result = parseAgentJsonObject(raw)
+                    ?: throw IllegalStateException(
+                        "Respons AI bukan JSON DNA yang valid: " + raw.replace(Regex("\\s+"), " ").take(160)
+                    )
                 if (result.has("needs_clarification")) {
-                    throw IllegalStateException("AI perlu klarifikasi: " + result.optString("needs_clarification"))
+                    val question = result.optString("needs_clarification").trim()
+                    if (question.isNotBlank()) throw IllegalStateException("AI perlu klarifikasi: $question")
                 }
-                result.optJSONObject("dna") ?: throw IllegalStateException("Respons AI tidak memiliki objek DNA")
+                val draft = result.optJSONObject("dna")
+                    ?: result.optJSONObject("workspace_dna")
+                    ?: result
+                check(draft.length() > 0) { "AI mengembalikan DNA kosong." }
+                draft
             }
 
         suspend fun bridgeHealthy(): Boolean = withContext(Dispatchers.IO) {
@@ -376,24 +461,36 @@ class ProductShellActivity : ComponentActivity() {
             }
         }
 
+        fun statusLabel(raw: String): String = when (raw.trim().lowercase()) {
+            "queued", "pending" -> "Menunggu"
+            "running", "in_progress" -> "Berjalan"
+            "completed", "done", "succeeded" -> "Selesai"
+            "failed", "error" -> "Gagal"
+            "cancelled", "canceled" -> "Dibatalkan"
+            else -> raw.trim().ifBlank { "Status belum tersedia" }
+        }
+
         suspend fun loadInboxJobs() {
-            val workspace = selectedWorkspace ?: return
-            val project = selectedProject
-            val payload = JSONObject().put("workspace_id", workspace.id)
-            if (project != null) payload.put("project_id", project.id)
-            val data = withContext(Dispatchers.IO) { client().execute("job.list", payload) }
-            val rows = mutableListOf<Pair<String, String>>()
-            val jobs = data.optJSONArray("jobs")
-            if (jobs != null) for (i in 0 until jobs.length()) {
-                val item = jobs.optJSONObject(i) ?: continue
-                val title = item.optString("title").ifBlank { item.optString("type").ifBlank { "Pekerjaan" } }
-                val meta = listOf(item.optString("type"), item.optString("status"))
-                    .filter { it.isNotBlank() }.joinToString(" · ")
-                rows.add(title to meta)
+            val targets = if (selectedWorkspace != null) listOf(selectedWorkspace!!) else workspaces.toList()
+            val rows = mutableListOf<InboxJob>()
+            for (workspace in targets) {
+                val payload = JSONObject().put("workspace_id", workspace.id)
+                val project = selectedProject
+                if (project != null && workspace.id == selectedWorkspace?.id) payload.put("project_id", project.id)
+                val data = withContext(Dispatchers.IO) { client().execute("job.list", payload) }
+                val jobs = data.optJSONArray("jobs")
+                if (jobs != null) for (i in 0 until jobs.length()) {
+                    val item = jobs.optJSONObject(i) ?: continue
+                    val title = item.optString("title").ifBlank { item.optString("type").ifBlank { "Pekerjaan" } }
+                    val meta = listOf(item.optString("type"), statusLabel(item.optString("status")))
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                    rows.add(InboxJob(title, meta, workspace.name))
+                }
             }
             inboxJobs.clear()
             inboxJobs.addAll(rows)
-            inboxWorkspaceId = workspace.id
+            inboxLoaded = true
+            inboxWorkspaceId = selectedWorkspace?.id.orEmpty()
         }
 
         suspend fun openWorkspaceInternal(workspace: NamedId) {
@@ -411,6 +508,9 @@ class ProductShellActivity : ComponentActivity() {
                 }
                 selectedWorkspace = workspace
                 selectedProject = null
+                activeProjectId = ""
+                workspaceOverviewDescription = detail.optString("description")
+                inboxLoaded = false
                 setDna(detail.optJSONObject("dna"))
                 readProjects(workspace.id)
                 status = "Workspace: ${workspace.name}"
@@ -437,6 +537,7 @@ class ProductShellActivity : ComponentActivity() {
                     )
                 }
                 selectedProject = project
+                activeProjectId = project.id
                 projectTitle = data.optString("title")
                 projectBrief = data.optString("brief")
                 status = "Project siap diedit."
@@ -689,6 +790,13 @@ class ProductShellActivity : ComponentActivity() {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("CS / CONTENT STUDIO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8993A2))
                         Text(selectedWorkspace?.name ?: "Ruang kreatif", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF1F3F6))
+                        if (selectedWorkspace != null) {
+                            Text(
+                                selectedProject?.let { "Project: ${it.name}" } ?: "Workspace aktif",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF8993A2)
+                            )
+                        }
                     }
                     if (selectedWorkspace != null) {
                         TextButton(
@@ -699,32 +807,133 @@ class ProductShellActivity : ComponentActivity() {
                     }
                 }
 
-                if (selectedTab == "Inbox") {
+                if (selectedTab == "Explore" && selectedProject == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Jelajahi", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
+                        Text("Pilih Workspace, lihat DNA, dan buka Project.", color = Color(0xFFA2AAB6))
+                        if (selectedWorkspace != null) {
+                            Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Workspace aktif", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8993A2))
+                                    Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleLarge, color = Color(0xFFF1F3F6))
+                                    if (workspaceOverviewDescription.isNotBlank()) {
+                                        Text(workspaceOverviewDescription, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
+                                    }
+                                    val dnaSummary = when {
+                                        dnaIdentity.isNotBlank() -> dnaIdentity.trim().take(120)
+                                        dnaExtra.length() > 0 -> "Sudah diisi"
+                                        else -> "Belum diisi"
+                                    }
+                                    Text("DNA Workspace: $dnaSummary", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedButton(onClick = { selectedTab = "Home"; status = "DNA Workspace dibuka di Home." }) { Text("Kelola DNA") }
+                                        OutlinedButton(onClick = { navigateHome() }) { Text("Ganti Workspace") }
+                                    }
+                                }
+                            }
+                        }
+                        Text("Workspace", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE7EAF0))
+                        if (workspaces.isEmpty() && !loading) {
+                            Text("Belum ada Workspace. Buat Workspace dari Home.", color = Color(0xFF8993A2))
+                        }
+                        workspaces.forEach { ws ->
+                            val active = selectedWorkspace?.id == ws.id
+                            Surface(
+                                Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openWorkspaceInternal(ws) } },
+                                color = if (active) Color(0xFF232A35) else Color(0xFF1A2029),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(Modifier.padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(ws.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                                        Text(if (active) "Workspace aktif" else "Workspace · Ketuk untuk membuka", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
+                                    }
+                                    Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF8993A2))
+                                }
+                            }
+                        }
+                        if (selectedWorkspace != null) {
+                            Text("Project", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE7EAF0))
+                            if (projects.isEmpty()) Text("Belum ada Project di Workspace ini.", color = Color(0xFF8993A2))
+                            projects.forEach { project ->
+                                Surface(Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openProjectInternal(project) } }, color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp)) {
+                                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(project.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                                            Text("Project · Buka detail", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
+                                        }
+                                        Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF8993A2))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedTab == "Inbox") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Inbox", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
-                        Text("Aktivitas dan pekerjaan dari Workspace yang dipilih.", color = Color(0xFFA2AAB6))
-                        if (selectedWorkspace == null) {
-                            Text("Pilih Workspace melalui Explore untuk melihat aktivitas.", color = Color(0xFF8993A2))
+                        Text("Aktivitas dan pekerjaan yang perlu ditindaklanjuti.", color = Color(0xFFA2AAB6))
+                        if (workspaces.isEmpty()) {
+                            Text("Belum ada Workspace. Buat Workspace untuk melihat aktivitas.", color = Color(0xFF8993A2))
                         } else {
-                            Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF8993A2))
-                            if (inboxWorkspaceId != selectedWorkspace!!.id) {
-                                Text("Muat Inbox untuk Workspace ini.", color = Color(0xFF8993A2))
-                                OutlinedButton(onClick = { scope.launch {
+                            Text(
+                                selectedWorkspace?.let { "Workspace: ${it.name}" } ?: "Semua Workspace",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color(0xFF8993A2)
+                            )
+                            OutlinedButton(onClick = {
+                                scope.launch {
                                     loading = true
-                                    try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
+                                    try { loadInboxJobs(); status = "Aktivitas dimuat." }
                                     catch (e: Exception) { status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName) }
                                     finally { loading = false }
-                                } }, enabled = !loading) { Text("Muat aktivitas") }
-                            } else if (inboxJobs.isEmpty()) {
+                                }
+                            }, enabled = !loading) { Text(if (inboxLoaded) "Muat ulang" else "Muat aktivitas") }
+                            if (inboxLoaded && inboxJobs.isEmpty()) {
                                 Text("Belum ada pekerjaan tercatat.", color = Color(0xFF8993A2))
-                            } else {
-                                inboxJobs.forEach { job ->
-                                    Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(job.first, style = MaterialTheme.typography.titleSmall, color = Color(0xFFE7EAF0))
-                                            Text(job.second.ifBlank { "Status belum tersedia" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
-                                        }
+                            }
+                            inboxJobs.forEach { job ->
+                                Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(job.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFFE7EAF0))
+                                        Text(
+                                            listOf(job.workspaceName, job.meta).filter { it.isNotBlank() }.joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF8993A2)
+                                        )
                                     }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedTab == "Copilot") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Copilot", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
+                        Text("Ruang percakapan kontekstual untuk Workspace dan Project aktif.", color = Color(0xFFA2AAB6))
+                        val ws = selectedWorkspace
+                        val pr = selectedProject
+                        if (ws == null) {
+                            Text("Pilih Workspace dan Project terlebih dahulu.", color = Color(0xFF8993A2))
+                            Button(onClick = { selectedTab = "Explore" }) { Text("Ke Explore") }
+                        } else if (pr == null) {
+                            Text("Workspace: ${ws.name}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF8993A2))
+                            Text("Pilih Project untuk membuka Copilot.", color = Color(0xFFA2AAB6))
+                            if (projects.isEmpty()) Text("Belum ada Project. Buat Project di Home.", color = Color(0xFF8993A2))
+                            projects.forEach { project ->
+                                OutlinedButton(onClick = {
+                                    scope.launch { openProjectInternal(project) }
+                                    selectedTab = "Copilot"
+                                }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(project.name) }
+                            }
+                            OutlinedButton(onClick = { selectedTab = "Home" }, enabled = !loading) { Text("Ke Home") }
+                        } else {
+                            Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Konteks aktif", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8993A2))
+                                    Text(ws.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                                    Text(pr.name, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFA2AAB6))
+                                    Text("Instruksi, pertanyaan, dan langkah kerja agent dijalankan di Studio.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
+                                    Button(onClick = { openStudio(ws, pr) }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Buka Copilot di Studio") }
+                                    OutlinedButton(onClick = { selectedProject = null }, enabled = !loading) { Text("Ganti Project") }
                                 }
                             }
                         }
@@ -766,7 +975,7 @@ class ProductShellActivity : ComponentActivity() {
                                                 ?: NamedId(createdId, createdWorkspace.optString("name").ifBlank { createdName })
                                             if (workspaces.none { it.id == createdId }) workspaces.add(0, createdEntry)
                                             openWorkspaceInternal(createdEntry)
-                                            status = "Workspace siap digunakan."
+                                            status = "${workspaces.size} Workspace tersedia."
                                         } catch (e: Exception) {
                                             status = "Workspace gagal dibuat: ${e.message ?: e.javaClass.simpleName}"
                                         } finally { loading = false }
@@ -795,6 +1004,26 @@ class ProductShellActivity : ComponentActivity() {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Apa yang ingin dibuat?", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
                         Text("Mulai dari ide atau brief. CS membantu mengembangkan konten sesuai konteks Workspace.", color = Color(0xFFA2AAB6))
+                    }
+                    val resumeProject = projects.firstOrNull { it.id == activeProjectId } ?: projects.firstOrNull()
+                    if (resumeProject != null) {
+                        Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Lanjutkan pekerjaan", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8993A2))
+                                Text("Project aktif siap dilanjutkan.", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                                Text("Pilih Lanjutkan Project untuk detail, atau Buka Studio.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
+                                Button(
+                                    onClick = { scope.launch { openProjectInternal(resumeProject) } },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Lanjutkan Project") }
+                                OutlinedButton(
+                                    onClick = { selectedWorkspace?.let { ws -> openStudio(ws, resumeProject) } },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Buka Studio") }
+                            }
+                        }
                     }
                     Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -870,27 +1099,48 @@ class ProductShellActivity : ComponentActivity() {
                                 }
                                 TextButton(onClick = { showDnaEditor = !showDnaEditor }) { Text(if (showDnaEditor) "Tutup" else "Edit DNA manual") }
                             }
-                            OutlinedTextField(dnaPrompt, { dnaPrompt = it }, label = { Text("Susun DNA dengan AI (opsional)") }, modifier = Modifier.fillMaxWidth().testTag("dna_prompt"), minLines = 2)
+                            OutlinedTextField(dnaPrompt, { dnaPrompt = it }, label = { Text("Susun DNA dengan AI (opsional)") }, placeholder = { Text("Ceritakan identitas, audiens, atau arah kreatif Workspace…") }, modifier = Modifier.fillMaxWidth().testTag("dna_prompt"), minLines = 2, enabled = !dnaGenerating)
                             OutlinedButton(onClick = {
                                 val ws = selectedWorkspace ?: return@OutlinedButton
                                 scope.launch {
                                     dnaGenerating = true
-                                    dnaAssistStatus = "AI sedang menyusun DNA…"
+                                    dnaAssistIsError = false
+                                    dnaAssistStatus = "AI sedang menyusun draf DNA dari konteks Workspace…"
                                     try {
-                                        val draft = buildDnaWithAgent(ws.name, dnaPrompt)
+                                        val draft = buildDnaWithAgent(ws.name, workspaceOverviewDescription, dnaObject(), dnaPrompt)
                                         val merged = JSONObject(dnaExtra.toString())
                                         val keys = draft.keys()
-                                        while (keys.hasNext()) { val key = keys.next(); merged.put(key, draft.get(key)) }
+                                        while (keys.hasNext()) {
+                                            val key = keys.next()
+                                            if (!draft.isNull(key)) merged.put(key, draft.get(key))
+                                        }
                                         setDna(merged)
                                         showDnaEditor = true
-                                        dnaAssistStatus = "Rancangan siap ditinjau."
-                                    } catch (e: Exception) { dnaAssistStatus = e.message ?: "Gagal menyusun DNA." }
-                                    finally { dnaGenerating = false }
+                                        dnaAssistStatus = "Draf DNA dari AI siap ditinjau. Belum disimpan; periksa isinya lalu tekan Simpan DNA."
+                                    } catch (e: Exception) {
+                                        val reason = e.message?.trim()?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                                        if (reason.startsWith("AI perlu klarifikasi")) {
+                                            dnaAssistStatus = reason
+                                        } else {
+                                            dnaAssistIsError = true
+                                            dnaAssistStatus = "Gagal menyusun DNA: $reason"
+                                        }
+                                    } finally { dnaGenerating = false }
                                 }
                             }, enabled = !loading && !dnaGenerating) {
                                 if (dnaGenerating) CircularProgressIndicator(modifier = Modifier.height(18.dp)) else Text("Susun DNA dengan AI")
                             }
-                            if (dnaAssistStatus.isNotBlank()) Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
+                            if (dnaAssistStatus.isNotBlank()) {
+                                Text(
+                                    dnaAssistStatus,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = when {
+                                        dnaAssistIsError -> Color(0xFFE5484D)
+                                        dnaAssistStatus.contains("siap ditinjau") || dnaAssistStatus.contains("tersimpan") -> Color(0xFF7DD3A8)
+                                        else -> Color(0xFFA2AAB6)
+                                    }
+                                )
+                            }
                             if (showDnaEditor) {
                                 OutlinedTextField(dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") }, modifier = Modifier.fillMaxWidth().testTag("dna_identity"))
                                 OutlinedTextField(dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") }, modifier = Modifier.fillMaxWidth().testTag("dna_direction"))
@@ -903,8 +1153,12 @@ class ProductShellActivity : ComponentActivity() {
                                         try {
                                             val ws = selectedWorkspace!!
                                             withContext(Dispatchers.IO) { client().execute("workspace.update_dna", JSONObject().put("workspace_id", ws.id).put("dna", dnaObject())) }
+                                            dnaAssistIsError = false
                                             dnaAssistStatus = "DNA Workspace tersimpan."
-                                        } catch (e: Exception) { dnaAssistStatus = "DNA gagal disimpan: ${e.message ?: e.javaClass.simpleName}" }
+                                        } catch (e: Exception) {
+                                            dnaAssistIsError = true
+                                            dnaAssistStatus = "DNA gagal disimpan: ${e.message ?: e.javaClass.simpleName}"
+                                        }
                                         finally { loading = false }
                                     }
                                 }, enabled = !loading && !dnaGenerating) { Text("Simpan DNA") }
@@ -989,7 +1243,11 @@ class ProductShellActivity : ComponentActivity() {
                     CircularProgressIndicator(modifier = Modifier.height(16.dp))
                     Text("Memproses…", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                 }
-                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
+                if (status.isNotBlank()) Text(
+                    status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.contains("gagal", ignoreCase = true)) Color(0xFFE5484D) else Color(0xFFA2AAB6)
+                )
                 Spacer(Modifier.height(24.dp))
                 }
                 Surface(
@@ -1016,30 +1274,30 @@ class ProductShellActivity : ComponentActivity() {
                                                 status = if (selectedWorkspace != null) "Workspace aktif: ${selectedWorkspace!!.name}" else "Pilih Workspace untuk melanjutkan."
                                             }
                                             "Inbox" -> {
-                                                if (selectedWorkspace == null) status = "Pilih Workspace untuk melihat aktivitas."
-                                                else scope.launch {
+                                                if (workspaces.isEmpty()) {
+                                                    status = "Belum ada Workspace untuk melihat aktivitas."
+                                                } else scope.launch {
                                                     loading = true
-                                                    try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
-                                                    catch (e: Exception) { status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName) }
-                                                    finally { loading = false }
+                                                    try {
+                                                        loadInboxJobs()
+                                                        status = if (selectedWorkspace != null) "Aktivitas Workspace dimuat." else "Aktivitas semua Workspace dimuat."
+                                                    } catch (e: Exception) {
+                                                        status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName)
+                                                    } finally { loading = false }
                                                 }
                                             }
                                             "Explore" -> {
                                                 selectedProject = null
-                                                status = if (selectedWorkspace != null) "Jelajahi Project, DNA Workspace, Research, dan Library." else "Pilih Workspace untuk menjelajahi konten."
+                                                status = if (selectedWorkspace != null) "Jelajahi Workspace, DNA, dan Project." else "Pilih Workspace untuk menjelajahi konten."
                                             }
                                             "Copilot" -> {
-                                                selectedTab = "Home"
                                                 val ws = selectedWorkspace
                                                 val pr = selectedProject
                                                 if (ws != null && pr != null) {
-                                                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)
-                                                        .putExtra("workspace_id", ws.id)
-                                                        .putExtra("project_id", pr.id)
-                                                        .putExtra("workspace_name", ws.name)
-                                                        .putExtra("project_title", projectTitle.ifBlank { pr.name }))
+                                                    openStudio(ws, pr)
+                                                    status = "Copilot dibuka untuk ${pr.name}."
                                                 } else {
-                                                    status = "Buka sebuah Project untuk memulai Copilot."
+                                                    status = "Pilih Project untuk memulai Copilot."
                                                 }
                                             }
                                         }

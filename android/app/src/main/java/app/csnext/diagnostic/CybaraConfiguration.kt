@@ -28,9 +28,6 @@ internal object CybaraConfiguration {
         require(loopbackUrl.matches(gatewayUrl)) { "URL gateway harus loopback HTTP" }
         require(gatewayKey.isNotBlank()) { "Kunci API gateway Cybara belum diisi" }
         if (provider != "kilo") require(providerKey.isNotBlank()) { "API key provider belum diisi" }
-        context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
-            .putString("provider", provider).putString("model", model)
-            .putString("gateway_url", gatewayUrl).apply()
         val dataDir = File(context.filesDir, "csdata").apply { mkdirs() }
         val prefix = File(context.filesDir, "usr")
         val keyFile = File(context.filesDir, "provider-key-input")
@@ -53,6 +50,13 @@ internal object CybaraConfiguration {
                 }
             }
             run(context, "run-debian-register-provider.sh", env, log)
+            // Save provider preferences only after Cybara accepted the provider
+            // and agent. A failed registration must not look configured next time.
+            check(
+                context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
+                    .putString("provider", provider).putString("model", model)
+                    .putString("gateway_url", gatewayUrl).commit()
+            ) { "Tidak dapat menyimpan pengaturan provider" }
             log("PASS: provider '$provider' tersimpan di Cybara.")
         } finally {
             keyFile.delete()
@@ -136,8 +140,23 @@ internal object CybaraConfiguration {
                     remove("LD_PRELOAD")
                 }
             }.start()
-        process.inputStream.bufferedReader().useLines { lines -> lines.forEach(log) }
+        val outputLines = mutableListOf<String>()
+        process.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                outputLines.add(line)
+                log(line)
+            }
+        }
         val code = process.waitFor()
-        check(code == 0) { "$scriptName gagal dengan kode $code" }
+        check(code == 0) {
+            val detail = outputLines
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .takeLast(4)
+                .joinToString(" | ")
+                .take(600)
+            if (detail.isBlank()) "$scriptName gagal dengan kode $code"
+            else "$scriptName gagal dengan kode $code: $detail"
+        }
     }
 }

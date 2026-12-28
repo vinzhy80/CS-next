@@ -97,7 +97,7 @@ class ProductShellBootRobolectricTest {
         )
         assertTrue(
             "retry button is missing",
-            compose.onAllNodes(hasText("Coba lagi") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("Lanjutkan penyiapan") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         )
         val started = shadowOf(RuntimeEnvironment.getApplication()).nextStartedService
         assertTrue(
@@ -105,7 +105,7 @@ class ProductShellBootRobolectricTest {
             started != null && started.component?.className == RuntimeProvisioningService::class.java.name
         )
         // Retry asks for provisioning again and returns to the same visible error.
-        compose.onNodeWithText("Coba lagi").performClick()
+        compose.onNodeWithText("Lanjutkan penyiapan").performClick()
         compose.waitForIdle()
         assertTrue(
             waitFor {
