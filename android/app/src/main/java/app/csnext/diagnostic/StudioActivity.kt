@@ -1227,19 +1227,19 @@ class StudioActivity : Activity() {
     }
 
     private fun addScriptSectionRow(existing: JSONObject?) {
-        val label = textField("Label bagian", jsonText(existing, "label"))
-        val text = textField("Teks Script", jsonText(existing, "text"))
-        val notes = textField("Catatan bagian", jsonText(existing, "notes"))
+        val labelInput = textField("Label bagian", jsonText(existing, "label"))
+        val bodyInput = textField("Teks Script", jsonText(existing, "text"))
+        val notesInput = textField("Catatan bagian", jsonText(existing, "notes"))
         val remove = Button(this).apply { text = "Hapus bagian" }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 8, 0, 8)
-            addView(label)
-            addView(text)
-            addView(notes)
+            addView(labelInput)
+            addView(bodyInput)
+            addView(notesInput)
             addView(remove)
         }
-        val row = ScriptFormRow(container, label, text, notes)
+        val row = ScriptFormRow(container, labelInput, bodyInput, notesInput)
         remove.setOnClickListener {
             scriptRows.remove(row)
             scriptSectionsContainer.removeView(container)
