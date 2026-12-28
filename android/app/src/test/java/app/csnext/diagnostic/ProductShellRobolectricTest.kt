@@ -216,12 +216,28 @@ class ProductShellRobolectricTest {
         waitForText("DNA Workspace tersimpan.")
         assertEquals("Studio kopi rumahan", dna.optString("identity"))
 
+        // Android system Back from Workspace must return to Home, not finish the Activity.
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForText("Mulai dari ide.")
+        val savedWorkspaceAfterBack = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("studio-settings", Context.MODE_PRIVATE)
+            .getString("workspace_id", "")
+        assertTrue("Home navigation must clear the active Workspace selection", savedWorkspaceAfterBack.isNullOrBlank())
+        compose.onNodeWithText("Studio Uji").performClick()
+        waitForText("DNA Workspace")
+
         compose.onNodeWithText("Project baru").performScrollTo().performClick()
         waitForText("Nama Project")
         compose.onNodeWithTag("new_project_title").performTextInput("Proyek Kopi")
         compose.onNodeWithTag("new_project_brief").performTextInput("Ide konten kopi tubruk")
         compose.onNodeWithText("Simpan Project").performScrollTo().performClick()
         waitForText("Project dibuat.")
+        compose.onNodeWithText("Proyek Kopi").performScrollTo().performClick()
+        waitForText("Detail Project")
+
+        // System Back from Project returns to the Workspace overview.
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForText("Apa yang ingin dibuat?")
         compose.onNodeWithText("Proyek Kopi").performScrollTo().performClick()
         waitForText("Detail Project")
 
