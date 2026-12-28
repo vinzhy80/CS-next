@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -111,10 +113,12 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
         val selectedId = selected?.optString("id")
         workspaces = rows
         selected = rows.firstOrNull { it.optString("id") == selectedId }
+        error = ""
     }
     suspend fun loadProjects(id: String) {
         val data = withContext(Dispatchers.IO) { client().execute("project.list", JSONObject().put("workspace_id", id)) }
         projects = data.optJSONArray("projects").asObjects()
+        error = ""
     }
     suspend fun loadProjectData(workspaceId: String, projectId: String) {
         val input = JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
@@ -143,7 +147,15 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     }
     LaunchedEffect(bridge.first) {
         if (bridge.first == "running") {
-            try { loadWorkspaces() } catch (e: Exception) { error = e.message ?: "Bridge tidak dapat dihubungi" }
+            repeat(6) {
+                try {
+                    loadWorkspaces()
+                    return@LaunchedEffect
+                } catch (e: Exception) {
+                    error = e.message ?: "Bridge belum merespons"
+                    delay(1200)
+                }
+            }
         }
     }
     LaunchedEffect(selected?.optString("id"), bridge.first) {
@@ -304,7 +316,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
         val p = selectedProject!!.optString("id")
         perform {
             withContext(Dispatchers.IO) {
-                client().execute("planning.create", JSONObject().put("workspace_id", w).put("project_id", p)
+                client().execute("planning.save", JSONObject().put("workspace_id", w).put("project_id", p)
                     .put("concept", JSONObject().put("angle", conceptAngle.trim()).put("hook", conceptHook.trim()))
                     .put("script", JSONArray()).put("scenes", JSONArray()))
             }
@@ -368,7 +380,7 @@ private fun SimpleDialog(title: String, action: String, dismiss: () -> Unit, con
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title, fontWeight = FontWeight.SemiBold, color = Ink) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) { fields() } },
+        text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) { fields() } },
         confirmButton = { Button(onClick = confirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } },
         dismissButton = { TextButton(onClick = dismiss) { Text("Batal") } },
         containerColor = Color.White
