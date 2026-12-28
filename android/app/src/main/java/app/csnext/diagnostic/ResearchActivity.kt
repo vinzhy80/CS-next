@@ -274,6 +274,8 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
                 }
             }
         }
+        }
+        if (selectedResearchTab == "Klaim") {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Catat klaim Research", style = MaterialTheme.typography.titleMedium)
@@ -297,9 +299,7 @@ private fun ResearchScreen(url: String, token: String, workspaceId: String, proj
         Text("Daftar Research", style = MaterialTheme.typography.titleLarge)
         if (research.isEmpty()) Text("Belum ada klaim Research.")
         research.forEach { item ->
-            }
-        if (selectedResearchTab == "Klaim") {
-        Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(item.optString("claim"), style = MaterialTheme.typography.titleMedium)
                     Text("Status: ${item.optString("verdict", "unverified")}", style = MaterialTheme.typography.bodySmall)
