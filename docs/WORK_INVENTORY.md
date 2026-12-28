@@ -1,3 +1,5 @@
+> **Two-pass execution map:** Follow [ACTIVE_BATCH.md](ACTIVE_BATCH.md) as the single execution plan. Pass 1 completes and commits all product implementation and integration work. Pass 2 runs final software acceptance checks, then performs one product debug APK build from the exact frozen Pass 1 commit. A third pass means FAILED. This note defines the execution sequence; it does not claim either pass has been completed.
+
 # CS-next Work Inventory
 
 **Snapshot:** 2026-12-26 · **Canonical branch:** `main` · **Latest MCP timeline slice:** `423678335b45a28b46d6f59f13aea88151fa7977` · **Documentation reconciliation:** completed in the current main history
