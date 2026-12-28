@@ -31,7 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,12 +105,12 @@ class ProductShellActivity : ComponentActivity() {
         val savedProjectId = studioPrefs.getString("project_id", "").orEmpty()
         setContent {
             MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Color(0xFF202020),
-                    onPrimary = Color(0xFFFFFFFF),
-                    secondary = Color(0xFF686868),
-                    background = Color(0xFFF7F7F5),
-                    surface = Color(0xFFFFFFFF)
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFE7EAF0),
+                    onPrimary = Color(0xFF171C24),
+                    secondary = Color(0xFFA2AAB6),
+                    background = Color(0xFF0D1117),
+                    surface = Color(0xFF171C24)
                 )
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -620,7 +620,7 @@ class ProductShellActivity : ComponentActivity() {
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Ruang kerja belum siap", style = MaterialTheme.typography.titleMedium)
-                            Text(bootError ?: "", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF686868))
+                            Text(bootError ?: "", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFA2AAB6))
                             Button(onClick = { bootAttempt++ }, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan penyiapan") }
                         }
                     }
@@ -634,7 +634,7 @@ class ProductShellActivity : ComponentActivity() {
                             Text(
                                 "Komponen Linux dan mesin lokal dipasang satu kali. Saat APK diperbarui, data dan komponen yang sudah terpasang akan tetap digunakan.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF686868)
+                                color = Color(0xFFA2AAB6)
                             )
                             LinearProgressIndicator(
                                 progress = {
@@ -649,16 +649,16 @@ class ProductShellActivity : ComponentActivity() {
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Text("Tahap $runtimeStep dari ${RuntimeSetupProgressMapper.TOTAL_STEPS}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF777777))
+                            Text("Tahap $runtimeStep dari ${RuntimeSetupProgressMapper.TOTAL_STEPS}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8993A2))
                             Text(runtimeStepTitle, style = MaterialTheme.typography.titleMedium)
-                            Text(runtimeStepDetail, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF686868))
+                            Text(runtimeStepDetail, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFA2AAB6))
                             if (runtimeDownloadPercent != null) {
                                 Text("Unduhan komponen Agent: ${runtimeDownloadPercent}%", style = MaterialTheme.typography.labelMedium)
                             }
                             Text(
                                 "Proses tetap berjalan di latar belakang. Anda boleh meninggalkan layar ini.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF777777)
+                                color = Color(0xFF8993A2)
                             )
                         }
                     }
@@ -667,7 +667,7 @@ class ProductShellActivity : ComponentActivity() {
             return
         }
 
-        Surface(Modifier.fillMaxSize(), color = Color(0xFFF7F7F5)) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFF0D1117)) {
             Column(Modifier.fillMaxSize()) {
                 Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -680,8 +680,8 @@ class ProductShellActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("CS / CONTENT STUDIO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF777777))
-                        Text(selectedWorkspace?.name ?: "Ruang kreatif", style = MaterialTheme.typography.titleLarge, color = Color(0xFF171717))
+                        Text("CS / CONTENT STUDIO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8993A2))
+                        Text(selectedWorkspace?.name ?: "Ruang kreatif", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF1F3F6))
                     }
                     if (selectedWorkspace != null) {
                         TextButton(
@@ -694,14 +694,14 @@ class ProductShellActivity : ComponentActivity() {
 
                 if (selectedTab == "Inbox") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Inbox", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
-                        Text("Aktivitas dan pekerjaan dari Workspace yang dipilih.", color = Color(0xFF686868))
+                        Text("Inbox", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
+                        Text("Aktivitas dan pekerjaan dari Workspace yang dipilih.", color = Color(0xFFA2AAB6))
                         if (selectedWorkspace == null) {
-                            Text("Pilih Workspace melalui Explore untuk melihat aktivitas.", color = Color(0xFF777777))
+                            Text("Pilih Workspace melalui Explore untuk melihat aktivitas.", color = Color(0xFF8993A2))
                         } else {
-                            Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF777777))
+                            Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF8993A2))
                             if (inboxWorkspaceId != selectedWorkspace!!.id) {
-                                Text("Muat Inbox untuk Workspace ini.", color = Color(0xFF777777))
+                                Text("Muat Inbox untuk Workspace ini.", color = Color(0xFF8993A2))
                                 OutlinedButton(onClick = { scope.launch {
                                     loading = true
                                     try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
@@ -709,13 +709,13 @@ class ProductShellActivity : ComponentActivity() {
                                     finally { loading = false }
                                 } }, enabled = !loading) { Text("Muat aktivitas") }
                             } else if (inboxJobs.isEmpty()) {
-                                Text("Belum ada pekerjaan tercatat.", color = Color(0xFF777777))
+                                Text("Belum ada pekerjaan tercatat.", color = Color(0xFF8993A2))
                             } else {
                                 inboxJobs.forEach { job ->
                                     Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(job.first, style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
-                                            Text(job.second.ifBlank { "Status belum tersedia" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                            Text(job.first, style = MaterialTheme.typography.titleSmall, color = Color(0xFFE7EAF0))
+                                            Text(job.second.ifBlank { "Status belum tersedia" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                                         }
                                     }
                                 }
@@ -724,8 +724,8 @@ class ProductShellActivity : ComponentActivity() {
                     }
                 } else if (selectedWorkspace == null) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Mulai dari ide.", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF171717))
-                        Text("Pilih ruang kreatif untuk melanjutkan identitas, project, riset, dan media konten.", color = Color(0xFF686868))
+                        Text("Mulai dari ide.", style = MaterialTheme.typography.headlineLarge, color = Color(0xFFF1F3F6))
+                        Text("Pilih ruang kreatif untuk melanjutkan identitas, project, riset, dan media konten.", color = Color(0xFFA2AAB6))
                     }
                     Button(onClick = { showWorkspaceForm = !showWorkspaceForm }, enabled = !loading) {
                         Text(if (showWorkspaceForm) "Tutup form" else "Workspace baru")
@@ -768,8 +768,8 @@ class ProductShellActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Text("Workspace Anda", style = MaterialTheme.typography.titleMedium, color = Color(0xFF222222))
-                    if (workspaces.isEmpty() && !loading) Text("Belum ada Workspace.", color = Color(0xFF777777))
+                    Text("Workspace Anda", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                    if (workspaces.isEmpty() && !loading) Text("Belum ada Workspace.", color = Color(0xFF8993A2))
                     workspaces.forEach { ws ->
                         Surface(
                             Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openWorkspaceInternal(ws) } },
@@ -777,17 +777,17 @@ class ProductShellActivity : ComponentActivity() {
                         ) {
                             Row(Modifier.padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(ws.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF202020))
-                                    Text("Workspace · Buka ruang kreatif", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                    Text(ws.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                                    Text("Workspace · Buka ruang kreatif", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                                 }
-                                Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF777777))
+                                Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF8993A2))
                             }
                         }
                     }
                 } else if (selectedProject == null) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Apa yang ingin dibuat?", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
-                        Text("Mulai dari ide atau brief. CS membantu mengembangkan konten sesuai konteks Workspace.", color = Color(0xFF686868))
+                        Text("Apa yang ingin dibuat?", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
+                        Text("Mulai dari ide atau brief. CS membantu mengembangkan konten sesuai konteks Workspace.", color = Color(0xFFA2AAB6))
                     }
                     Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -813,7 +813,7 @@ class ProductShellActivity : ComponentActivity() {
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Project", style = MaterialTheme.typography.titleLarge, color = Color(0xFF222222))
+                        Text("Project", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE7EAF0))
                         TextButton(onClick = { showProjectForm = !showProjectForm }) { Text("Project baru") }
                     }
                     if (showProjectForm) {
@@ -841,25 +841,25 @@ class ProductShellActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (projects.isEmpty()) Text("Project yang dibuat akan muncul di sini.", color = Color(0xFF777777))
+                    if (projects.isEmpty()) Text("Project yang dibuat akan muncul di sini.", color = Color(0xFF8993A2))
                     projects.forEach { project ->
                         Surface(Modifier.fillMaxWidth().clickable(enabled = !loading) { scope.launch { openProjectInternal(project) } }, color = Color.White, shape = RoundedCornerShape(10.dp)) {
                             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(project.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF202020))
-                                    Text("Project · Lanjutkan pekerjaan", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                    Text(project.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                                    Text("Project · Lanjutkan pekerjaan", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                                 }
-                                Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF777777))
+                                Text("›", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF8993A2))
                             }
                         }
                     }
-                    HorizontalDivider(color = Color(0xFFE5E5E2))
+                    HorizontalDivider(color = Color(0xFF2B313B))
                     Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f)) {
                                     Text("DNA Workspace", style = MaterialTheme.typography.titleMedium)
-                                    Text("Identitas, arah, karakter, dan standar konten", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                    Text("Identitas, arah, karakter, dan standar konten", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                                 }
                                 TextButton(onClick = { showDnaEditor = !showDnaEditor }) { Text(if (showDnaEditor) "Tutup" else "Edit DNA manual") }
                             }
@@ -883,7 +883,7 @@ class ProductShellActivity : ComponentActivity() {
                             }, enabled = !loading && !dnaGenerating) {
                                 if (dnaGenerating) CircularProgressIndicator(modifier = Modifier.height(18.dp)) else Text("Susun DNA dengan AI")
                             }
-                            if (dnaAssistStatus.isNotBlank()) Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall, color = Color(0xFF686868))
+                            if (dnaAssistStatus.isNotBlank()) Text(dnaAssistStatus, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
                             if (showDnaEditor) {
                                 OutlinedTextField(dnaIdentity, { dnaIdentity = it }, label = { Text("Identitas") }, modifier = Modifier.fillMaxWidth().testTag("dna_identity"))
                                 OutlinedTextField(dnaDirection, { dnaDirection = it }, label = { Text("Arah dan tujuan") }, modifier = Modifier.fillMaxWidth().testTag("dna_direction"))
@@ -907,9 +907,9 @@ class ProductShellActivity : ComponentActivity() {
                 } else {
                     TextButton(onClick = { selectedProject = null }) { Text("‹ Semua Project") }
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Detail Project", style = MaterialTheme.typography.labelSmall, color = Color(0xFF777777))
-                        Text(projectTitle.ifBlank { selectedProject!!.name }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
-                        Text("Brief, riset, media, dan produksi dalam satu ruang kerja.", color = Color(0xFF686868))
+                        Text("Detail Project", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8993A2))
+                        Text(projectTitle.ifBlank { selectedProject!!.name }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF1F3F6))
+                        Text("Brief, riset, media, dan produksi dalam satu ruang kerja.", color = Color(0xFFA2AAB6))
                     }
                     Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -935,8 +935,8 @@ class ProductShellActivity : ComponentActivity() {
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Lanjutkan pekerjaan", style = MaterialTheme.typography.titleMedium, color = Color(0xFF202020))
-                            Text("Semua alat kerja Project tersedia dari sini.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                            Text("Lanjutkan pekerjaan", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE7EAF0))
+                            Text("Semua alat kerja Project tersedia dari sini.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                             Button(
                                 onClick = {
                                     val ws = selectedWorkspace!!
@@ -946,10 +946,10 @@ class ProductShellActivity : ComponentActivity() {
                                 enabled = !loading,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Buka Studio") }
-                            HorizontalDivider(color = Color(0xFFE8E8E5))
+                            HorizontalDivider(color = Color(0xFF2B313B))
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Research & referensi", style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
-                                Text("Kumpulkan sumber, analisis referensi, dan verifikasi klaim.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                Text("Research & referensi", style = MaterialTheme.typography.titleSmall, color = Color(0xFFE7EAF0))
+                                Text("Kumpulkan sumber, analisis referensi, dan verifikasi klaim.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                                 OutlinedButton(
                                     onClick = {
                                         val ws = selectedWorkspace!!
@@ -960,10 +960,10 @@ class ProductShellActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Riset & Sumber") }
                             }
-                            HorizontalDivider(color = Color(0xFFE8E8E5))
+                            HorizontalDivider(color = Color(0xFF2B313B))
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Library, Editing & Output", style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
-                                Text("Kelola media, timeline, hasil render, QC, dan paket publikasi.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                Text("Library, Editing & Output", style = MaterialTheme.typography.titleSmall, color = Color(0xFFE7EAF0))
+                                Text("Kelola media, timeline, hasil render, QC, dan paket publikasi.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                                 OutlinedButton(
                                     onClick = {
                                         val ws = selectedWorkspace!!
@@ -980,9 +980,9 @@ class ProductShellActivity : ComponentActivity() {
 
                 if (loading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.height(16.dp))
-                    Text("Memproses…", style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                    Text("Memproses…", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8993A2))
                 }
-                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFF686868))
+                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
                 Spacer(Modifier.height(24.dp))
                 }
                 Row(
@@ -1014,6 +1014,7 @@ class ProductShellActivity : ComponentActivity() {
                                         status = if (selectedWorkspace != null) "Jelajahi Project, DNA Workspace, Research, dan Library." else "Pilih Workspace untuk menjelajahi konten."
                                     }
                                     "Copilot" -> {
+                                        selectedTab = "Home"
                                         val ws = selectedWorkspace
                                         val pr = selectedProject
                                         if (ws != null && pr != null) {
@@ -1033,7 +1034,7 @@ class ProductShellActivity : ComponentActivity() {
                         ) {
                             Text(
                                 tab,
-                                color = if (active) Color(0xFF171717) else Color(0xFF777777),
+                                color = if (active) Color(0xFFF1F3F6) else Color(0xFF8993A2),
                                 style = if (active) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
                             )
                         }
