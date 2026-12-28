@@ -615,12 +615,14 @@ class ProductShellActivity : ComponentActivity() {
                             )
                             LinearProgressIndicator(
                                 progress = {
-                                    val fraction = if (runtimeDownloadPercent != null && runtimeStep == RuntimeSetupProgressMapper.TOTAL_STEPS) {
-                                        (runtimeStep - 1 + runtimeDownloadPercent!!.coerceIn(0, 100) / 100f) / RuntimeSetupProgressMapper.TOTAL_STEPS
+                                    val completedStages = (runtimeStep - 1).coerceAtLeast(0).toFloat()
+                                    val measuredDownload = if (runtimeStep == RuntimeSetupProgressMapper.TOTAL_STEPS) {
+                                        (runtimeDownloadPercent ?: 0).coerceIn(0, 100) / 100f
                                     } else {
-                                        runtimeStep.toFloat() / RuntimeSetupProgressMapper.TOTAL_STEPS
+                                        0f
                                     }
-                                    fraction.coerceIn(0f, 1f)
+                                    ((completedStages + measuredDownload) / RuntimeSetupProgressMapper.TOTAL_STEPS)
+                                        .coerceIn(0f, 1f)
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
