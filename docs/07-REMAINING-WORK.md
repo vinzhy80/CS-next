@@ -86,7 +86,7 @@ Status meanings:
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
 | D-01 | TODO | Connect approved render to artifact/gallery and export-package UI. | User can retrieve the exact approved file and verify its checksum. |
-| D-02 | TODO | Generate a complete handoff package: media, title, description, captions, tags, attribution, source/evidence manifest and platform variants. | Export archive contains all selected deliverables and a manifest. |
+| D-02 | PARTIAL | The Project UI now creates and verifies a manual handoff ZIP for approved content and a linked account, including available copy, media, manifest, and checksums. Complete the package with source/evidence provenance, full metadata coverage, platform variants, and a durable export history. | Export archive contains all selected deliverables and a manifest, with every included file and media checksum verified. |
 | D-03 | PARTIAL | Add export verification, file integrity checks, and clear destination/storage handling. | Export can be reopened and verified after app restart. |
 | D-04 | BLOCKED | Direct posting requires platform-specific APIs, OAuth credentials, permissions, policy compliance and user authorization. It must not be simulated. | Only claim published after the platform confirms the post. |
 | D-05 | TODO | Add manual publishing checklist and record external URL/status after user posts. | User can record handoff/published state without pretending CS performed the upload. |
@@ -97,7 +97,7 @@ Status meanings:
 |---|---|---|---|
 | S-01 | VERIFY | Verify workspace/project state, selected tab, drafts, uploads and job state after activity recreation and process restart. | Repeatable Android scenarios show no lost or cross-workspace data. |
 | S-02 | TODO | Add persisted workflow-stage status derived from actual records and jobs, including blocked and awaiting-approval states. | Stage status never advances based only on button taps. |
-| S-03 | TODO | Improve empty/loading/error/offline states and retry actions throughout the Project UI. | Every operation communicates success/failure and preserves prior data. |
+| S-03 | PARTIAL | Project stages now share clearer loading/error feedback, and required creation/edit inputs are guarded. Continue with consistent empty/offline states, per-operation retry affordances, and recovery guidance across all stages. | Every operation communicates success/failure and preserves prior data. |
 | S-04 | VERIFY | Verify Bridge authentication, request-size limits, upload bounds, lifecycle, restart, and concurrent requests on device. | Security and reliability scenarios pass on the packaged runtime. |
 | S-05 | BLOCKED | Physical install, document-provider behavior, battery/thermal impact, and real-device usability require access to a target Android device. | Install and complete a representative end-to-end project on device. |
 | S-06 | TODO | Add backup/restore and workspace export/import with integrity checks. | Workspace can be restored without broken asset links. |
