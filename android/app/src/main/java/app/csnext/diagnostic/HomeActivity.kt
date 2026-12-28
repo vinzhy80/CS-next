@@ -99,6 +99,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     var showWorkspace by remember { mutableStateOf(false) }
     var showProject by remember { mutableStateOf(false) }
     var showDna by remember { mutableStateOf(false) }
+    var showWorkspaceTools by remember { mutableStateOf(false) }
     var workspaceName by remember { mutableStateOf("") }
     var workspaceDescription by remember { mutableStateOf("") }
     var projectTitle by remember { mutableStateOf("") }
@@ -221,11 +222,11 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(when { selectedProject != null -> "RUANG PROJECT"; selected == null -> "WORKSPACE"; else -> "PROJECT" }, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (selectedProject != null) TextButton(onClick = { selectedProject = null }) { Text("Daftar Project") }
-                    else if (selected != null) TextButton(onClick = { selected = null; projects = emptyList() }) { Text("Semua Workspace") }
+                    else if (selected != null) TextButton(onClick = { selected = null; projects = emptyList(); showWorkspaceTools = false }) { Text("Semua Workspace") }
                     if (selectedProject == null) Button(onClick = {
                         if (selected == null) { workspaceName = ""; workspaceDescription = ""; showWorkspace = true }
                         else { projectTitle = ""; projectBrief = ""; showProject = true }
-                    }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
+                    }, enabled = !busy && !showWorkspaceTools, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
                 if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
@@ -253,13 +254,20 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                             }
                         }
                     }
+                } else if (showWorkspaceTools) {
+                    WorkspaceToolsScreen(
+                        workspaceId = selected?.optString("id").orEmpty(),
+                        onBack = { showWorkspaceTools = false },
+                        modifier = Modifier.weight(1f)
+                    )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("DNA WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         TextButton(onClick = { showDna = true }) { Text("Atur DNA") }
+                        TextButton(onClick = { showWorkspaceTools = true }) { Text("Kelola") }
                     }
-                    Text(selected?.optString("description").orEmpty().ifBlank { "DNA dan pekerjaan kreatif Workspace ini." }, color = Muted, fontSize = 13.sp)
-                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk menyimpan brief dan memulai alur konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+                    Text(selected?.optString("description").orEmpty().ifBlank { "Atur identitas Workspace, lalu kelola referensi, pengetahuan, akun, dan provider AI." }, color = Muted, fontSize = 13.sp)
+                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk memulai pekerjaan konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(projects, key = { it.optString("id") }) { project ->
                             Surface(
