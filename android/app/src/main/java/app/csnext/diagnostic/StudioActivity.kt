@@ -954,7 +954,7 @@ class StudioActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(
                 android.graphics.Color.rgb(242, 242, 239)
             )
-            minHeight = (48 * density).toInt()
+            minimumHeight = (48 * density).toInt()
             elevation = 0f
             setOnClickListener {
                 val shouldExpand = content.visibility != android.view.View.VISIBLE
