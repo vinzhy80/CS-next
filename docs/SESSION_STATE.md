@@ -28,7 +28,7 @@
 
 ## Active work — superseded by the current batch assignment
 
-**Current task:** Parts 1–5 are delivered through 100% under the owner's definition (large tests and APK build excluded). [docs/ACTIVE_BATCH.md](ACTIVE_BATCH.md) holds the batch map. Remaining work is acceptance evidence that needs resources outside this environment: physical-device acceptance, live provider/model runs, and owner-signed release APK. Consult the latest entries in `WORK_INVENTORY.md` and `STATUS.md` before starting any new change.
+**Current task:** No batch is authorized by this handoff. Physical-device testing and release signing are excluded from owner scope and must not be treated as pending. Assess actual implementation and current software/CI evidence on `main`; build the personal-use product APK from current source. Live provider/model acceptance is a separate capability check and must be reported only if in scope and actually performed. Consult the latest entries in `WORK_INVENTORY.md` and `STATUS.md` before starting any new change.
 
 ## Session log
 
@@ -2063,3 +2063,8 @@ Append a dated entry containing:
 - **Commit:** `8c7e97b`, `e63c1d6`, `b9a526a` on `main`.
 - **Remaining / SKIP:** physical-device acceptance (no device), live provider/model runs (no credentials), owner-signed release APK (no signing secrets).
 - **Next action:** no further work requested; pending owner direction.
+
+
+## Owner scope clarification (28 December 2026)
+
+Physical-device testing and release signing are excluded. Do not request a device, ask for keystore/signing credentials, or report either as an unfinished requirement. The product APK target is the personal-use debug build; build success does not imply device runtime verification.
