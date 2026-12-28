@@ -1,0 +1,616 @@
+package app.csnext.diagnostic
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+
+private enum class StudioTab(val label: String) {
+    RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review")
+}
+
+@Composable
+fun ProjectWorkspaceScreen(
+    workspaceId: String,
+    projectId: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE) }
+    val client = remember(context) {
+        CsBridgeClient("http://127.0.0.1:\${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
+    }
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(StudioTab.RESEARCH) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var research by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var references by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var workspaceAssets by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var projectAssets by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var contents by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var plan by remember { mutableStateOf<JSONObject?>(null) }
+    var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
+    var renderJobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var revisions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+
+    var showClaim by remember { mutableStateOf(false) }
+    var claimText by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf("") }
+    var selectedResearchId by remember { mutableStateOf("") }
+    var evidenceReferenceId by remember { mutableStateOf("") }
+    var evidenceQuote by remember { mutableStateOf("") }
+    var reviewer by remember { mutableStateOf("Owner") }
+    var reviewNotes by remember { mutableStateOf("") }
+    var showEvidence by remember { mutableStateOf(false) }
+    var showResearchReview by remember { mutableStateOf(false) }
+
+    var conceptAngle by remember { mutableStateOf("") }
+    var conceptHook by remember { mutableStateOf("") }
+    var conceptAudience by remember { mutableStateOf("") }
+    var conceptPromise by remember { mutableStateOf("") }
+    var conceptFormat by remember { mutableStateOf("") }
+    var conceptDuration by remember { mutableStateOf("") }
+    var showConcept by remember { mutableStateOf(false) }
+    var showScript by remember { mutableStateOf(false) }
+    var scriptLabel by remember { mutableStateOf("") }
+    var scriptText by remember { mutableStateOf("") }
+    var scriptNotes by remember { mutableStateOf("") }
+    var showScene by remember { mutableStateOf(false) }
+    var sceneTitle by remember { mutableStateOf("") }
+    var sceneNarration by remember { mutableStateOf("") }
+    var sceneVisual by remember { mutableStateOf("") }
+    var sceneDuration by remember { mutableStateOf("5") }
+    var sceneRequirement by remember { mutableStateOf("") }
+
+    var importType by remember { mutableStateOf("video") }
+    var rightsAsset by remember { mutableStateOf<JSONObject?>(null) }
+    var rightsDecision by remember { mutableStateOf("unknown") }
+    var rightsLicense by remember { mutableStateOf("") }
+    var rightsUrl by remember { mutableStateOf("") }
+    var rightsSource by remember { mutableStateOf("") }
+    var rightsAttribution by remember { mutableStateOf("") }
+    var rightsEvidence by remember { mutableStateOf("") }
+    var rightsCommercial by remember { mutableStateOf("unknown") }
+    var rightsModification by remember { mutableStateOf("unknown") }
+
+    var trimTarget by remember { mutableStateOf<JSONObject?>(null) }
+    var trimTrackId by remember { mutableStateOf("") }
+    var trimDuration by remember { mutableStateOf("") }
+
+    fun input(extra: JSONObject = JSONObject()): JSONObject =
+        JSONObject(extra.toString()).put("workspace_id", workspaceId).put("project_id", projectId)
+
+    suspend fun execute(action: String, extra: JSONObject = JSONObject()): JSONObject =
+        withContext(Dispatchers.IO) { client.execute(action, input(extra)) }
+
+    suspend fun reload() {
+        val loaded = withContext(Dispatchers.IO) {
+            val r = client.execute("research.list", input())
+            val refs = client.execute("reference.list", input())
+            val wa = client.execute("workspace_media.list", JSONObject().put("workspace_id", workspaceId))
+            val pa = client.execute("media.list", input())
+            val co = client.execute("content.list", input())
+            val ep = client.execute("editing.project.list", input())
+            val q = client.execute("render.queue.list", input())
+            val pl = try { client.execute("planning.get", input()) } catch (_: Exception) { JSONObject() }
+            listOf(r, refs, wa, pa, co, ep, q, pl)
+        }
+        research = loaded[0].optJSONArray("research").objects()
+        references = loaded[1].optJSONArray("references").objects()
+        workspaceAssets = loaded[2].optJSONArray("assets").objects()
+        projectAssets = loaded[3].optJSONArray("assets").objects()
+        contents = loaded[4].optJSONArray("content").objects()
+        edits = loaded[5].optJSONArray("edit_projects").objects()
+        renderJobs = loaded[6].optJSONArray("jobs").objects()
+        plan = loaded[7].takeIf { it.has("revision") }
+        selectedEdit = selectedEdit?.let { old -> edits.firstOrNull { it.optString("id") == old.optString("id") } }
+    }
+
+    fun perform(block: suspend () -> Unit) {
+        scope.launch {
+            loading = true
+            error = ""
+            try { block(); reload() } catch (e: Exception) { error = e.message ?: "Operasi gagal" }
+            finally { loading = false }
+        }
+    }
+
+    LaunchedEffect(workspaceId, projectId) {
+        loading = true
+        try { reload() } catch (e: Exception) { error = e.message ?: "Data Project gagal dimuat" }
+        finally { loading = false }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                loading = true
+                error = ""
+                var staged: File? = null
+                try {
+                    val displayName = queryDisplayName(context, uri)
+                    val extension = displayName.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.let { ".$it" } ?: ".bin"
+                    staged = File.createTempFile("csnext-media-", extension, context.cacheDir)
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri).use { source ->
+                            requireNotNull(source) { "File yang dipilih tidak dapat dibuka" }
+                            FileOutputStream(staged!!).use { target -> source.copyTo(target, 1024 * 1024) }
+                        }
+                        require(staged!!.length() > 0L) { "File yang dipilih kosong" }
+                        client.uploadWorkspaceMedia(workspaceId, displayName.substringBeforeLast('.', displayName), importType, staged!!)
+                    }
+                    reload()
+                } catch (e: Exception) { error = e.message ?: "Impor media gagal" }
+                finally { staged?.delete(); loading = false }
+            }
+        }
+    }
+
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Ruang Project", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Riset → Rencana → Media → Editing → Review", fontSize = 11.sp, color = Muted)
+            }
+            if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Accent)
+            else TextButton(onClick = { perform { reload() } }) { Text("Muat ulang") }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            StudioTab.entries.forEach { item ->
+                if (tab == item) Button(onClick = { tab = item }, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(item.label) }
+                else TextButton(onClick = { tab = item }, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)) { Text(item.label, color = Muted) }
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (tab) {
+                StudioTab.RESEARCH -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Klaim dan sumber", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Button(onClick = { claimText = ""; showClaim = true }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Klaim baru") }
+                    }
+                    OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cari sumber publik") }, singleLine = true)
+                    Text("Pilih klaim di bawah, lalu cari sumber. Hasil discovery belum menjadi bukti sampai sumber ditangkap dan kutipannya ditinjau.", color = Muted, fontSize = 12.sp)
+                    research.forEach { item ->
+                        val id = item.optString("id")
+                        val selected = id == selectedResearchId
+                        StudioCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(item.optString("claim"), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                TextButton(onClick = { selectedResearchId = id }) { Text(if (selected) "Dipilih" else "Pilih") }
+                            }
+                            Text("Penilaian: \${item.optString("verdict", "unverified")} · Review: \${item.optJSONObject("human_review")?.optString("decision") ?: "belum"}", color = Muted, fontSize = 11.sp)
+                            val candidates = item.optJSONArray("discovery_candidates").objects()
+                            candidates.forEach { candidate ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    Text(candidate.optString("title"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text(candidate.optString("canonical_url"), fontSize = 10.sp, color = Muted)
+                                    Text(candidate.optString("snippet"), fontSize = 11.sp, color = Muted, maxLines = 3)
+                                    if (candidate.optString("candidate_state") != "promoted") {
+                                        TextButton(onClick = { perform { execute("research.discovery.promote", JSONObject().put("item_id", id).put("candidate_id", candidate.optString("id"))) } }) { Text("Simpan sebagai referensi") }
+                                    } else Text("Sudah masuk referensi", color = Accent, fontSize = 11.sp)
+                                }
+                                HorizontalDivider()
+                            }
+                            val refIds = item.optJSONArray("reference_ids").strings()
+                            if (refIds.isNotEmpty()) {
+                                Text("REFERENSI TERKAIT", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                                refIds.forEach { refId ->
+                                    val ref = references.firstOrNull { it.optString("id") == refId }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(ref?.optString("title") ?: refId, fontSize = 12.sp)
+                                            Text(ref?.optString("source_url").orEmpty(), fontSize = 10.sp, color = Muted, maxLines = 1)
+                                        }
+                                        TextButton(onClick = { perform { execute("research.capture_source", JSONObject().put("item_id", id).put("reference_id", refId)) } }) { Text("Tangkap") }
+                                        TextButton(onClick = { selectedResearchId = id; evidenceReferenceId = refId; evidenceQuote = ""; showEvidence = true }) { Text("Kutip") }
+                                    }
+                                }
+                            }
+                            val evidence = item.optJSONArray("evidence").objects()
+                            if (evidence.isNotEmpty()) {
+                                Text("\${evidence.size} kutipan bukti tersimpan", color = Muted, fontSize = 11.sp)
+                                TextButton(onClick = { selectedResearchId = id; showResearchReview = true }) { Text("Tinjau bukti") }
+                            }
+                        }
+                    }
+                    val chosen = research.firstOrNull { it.optString("id") == selectedResearchId }
+                    if (chosen != null) {
+                        Button(onClick = { perform { execute("research.discovery.search", JSONObject().put("item_id", selectedResearchId).put("query", searchText.trim()).put("provider", "wikipedia").put("limit", 8)) } }, enabled = searchText.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Cari sumber untuk klaim terpilih") }
+                    }
+                }
+                StudioTab.PLAN -> {
+                    Text("Pengembangan konsep dan naskah", fontWeight = FontWeight.SemiBold)
+                    Text("Revisi disimpan melalui Planning engine dan riwayat revisinya tetap dipertahankan.", color = Muted, fontSize = 12.sp)
+                    val concept = plan?.optJSONObject("concept") ?: JSONObject()
+                    StudioCard {
+                        Text("KONSEP", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                        Text(concept.optString("angle").ifBlank { "Konsep belum disusun" }, fontWeight = FontWeight.Medium)
+                        Text("Hook: " + concept.optString("hook").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        Text("Audiens: " + concept.optString("audience").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        Text("Format: " + concept.optString("format").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        TextButton(onClick = {
+                            conceptAngle = concept.optString("angle"); conceptHook = concept.optString("hook")
+                            conceptAudience = concept.optString("audience"); conceptPromise = concept.optString("promise")
+                            conceptFormat = concept.optString("format"); conceptDuration = concept.optString("duration_seconds").takeUnless { it == "null" || it == "0" }.orEmpty()
+                            showConcept = true
+                        }) { Text("Edit konsep") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Script", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { scriptLabel = ""; scriptText = ""; scriptNotes = ""; showScript = true }) { Text("Tambah bagian") }
+                    }
+                    (plan?.optJSONArray("script").objects() ?: emptyList()).forEachIndexed { index, part ->
+                        StudioCard {
+                            Text(part.optString("label", "Bagian \${index + 1}"), fontWeight = FontWeight.Medium)
+                            Text(part.optString("text"), color = Muted, fontSize = 12.sp, maxLines = 5)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Scene plan", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { sceneTitle = ""; sceneNarration = ""; sceneVisual = ""; sceneDuration = "5"; sceneRequirement = ""; showScene = true }) { Text("Tambah scene") }
+                    }
+                    (plan?.optJSONArray("scenes").objects() ?: emptyList()).forEachIndexed { index, scene ->
+                        StudioCard {
+                            Text("Scene \${index + 1} · \${scene.optString("title")}", fontWeight = FontWeight.Medium)
+                            Text("\${scene.optString("duration_seconds")} detik · \${scene.optString("visual_direction")}", color = Muted, fontSize = 12.sp)
+                            Text(scene.optString("narration"), fontSize = 12.sp)
+                        }
+                    }
+                    Button(onClick = { perform {
+                        val p = plan ?: JSONObject()
+                        val c = p.optJSONObject("concept") ?: JSONObject()
+                        execute("planning.save", JSONObject().put("concept", c).put("script", p.optJSONArray("script") ?: JSONArray()).put("scenes", p.optJSONArray("scenes") ?: JSONArray()))
+                    } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Simpan Planning") }
+                    Text("Revisi Planning: \${plan?.optInt("revision", 0) ?: 0}", color = Muted, fontSize = 11.sp)
+                }
+                StudioTab.MEDIA -> {
+                    Text("Media Library Workspace", fontWeight = FontWeight.SemiBold)
+                    Text("File disimpan pada library privat. Status hak pakai tetap unknown sampai ada review manusia.", color = Muted, fontSize = 12.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("video", "image", "audio", "document").forEach { type ->
+                            OutlinedButton(onClick = { importType = type; picker.launch(arrayOf(
+                                when (type) { "video" -> "video/*"; "image" -> "image/*"; "audio" -> "audio/*"; else -> "*/*" }
+                            )) }) { Text("Impor \${type}") }
+                        }
+                    }
+                    if (workspaceAssets.isEmpty()) Text("Belum ada aset media.", color = Muted, fontSize = 12.sp)
+                    workspaceAssets.forEach { asset ->
+                        StudioCard {
+                            Text(asset.optString("title"), fontWeight = FontWeight.Medium)
+                            Text("\${asset.optString("asset_type")} · \${asset.optString("mime_type")} · \${asset.optLong("size_bytes") / 1024} KB", color = Muted, fontSize = 11.sp)
+                            Text("Hak pakai: \${asset.optString("rights_state", "unknown")}", color = if (asset.optString("rights_state") == "verified") Accent else Muted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    rightsAsset = asset; rightsDecision = "unknown"; rightsLicense = ""
+                                    rightsUrl = ""; rightsSource = ""; rightsAttribution = ""; rightsEvidence = ""
+                                }) { Text("Review hak") }
+                                val linked = projectAssets.any { it.optString("id") == asset.optString("id") }
+                                if (!linked) TextButton(onClick = { perform { execute("project.media.link", JSONObject().put("item_id", asset.optString("id"))) } }) { Text("Tautkan ke Project") }
+                                else Text("Tertaut", color = Accent, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    Text("Aset yang tersedia pada Project", fontWeight = FontWeight.SemiBold)
+                    projectAssets.forEach { asset ->
+                        Text("\${asset.optString("title")} · \${asset.optString("asset_type")} · \${asset.optString("rights_state", "unknown")}", fontSize = 12.sp, color = Muted)
+                    }
+                }
+                StudioTab.EDIT -> {
+                    Text("Timeline dan rendering", fontWeight = FontWeight.SemiBold)
+                    Button(onClick = { perform {
+                        execute("editing.project.from_scene_plan", JSONObject().put("title", "Edit · Project"))
+                    } }, enabled = (plan?.optJSONArray("scenes")?.length() ?: 0) > 0, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Bangun timeline dari Scene Plan") }
+                    edits.forEach { edit ->
+                        val active = selectedEdit?.optString("id") == edit.optString("id")
+                        StudioCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(edit.optString("title"), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                TextButton(onClick = {
+                                    selectedEdit = edit
+                                    perform { selectedEdit = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id"))) }
+                                }) { Text(if (active) "Terpilih" else "Buka") }
+                            }
+                            Text("Revisi \${edit.optInt("revision")} · \${edit.optJSONObject("data")?.optString("deliverable_type")}", color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    val edit = selectedEdit
+                    if (edit != null) {
+                        val data = edit.optJSONObject("data") ?: JSONObject()
+                        val tracks = data.optJSONArray("tracks").objects()
+                        Text("TIMELINE · \${data.optLong("duration_ms") / 1000.0}s", fontWeight = FontWeight.SemiBold)
+                        tracks.forEach { track ->
+                            StudioCard {
+                                Text("\${track.optString("name")} · \${track.optString("track_type")}", fontWeight = FontWeight.Medium)
+                                track.optJSONArray("clips").objects().forEach { clip ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, fontSize = 12.sp)
+                                            Text("\${clip.optLong("start_ms") / 1000.0}s · \${clip.optLong("duration_ms") / 1000.0}s", color = Muted, fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            trimTarget = clip; trimTrackId = track.optString("id")
+                                            trimDuration = clip.optString("duration_ms")
+                                        }) { Text("Trim") }
+                                    }
+                                }
+                            }
+                        }
+                        Text("Tambahkan aset tertaut", fontWeight = FontWeight.SemiBold)
+                        projectAssets.forEach { asset ->
+                            val type = asset.optString("asset_type")
+                            if (type in setOf("video", "image", "audio")) TextButton(onClick = { perform {
+                                var fresh = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id")))
+                                val currentTracks = fresh.optJSONObject("data")?.optJSONArray("tracks").objects()
+                                val expectedTrack = if (type == "audio") "audio" else if (type == "image") "image" else "video"
+                                var track = currentTracks.firstOrNull { it.optString("track_type") == expectedTrack }
+                                if (track == null) {
+                                    val made = execute("editing.track.add", JSONObject().put("item_id", edit.optString("id")).put("name", expectedTrack.replaceFirstChar { it.uppercase() }).put("track_type", expectedTrack))
+                                    track = made.optJSONObject("track") ?: made
+                                    fresh = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id")))
+                                    track = fresh.optJSONObject("data")?.optJSONArray("tracks").objects().firstOrNull { it.optString("id") == track?.optString("id") } ?: track
+                                }
+                                val clips = track?.optJSONArray("clips").objects() ?: emptyList()
+                                val start = clips.maxOfOrNull { it.optLong("start_ms") + it.optLong("duration_ms") } ?: 0L
+                                execute("editing.clip.add", JSONObject().put("item_id", edit.optString("id")).put("track_id", track?.optString("id"))
+                                    .put("clip_type", type).put("asset_id", asset.optString("id")).put("title", asset.optString("title"))
+                                    .put("start_ms", start).put("duration_ms", 5000))
+                                selectedEdit = execute("editing.project.get", JSONObject().put("item_id", edit.optString("id")))
+                            } }) { Text("+ \${asset.optString("title")}") }
+                        }
+                        Button(onClick = { perform {
+                            execute("render.queue.submit", JSONObject().put("job_kind", "timeline").put("edit_project_id", edit.optString("id")).put("title", "Render \${edit.optString("title")}"))
+                        } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Masukkan ke antrean render") }
+                    }
+                }
+                StudioTab.REVIEW -> {
+                    Text("Review, QC, dan persetujuan", fontWeight = FontWeight.SemiBold)
+                    Text("Status approved hanya dicatat setelah keputusan manual. Render/QC tidak otomatis menerbitkan konten.", color = Muted, fontSize = 12.sp)
+                    Text("ANTREAN RENDER", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                    renderJobs.forEach { job ->
+                        StudioCard {
+                            Text(job.optString("title"), fontWeight = FontWeight.Medium)
+                            Text("\${job.optString("status")} · percobaan \${job.optInt("attempt")}", color = Muted, fontSize = 11.sp)
+                            val qc = job.optJSONObject("qc")
+                            if (qc != null) Text("QC: \${qc.toString().take(700)}", fontSize = 10.sp, color = Muted)
+                            if (job.optString("status") in setOf("queued", "running", "cancelling")) TextButton(onClick = { perform { execute("render.queue.cancel", JSONObject().put("item_id", job.optString("id"))) } }) { Text("Batalkan") }
+                            if (job.optString("status") in setOf("failed", "cancelled", "interrupted")) TextButton(onClick = { perform { execute("render.queue.retry", JSONObject().put("item_id", job.optString("id"))) } }) { Text("Coba lagi") }
+                        }
+                    }
+                    Text("DRAFT UNTUK REVIEW", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                    contents.forEach { content ->
+                        StudioCard {
+                            Text(content.optString("title"), fontWeight = FontWeight.Medium)
+                            Text("\${content.optString("content_type")} · \${content.optString("status")}", color = Muted, fontSize = 11.sp)
+                            Row {
+                                if (content.optString("status") in setOf("draft", "idea")) TextButton(onClick = { perform { execute("content.update", JSONObject().put("item_id", content.optString("id")).put("status", "in_review")) } }) { Text("Kirim ke review") }
+                                if (content.optString("status") == "in_review") TextButton(onClick = { perform { execute("content.update", JSONObject().put("item_id", content.optString("id")).put("status", "approved")) } }) { Text("Setujui") }
+                                if (content.optString("status") == "approved") Text("Disetujui", color = Accent, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (selectedEdit != null) {
+                        Text("RIWAYAT REVISI EDITING", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { perform {
+                            val result = execute("editing.revisions.list", JSONObject().put("item_id", selectedEdit!!.optString("id")))
+                            revisions = result.optJSONArray("revisions").objects()
+                        } }) { Text("Muat riwayat revisi") }
+                        revisions.forEach { rev ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Revisi \${rev.optInt("revision")}", Modifier.weight(1f), fontSize = 12.sp)
+                                TextButton(onClick = { perform {
+                                    execute("editing.revision.restore", JSONObject().put("item_id", selectedEdit!!.optString("id")).put("revision", rev.optInt("revision")))
+                                    selectedEdit = execute("editing.project.get", JSONObject().put("item_id", selectedEdit!!.optString("id")))
+                                } }) { Text("Pulihkan") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClaim) StudioDialog("Klaim riset", "Simpan klaim", { showClaim = false }, {
+        perform { execute("research.create", JSONObject().put("claim", claimText.trim()).put("verdict", "unverified")) }
+        showClaim = false
+    }) {
+        OutlinedTextField(claimText, { claimText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pernyataan yang perlu diteliti") }, minLines = 3)
+    }
+
+    if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
+        perform { execute("research.evidence.add", JSONObject().put("item_id", selectedResearchId).put("reference_id", evidenceReferenceId).put("quote", evidenceQuote.trim()).put("relation", "supports")) }
+        showEvidence = false
+    }) {
+        Text("Kutipan harus cocok persis dengan teks sumber yang sudah ditangkap.", color = Muted, fontSize = 11.sp)
+        OutlinedTextField(evidenceQuote, { evidenceQuote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kutipan sumber") }, minLines = 4)
+    }
+
+    if (showResearchReview) StudioDialog("Review bukti", "Terima bukti", { showResearchReview = false }, {
+        perform { execute("research.evidence.review", JSONObject().put("item_id", selectedResearchId).put("reviewer", reviewer).put("decision", "accepted").put("notes", reviewNotes)) }
+        showResearchReview = false
+    }, secondary = {
+        TextButton(onClick = {
+            perform { execute("research.evidence.review", JSONObject().put("item_id", selectedResearchId).put("reviewer", reviewer).put("decision", "needs_revision").put("notes", reviewNotes)) }
+            showResearchReview = false
+        }) { Text("Perlu revisi") }
+        TextButton(onClick = {
+            perform { execute("research.evidence.review", JSONObject().put("item_id", selectedResearchId).put("reviewer", reviewer).put("decision", "rejected").put("notes", reviewNotes)) }
+            showResearchReview = false
+        }) { Text("Tolak") }
+    }) {
+        OutlinedTextField(reviewer, { reviewer = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Peninjau") })
+        OutlinedTextField(reviewNotes, { reviewNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan review") }, minLines = 2)
+    }
+
+    if (showConcept) StudioDialog("Edit konsep", "Simpan konsep", { showConcept = false }, {
+        perform {
+            val old = plan?.optJSONObject("concept") ?: JSONObject()
+            val concept = JSONObject(old.toString())
+                .put("angle", conceptAngle.trim()).put("hook", conceptHook.trim())
+                .put("audience", conceptAudience.trim()).put("promise", conceptPromise.trim())
+                .put("format", conceptFormat.trim())
+            if (conceptDuration.isNotBlank()) concept.put("duration_seconds", conceptDuration.toIntOrNull() ?: throw IllegalArgumentException("Durasi harus angka"))
+            else concept.put("duration_seconds", JSONObject.NULL)
+            execute("planning.save", JSONObject().put("concept", concept)
+                .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
+        }
+        showConcept = false
+    }) {
+        OutlinedTextField(conceptAngle, { conceptAngle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Sudut pandang utama") }, minLines = 2)
+        OutlinedTextField(conceptHook, { conceptHook = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Hook") })
+        OutlinedTextField(conceptAudience, { conceptAudience = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Audiens") })
+        OutlinedTextField(conceptPromise, { conceptPromise = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Janji konten") })
+        OutlinedTextField(conceptFormat, { conceptFormat = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Format / medium") })
+        OutlinedTextField(conceptDuration, { conceptDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi target (detik)") })
+    }
+
+    if (showScript) StudioDialog("Bagian script", "Tambah bagian", { showScript = false }, {
+        perform {
+            val rows = JSONArray((plan?.optJSONArray("script") ?: JSONArray()).toString())
+            rows.put(JSONObject().put("label", scriptLabel.ifBlank { "Bagian \${rows.length() + 1}" }).put("text", scriptText.trim()).put("notes", scriptNotes.trim()))
+            val c = plan?.optJSONObject("concept") ?: JSONObject()
+            execute("planning.save", JSONObject().put("concept", c).put("script", rows).put("scenes", plan?.optJSONArray("scenes") ?: JSONArray()))
+        }
+        showScript = false
+    }) {
+        OutlinedTextField(scriptLabel, { scriptLabel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama bagian") })
+        OutlinedTextField(scriptText, { scriptText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Narasi / dialog") }, minLines = 5)
+        OutlinedTextField(scriptNotes, { scriptNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan produksi") })
+    }
+
+    if (showScene) StudioDialog("Tambah scene", "Tambah scene", { showScene = false }, {
+        perform {
+            val rows = JSONArray((plan?.optJSONArray("scenes") ?: JSONArray()).toString())
+            val scene = JSONObject().put("title", sceneTitle.trim()).put("narration", sceneNarration.trim())
+                .put("visual_direction", sceneVisual.trim()).put("duration_seconds", sceneDuration.toIntOrNull() ?: 5)
+                .put("reference_ids", JSONArray()).put("research_ids", JSONArray()).put("asset_ids", JSONArray())
+            if (sceneRequirement.isNotBlank()) scene.put("media_requirements", JSONArray().put(JSONObject().put("media_type", "video").put("description", sceneRequirement.trim()).put("search_query", sceneRequirement.trim())))
+            rows.put(scene)
+            execute("planning.save", JSONObject().put("concept", plan?.optJSONObject("concept") ?: JSONObject().put("angle", "Konsep awal"))
+                .put("script", plan?.optJSONArray("script") ?: JSONArray()).put("scenes", rows))
+        }
+        showScene = false
+    }) {
+        OutlinedTextField(sceneTitle, { sceneTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Judul scene") })
+        OutlinedTextField(sceneDuration, { sceneDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi (detik)") })
+        OutlinedTextField(sceneNarration, { sceneNarration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Narasi") }, minLines = 2)
+        OutlinedTextField(sceneVisual, { sceneVisual = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Arahan visual") }, minLines = 2)
+        OutlinedTextField(sceneRequirement, { sceneRequirement = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kebutuhan media (opsional)") })
+    }
+
+    rightsAsset?.let { asset ->
+        StudioDialog("Review hak penggunaan", "Simpan review", { rightsAsset = null }, {
+            perform {
+                val review = JSONObject().put("item_id", asset.optString("id")).put("reviewer", reviewer)
+                    .put("decision", rightsDecision).put("license", rightsLicense).put("license_url", rightsUrl)
+                    .put("source_url", rightsSource).put("attribution", rightsAttribution).put("evidence", rightsEvidence)
+                if (rightsCommercial != "unknown") review.put("commercial_use", rightsCommercial == "yes")
+                if (rightsModification != "unknown") review.put("modification_allowed", rightsModification == "yes")
+                execute("workspace_media.rights.review", review)
+            }
+            rightsAsset = null
+        }) {
+            Text("Pilih verified hanya jika lisensi dan bukti penggunaan sudah diperiksa.", color = Muted, fontSize = 11.sp)
+            OutlinedTextField(reviewer, { reviewer = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Peninjau") })
+            OutlinedTextField(rightsLicense, { rightsLicense = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Lisensi") })
+            OutlinedTextField(rightsUrl, { rightsUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL lisensi") })
+            OutlinedTextField(rightsSource, { rightsSource = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL sumber media") })
+            OutlinedTextField(rightsAttribution, { rightsAttribution = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Atribusi") })
+            OutlinedTextField(rightsEvidence, { rightsEvidence = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Bukti lisensi / izin") }, minLines = 2)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Penggunaan komersial", Modifier.weight(1f), fontSize = 12.sp)
+                listOf("unknown", "yes", "no").forEach { value -> TextButton(onClick = { rightsCommercial = value }) { Text(if (rightsCommercial == value) "[$value]" else value) } }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Boleh dimodifikasi", Modifier.weight(1f), fontSize = 12.sp)
+                listOf("unknown", "yes", "no").forEach { value -> TextButton(onClick = { rightsModification = value }) { Text(if (rightsModification == value) "[$value]" else value) } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("verified", "partially_verified", "restricted", "not_permitted", "unknown").forEach { value ->
+                    TextButton(onClick = { rightsDecision = value }) { Text(if (rightsDecision == value) "[$value]" else value, fontSize = 9.sp) }
+                }
+            }
+        }
+    }
+
+    trimTarget?.let { clip ->
+        StudioDialog("Trim clip", "Simpan trim", { trimTarget = null }, {
+            perform {
+                execute("editing.clip.trim", JSONObject().put("item_id", selectedEdit?.optString("id"))
+                    .put("track_id", trimTrackId).put("clip_id", clip.optString("id"))
+                    .put("duration_ms", trimDuration.toLongOrNull() ?: throw IllegalArgumentException("Durasi harus angka")))
+                selectedEdit = execute("editing.project.get", JSONObject().put("item_id", selectedEdit?.optString("id")))
+            }
+            trimTarget = null
+        }) {
+            OutlinedTextField(trimDuration, { trimDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi baru (milidetik)") })
+        }
+    }
+}
+
+@Composable
+private fun StudioCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    }
+}
+
+@Composable
+private fun StudioDialog(
+    title: String,
+    action: String,
+    dismiss: () -> Unit,
+    confirm: () -> Unit,
+    secondary: (@Composable RowScope.() -> Unit)? = null,
+    fields: @Composable ColumnScope.() -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title, color = Ink, fontWeight = FontWeight.SemiBold) },
+        text = { Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp), content = fields) },
+        confirmButton = { Row(verticalAlignment = Alignment.CenterVertically) { secondary?.invoke(this); Button(onClick = confirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } } },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Batal") } },
+        containerColor = Color.White
+    )
+}
+
+private fun JSONArray?.objects(): List<JSONObject> =
+    if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+private fun JSONArray?.strings(): List<String> =
+    if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { value -> value.isNotBlank() } }
+
+private fun queryDisplayName(context: Context, uri: Uri): String {
+    val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+    cursor?.use {
+        if (it.moveToFirst()) {
+            val index = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) return it.getString(index).orEmpty().ifBlank { "media.bin" }
+        }
+    }
+    return uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "media.bin" } ?: "media.bin"
+}
