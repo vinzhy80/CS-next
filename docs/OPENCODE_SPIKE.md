@@ -50,3 +50,15 @@ Even if all three checks pass, this only validates OpenCode as an optional stand
 - https://opencode.ai/docs/providers
 - https://opencode.ai/docs/console/models
 - https://opencode.ai/docs/cli/providers
+
+
+## Latest CI evidence — 28 December 2026
+
+GitHub Actions run [#5](https://github.com/vinzhy80/CS-next/actions/runs/52208315857) completed **PASS** on the GitHub-hosted `ubuntu-24.04-arm` runner for source commit `44c09dde4cd49f28c0cdcb8e35668e7f025b789c`.
+
+- Official installer successfully installed OpenCode **v2.6.7** on Linux ARM64.
+- The binary started and returned its version successfully.
+- The public inference catalog returned **10 zero-input-price models**; the script selected `big-pickle` and verified its catalog price was zero.
+- **Live model inference: SKIPPED**, because no OpenCode Console OAuth session or `OPENCODE_API_KEY` was configured in CI.
+
+This is a verified Linux ARM64 install/catalog result, not a live inference pass and not an Android-device test. The remaining acceptance step is to connect an OpenCode Console account through OAuth in the same Debian user environment and rerun with `OPENCODE_RUN_LIVE=1`, or provide a valid OpenCode API key through a protected environment variable. The live test must pass before OpenCode can be reported as a working free inference route.
