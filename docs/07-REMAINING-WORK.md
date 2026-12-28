@@ -1,5 +1,20 @@
 # 07 — Remaining implementation backlog
 
+## Priority 0 — Conversation-first migration (supersedes the Project-first Home flow)
+
+| ID | Status | Remaining work | Acceptance evidence |
+|---|---|---|---|
+| CF-01 | PARTIAL | A project-independent Conversation persistence module and Bridge actions now exist. Add Android conversation history, composer, message timeline, and first-run empty state; make Conversation the launcher experience. | Fresh install opens a usable conversation without creating a Workspace or Project. |
+| CF-02 | PARTIAL | Add conversation/message/attachment persistence APIs. Current engine stores messages and bounded attachment metadata; connect Android document-picker uploads to durable asset records and conversation messages. | User can attach a real file, restart the app, and see/reuse the exact attachment. |
+| CF-03 | TODO | Add a CS-owned agent runtime based on PydanticAI, provider adapters, and scoped CS toolsets. Cybara must become optional compatibility only. | Real provider-backed response and a real CS tool call are visible in a persisted conversation. |
+| CF-04 | TODO | Move new jobs and artifact ownership to conversation scope; retain nullable Workspace context and legacy Project provenance. | New conversation can create, resume, and inspect jobs/artifacts without a Project ID. |
+| CF-05 | TODO | Migrate Project stage views into contextual artifact/editor surfaces opened from a conversation. Preserve old Project data and access during migration. | Existing records remain readable; new work is Conversation-first. |
+| CF-06 | TODO | Implement conversation rename/archive/search, streaming or incremental activity, cancellation, retry, approval, and app-restart recovery. | Long-running agent activity is observable and resumable; failures never appear as success. |
+| CF-07 | TODO | Replace first-run setup dashboard with progressive disclosure. Provider, Workspace DNA, accounts, and libraries are configured only when needed. | First message can be sent without completing setup forms. |
+
+The Conversation-first architecture decision is documented in [00-CONVERSATION-FIRST-ARCHITECTURE.md](00-CONVERSATION-FIRST-ARCHITECTURE.md). Existing Workspace/Project functionality is not deleted in this migration. The current Android launcher remains Project-first until CF-01 is complete; documentation alone is not acceptance evidence.
+
+
 This document is the active gap register for completing CS-next as a usable Content Studio. It records unfinished behavior, not aspirational feature names. A capability is complete only when its domain operation, persisted state, Android interaction, failure/recovery behavior, and acceptance evidence are connected.
 
 Status meanings:
