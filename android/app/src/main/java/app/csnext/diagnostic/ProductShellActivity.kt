@@ -652,12 +652,14 @@ class ProductShellActivity : ComponentActivity() {
                                     scope.launch {
                                         loading = true
                                         try {
-                                            val payload = JSONObject().put("name", workspaceName.trim()).put("description", workspaceDescription.trim()).put("dna", JSONObject())
+                                            val createdName = workspaceName.trim()
+                                            val payload = JSONObject().put("name", createdName).put("description", workspaceDescription.trim()).put("dna", JSONObject())
                                             val createdWorkspace = withContext(Dispatchers.IO) { client().execute("workspace.create", payload) }
+                                            val createdId = createdWorkspace.optString("id")
+                                            check(createdId.isNotBlank()) { "Server tidak mengembalikan ID Workspace." }
                                             showWorkspaceForm = false
                                             workspaceName = ""
                                             workspaceDescription = ""
-                                            status = "Workspace berhasil dibuat."
                                             val data = withContext(Dispatchers.IO) { client().execute("workspace.list", JSONObject()) }
                                             workspaces.clear()
                                             val arr = data.optJSONArray("workspaces")
@@ -665,9 +667,13 @@ class ProductShellActivity : ComponentActivity() {
                                                 val item = arr.optJSONObject(i) ?: continue
                                                 workspaces.add(NamedId(item.optString("id"), item.optString("name").ifBlank { "Workspace" }))
                                             }
-                                            status = "${workspaces.size} Workspace tersedia."
+                                            val createdEntry = workspaces.firstOrNull { it.id == createdId }
+                                                ?: NamedId(createdId, createdWorkspace.optString("name").ifBlank { createdName })
+                                            if (workspaces.none { it.id == createdId }) workspaces.add(0, createdEntry)
+                                            openWorkspaceInternal(createdEntry)
+                                            status = "Workspace siap digunakan."
                                         } catch (e: Exception) {
-                                            status = "Workspace gagal dibuat."
+                                            status = "Workspace gagal dibuat: ${e.message ?: e.javaClass.simpleName}"
                                         } finally { loading = false }
                                     }
                                 }, enabled = workspaceName.trim().length >= 2 && !loading) { Text("Buat Workspace") }
