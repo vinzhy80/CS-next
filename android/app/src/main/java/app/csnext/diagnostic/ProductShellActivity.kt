@@ -180,6 +180,8 @@ class ProductShellActivity : ComponentActivity() {
         var bootError by remember { mutableStateOf<String?>(null) }
         var status by remember { mutableStateOf("") }
         var selectedTab by remember { mutableStateOf("Home") }
+        val inboxJobs = remember { mutableStateListOf<Pair<String, String>>() }
+        var inboxWorkspaceId by remember { mutableStateOf("") }
         val workspaces = remember { mutableStateListOf<NamedId>() }
         val projects = remember { mutableStateListOf<NamedId>() }
         var selectedWorkspace by remember { mutableStateOf<NamedId?>(null) }
@@ -365,6 +367,26 @@ class ProductShellActivity : ComponentActivity() {
                 val o = arr.optJSONObject(i) ?: continue
                 projects.add(NamedId(o.optString("id"), o.optString("title").ifBlank { "Project" }))
             }
+        }
+
+        suspend fun loadInboxJobs() {
+            val workspace = selectedWorkspace ?: return
+            val project = selectedProject
+            val payload = JSONObject().put("workspace_id", workspace.id)
+            if (project != null) payload.put("project_id", project.id)
+            val data = withContext(Dispatchers.IO) { client().execute("job.list", payload) }
+            val rows = mutableListOf<Pair<String, String>>()
+            val jobs = data.optJSONArray("jobs")
+            if (jobs != null) for (i in 0 until jobs.length()) {
+                val item = jobs.optJSONObject(i) ?: continue
+                val title = item.optString("title").ifBlank { item.optString("type").ifBlank { "Pekerjaan" } }
+                val meta = listOf(item.optString("type"), item.optString("status"))
+                    .filter { it.isNotBlank() }.joinToString(" · ")
+                rows.add(title to meta)
+            }
+            inboxJobs.clear()
+            inboxJobs.addAll(rows)
+            inboxWorkspaceId = workspace.id
         }
 
         suspend fun openWorkspaceInternal(workspace: NamedId) {
@@ -670,7 +692,37 @@ class ProductShellActivity : ComponentActivity() {
                     }
                 }
 
-                if (selectedWorkspace == null) {
+                if (selectedTab == "Inbox") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Inbox", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF171717))
+                        Text("Aktivitas dan pekerjaan dari Workspace yang dipilih.", color = Color(0xFF686868))
+                        if (selectedWorkspace == null) {
+                            Text("Pilih Workspace melalui Explore untuk melihat aktivitas.", color = Color(0xFF777777))
+                        } else {
+                            Text(selectedWorkspace!!.name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF777777))
+                            if (inboxWorkspaceId != selectedWorkspace!!.id) {
+                                Text("Muat Inbox untuk Workspace ini.", color = Color(0xFF777777))
+                                OutlinedButton(onClick = { scope.launch {
+                                    loading = true
+                                    try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
+                                    catch (e: Exception) { status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName) }
+                                    finally { loading = false }
+                                } }, enabled = !loading) { Text("Muat aktivitas") }
+                            } else if (inboxJobs.isEmpty()) {
+                                Text("Belum ada pekerjaan tercatat.", color = Color(0xFF777777))
+                            } else {
+                                inboxJobs.forEach { job ->
+                                    Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(job.first, style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
+                                            Text(job.second.ifBlank { "Status belum tersedia" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF777777))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedWorkspace == null) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Mulai dari ide.", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF171717))
                         Text("Pilih ruang kreatif untuk melanjutkan identitas, project, riset, dan media konten.", color = Color(0xFF686868))
@@ -945,10 +997,18 @@ class ProductShellActivity : ComponentActivity() {
                                 selectedTab = tab
                                 when (tab) {
                                     "Home" -> navigateHome()
-                                    "Inbox" -> status = if (loading) "Pekerjaan sedang diproses." else "Inbox belum memiliki feed aktivitas terintegrasi."
+                                    "Inbox" -> {
+                                        if (selectedWorkspace == null) status = "Pilih Workspace untuk melihat aktivitas."
+                                        else scope.launch {
+                                            loading = true
+                                            try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
+                                            catch (e: Exception) { status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName) }
+                                            finally { loading = false }
+                                        }
+                                    }
                                     "Explore" -> {
                                         selectedProject = null
-                                        status = if (selectedWorkspace != null) "Pilih Project, atur DNA Workspace, atau buka Research dan Library." else "Pilih Workspace untuk menjelajahi konten."
+                                        status = if (selectedWorkspace != null) "Jelajahi Project, DNA Workspace, Research, dan Library." else "Pilih Workspace untuk menjelajahi konten."
                                     }
                                     "Copilot" -> {
                                         val ws = selectedWorkspace
