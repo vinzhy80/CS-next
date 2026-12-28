@@ -35,6 +35,15 @@ Only treat "part/section 3" as a product artifact when the surrounding instructi
 
 **Do not ask the owner for `workspace_id`, `project_id`, `label`, `text`, or `notes` merely because the phrase "Bagian 3" appears.** First identify whether the request refers to the owner-mandated progress schedule. For the current schedule, Part 3 is 70% → 80%, and it is not the active part yet.
 
+## Repository is the sole source of truth
+
+- The canonical source of truth for CS-next is this repository on the `main` branch: product requirements, owner decisions, agent instructions, implementation, acceptance criteria, and progress evidence must be recorded here.
+- Do not rely on ChatGPT memory, prior chat summaries, or an agent's remembered context as authority. They may be incomplete, stale, or unavailable.
+- Before acting, read the relevant current files from `main` and inspect the actual implementation/evidence. If a required decision or constraint is not present in the repository, do not invent it or treat a chat recollection as an approved repository decision; record the uncertainty and seek the owner's direction when it materially blocks work.
+- When the owner makes a durable product decision or changes a requirement, update the appropriate canonical repository document and commit it to `main`. A statement in chat is not a durable project rule until it is captured in the repository.
+- Progress claims must be supported by current source, commits, tests, build artifacts, or other reproducible evidence in the repository/CI. Historical notes are pointers, not proof of current behavior.
+- Keep handoff information in repository files so any authorized agent can resume without relying on private conversational memory.
+
 ## Single active task assignment
 
 - `docs/ACTIVE_BATCH.md` is the **only** document that defines the concrete scope, deliverables, acceptance criteria, and five-batch outcome map. Read it before choosing or starting implementation work.
