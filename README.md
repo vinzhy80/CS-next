@@ -137,6 +137,7 @@ See:
 - [Migration map](docs/MIGRATION_MAP.md)
 - [Current status](docs/STATUS.md)
 - [Agent platform evaluation](docs/AGENT_PLATFORM_EVALUATION.md)
+- [OpenCode ARM64 experiment](docs/OPENCODE_SPIKE.md)
 - [Android runtime spike evidence](docs/ANDROID_RUNTIME_SPIKE.md)
 - [Cybara Linux ARM64 download + checksum verifier](spikes/cybara/download-linux-arm64.sh)
 - [Cybara gateway smoke harness](spikes/cybara/run-smoke.sh)
