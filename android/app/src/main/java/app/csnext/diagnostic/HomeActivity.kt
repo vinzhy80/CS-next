@@ -79,6 +79,18 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     var workspaces by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selected by remember { mutableStateOf<JSONObject?>(null) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var selectedProject by remember { mutableStateOf<JSONObject?>(null) }
+    var researchItems by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var contentItems by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var showResearch by remember { mutableStateOf(false) }
+    var showConcept by remember { mutableStateOf(false) }
+    var showContent by remember { mutableStateOf(false) }
+    var researchClaim by remember { mutableStateOf("") }
+    var conceptAngle by remember { mutableStateOf("") }
+    var conceptHook by remember { mutableStateOf("") }
+    var contentTitle by remember { mutableStateOf("") }
+    var contentBody by remember { mutableStateOf("") }
+    var contentType by remember { mutableStateOf("article") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showWorkspace by remember { mutableStateOf(false) }
@@ -103,6 +115,13 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     suspend fun loadProjects(id: String) {
         val data = withContext(Dispatchers.IO) { client().execute("project.list", JSONObject().put("workspace_id", id)) }
         projects = data.optJSONArray("projects").asObjects()
+    }
+    suspend fun loadProjectData(workspaceId: String, projectId: String) {
+        val input = JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
+        val research = withContext(Dispatchers.IO) { client().execute("research.list", input) }
+        val content = withContext(Dispatchers.IO) { client().execute("content.list", input) }
+        researchItems = research.optJSONArray("research").asObjects()
+        contentItems = content.optJSONArray("content").asObjects()
     }
     fun perform(block: suspend () -> Unit) {
         scope.launch {
@@ -133,6 +152,17 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
             try { loadProjects(id) } catch (e: Exception) { error = e.message ?: "Project tidak dapat dimuat" }
         } else if (id.isBlank()) projects = emptyList()
     }
+    LaunchedEffect(selected?.optString("id"), selectedProject?.optString("id"), bridge.first) {
+        val workspaceId = selected?.optString("id").orEmpty()
+        val projectId = selectedProject?.optString("id").orEmpty()
+        if (workspaceId.isNotBlank() && projectId.isNotBlank() && bridge.first == "running") {
+            try { loadProjectData(workspaceId, projectId) }
+            catch (e: Exception) { error = e.message ?: "Data Project tidak dapat dimuat" }
+        } else {
+            researchItems = emptyList()
+            contentItems = emptyList()
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = Paper) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -157,16 +187,45 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (selected == null) "WORKSPACE" else "PROJECT", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (selected != null) TextButton(onClick = { selected = null; projects = emptyList() }) { Text("Semua Workspace") }
-                    Button(onClick = {
+                    Text(when { selectedProject != null -> "RUANG PROJECT"; selected == null -> "WORKSPACE"; else -> "PROJECT" }, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (selectedProject != null) TextButton(onClick = { selectedProject = null }) { Text("Daftar Project") }
+                    else if (selected != null) TextButton(onClick = { selected = null; projects = emptyList() }) { Text("Semua Workspace") }
+                    if (selectedProject == null) Button(onClick = {
                         if (selected == null) { workspaceName = ""; workspaceDescription = ""; showWorkspace = true }
                         else { projectTitle = ""; projectBrief = ""; showProject = true }
                     }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
                 if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
-                if (selected == null) {
+                if (selectedProject != null) {
+                    Text(selectedProject?.optString("brief").orEmpty().ifBlank { "Brief belum ditetapkan." }, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { researchClaim = ""; showResearch = true }, modifier = Modifier.weight(1f)) { Text("Tambah riset") }
+                        OutlinedButton(onClick = { conceptAngle = ""; conceptHook = ""; showConcept = true }, modifier = Modifier.weight(1f)) { Text("Kembangkan ide") }
+                    }
+                    Button(onClick = { contentTitle = ""; contentBody = ""; contentType = "article"; showContent = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Buat draft konten") }
+                    Text("RISET", fontSize = 10.sp, letterSpacing = 1.4.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                    if (researchItems.isEmpty()) Text("Belum ada klaim riset yang dicatat.", color = Muted, fontSize = 12.sp)
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(researchItems, key = { it.optString("id") }) { item ->
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(item.optString("claim"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text("Status bukti: " + item.optString("verdict", "unverified"), color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        item { Text("DRAFT KONTEN", fontSize = 10.sp, letterSpacing = 1.4.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+                        items(contentItems, key = { it.optString("id") }) { item ->
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(item.optString("title"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text(item.optString("content_type") + " · " + item.optString("status"), color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                } else if (selected == null) {
                     if (workspaces.isEmpty()) Text("Belum ada Workspace. Buat ruang kerja untuk menyimpan DNA, referensi, pengetahuan, akun, dan hasil konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(workspaces, key = { it.optString("id") }) { ws ->
@@ -188,11 +247,12 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                     if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk menyimpan brief dan memulai alur konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(projects, key = { it.optString("id") }) { project ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Card(Modifier.fillMaxWidth().clickable { selectedProject = project }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(project.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
                                     Text(project.optString("brief").ifBlank { "Brief belum diisi" }, color = Muted, fontSize = 12.sp, maxLines = 3)
                                     Text("Tahap: " + project.optString("status", "draft"), color = Accent, fontSize = 11.sp)
+                                    Text("Buka Project →", color = Accent, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -224,6 +284,53 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     }) {
         OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Nama Project") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief awal") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+    }
+
+    if (showResearch && selected != null && selectedProject != null) SimpleDialog("Catat klaim riset", "Simpan klaim", { showResearch = false }, {
+        val w = selected!!.optString("id")
+        val p = selectedProject!!.optString("id")
+        perform {
+            withContext(Dispatchers.IO) { client().execute("research.create", JSONObject().put("workspace_id", w).put("project_id", p).put("claim", researchClaim.trim()).put("verdict", "unverified")) }
+            loadProjectData(w, p)
+        }
+        showResearch = false
+    }) {
+        OutlinedTextField(researchClaim, { researchClaim = it }, label = { Text("Klaim atau pertanyaan yang perlu diverifikasi") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+        Text("Klaim baru disimpan sebagai belum terverifikasi. Tambahkan sumber dan bukti sebelum menyatakan fakta didukung.", color = Muted, fontSize = 11.sp)
+    }
+
+    if (showConcept && selected != null && selectedProject != null) SimpleDialog("Kembangkan konsep", "Simpan konsep", { showConcept = false }, {
+        val w = selected!!.optString("id")
+        val p = selectedProject!!.optString("id")
+        perform {
+            withContext(Dispatchers.IO) {
+                client().execute("planning.create", JSONObject().put("workspace_id", w).put("project_id", p)
+                    .put("concept", JSONObject().put("angle", conceptAngle.trim()).put("hook", conceptHook.trim()))
+                    .put("script", JSONArray()).put("scenes", JSONArray()))
+            }
+        }
+        showConcept = false
+    }) {
+        OutlinedTextField(conceptAngle, { conceptAngle = it }, label = { Text("Sudut pandang / ide utama") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+        OutlinedTextField(conceptHook, { conceptHook = it }, label = { Text("Hook (opsional)") }, modifier = Modifier.fillMaxWidth())
+    }
+
+    if (showContent && selected != null && selectedProject != null) SimpleDialog("Draft konten", "Simpan draft", { showContent = false }, {
+        val w = selected!!.optString("id")
+        val p = selectedProject!!.optString("id")
+        perform {
+            withContext(Dispatchers.IO) {
+                client().execute("content.create", JSONObject().put("workspace_id", w).put("project_id", p)
+                    .put("title", contentTitle.trim()).put("content_type", contentType.trim())
+                    .put("body", contentBody).put("language", "id").put("status", "draft"))
+            }
+            loadProjectData(w, p)
+        }
+        showContent = false
+    }) {
+        OutlinedTextField(contentTitle, { contentTitle = it }, label = { Text("Judul konten") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(contentType, { contentType = it }, label = { Text("Jenis (article, video, social_post, dll.)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(contentBody, { contentBody = it }, label = { Text("Isi draft") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
     }
 
     if (showDna && selected != null) {
