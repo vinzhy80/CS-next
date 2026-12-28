@@ -66,6 +66,7 @@ class StudioActivity : Activity() {
     }
 
     private val worker = Executors.newSingleThreadExecutor()
+    private val studioSectionControls = linkedMapOf<String, Pair<LinearLayout, Button>>()
     private lateinit var bridgeStatus: TextView
     private lateinit var bridgeUrlInput: EditText
     private lateinit var startBridgeButton: Button
@@ -917,13 +918,22 @@ class StudioActivity : Activity() {
         children.forEach { child -> content.addView(child) }
         val header = Button(this).apply {
             text = if (initiallyExpanded) "$title  −" else "$title  +"
-            contentDescription = "Tampilkan atau sembunyikan $title"
+            contentDescription = "Buka bagian $title"
+            isAllCaps = false
+            textSize = 14f
             setOnClickListener {
-                val expanded = content.visibility != android.view.View.VISIBLE
-                content.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
-                text = if (expanded) "$title  −" else "$title  +"
+                val shouldExpand = content.visibility != android.view.View.VISIBLE
+                studioSectionControls.forEach { (sectionTitle, controls) ->
+                    val (sectionContent, sectionHeader) = controls
+                    val expanded = shouldExpand && sectionTitle == title
+                    sectionContent.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                    sectionHeader.text = if (expanded) "$sectionTitle  −" else "$sectionTitle  +"
+                    sectionHeader.contentDescription =
+                        if (expanded) "Tutup bagian $sectionTitle" else "Buka bagian $sectionTitle"
+                }
             }
         }
+        studioSectionControls[title] = content to header
         panel.addView(header)
         panel.addView(content)
         val params = LinearLayout.LayoutParams(
