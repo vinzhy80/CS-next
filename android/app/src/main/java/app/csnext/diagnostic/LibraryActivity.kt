@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1585,10 +1586,19 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Text("Ruang media", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
         Text("Temukan hasil, kelola media, dan lanjutkan editing. Tampilkan satu kelompok alat pada satu waktu.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf("Gallery", "Jobs", "Media", "Editing", "Performa").forEach { tab ->
-                if (activeLibraryTab == tab) Button(onClick = { activeLibraryTab = tab }) { Text(tab) }
-                else TextButton(onClick = { activeLibraryTab = tab }) { Text(tab) }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            listOf(
+                "Gallery" to "Galeri",
+                "Jobs" to "Antrean",
+                "Media" to "Media",
+                "Editing" to "Edit",
+                "Performa" to "Akun"
+            ).forEach { (tab, label) ->
+                if (activeLibraryTab == tab) Button(onClick = { activeLibraryTab = tab }) { Text(label) }
+                else TextButton(onClick = { activeLibraryTab = tab }) { Text(label) }
             }
         }
         if (activeLibraryTab == "Gallery") {
