@@ -718,7 +718,7 @@ class ProductShellActivity : ComponentActivity() {
                                         newProjectTitle = ""
                                         newProjectBrief = ""
                                         openProjectInternal(createdProject)
-                                    } catch (e: Exception) { status = "Project gagal dibuat." }
+                                    } catch (e: Exception) { status = "Project gagal dibuat: ${e.message ?: e.javaClass.simpleName}" }
                                     finally { loading = false }
                                 }
                             }, enabled = newProjectTitle.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth()) { Text("Mulai Project") }
@@ -809,7 +809,7 @@ class ProductShellActivity : ComponentActivity() {
                                             val ws = selectedWorkspace!!
                                             withContext(Dispatchers.IO) { client().execute("workspace.update_dna", JSONObject().put("workspace_id", ws.id).put("dna", dnaObject())) }
                                             dnaAssistStatus = "DNA Workspace tersimpan."
-                                        } catch (e: Exception) { dnaAssistStatus = "DNA gagal disimpan." }
+                                        } catch (e: Exception) { dnaAssistStatus = "DNA gagal disimpan: ${e.message ?: e.javaClass.simpleName}" }
                                         finally { loading = false }
                                     }
                                 }, enabled = !loading && !dnaGenerating) { Text("Simpan DNA") }
@@ -835,7 +835,7 @@ class ProductShellActivity : ComponentActivity() {
                                         val pr = selectedProject!!
                                         withContext(Dispatchers.IO) { client().execute("project.update", JSONObject().put("workspace_id", ws.id).put("project_id", pr.id).put("title", projectTitle.trim()).put("brief", projectBrief)) }
                                         status = "Project tersimpan."
-                                    } catch (e: Exception) { status = "Project gagal disimpan." }
+                                    } catch (e: Exception) { status = "Project gagal disimpan: ${e.message ?: e.javaClass.simpleName}" }
                                     finally { loading = false }
                                 }
                             }, enabled = projectTitle.isNotBlank() && !loading) { Text("Simpan perubahan") }
