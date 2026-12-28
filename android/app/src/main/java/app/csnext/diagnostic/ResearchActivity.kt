@@ -21,7 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -57,14 +57,14 @@ class ResearchActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Color(0xFF202020),
-                    onPrimary = Color(0xFFFFFFFF),
-                    secondary = Color(0xFF686868),
-                    background = Color(0xFFF7F7F5),
-                    surface = Color(0xFFFFFFFF),
-                    onSurface = Color(0xFF202020),
-                    onBackground = Color(0xFF171717)
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFE7EAF0),
+                    onPrimary = Color(0xFF171C24),
+                    secondary = Color(0xFFA2AAB6),
+                    background = Color(0xFF0D1117),
+                    surface = Color(0xFF171C24),
+                    onSurface = Color(0xFFE7EAF0),
+                    onBackground = Color(0xFFF1F3F6)
                 )
             ) {
                 Surface(Modifier.fillMaxSize()) {
