@@ -254,7 +254,7 @@ class ProductShellRobolectricTest {
         waitForText("Riset topik kopi")
         assertTrue("Inbox must load real Workspace jobs", recorded.any { it.first == "job.list" })
         compose.onNodeWithTag("tab_home").performClick()
-        waitForText("Mulai dari ide.")
+        waitForText("Apa yang ingin dibuat?")
 
         var bitmap: android.graphics.Bitmap? = null
         scenario!!.onActivity { activity ->
