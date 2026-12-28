@@ -90,7 +90,7 @@ class CsBridgeService : Service() {
 
         while (!stopping) {
             // Re-read the saved token/port on every attempt so a port change
-            // made from MainActivity takes effect after a restart.
+            // changes made in the app take effect after a service restart.
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             val token = prefs.getString("bridge_token", "").orEmpty().trim()
             val port = prefs.getInt("bridge_port", 8765)
