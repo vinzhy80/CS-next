@@ -2,7 +2,7 @@
 
 **Canonical branch:** `main`  
 **Owner baseline:** 50%  
-**Active batch:** none — Part 5 delivered 27 December 2026 (100% under owner scope: large tests and APK build excluded). Remaining acceptance is external: physical device, live provider/model, owner-signed release APK.  
+**Active batch:** none assigned. Physical-device testing and release signing are explicitly excluded from the owner's delivery scope; neither is a pending task or completion blocker. Product APK build from current source remains in scope.  
 **Rule:** This file is the single concrete task assignment for the active batch. Root `AGENTS.md` is the entry point; this file defines what agents must actually deliver.
 
 ## How to execute
@@ -11,7 +11,7 @@
 2. Inspect the latest `main` source before coding. Reuse working contracts and components; do not rebuild existing functionality.
 3. Implement a complete, user-visible vertical slice. Prefer one integrated workflow over several disconnected features.
 4. Keep work on `main` unless a genuine isolation need exists. Coordinate before editing the same files as another active agent.
-5. Run small focused checks while implementing. After the slice is complete, run the relevant final checks; only then build the latest product APK. Physical-device checks are not a routine prerequisite.
+5. Run focused software checks where useful. After implementation, perform the applicable source/CI checks and build the latest personal-use product APK. Do not perform or request physical-device testing; it is outside scope. Do not create or require a signed release APK.
 6. Every task must produce a real update, fix, or addition. If a major blocker prevents one item, mark it **SKIP**, give evidence and a revisit condition, and continue with another useful item in this batch.
 7. Do not start Part 2 until Part 1 is complete, committed, verified to the stated boundary, and reported using **Sudah / Belum / Progres**.
 
@@ -59,7 +59,7 @@ The current inventory shows that Scene Plan media requirements and the `creative
 - The resulting Scene Plan/manifest and Project Media Library agree on the linked asset and its provenance; no source asset is destructively modified.
 - Unsupported media types and incomplete rights/access information remain explicit; no false success or automatic clearance.
 - Focused Engine/Bridge/MCP and Android UI tests pass on the final source. A product APK is built from that same final source after the relevant final checks.
-- Report exactly what was and was not exercised. Device acceptance remains separate unless actually performed.
+- Report exactly what software checks and APK build were exercised. Physical-device testing and release signing are excluded, not outstanding acceptance items.
 
 ## Remaining batch map
 
