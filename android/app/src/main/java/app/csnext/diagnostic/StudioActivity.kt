@@ -802,6 +802,11 @@ class StudioActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 18, 18, 24)
             setBackgroundColor(android.graphics.Color.rgb(247, 247, 245))
+            addView(Button(this@StudioActivity).apply {
+                text = "‹ Kembali ke Project"
+                isAllCaps = false
+                setOnClickListener { finish() }
+            })
             addView(TextView(this@StudioActivity).apply {
                 text = "CS-next Studio"
                 textSize = 27f
