@@ -37,28 +37,8 @@ If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, fol
 - Work on the canonical `main` branch unless isolation is genuinely required.
 - Never claim work, tests, commits, or verification that did not happen.
 
-
 If your agent session was already running before this instruction changed, reload this file and stop any work that conflicts with the active part.
-
 
 ## Owner communication and truthful execution
 
-- Follow the owner's latest explicit instruction as written. Do not replace it with an assumption, an older plan, an agent's preference, or a convenient interpretation.
-- Keep replies and progress reports concise. Do the work; do not substitute long explanations, repeated plans, or promises for implementation.
-- Ask only when a missing decision genuinely blocks safe or correct execution. Do not ask for information already present in the repository.
-- Never invent the owner's words, decisions, progress, approvals, or intent. If the exact instruction cannot be verified in the repository, say so plainly and ask only if it materially affects the work.
-- Do not use fixed progress percentages or declare completion from historical status notes. Reassess actual current implementation against product requirements and acceptance evidence on `main`; distinguish implemented, tested, built, and device-verified states.
-- A successful APK build does not prove that the product is adaptive, intelligent, or functionally complete. Validate the actual product behavior against `docs/PRODUCT_SPECIFICATION.md` and `docs/FLEXIBLE_CONTENT_MODEL.md`.
-- **Physical-device testing is excluded from the CS-next completion/acceptance scope. Do not schedule it, request it, or count its absence as unfinished work.**
-- **Release signing, owner keystore, and signed-release APK are excluded from the CS-next delivery scope. Do not request credentials, create signing tasks, or count their absence as unfinished work.**
-- Build and verify the personal-use product APK using the repository's supported debug build path. Report build evidence separately from runtime/device verification; do not imply the APK was installed or tested.
-- Report only concrete changes and evidence. If no change was made, say so; if a claim is not verified, label it NOT VERIFIED.
-
 ## Mandatory two-pass completion protocol
-
-- `docs/ACTIVE_BATCH.md` is the sole execution map and authorizes exactly two passes: Pass 1 completes all in-scope product implementation/integration and commits the final source; Pass 2 runs final software acceptance checks and then performs one personal-use product debug APK build.
-- Do not split work into more batches, ask the owner to authorize a third pass, or start another implementation/build cycle. A third pass means the two-pass execution FAILED.
-- Pass 1 must audit the complete Product Specification and Acceptance requirements against current source and reconcile every open inventory item. No feature, screen, integration, deliverable type, or acceptance gap may be silently ignored.
-- Do not build an APK during Pass 1. In Pass 2, freeze the Pass 1 commit, run final applicable checks first, then build the product debug APK exactly once from that same commit.
-- Any unresolved required item, final-check failure, or APK build failure means FAILED/INCOMPLETE. Do not hide gaps as SKIP or claim success without evidence.
-- Physical-device testing and release signing remain explicitly excluded, not pending work or blockers. The only APK target is the personal-use product debug APK.
