@@ -154,6 +154,12 @@ class StudioFlowRobolectricTest {
                         val request = JSONObject(String(bytes, 0, read, Charsets.UTF_8))
                         val message = request.optString("message")
                         val content = when {
+                            message.contains("CSNEXT_WORKSPACE_DNA_JSON_V1") -> JSONObject()
+                                .put("identity", "Studio edukasi yang praktis")
+                                .put("audience", "Kreator dan pembelajar")
+                                .put("voice", "Jelas dan langsung")
+                                .put("visual_language", JSONObject().put("principle", "Fokus pada informasi"))
+                                .toString()
                             message.contains("ADAPTIVE_TREATMENT_JSON") -> JSONObject()
                                 .put("title", "Treatment kopi").put("creative_rationale", "Riset mendukung.")
                                 .put("content_type", "article").put("format", "guide")
@@ -204,7 +210,9 @@ class StudioFlowRobolectricTest {
         actions.add(action to data)
         return when (action) {
             "workspace.create" -> JSONObject().put("id", workspaceId).put("name", data.optString("name"))
-            "workspace.get" -> JSONObject().put("id", workspaceId).put("name", "Studio Saya").put("dna", JSONObject())
+            "workspace.get" -> JSONObject().put("id", workspaceId).put("name", "Studio Saya")
+                .put("description", "Workspace untuk kreator")
+                .put("dna", JSONObject().put("custom_rule", "keep-this-field"))
             "project.create" -> JSONObject().put("id", projectId).put("title", data.optString("title"))
                 .put("brief", data.optString("brief"))
             "project.update" -> JSONObject().put("id", projectId).put("title", data.optString("title"))
@@ -464,6 +472,25 @@ class StudioFlowRobolectricTest {
     private fun click(text: String) {
         button(text).performClick()
         idle()
+    }
+
+    @Test
+    fun aiDraftsWorkspaceDnaWithoutAutoSavingAndPreservesCustomFields() {
+        relaunchWithSavedProject()
+        waitFor("Brief: Panduan kopi tubruk")
+        click("Susun DNA dengan AI")
+        waitFor("Draf DNA dari AI siap ditinjau")
+        val draft = JSONObject(field("DNA Workspace (identitas, audiens, gaya)").text.toString())
+        assertEquals("Studio edukasi yang praktis", draft.optString("identity"))
+        assertEquals("Kreator dan pembelajar", draft.optString("audience"))
+        assertEquals("keep-this-field", draft.optString("custom_rule"))
+        assertTrue(actions.none { it.first == "workspace.update_dna" })
+
+        click("Simpan DNA Workspace")
+        waitFor("Catatan: DNA Workspace tersimpan.")
+        val saved = actions.last { it.first == "workspace.update_dna" }.second.optJSONObject("dna") ?: JSONObject()
+        assertEquals("Studio edukasi yang praktis", saved.optString("identity"))
+        assertEquals("keep-this-field", saved.optString("custom_rule"))
     }
 
     @Test

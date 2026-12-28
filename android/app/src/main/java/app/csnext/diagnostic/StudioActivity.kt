@@ -104,6 +104,8 @@ class StudioActivity : Activity() {
     private lateinit var loadCreativeWorkflowButton: Button
     private lateinit var runWorkflowStepButton: Button
     private lateinit var workflowDnaInput: EditText
+    private lateinit var generateWorkflowDnaButton: Button
+    private lateinit var workflowDnaAiStatus: TextView
     private lateinit var saveWorkflowDnaButton: Button
     private lateinit var workflowBriefInput: EditText
     private lateinit var saveWorkflowBriefButton: Button
@@ -435,6 +437,17 @@ class StudioActivity : Activity() {
             setOnClickListener { runNextWorkflowStep() }
         }
         workflowDnaInput = textField("DNA Workspace (identitas, audiens, gaya)", "")
+        workflowDnaAiStatus = TextView(this).apply {
+            text = "AI dapat menyusun draf dari konteks Workspace dan Project. Hasilnya tetap perlu ditinjau sebelum disimpan."
+            textSize = 12f
+            setTextColor(android.graphics.Color.rgb(162, 170, 182))
+            setPadding(0, 2, 0, 6)
+        }
+        generateWorkflowDnaButton = Button(this).apply {
+            text = "Susun DNA dengan AI"
+            isAllCaps = false
+            setOnClickListener { generateWorkflowDnaWithAgent() }
+        }
         saveWorkflowDnaButton = Button(this).apply {
             text = "Simpan DNA Workspace"
             setOnClickListener { saveWorkflowDna() }
@@ -847,7 +860,8 @@ class StudioActivity : Activity() {
                 "Pengembangan kreatif", false,
                 creativeWorkflowStatus, loadCreativeWorkflowButton,
                 approveConceptButton, approveScriptButton, approveScenePlanButton,
-                runWorkflowStepButton, workflowDnaInput, saveWorkflowDnaButton,
+                runWorkflowStepButton, workflowDnaAiStatus, generateWorkflowDnaButton,
+                workflowDnaInput, saveWorkflowDnaButton,
                 workflowBriefInput, saveWorkflowBriefButton,
                 loadConceptEditorButton, loadScriptEditorButton, loadScenePlanEditorButton,
                 workflowArtifactInput, saveWorkflowArtifactButton,
@@ -1776,6 +1790,96 @@ class StudioActivity : Activity() {
                 appendLog("FAIL workflow step: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 runOnUiThread { runWorkflowStepButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun generateWorkflowDnaWithAgent() {
+        val bridgeUrl = bridgeUrlInput.text.toString().trim()
+        val studioPrefs = getSharedPreferences(STUDIO_PREFS, MODE_PRIVATE)
+        val workspaceId = studioPrefs.getString("workspace_id", "").orEmpty()
+        val projectId = studioPrefs.getString("project_id", "").orEmpty()
+        if (workspaceId.isBlank() || projectId.isBlank()) {
+            workflowDnaAiStatus.text = "Pilih Workspace dan Project terlebih dahulu."
+            return
+        }
+        val providerPrefs = getSharedPreferences("provider-settings", MODE_PRIVATE)
+        val gatewayUrl = providerPrefs.getString("gateway_url", "http://127.0.0.1:4269").orEmpty().trim().trimEnd('/')
+        val gatewayKey = providerPrefs.getString("gateway_api_key", "").orEmpty().trim()
+        if (!Regex("""^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$""").matches(gatewayUrl) || gatewayKey.isBlank()) {
+            workflowDnaAiStatus.text = "AI belum siap. Buka Pengaturan AI & integrasi, aktifkan gateway, lalu simpan provider."
+            return
+        }
+        generateWorkflowDnaButton.isEnabled = false
+        workflowDnaAiStatus.text = "AI sedang menyusun draf DNA dari konteks Workspace dan Project…"
+        worker.execute {
+            try {
+                val client = bridgeClient(bridgeUrl)
+                val workspace = client.execute("workspace.get", JSONObject().put("workspace_id", workspaceId))
+                val project = client.execute("project.get", JSONObject()
+                    .put("workspace_id", workspaceId).put("project_id", projectId))
+                val existingDna = workspace.optJSONObject("dna") ?: JSONObject()
+                val prompt = """
+CSNEXT_WORKSPACE_DNA_JSON_V1
+
+Susun atau perbaiki draf Creative DNA untuk Workspace CS-next berikut.
+Kembalikan HANYA satu objek JSON valid, tanpa markdown fence, tanpa pembuka/penutup.
+
+Konteks Workspace:
+Nama: __WORKSPACE_NAME__
+Deskripsi: __WORKSPACE_DESCRIPTION__
+
+Konteks Project (hanya petunjuk, jangan jadikan DNA khusus satu project):
+Judul: __PROJECT_TITLE__
+Brief: __PROJECT_BRIEF__
+
+DNA yang sudah ada:
+__EXISTING_DNA__
+
+Tujuan:
+- Rumuskan identitas kreatif yang dapat dipakai ulang lintas Project.
+- Bila didukung konteks, isi identity, audience, voice, direction, visual_language, content_standards, dan preferences.
+- Pertahankan field khusus yang sudah ada; jangan hapus atau mengubah makna field yang tidak terkait.
+- Jangan mengarang fakta, demografi, preferensi, sumber, atau aturan yang tidak diberikan.
+- Bedakan fakta yang diketahui, asumsi sementara, dan hal yang perlu ditanyakan.
+- Jangan mengunci Workspace ke satu genre, topik, format, durasi, platform, atau gaya produksi.
+- DNA adalah pedoman kreatif default, bukan larangan global; instruksi eksplisit pengguna dan kebutuhan Project tetap dapat mengubah pendekatan.
+- Jika konteks belum cukup, isi open_questions dengan pertanyaan singkat dan tetap hasilkan draf berguna.
+""".trimIndent()
+                    .replace("__WORKSPACE_NAME__", workspace.optString("name"))
+                    .replace("__WORKSPACE_DESCRIPTION__", workspace.optString("description"))
+                    .replace("__PROJECT_TITLE__", project.optString("title"))
+                    .replace("__PROJECT_BRIEF__", project.optString("brief"))
+                    .replace("__EXISTING_DNA__", existingDna.toString(2))
+                val previousSession = lastChatSessionId
+                val reply = try {
+                    lastChatSessionId = ""
+                    askAgent(gatewayUrl, gatewayKey, chatAgentNameInput.text.toString().trim(), prompt)
+                } finally {
+                    lastChatSessionId = previousSession
+                }
+                val generated = parseAgentJson(reply) as? JSONObject
+                    ?: throw IllegalStateException("Respons AI bukan objek JSON DNA.")
+                check(generated.length() > 0) { "AI mengembalikan DNA kosong." }
+                val merged = JSONObject(existingDna.toString())
+                val keys = generated.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    merged.put(key, generated.opt(key))
+                }
+                runOnUiThread {
+                    workflowDnaInput.setText(merged.toString(2))
+                    workflowDnaAiStatus.text = "Draf DNA dari AI siap ditinjau. Belum disimpan; periksa isinya lalu tekan Simpan DNA Workspace."
+                }
+                appendLog("PASS AI prepared Workspace DNA draft; existing top-level fields preserved")
+            } catch (e: Exception) {
+                val reason = e.message ?: e.javaClass.simpleName
+                runOnUiThread {
+                    workflowDnaAiStatus.text = "Gagal menyusun DNA: " + reason + ". Draf lama tidak diubah."
+                }
+                appendLog("FAIL AI Workspace DNA draft: " + e.javaClass.simpleName + ": " + reason)
+            } finally {
+                runOnUiThread { generateWorkflowDnaButton.isEnabled = true }
             }
         }
     }
