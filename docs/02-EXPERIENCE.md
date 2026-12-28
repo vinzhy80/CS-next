@@ -40,6 +40,14 @@ These are product domains, not a mandate to implement five permanent bottom-navi
 
 ## Current UI implementation
 
-The Android entry point is `HomeActivity`. It provisions and monitors the app-private runtime, starts the authenticated local Bridge, and connects to the Python engine. The current screen supports creating and selecting Workspaces, editing core DNA fields, creating Projects, and opening a Project workspace to record unverified research claims, save a concept angle/hook, and create draft content.
+The Android entry point is `HomeActivity`. It provisions the app-private Debian runtime, starts the authenticated loopback Bridge, and connects to the Python engine. Workspace screens support creating/selecting Workspaces, editing DNA, and creating Projects.
 
-This is the first connected product slice, not the complete Content Studio. Research source discovery and evidence review, full concept/script/scene planning, media import and rights review, editing timeline, rendering, QC, account management, and delivery/export still need dedicated user-facing flows. Do not present these areas as complete merely because the engine or Bridge supports them.
+The Project workspace now exposes five connected work areas:
+
+- **Riset:** create claims, search public sources, promote discovery candidates into the reference library, capture source text, attach exact excerpts, review evidence, and prepare creator/reference analysis from supplied transcripts or notes.
+- **Rencana:** create and revise concepts, script sections, and scene plans; existing sections and scenes can be edited or removed.
+- **Media:** import files through Android's document picker into the Workspace media library, link assets to a Project, and record a human rights/licence review. Imported media defaults to `unknown` rights.
+- **Editing:** build a timeline from a saved scene plan, add linked media clips, trim, split, remove clips, and submit timeline renders to the local queue.
+- **Review:** inspect render job status and QC payloads, retry/cancel eligible jobs, restore editing revisions, and move content drafts through human review to approval.
+
+These flows are connected to existing engine contracts. They do not imply that semantic AI analysis has been executed, that all media licences are verified, or that a render has passed QC. The reference-analysis action stores text signals and prepares an agent prompt; semantic analysis awaits an agent. External social publishing remains a manual handoff. Physical-device usability and long-duration media workflows still require real-device verification.

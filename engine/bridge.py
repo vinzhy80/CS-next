@@ -243,6 +243,7 @@ CAPABILITIES = {
         "srt_caption_export": True,
         "cybara_agent_execution": True,
         "android_document_picker": True,
+        "authenticated_workspace_media_upload": True,
         "android_product_agent_chat": True,
     },
     "not_implemented": {

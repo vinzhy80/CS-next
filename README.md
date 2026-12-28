@@ -14,7 +14,7 @@ Repository saat ini memiliki:
 - authenticated loopback Bridge untuk komunikasi aplikasi dengan engine;
 - modul domain untuk workspace, DNA, referensi, riset, perencanaan, job, media, editing, render, artifact, dan paket publikasi.
 
-UI Android yang baru saat ini masih berupa fondasi layar awal dan status runtime. Keberadaan modul engine tidak berarti seluruh alur produk sudah tersedia melalui UI atau sudah tervalidasi end-to-end.
+UI Android kini memiliki area Project untuk riset dan referensi, perencanaan konsep/script/scene, impor serta review hak media, editing timeline dan render queue, serta review/QC dan persetujuan konten. Alur ini terhubung ke Bridge dan engine; belum semua fungsi kreatif otomatis atau analisis AI semantik tersedia. Pemeriksaan pada perangkat fisik dan workflow media berukuran besar masih diperlukan.
 
 ## Mulai membaca
 

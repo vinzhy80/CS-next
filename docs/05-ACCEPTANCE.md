@@ -57,8 +57,16 @@ For each accepted capability, retain enough evidence to identify:
 
 Do not retain stale screenshots or test artifacts as proof of a later implementation. Evidence must be regenerated for the revision being assessed.
 
-## Current known limitation
+## Current implementation limits
 
-The Android UI now connects runtime startup, Bridge access, Workspace creation/selection, editable DNA fields, Project creation, unverified research-claim capture, concept angle/hook persistence, and draft-content creation/listing. These are source-level integrations; their end-to-end behavior on a physical device remains unverified.
+The Android UI is now connected to Workspace/Project management, source discovery and promotion, source capture, exact-quote evidence review, transcript-based reference signal analysis, concept/script/scene planning, Android document-picker media import, rights review, Project media linking, timeline construction and clip operations, render queue controls, revision restore, and human content approval.
 
-The remaining product surface is substantial: source discovery and capture, reference analysis, claim evidence and source assessment, adaptive plans/scripts/scenes, workspace knowledge and accounts, media import/rights review, editing timeline and render queue, review/QC, and verified publication handoff/export. Each needs an actual UI flow connected to the existing engine contracts and evidence appropriate to the operation.
+The following remain incomplete or require further integration:
+- Semantic AI creator analysis is not run by the lexical analysis action; it prepares a prompt for an agent. Do not claim AI analysis until an agent returns and persists a result.
+- Source reputation is not independently certified. Human source assessments and corroboration are observations, not proof of absolute truth.
+- Full creative agent generation, automatic source-to-script synthesis, and DNA-aware automatic review are not represented as complete solely by these manual UI controls.
+- Advanced editing controls (effects/keyframes/transitions/audio mixing/captions), render previews, and long-running media reliability need broader UI and device validation.
+- Publication is still a human-reviewed export/handoff; no third-party social platform posting is performed.
+- Physical-device installation, file-picker permissions across providers, large-file storage pressure, and sustained render execution have not been verified in this change set.
+
+Acceptance still requires observable behavior, current-source evidence, and explicit limits for each capability.

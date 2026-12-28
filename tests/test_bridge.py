@@ -257,6 +257,36 @@ class BridgeTests(unittest.TestCase):
                 "id": reference["id"], "text": "Some text", "transcript_supplied": "true",
             })
 
+    def test_authenticated_workspace_media_upload_streams_file_into_library(self):
+        from engine.workspace_assets import get_workspace_asset
+
+        workspace = create_workspace("Media Upload HTTP")
+        payload = b"CS-next streamed media upload"
+        query = urlencode({
+            "workspace_id": workspace["id"],
+            "title": "Source notes",
+            "asset_type": "document",
+            "filename": "source-notes.txt",
+        })
+        request = Request(
+            self.base + "/v1/media/upload?" + query,
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {self.token}",
+                "Content-Type": "application/octet-stream",
+            },
+            method="PUT",
+        )
+        with urlopen(request, timeout=5) as response:
+            self.assertEqual(response.status, 200)
+            result = json.loads(response.read().decode("utf-8"))
+        asset = result["data"]
+        self.assertEqual(asset["title"], "Source notes")
+        self.assertEqual(asset["rights_state"], "unknown")
+        self.assertEqual(asset["size_bytes"], len(payload))
+        verified = get_workspace_asset(workspace["id"], asset["id"], verify_file=True)
+        self.assertEqual(verified["sha256"], hashlib.sha256(payload).hexdigest())
+
     def test_requires_bearer_token(self):
         status, payload = self.request({"action": "workspace.list", "input": {}})
         self.assertEqual(status, 401)
