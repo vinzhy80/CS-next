@@ -61,6 +61,8 @@ class LibraryActivity : ComponentActivity() {
         val workspaceId = intent.getStringExtra("workspace_id").orEmpty()
             .ifBlank { studioPrefs.getString("workspace_id", "").orEmpty() }
         val projectId = intent.getStringExtra("project_id").orEmpty()
+        val workspaceName = intent.getStringExtra("workspace_name").orEmpty()
+        val projectTitle = intent.getStringExtra("project_title").orEmpty()
             .ifBlank { studioPrefs.getString("project_id", "").orEmpty() }
         if (workspaceId.isNotBlank() && projectId.isNotBlank()) {
             studioPrefs.edit()
@@ -81,7 +83,7 @@ class LibraryActivity : ComponentActivity() {
                 )
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    LibraryScreen(url, token, workspaceId, projectId)
+                    LibraryScreen(url, token, workspaceId, projectId, workspaceName, projectTitle)
                 }
             }
         }
@@ -125,7 +127,7 @@ private fun clipFitsTrack(clipType: String, trackType: String): Boolean = when (
 }
 
 @Composable
-private fun LibraryScreen(url: String, token: String, workspaceId: String, projectId: String) {
+private fun LibraryScreen(url: String, token: String, workspaceId: String, projectId: String, workspaceName: String, projectTitle: String) {
     var status by remember { mutableStateOf("Pilih muat data di bawah.") }
     var loading by remember { mutableStateOf(false) }
     var activeLibraryTab by remember { mutableStateOf("Gallery") }
@@ -1591,7 +1593,14 @@ private fun LibraryScreen(url: String, token: String, workspaceId: String, proje
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("CONTENT STUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Galeri & aktivitas", style = MaterialTheme.typography.titleLarge)
+                        Text("Galeri & aktivitas", style = MaterialTheme.typography.titleLarge)
+                if (projectTitle.isNotBlank()) {
+                    Text(
+                        listOf(workspaceName, projectTitle).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
             TextButton(onClick = { loadGallery(); loadJobs(); loadMedia() }, enabled = !loading) { Text("Muat semua") }
         }
