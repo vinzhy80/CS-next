@@ -426,34 +426,6 @@ Maintain a master production and independently versioned deliverable/platform va
 
 Changing one variant MUST NOT silently change another. When a master changes, identify dependent variants and the exact components that may be stale. Preserve source IDs, asset provenance, revision identity, and approval history.
 
-## 17. UI/UX and visual identity
-
-### 17.1 Primary experience
-
-The approved direction is **Mobile-first Creative Workspace, Visual-First, with Conversational AI integrated contextually**.
-
-- The active content is the primary work surface: previews, references, storyboard, scenes, media, and production state.
-- Conversation is an integrated way to instruct the AI, review reasoning, and invoke contextual actions. It must not turn the whole product into a generic chatbot.
-- The user can move between visual review and conversation without losing task context.
-- Advanced timeline/editor controls appear in the production editing surface; they are not forced into every task.
-- The UI must be designed for Android phone use, narrow widths, touch targets, keyboard behavior, and one-handed navigation.
-
-### 17.2 Visual language
-
-Use ChatGPT's **monochrome visual language as a reference**, not its logo or a pixel-for-pixel copy:
-- neutral black, charcoal, gray, and white surfaces/text;
-- no blue or orange as primary/accent brand colors;
-- no loud gradients, decorative shadows, excessive rounded cards, subscription panels, meaningless statistics, or generic AI-dashboard layout;
-- simple, consistent, legible outline icons;
-- purposeful animation for state transitions, loading, progress, and interaction feedback; animations must not delay or obstruct work;
-- Indonesian user-facing labels where appropriate.
-
-Color must communicate state or hierarchy, not decorate. Any future non-neutral brand accent requires an explicit product decision.
-
-### 17.3 Logo
-
-The CS-next logo MUST be an original abstract graphic symbol. It MUST NOT be the OpenAI/ChatGPT logo, a derivative of that logo, a letter, an initial, a number, a monogram, or a typographic combination. It must work in monochrome and remain recognizable at Android launcher-icon sizes, including 24 px and 48 px rendered tests. Any prototype symbol is provisional until separately reviewed and approved as the final logo.
-
 ## 18. Runtime, AI providers, and device constraints
 
 - Primary delivery is an installable Android APK with a private embedded Debian-compatible ARM64 runtime and authenticated loopback Bridge.
