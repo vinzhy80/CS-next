@@ -15,7 +15,6 @@
 
 - `docs/ACTIVE_BATCH.md` is the **only** document that defines the concrete scope, deliverables, acceptance criteria, and two-pass completion map. Read it before choosing or starting implementation work.
 - `docs/PRODUCT_SPECIFICATION.md` defines the complete product requirements; it outranks any narrow batch example.
-- `docs/UI_MAP.md` is the binding UI/UX reference map: study it before Android screen redesign or navigation work, and update it when an approved UI direction changes.
 - `docs/FLEXIBLE_CONTENT_MODEL.md` is the binding product standard for goal-directed adaptive intelligence, creative flexibility, conditional workflows, reference learning, and the acceptance cases that demonstrate those behaviors. Read it before changing creative workflows, agent behavior, content schemas, or production stages.
 - `docs/WORK_INVENTORY.md` records implementation evidence and remaining gaps. Inspect current source before trusting historical notes.
 - `docs/EXECUTION_CONTROL.md` contains engineering and cost boundaries. `docs/WORKFLOW.md` contains execution/reporting conventions.
