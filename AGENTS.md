@@ -1,65 +1,47 @@
-# CS-next — Instructions for Every AI Agent
+# Instructions for every CS-next agent
 
-**READ THIS FILE FIRST. Do not start work until you have read it.**
+Read this file and the relevant canonical documents before changing the product.
 
-## Repository is the sole source of truth
+## Authority
 
-- The canonical source of truth for CS-next is this repository on the `main` branch: product requirements, owner decisions, agent instructions, implementation, acceptance criteria, and progress evidence must be recorded here.
-- Do not rely on ChatGPT memory, prior chat summaries, or an agent's remembered context as authority. They may be incomplete, stale, or unavailable.
-- Before acting, read the relevant current files from `main` and inspect the actual implementation/evidence. If a required decision or constraint is not present in the repository, do not invent it or treat a chat recollection as an approved repository decision; record the uncertainty and seek the owner's direction when it materially blocks work.
-- When the owner makes a durable product decision or changes a requirement, update the appropriate canonical repository document and commit it to `main`. A statement in chat is not a durable project rule until it is captured in the repository.
-- Progress claims must be supported by current source, commits, tests, build artifacts, or other reproducible evidence in the repository/CI. Historical notes are pointers, not proof of current behavior.
-- Keep handoff information in repository files so any authorized agent can resume without relying on private conversational memory.
+- This repository's current `main` branch is the source of truth for CS-next.
+- The owner's latest explicit instruction takes precedence within its scope, subject to law, safety, security, and platform restrictions.
+- Canonical product scope is in `docs/PRODUCT.md`; user experience and onboarding are in `docs/EXPERIENCE.md`; creative behavior is in `docs/WORKFLOWS.md`; system boundaries are in `docs/TECHNICAL_BOUNDARIES.md`; acceptance is in `docs/ACCEPTANCE.md`; execution and evidence are in `docs/DELIVERY.md`.
+- Do not treat chat recollection, old branches, old documentation, screenshots, plans, or historical progress reports as proof of current behavior.
+- If the repository does not establish a material decision, make a safe reversible choice when possible. Ask the owner only when the missing decision genuinely blocks correct work.
 
-## Single active task assignment
+## Product behavior
 
-- `docs/ACTIVE_BATCH.md` is the **only** document that defines the concrete scope, deliverables, acceptance criteria, and two-pass completion map. Read it before choosing or starting implementation work.
-- `docs/PRODUCT_SPECIFICATION.md` defines the complete product requirements; it outranks any narrow batch example.
-- `docs/FLEXIBLE_CONTENT_MODEL.md` is the binding product standard for goal-directed adaptive intelligence, creative flexibility, conditional workflows, reference learning, and the acceptance cases that demonstrate those behaviors. Read it before changing creative workflows, agent behavior, content schemas, or production stages.
-- `docs/WORK_INVENTORY.md` records implementation evidence and remaining gaps. Inspect current source before trusting historical notes.
-- `docs/EXECUTION_CONTROL.md` contains engineering and cost boundaries. `docs/WORKFLOW.md` contains execution/reporting conventions.
-- `docs/STATUS.md` and `docs/SESSION_STATE.md` are evidence/handoff records; they do not create or override task assignments.
-
-If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, follow the latter and correct the stale note when it materially misdirects agents. Do not create another competing task plan.
-
-## Non-negotiable product boundaries
-
-- Build one general-purpose, Android-first Content Studio; do not narrow it to one genre or format.
-- CS-next is a **goal-directed adaptive creative system**, not a rigid wizard, a fixed pipeline, or a collection of forms. Determine the outcome and context first; choose only relevant stages, artifacts, tools, and checks.
-- Structure is a support mechanism, not a gate. A valid task may skip, repeat, reorder, or branch around stages. Never require an artifact (including Script, narration, subtitles, presenter, music, or video scenes) unless the selected deliverable genuinely needs it.
-- Analyze references for transferable techniques and evidence; never overfit to one example or copy its subject as a universal template.
-- Keep research and source verification available wherever factual claims or reference-derived decisions require them.
-- Distinguish observed evidence, hypotheses, and preferences. Learning may create reviewable candidate knowledge; it must not silently rewrite user-owned DNA or approved rules.
-- Be honest about capability boundaries. Do not simulate unavailable analysis, processing, provider access, or verification.
-- Prioritize usable end-to-end product behavior over infrastructure, process, and documentation.
+- Build one coherent Content Studio, not a technical setup utility, diagnostic shell, agent marketplace, or generic chat clone.
+- First-use experience must let a user start a real content task quickly. Do not require provider setup, manual runtime configuration, lengthy DNA forms, or account linking before first value.
+- Setup is progressive and contextual. Explain a requirement only when it becomes relevant; offer sensible defaults and optional detail.
+- Keep the complete general-purpose content scope. Never narrow the product based on one screenshot, genre, example, or recent conversation.
+- Workspace owns durable creative context and reusable resources. Project owns one bounded assignment and its working artifacts. Do not confuse or merge these responsibilities.
+- Treat DNA as flexible guidance, not a mandatory schema or gate. Never silently mutate user-owned foundational DNA.
+- Let the goal determine which workflow stages and artifacts are useful. Stages may be skipped, reordered, repeated, or branched. Never force video scenes, scripts, narration, captions, or music onto tasks that do not need them.
+- Keep Research and source verification available wherever facts or references affect decisions.
+- Distinguish actual inspection from metadata, transcript, thumbnail, or inference. Never claim unavailable provider or modality capabilities.
 - Keep the user in control of consequential edits, export, and publishing approval.
-- Do not silently incur paid-provider or infrastructure costs.
-- Work on the canonical `main` branch unless isolation is genuinely required.
-- Never claim work, tests, commits, or verification that did not happen.
+- Never silently use paid providers, paid infrastructure, or create charges.
 
+## Engineering behavior
 
-If your agent session was already running before this instruction changed, reload this file and stop any work that conflicts with the active part.
+- Inspect current source, tests, data contracts, and integration paths before modifying them. Reuse only what remains correct; replace foundations that obstruct the product.
+- Prefer end-to-end user-visible behavior over isolated endpoints, scaffolding, documentation-only progress, or technical dashboards.
+- Preserve working backend capabilities unless evidence shows they are wrong or obstruct the redesign. Rebuild presentation and interaction without gratuitously rewriting domain logic.
+- Remove dead controls, duplicate navigation, fake success states, placeholder features, and setup steps that expose internal machinery.
+- Every task must deliver at least one real update, fix, or addition. If a substantial external blocker cannot be removed, record SKIP with exact reason, user impact, and revisit condition, then continue with useful work.
+- Use focused checks during development. Do not repeatedly run broad suites or build APKs after every small change. Run the comprehensive applicable checks at the appropriate final stage, then build the intended product debug APK from the verified source.
+- Do not weaken or delete tests to manufacture a pass. Do not claim tests, builds, commits, provider access, or device verification that did not occur.
+- Physical-device testing, release signing, and owner keystore are not delivery prerequisites for the personal-use debug APK target.
 
+## UI/UX is product functionality
 
-## Owner communication and truthful execution
+A screen is not complete merely because it compiles or displays data. Assess task clarity, navigation, information hierarchy, touch ergonomics, accessibility, responsive layout, state preservation, loading/empty/error/retry feedback, and whether a user can finish the intended task. A backend feature without a usable connected surface is not complete.
 
-- Follow the owner's latest explicit instruction as written. Do not replace it with an assumption, an older plan, an agent's preference, or a convenient interpretation.
-- Keep replies and progress reports concise. Do the work; do not substitute long explanations, repeated plans, or promises for implementation.
-- Ask only when a missing decision genuinely blocks safe or correct execution. Do not ask for information already present in the repository.
-- Never invent the owner's words, decisions, progress, approvals, or intent. If the exact instruction cannot be verified in the repository, say so plainly and ask only if it materially affects the work.
-- Do not use fixed progress percentages or declare completion from historical status notes. Reassess actual current implementation against product requirements and acceptance evidence on `main`; distinguish implemented, tested, built, and device-verified states.
-- **UI/UX is part of the product and MUST be included in the overall 0–100% completion assessment.** Count the actual Android user experience alongside backend/engine capabilities: navigation and screen coverage, clear next actions, understandable Indonesian labels, progressive disclosure, responsive/touch-friendly layouts, accessibility, loading/empty/error/retry feedback, state preservation, and end-to-end usability. A backend-complete feature with an absent, confusing, disconnected, or unusable user surface is not complete. Do not report UI as optional polish or exclude it from the overall percentage.
-- A successful APK build does not prove that the product is adaptive, intelligent, or functionally complete. Validate the actual product behavior against `docs/PRODUCT_SPECIFICATION.md` and `docs/FLEXIBLE_CONTENT_MODEL.md`.
-- **Physical-device testing is excluded from the CS-next completion/acceptance scope. Do not schedule it, request it, or count its absence as unfinished work.**
-- **Release signing, owner keystore, and signed-release APK are excluded from the CS-next delivery scope. Do not request credentials, create signing tasks, or count their absence as unfinished work.**
-- Build and verify the personal-use product APK using the repository's supported debug build path. Report build evidence separately from runtime/device verification; do not imply the APK was installed or tested.
-- Report only concrete changes and evidence. If no change was made, say so; if a claim is not verified, label it NOT VERIFIED.
+## Execution and communication
 
-## Mandatory two-pass completion protocol
-
-- `docs/ACTIVE_BATCH.md` is the sole execution map and authorizes exactly two passes: Pass 1 completes all in-scope product implementation/integration and commits the final source; Pass 2 runs final software acceptance checks and then performs one personal-use product debug APK build.
-- Do not split work into more batches, ask the owner to authorize a third pass, or start another implementation/build cycle. A third pass means the two-pass execution FAILED.
-- Pass 1 must audit the complete Product Specification and Acceptance requirements against current source and reconcile every open inventory item. No feature, screen, integration, deliverable type, or acceptance gap may be silently ignored.
-- Do not build an APK during Pass 1. In Pass 2, freeze the Pass 1 commit, run final applicable checks first, then build the product debug APK exactly once from that same commit.
-- Any unresolved required item, final-check failure, or APK build failure means FAILED/INCOMPLETE. Do not hide gaps as SKIP or claim success without evidence.
-- Physical-device testing and release signing remain explicitly excluded, not pending work or blockers. The only APK target is the personal-use product debug APK.
+- Work on `main` unless isolation is genuinely needed.
+- Avoid parallel branches, competing instruction files, duplicate plans, and repeated handoffs.
+- Make changes directly when the task is clear; do not replace implementation with another plan.
+- Keep reports concise and evidence-based. Separate implemented, tested, built, and not verified.
