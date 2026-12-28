@@ -185,7 +185,7 @@ fun ProjectWorkspaceScreen(
                         "workspace_id" to workspaceId,
                         "project_id" to projectId,
                         "export_id" to handoffId,
-                        "file_name" to "handoff.zip"
+                        "file" to "handoff.zip"
                     ).joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
                     staged = File.createTempFile("csnext-handoff-", ".zip", context.cacheDir)
                     withContext(Dispatchers.IO) {
