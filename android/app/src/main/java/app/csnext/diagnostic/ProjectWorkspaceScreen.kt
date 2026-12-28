@@ -190,8 +190,9 @@ fun ProjectWorkspaceScreen(
                     staged = File.createTempFile("csnext-handoff-", ".zip", context.cacheDir)
                     withContext(Dispatchers.IO) {
                         client.downloadToFile("/v1/export/download?$query", staged!!, 2L * 1024L * 1024L * 1024L)
-                        context.contentResolver.openOutputStream(uri, "w").use { output ->
-                            requireNotNull(output) { "Lokasi penyimpanan tidak dapat dibuka" }
+                        val destination = context.contentResolver.openOutputStream(uri, "w")
+                        requireNotNull(destination) { "Lokasi penyimpanan tidak dapat dibuka" }
+                        destination.use { output ->
                             staged!!.inputStream().use { input -> input.copyTo(output) }
                         }
                     }
@@ -257,6 +258,7 @@ fun ProjectWorkspaceScreen(
                         StudioTab.MEDIA -> "Kelola aset dan status hak penggunaannya."
                         StudioTab.EDIT -> "Atur timeline dan proses render."
                         StudioTab.REVIEW -> "Periksa hasil dan berikan persetujuan."
+                        StudioTab.DELIVER -> "Siapkan paket final untuk serah-terima manual."
                     },
                     fontSize = 12.sp, color = Muted
                 )
