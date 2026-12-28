@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -173,8 +172,6 @@ class ProductShellActivity : ComponentActivity() {
     ) {
         var runtimeReady by remember { mutableStateOf(false) }
         var bootAttempt by remember { mutableIntStateOf(0) }
-        var bootMessage by remember { mutableStateOf("Menyiapkan ruang kerja…") }
-        var runtimeDetail by remember { mutableStateOf("") }
         var runtimeStep by remember { mutableIntStateOf(1) }
         var runtimeStepTitle by remember { mutableStateOf("Menyiapkan fondasi Linux") }
         var runtimeStepDetail by remember { mutableStateOf("Mempersiapkan komponen lokal untuk pertama kali.") }
@@ -491,7 +488,6 @@ class ProductShellActivity : ComponentActivity() {
                             runtimeStepTitle = progress.title
                             runtimeStepDetail = progress.detail
                             runtimeDownloadPercent = progress.downloadPercent
-                            runtimeDetail = ""
                         }
                     }
                 }
@@ -531,20 +527,14 @@ class ProductShellActivity : ComponentActivity() {
             scope.launch {
                 runtimeReady = false
                 bootError = null
-                bootMessage = "Menyiapkan ruang kerja…"
-                runtimeDetail = ""
                 try {
                     if (!bridgeHealthy()) {
                         val ready = withContext(Dispatchers.IO) {
                             RuntimeSetup.isRuntimeReady(this@ProductShellActivity)
                         }
                         if (!ready) {
-                            bootMessage = "Menyiapkan ruang kerja"
-                            runtimeDetail = "Komponen lokal dipasang sekali pada pemakaian pertama. Penyiapan tetap berjalan bila layar ini ditinggalkan."
                             provisionWithService()
                         }
-                        bootMessage = "Menyalakan layanan lokal…"
-                        runtimeDetail = ""
                         startBridgeService()
                         val healthy = awaitBridgeHealth(120_000)
                         if (!healthy) throw IllegalStateException(bridgeFailure())
@@ -553,7 +543,6 @@ class ProductShellActivity : ComponentActivity() {
                     loadAndResume()
                 } catch (e: Exception) {
                     bootError = e.message ?: e.javaClass.simpleName
-                    bootMessage = "Ruang kerja belum siap"
                     runtimeDetail = ""
                 }
             }
