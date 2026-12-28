@@ -48,7 +48,6 @@ python -m unittest discover -s tests -v
 
 Set `CSNEXT_WORKSPACES_DIR` to choose a persistent local storage directory. Otherwise, data is stored under `~/.cs-next/workspaces`. Workspace records use independent UUID directories and atomic JSON writes. Projects are stored under their owning Workspace, have independent UUIDs, and begin in the `draft` status. References are canonical Workspace records explicitly linked to Projects; legacy Project-local references remain readable. Project Research stores working claims and evidence assessments against references visible to that Project. Curated reusable findings live in the Workspace Knowledge Library and are explicitly linked back to Projects. Each Project can also hold one editable planning document containing its concept, script sections, and scene plan. Scene-level source links are validated against References and Research records in that same Project. Project content records cover articles, blog posts, newsletters, videos (short/long), audio/podcasts, social posts/threads, carousels, stories, images, thumbnails, infographics, and captions. Each content record can carry platform-specific variants, media asset IDs, workflow status, and publication history for multiple platform/account targets. Publication tracking is metadata only; it does not upload or schedule posts. The Workspace Media Library stores reusable files once and shares them with Projects through explicit links. The Workspace Gallery is a read-only index over Project Content and linked media. It exposes Script lineage, platform-variant completeness, and publication state without returning full content bodies. It is not a renderer or export system.
 
-
 ## Local app Bridge (initial integration layer)
 
 The Python Bridge exposes the existing Workspace/Project/Reference/Research/Planning/Media metadata/Content/Publication-record operations to a native app over authenticated loopback HTTP.
@@ -84,7 +83,6 @@ Approved Content can create a real local text export through Bridge action `expo
 
 This is a source implementation, not yet a verified Android-to-runtime connection. [Product Acceptance](docs/PRODUCT_ACCEPTANCE.md) describes the eventual user and release outcomes; it is not a prerequisite for continuing development.
 
-
 ### Run the Python Bridge in Debian/PRoot
 
 The rootfs installer now includes Debian `python3`, which is required by the CS domain engine. The foreground launcher below is intended to be owned by the future Android runtime supervisor:
@@ -99,8 +97,6 @@ CSNEXT_BRIDGE_TOKEN="<app-generated-random-token-at-least-32-characters>" \
 CS_IMPORT_DIR="/app-private/cs-data/import-staging" \
 bash spikes/android-runtime/run-debian-bridge.sh
 ```
-
-The engine directory must contain the `engine/` Python package. The launcher mounts the app-private import staging directory read/write at `/mnt/csimport`; the Bridge accepts imports only from this directory. The native Android shell (`StudioActivity`) uses the framework document picker to copy a user-selected URI into `filesDir/csdata/import-staging` before calling `workspace_media.import` with `/mnt/csimport/<file>`. `CsBridgeService` supervises this launcher as a foreground service, creates the app-owned token before start, reads it from private SharedPreferences, and passes it only through the process environment; `CsBridgeClient` checks authenticated `GET /v1/health` over loopback with `Proxy.NO_PROXY`. The shell and service were exercised in an x86_64 API 28 software emulator with a test-only Termux Python shim (evidence: `docs/evidence/step2-emulator-2026-12-22/`). A later .agent4 diagnostic run verified Debian ARM64/PRoot and Cybara provider/MCP execution on the target Android device; the complete product-app flow and product UI device acceptance remain unverified.
 
 The authenticated `GET /v1/capabilities` endpoint lists the Bridge operations and explicitly marks product systems that are not implemented. `GET /v1/health` reports `bridge_ready`; it also reports `product_ready: false` while the complete Content Studio workflow is unfinished. Bridge availability must never be presented as overall product readiness.
 
@@ -119,7 +115,6 @@ python -m engine.workspace_cli update-publication <workspace-uuid> <project-uuid
 ```
 
 Publication records can track multiple accounts and platforms for one content item. `publication.prepare` creates a read-only manual handoff with the chosen platform variant, linked active account, and checksum-verified media references. It does not include media binaries in a ZIP, perform uploads, schedule posts, or call platform APIs; the user reviews and posts manually. Media asset IDs are validated against the Project-visible Media Library: legacy Project-local assets plus Workspace assets explicitly linked to that Project. The existing CLI import-asset command remains a Project-local compatibility import. New reusable Workspace media is stored once in the Workspace Media Library and shared through Project links.
-
 
 Media Library commands:
 
