@@ -985,58 +985,76 @@ class ProductShellActivity : ComponentActivity() {
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA2AAB6))
                 Spacer(Modifier.height(24.dp))
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    color = Color(0xFF171C24),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    listOf("Home", "Inbox", "Explore", "Copilot").forEach { tab ->
-                        val active = selectedTab == tab
-                        TextButton(
-                            onClick = {
-                                selectedTab = tab
-                                when (tab) {
-                                    "Home" -> {
-                                        if (selectedProject != null) selectedProject = null
-                                        status = if (selectedWorkspace != null) "Workspace aktif: ${selectedWorkspace!!.name}" else "Pilih Workspace untuk melanjutkan."
-                                    }
-                                    "Inbox" -> {
-                                        if (selectedWorkspace == null) status = "Pilih Workspace untuk melihat aktivitas."
-                                        else scope.launch {
-                                            loading = true
-                                            try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
-                                            catch (e: Exception) { status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName) }
-                                            finally { loading = false }
+                    Row(
+                        Modifier.fillMaxWidth().padding(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("Home", "Inbox", "Explore", "Copilot").forEach { tab ->
+                            val active = selectedTab == tab
+                            Surface(
+                                color = if (active) Color(0xFF303846) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).testTag("tab_${tab.lowercase()}")
+                                    .clickable(enabled = !loading) {
+                                        selectedTab = tab
+                                        when (tab) {
+                                            "Home" -> {
+                                                if (selectedProject != null) selectedProject = null
+                                                status = if (selectedWorkspace != null) "Workspace aktif: ${selectedWorkspace!!.name}" else "Pilih Workspace untuk melanjutkan."
+                                            }
+                                            "Inbox" -> {
+                                                if (selectedWorkspace == null) status = "Pilih Workspace untuk melihat aktivitas."
+                                                else scope.launch {
+                                                    loading = true
+                                                    try { loadInboxJobs(); status = "Aktivitas Workspace dimuat." }
+                                                    catch (e: Exception) { status = "Inbox gagal dimuat: " + (e.message ?: e.javaClass.simpleName) }
+                                                    finally { loading = false }
+                                                }
+                                            }
+                                            "Explore" -> {
+                                                selectedProject = null
+                                                status = if (selectedWorkspace != null) "Jelajahi Project, DNA Workspace, Research, dan Library." else "Pilih Workspace untuk menjelajahi konten."
+                                            }
+                                            "Copilot" -> {
+                                                selectedTab = "Home"
+                                                val ws = selectedWorkspace
+                                                val pr = selectedProject
+                                                if (ws != null && pr != null) {
+                                                    startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)
+                                                        .putExtra("workspace_id", ws.id)
+                                                        .putExtra("project_id", pr.id)
+                                                        .putExtra("workspace_name", ws.name)
+                                                        .putExtra("project_title", projectTitle.ifBlank { pr.name }))
+                                                } else {
+                                                    status = "Buka sebuah Project untuk memulai Copilot."
+                                                }
+                                            }
                                         }
                                     }
-                                    "Explore" -> {
-                                        selectedProject = null
-                                        status = if (selectedWorkspace != null) "Jelajahi Project, DNA Workspace, Research, dan Library." else "Pilih Workspace untuk menjelajahi konten."
-                                    }
-                                    "Copilot" -> {
-                                        selectedTab = "Home"
-                                        val ws = selectedWorkspace
-                                        val pr = selectedProject
-                                        if (ws != null && pr != null) {
-                                            startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)
-                                                .putExtra("workspace_id", ws.id)
-                                                .putExtra("project_id", pr.id)
-                                                .putExtra("workspace_name", ws.name)
-                                                .putExtra("project_title", projectTitle.ifBlank { pr.name }))
-                                        } else {
-                                            status = "Buka sebuah Project untuk memulai Copilot."
-                                        }
-                                    }
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        tab,
+                                        color = if (active) Color(0xFFF1F3F6) else Color(0xFF8993A2),
+                                        style = if (active) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
+                                    )
+                                    if (active) Surface(
+                                        color = Color(0xFFE7EAF0),
+                                        shape = RoundedCornerShape(4.dp),
+                                        modifier = Modifier.height(3.dp).fillMaxWidth(0.32f)
+                                    ) {}
                                 }
-                            },
-                            enabled = !loading,
-                            modifier = Modifier.testTag("tab_${tab.lowercase()}")
-                        ) {
-                            Text(
-                                tab,
-                                color = if (active) Color(0xFFF1F3F6) else Color(0xFF8993A2),
-                                style = if (active) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
-                            )
+                            }
                         }
                     }
                 }
