@@ -179,6 +179,7 @@ class ProductShellActivity : ComponentActivity() {
         var runtimeDownloadPercent by remember { mutableStateOf<Int?>(null) }
         var bootError by remember { mutableStateOf<String?>(null) }
         var status by remember { mutableStateOf("") }
+        var selectedTab by remember { mutableStateOf("Home") }
         val workspaces = remember { mutableStateListOf<NamedId>() }
         val projects = remember { mutableStateListOf<NamedId>() }
         var selectedWorkspace by remember { mutableStateOf<NamedId?>(null) }
@@ -645,8 +646,9 @@ class ProductShellActivity : ComponentActivity() {
         }
 
         Surface(Modifier.fillMaxSize(), color = Color(0xFFF7F7F5)) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -930,6 +932,47 @@ class ProductShellActivity : ComponentActivity() {
                 }
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFF686868))
                 Spacer(Modifier.height(24.dp))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("Home", "Inbox", "Explore", "Copilot").forEach { tab ->
+                        val active = selectedTab == tab
+                        TextButton(
+                            onClick = {
+                                selectedTab = tab
+                                when (tab) {
+                                    "Home" -> navigateHome()
+                                    "Inbox" -> status = if (loading) "Pekerjaan sedang diproses." else "Tidak ada aktivitas tertunda."
+                                    "Explore" -> navigateHome()
+                                    "Copilot" -> {
+                                        val ws = selectedWorkspace
+                                        val pr = selectedProject
+                                        if (ws != null && pr != null) {
+                                            startActivity(Intent(this@ProductShellActivity, StudioActivity::class.java)
+                                                .putExtra("workspace_id", ws.id)
+                                                .putExtra("project_id", pr.id)
+                                                .putExtra("workspace_name", ws.name)
+                                                .putExtra("project_title", projectTitle.ifBlank { pr.name }))
+                                        } else {
+                                            status = "Buka sebuah Project untuk memulai Copilot."
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !loading,
+                            modifier = Modifier.testTag("tab_${tab.lowercase()}")
+                        ) {
+                            Text(
+                                tab,
+                                color = if (active) Color(0xFF171717) else Color(0xFF777777),
+                                style = if (active) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
             }
         }
     }
