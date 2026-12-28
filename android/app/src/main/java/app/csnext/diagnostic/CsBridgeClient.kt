@@ -53,7 +53,7 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
             "asset_type" to assetType,
             "filename" to file.name
         ).joinToString("&") { (key, value) ->
-            "$key=\${URLEncoder.encode(value, "UTF-8")}"
+            "$key=${URLEncoder.encode(value, "UTF-8")}"
         }
         val connection = (URL("$baseUrl/v1/media/upload?$query").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             requestMethod = "PUT"
