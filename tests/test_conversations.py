@@ -75,6 +75,7 @@ class ConversationPersistenceTests(unittest.TestCase):
         thread = create_conversation()
         invalid = [
             {"role": "developer", "content": "x"},
+            {"role": ["user"], "content": "x"},
             {"role": "user", "content": ""},
             {"role": "user", "content": "x", "attachments": [{"name": "../escape"}]},
             {"role": "user", "content": "x", "metadata": ["not", "object"]},
