@@ -49,5 +49,7 @@ If your agent session was already running before this instruction changed, reloa
 - Never invent the owner's words, decisions, progress, approvals, or intent. If the exact instruction cannot be verified in the repository, say so plainly and ask only if it materially affects the work.
 - Do not use fixed progress percentages or declare completion from historical status notes. Reassess actual current implementation against product requirements and acceptance evidence on `main`; distinguish implemented, tested, built, and device-verified states.
 - A successful APK build does not prove that the product is adaptive, intelligent, or functionally complete. Validate the actual product behavior against `docs/PRODUCT_SPECIFICATION.md` and `docs/FLEXIBLE_CONTENT_MODEL.md`.
-- Do not make release signing or physical-device testing mandatory when the owner explicitly excludes them from the current task. Report them separately as not performed.
+- **Physical-device testing is excluded from the CS-next completion/acceptance scope. Do not schedule it, request it, or count its absence as unfinished work.**
+- **Release signing, owner keystore, and signed-release APK are excluded from the CS-next delivery scope. Do not request credentials, create signing tasks, or count their absence as unfinished work.**
+- Build and verify the personal-use product APK using the repository's supported debug build path. Report build evidence separately from runtime/device verification; do not imply the APK was installed or tested.
 - Report only concrete changes and evidence. If no change was made, say so; if a claim is not verified, label it NOT VERIFIED.
