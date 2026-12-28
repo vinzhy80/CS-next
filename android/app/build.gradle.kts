@@ -6,6 +6,7 @@ plugins {
 
 val releaseStoreFile = providers.environmentVariable("CSNEXT_RELEASE_STORE_FILE").orNull
 val productBuild = providers.gradleProperty("productBuild").getOrElse("false").toBoolean()
+val productVersionCode = providers.gradleProperty("productVersionCode").getOrElse("2").toInt()
 val productDebugSigning = providers.gradleProperty("productDebugSigning").getOrElse("false").toBoolean()
 val productDebugStoreFile = providers.environmentVariable("CSNEXT_DEBUG_KEYSTORE_PATH").orNull
 val productDebugStorePassword = providers.environmentVariable("CSNEXT_DEBUG_KEYSTORE_PASSWORD").orNull
@@ -35,7 +36,7 @@ android {
         // files on Android 10+. This is not a Play Store distribution setting.
         targetSdk = 28
         // Increment product versionCode for every sideloaded update.
-        versionCode = if (productBuild) 2 else 1
+        versionCode = if (productBuild) productVersionCode else 1
         versionName = if (productBuild) "0.3.1" else "0.1.0-diagnostic"
     }
 
