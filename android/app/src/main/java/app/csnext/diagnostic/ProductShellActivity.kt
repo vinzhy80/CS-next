@@ -485,12 +485,14 @@ class ProductShellActivity : ComponentActivity() {
                 if (serviceRunning) sawService = true
                 if (snapshot.message.isNotBlank()) {
                     val progress = RuntimeSetupProgressMapper.fromMessage(snapshot.message)
-                    withContext(Dispatchers.Main) {
-                        runtimeStep = progress.step
-                        runtimeStepTitle = progress.title
-                        runtimeStepDetail = progress.detail
-                        runtimeDownloadPercent = progress.downloadPercent
-                        runtimeDetail = ""
+                    if (progress != null) {
+                        withContext(Dispatchers.Main) {
+                            runtimeStep = progress.step
+                            runtimeStepTitle = progress.title
+                            runtimeStepDetail = progress.detail
+                            runtimeDownloadPercent = progress.downloadPercent
+                            runtimeDetail = ""
+                        }
                     }
                 }
                 when (snapshot.phase) {
