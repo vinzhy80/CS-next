@@ -2,7 +2,7 @@
 
 **Date:** 28 December 2026
 **Repository:** `vinzhy80/CS-next` · branch `main`
-**Frozen Pass 1 source commit:** `795314d`
+**Pass 1/Pass 2 verified+build source commit:** `795314d` · **Current `main` HEAD:** `58e5eca` (adds only the verification harness, tests, manual workflow, and docs; no product-behavior change). Core tests run `52207049327` PASS for `58e5eca`; local full suite: 595 tests OK, 1 skipped.
 **Pass 1 disposition matrix:** [PASS1_DISPOSITION_MATRIX.md](PASS1_DISPOSITION_MATRIX.md)
 **Current status/evidence log:** [STATUS.md](STATUS.md)
 
