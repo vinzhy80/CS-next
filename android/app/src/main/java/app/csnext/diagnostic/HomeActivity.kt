@@ -1,43 +1,37 @@
 package app.csnext.diagnostic
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
 
 private val Ink = Color(0xFF202522)
 private val Muted = Color(0xFF69736D)
 private val Paper = Color(0xFFF7F8F5)
-private val Line = Color(0xFFE4E8E2)
 private val Accent = Color(0xFF315C4A)
 
 class HomeActivity : ComponentActivity() {
@@ -46,105 +40,231 @@ class HomeActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(247, 248, 245)
         window.navigationBarColor = android.graphics.Color.rgb(247, 248, 245)
         @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility =
-            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        ensureBridgeToken(this)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
-                primary = Accent,
-                onPrimary = Color.White,
-                background = Paper,
-                surface = Color.White,
-                onSurface = Ink,
-                onBackground = Ink,
-                outline = Line
-            )) {
-                FreshStudioHome(
-                    onStart = { startLocalRuntime() }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Accent, onPrimary = Color.White, background = Paper, surface = Color.White, onSurface = Ink, onBackground = Ink)) {
+                ContentStudioHome(
+                    onStartRuntime = { RuntimeProvisioningService.requestStart(this) },
+                    onStartBridge = { startBridge() }
                 )
             }
         }
-        if (!RuntimeSetup.isRuntimeReady(this)) startLocalRuntime()
-        else startBridge()
-    }
-
-    private fun startLocalRuntime() {
-        RuntimeProvisioningService.requestStart(this)
+        if (!RuntimeSetup.isRuntimeReady(this)) RuntimeProvisioningService.requestStart(this) else startBridge()
     }
 
     private fun startBridge() {
-        val prefs = getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
-        val token = prefs.getString("bridge_token", "").orEmpty()
-        if (token.length >= 32) {
-            val intent = Intent(this, CsBridgeService::class.java).setAction(CsBridgeService.ACTION_START)
-            androidx.core.content.ContextCompat.startForegroundService(this, intent)
+        ensureBridgeToken(this)
+        androidx.core.content.ContextCompat.startForegroundService(
+            this, Intent(this, CsBridgeService::class.java).setAction(CsBridgeService.ACTION_START)
+        )
+    }
+
+    private fun ensureBridgeToken(context: Context) {
+        val prefs = context.getSharedPreferences(CsBridgeService.PREFS, MODE_PRIVATE)
+        if (prefs.getString("bridge_token", "").orEmpty().length >= 32) return
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        prefs.edit().putString("bridge_token", bytes.joinToString("") { "%02x".format(it) })
+            .putInt("bridge_port", 8765).apply()
+    }
+}
+
+@Composable
+private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var runtime by remember { mutableStateOf(RuntimeStatusStore.read(context)) }
+    var bridge by remember { mutableStateOf(RuntimeStatusStore.readBridge(context)) }
+    var workspaces by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var selected by remember { mutableStateOf<JSONObject?>(null) }
+    var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var showWorkspace by remember { mutableStateOf(false) }
+    var showProject by remember { mutableStateOf(false) }
+    var showDna by remember { mutableStateOf(false) }
+    var workspaceName by remember { mutableStateOf("") }
+    var workspaceDescription by remember { mutableStateOf("") }
+    var projectTitle by remember { mutableStateOf("") }
+    var projectBrief by remember { mutableStateOf("") }
+
+    fun client(): CsBridgeClient {
+        val prefs = context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE)
+        return CsBridgeClient("http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
+    }
+    suspend fun loadWorkspaces() {
+        val data = withContext(Dispatchers.IO) { client().execute("workspace.list", JSONObject()) }
+        val rows = data.optJSONArray("workspaces").asObjects()
+        val selectedId = selected?.optString("id")
+        workspaces = rows
+        selected = rows.firstOrNull { it.optString("id") == selectedId }
+    }
+    suspend fun loadProjects(id: String) {
+        val data = withContext(Dispatchers.IO) { client().execute("project.list", JSONObject().put("workspace_id", id)) }
+        projects = data.optJSONArray("projects").asObjects()
+    }
+    fun perform(block: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            error = ""
+            try { block() } catch (e: Exception) { error = e.message ?: "Operasi gagal" }
+            finally { busy = false }
         }
     }
 
-}
-
-@androidx.compose.runtime.Composable
-private fun FreshStudioHome(onStart: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var snapshot by remember { mutableStateOf(RuntimeStatusStore.Snapshot(null, "", "", 0L)) }
-    var bridge by remember { mutableStateOf("" to "") }
     LaunchedEffect(context) {
         while (true) {
-            snapshot = RuntimeStatusStore.read(context)
-            bridge = RuntimeStatusStore.readBridge(context)
-            delay(1200)
+            runtime = RuntimeStatusStore.read(context)
+            val currentBridge = RuntimeStatusStore.readBridge(context)
+            bridge = currentBridge
+            if (RuntimeSetup.isRuntimeReady(context) && currentBridge.first != "running" && !CsBridgeService.isRunning) onStartBridge()
+            if (currentBridge.first == "running") {
+                try { loadWorkspaces() } catch (e: Exception) { error = e.message ?: "Bridge tidak dapat dihubungi" }
+            }
+            delay(5000)
         }
     }
-    Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
-        ) {
+    LaunchedEffect(selected?.optString("id"), bridge.first) {
+        val id = selected?.optString("id").orEmpty()
+        if (id.isNotBlank() && bridge.first == "running") {
+            try { loadProjects(id) } catch (e: Exception) { error = e.message ?: "Project tidak dapat dimuat" }
+        } else if (id.isBlank()) projects = emptyList()
+    }
+
+    Surface(Modifier.fillMaxSize(), color = Paper) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("CS-next", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                Column(Modifier.weight(1f)) {
+                    Text("CS-next", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text("CONTENT STUDIO", fontSize = 10.sp, letterSpacing = 2.sp, color = Muted)
                 }
-                Text("LOCAL", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Accent, fontWeight = FontWeight.SemiBold)
+                Text(if (bridge.first == "running") "LOKAL AKTIF" else "MENYIAPKAN", fontSize = 10.sp, letterSpacing = 1.sp, color = Accent, fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Ruang kerja kreatif", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, color = Ink)
-            Text(
-                "Tempat untuk mengembangkan ide, riset, merancang, dan menyiapkan konten.",
-                fontSize = 14.sp, lineHeight = 21.sp, color = Muted
-            )
-            Column(
-                modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("LINGKUNGAN LOKAL", fontSize = 10.sp, letterSpacing = 1.4.sp, color = Muted, fontWeight = FontWeight.SemiBold)
-                Text(
-                    when {
-                        RuntimeSetup.isRuntimeReady(context) && bridge.first == "running" -> "Siap digunakan"
-                        snapshot.phase == RuntimeStatusStore.Phase.FAILED -> "Penyiapan memerlukan perhatian"
-                        snapshot.phase == RuntimeStatusStore.Phase.RUNNING -> "Menyiapkan lingkungan"
-                        RuntimeSetup.isRuntimeReady(context) -> "Menyalakan layanan lokal"
-                        else -> "Menyiapkan lingkungan pertama kali"
-                    },
-                    fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Ink
-                )
-                Text(
-                    snapshot.error.ifBlank { snapshot.message.ifBlank { bridge.second.ifBlank { "CS-next menjalankan mesin kerja di perangkat ini." } } },
-                    fontSize = 13.sp, lineHeight = 19.sp, color = Muted
-                )
-                Button(
-                    onClick = onStart,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
-                ) {
-                    Text(if (snapshot.phase == RuntimeStatusStore.Phase.FAILED) "Coba lagi" else "Periksa lingkungan")
+            Text(selected?.optString("name") ?: "Ruang kerja kreatif", fontSize = 26.sp, fontWeight = FontWeight.Medium, color = Ink)
+            Text(if (bridge.first == "running") "Identitas kreatif, referensi, riset, dan pekerjaan konten dalam satu Workspace." else runtime.error.ifBlank { runtime.message.ifBlank { "Menyiapkan mesin kerja lokal…" } }, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+
+            if (bridge.first != "running") {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Mesin kerja lokal", fontWeight = FontWeight.SemiBold)
+                        Text(bridge.second.ifBlank { "CS menjalankan engine pada lingkungan Debian pribadi." }, color = Muted, fontSize = 13.sp)
+                        Button(onClick = onStartRuntime, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (runtime.phase == RuntimeStatusStore.Phase.FAILED) "Coba lagi" else "Siapkan lingkungan") }
+                        if (runtime.phase == RuntimeStatusStore.Phase.READY) TextButton(onClick = onStartBridge) { Text("Nyalakan layanan data") }
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (selected == null) "WORKSPACE" else "PROJECT", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (selected != null) TextButton(onClick = { selected = null; projects = emptyList() }) { Text("Semua Workspace") }
+                    Button(onClick = {
+                        if (selected == null) { workspaceName = ""; workspaceDescription = ""; showWorkspace = true }
+                        else { projectTitle = ""; projectBrief = ""; showProject = true }
+                    }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+                if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
+                if (selected == null) {
+                    if (workspaces.isEmpty()) Text("Belum ada Workspace. Buat ruang kerja untuk menyimpan DNA, referensi, pengetahuan, akun, dan hasil konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(workspaces, key = { it.optString("id") }) { ws ->
+                            Card(Modifier.fillMaxWidth().clickable { selected = ws }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(ws.optString("name"), fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text(ws.optString("description").ifBlank { "Belum ada deskripsi" }, fontSize = 12.sp, color = Muted, maxLines = 2)
+                                    Text("Buka ruang kerja →", fontSize = 12.sp, color = Accent)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("DNA WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showDna = true }) { Text("Atur DNA") }
+                    }
+                    Text(selected?.optString("description").orEmpty().ifBlank { "DNA dan pekerjaan kreatif Workspace ini." }, color = Muted, fontSize = 13.sp)
+                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk menyimpan brief dan memulai alur konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(projects, key = { it.optString("id") }) { project ->
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(project.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text(project.optString("brief").ifBlank { "Brief belum diisi" }, color = Muted, fontSize = 12.sp, maxLines = 3)
+                                    Text("Tahap: " + project.optString("status", "draft"), color = Accent, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Text("Workspace dan alur produksi akan tersedia setelah fondasi baru diimplementasikan.", fontSize = 12.sp, lineHeight = 18.sp, color = Muted)
+        }
+    }
+
+    if (showWorkspace) SimpleDialog("Workspace baru", "Buat Workspace", { showWorkspace = false }, {
+        perform {
+            val created = withContext(Dispatchers.IO) { client().execute("workspace.create", JSONObject().put("name", workspaceName.trim()).put("description", workspaceDescription.trim()).put("dna", JSONObject())) }
+            loadWorkspaces()
+            selected = created
+        }
+        showWorkspace = false
+    }) {
+        OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama Workspace") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
+    }
+
+    if (showProject) SimpleDialog("Project baru", "Buat Project", { showProject = false }, {
+        val id = selected?.optString("id").orEmpty()
+        perform {
+            withContext(Dispatchers.IO) { client().execute("project.create", JSONObject().put("workspace_id", id).put("title", projectTitle.trim()).put("brief", projectBrief.trim())) }
+            loadProjects(id)
+        }
+        showProject = false
+    }) {
+        OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Nama Project") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief awal") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+    }
+
+    if (showDna && selected != null) {
+        val original = selected!!.optJSONObject("dna") ?: JSONObject()
+        var purpose by remember(selected?.optString("id")) { mutableStateOf(original.optString("purpose")) }
+        var audience by remember(selected?.optString("id")) { mutableStateOf(original.optString("audience")) }
+        var positioning by remember(selected?.optString("id")) { mutableStateOf(original.optString("positioning")) }
+        var voice by remember(selected?.optString("id")) { mutableStateOf(original.optString("voice")) }
+        var standards by remember(selected?.optString("id")) { mutableStateOf(original.optString("content_standards")) }
+        var constraints by remember(selected?.optString("id")) { mutableStateOf(original.optString("constraints")) }
+        SimpleDialog("DNA Workspace", "Simpan DNA", { showDna = false }, {
+            val id = selected?.optString("id").orEmpty()
+            val dna = JSONObject(original.toString()).put("purpose", purpose.trim()).put("audience", audience.trim())
+                .put("positioning", positioning.trim()).put("voice", voice.trim())
+                .put("content_standards", standards.trim()).put("constraints", constraints.trim())
+            perform {
+                val updated = withContext(Dispatchers.IO) { client().execute("workspace.update_dna", JSONObject().put("workspace_id", id).put("dna", dna)) }
+                selected = updated
+                loadWorkspaces()
+            }
+            showDna = false
+        }) {
+            OutlinedTextField(purpose, { purpose = it }, label = { Text("Tujuan") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(audience, { audience = it }, label = { Text("Audiens") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(positioning, { positioning = it }, label = { Text("Arah / positioning") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(voice, { voice = it }, label = { Text("Karakter dan gaya suara") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(standards, { standards = it }, label = { Text("Standar konten") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(constraints, { constraints = it }, label = { Text("Batasan dan larangan") }, modifier = Modifier.fillMaxWidth())
         }
     }
 }
+
+@Composable
+private fun SimpleDialog(title: String, action: String, dismiss: () -> Unit, confirm: () -> Unit, fields: @Composable () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title, fontWeight = FontWeight.SemiBold, color = Ink) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) { fields() } },
+        confirmButton = { Button(onClick = confirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Batal") } },
+        containerColor = Color.White
+    )
+}
+
+private fun JSONArray?.asObjects(): List<JSONObject> =
+    if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
