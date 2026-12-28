@@ -17,7 +17,7 @@ Status has two separate dimensions. They do not contradict each other:
    - GitHub Actions Android diagnostic APK run `52204771931`: **PASS** (Gradle Kotlin compile, Robolectric `testDebugUnitTest`, diagnostic APK, and product debug APK).
    - Local focused test run during implementation: 148 tests OK.
 2. **Product-capability status — INCOMPLETE for full product sign-off.**
-   - Live provider/model semantic multimodal inspection: **NOT VERIFIED** (no provider credentials).
+   - Live provider/model semantic multimodal inspection: **SKIP** (no provider credentials). Real verification path: `python3 -m engine.multimodal_verification`, `tests/test_multimodal_provider_verification.py`, and manual workflow `multimodal-verification.yml`. Without credentials it reports SKIP clearly and is not counted as PASS.
    - PDF visual/OCR extraction for image-based pages: **NOT IMPLEMENTED** (text pages and `unextracted_pages` reporting exist).
    - Full interactive preview: **partial** (bounded prefix preview render only).
 
@@ -41,5 +41,5 @@ This is a debug-signed private testing artifact. It was not installed or exercis
 ## Evidence boundary
 
 - CI results apply only to source commit `795314d`. Later commits are documentation-only and do not change source.
-- Synthetic transport, MCP payload, and FFmpeg tests prove software behavior, not that a live model semantically watched/heard media.
+- Synthetic transport, MCP payload, and FFmpeg tests prove software behavior, not that a live model semantically watched/heard media. The opt-in provider harness performs the real check when credentials are supplied; current CI/local run is SKIP.
 - Historical notes in `STATUS.md`, `WORK_INVENTORY.md`, and `SESSION_STATE.md` describe their named earlier commits and are superseded for current status by this assessment, `STATUS.md` top section, and the disposition matrix.

@@ -24,7 +24,7 @@
 
 - **Frozen Pass 1 source commit:** `795314d`. Later commits are documentation/evidence only.
 - **Pass 1 in-scope executable source: closed.** Rights review (engine, Bridge, Android Library UI), Wikimedia Commons video footage candidate search, PDF per-page text extraction with `unextracted_pages` reporting, Android Studio question-choice UI, and logo resources are implemented and tested. Matrix: `docs/PASS1_DISPOSITION_MATRIX.md`.
-- **Pass 1 full product sign-off: INCOMPLETE** for external-capability limits only: live provider semantic multimodal inspection NOT VERIFIED (no credentials), PDF visual/OCR NOT IMPLEMENTED, full interactive preview partial (bounded prefix).
+- **Pass 1 full product sign-off: INCOMPLETE** for external-capability limits only: live provider semantic multimodal inspection **SKIP** (no credentials; real verification path `engine/multimodal_verification.py`, test `tests/test_multimodal_provider_verification.py`, manual workflow `multimodal-verification.yml`), PDF visual/OCR NOT IMPLEMENTED, full interactive preview partial (bounded prefix).
 - **Pass 2 verification: PASS** on `795314d` — Core tests run `52204693384` PASS; Android run `52204771931` PASS (Kotlin compile, Robolectric, diagnostic APK, product debug APK).
 - **Product debug APK:** `cs-next-product-debug`, artifact ID `18014147105`, 39,756,499 bytes, archive SHA-256 `836e7ec127c97f25b4ae46a16dac9cf24507ef3aba2ebf7cf9382f5a2efc1aec`, expires 2027-01-11. Not installed/device-tested. Physical-device testing and release signing excluded.
 - Dated log entries below (including earlier "NOT VERIFIED", "not started", or "not compiled" notes) are historical evidence for their named earlier commits and are superseded for current status by this block, `STATUS.md` top section, and `READINESS_ASSESSMENT.md`.
@@ -2136,3 +2136,11 @@ Physical-device testing and release signing are excluded. Do not request a devic
 - **Commit:** this documentation commit (source remains frozen at `795314d`).
 - **Remaining:** external-capability items listed above; device testing and release signing excluded.
 - **Next action:** none for documentation; owner decision on external capabilities or sideload test of the APK.
+
+### 2026-12-28 — Real multimodal provider semantic verification path (with clear SKIP)
+
+- **Task:** Add a real verification path for multimodal semantic inspection with a provider when credentials exist; clearly mark SKIP when they do not; run tests (not physical) and push to `main`.
+- **Changes:** New `engine/multimodal_verification.py` (CLI + library). It generates a test PNG (red square on white) and test WAV (440 Hz tone), sends OpenAI-compatible `image_url` and `input_audio` content blocks to the configured provider endpoint, and checks that the model answers describe the red square and continuous tone. Supports `openrouter`, `groq`, `google`, `z.ai`, `kilo`, and `custom` base URL; paid/unconfirmed non-free models are SKIP unless `CSNEXT_MULTIMODAL_VERIFY_ALLOW_PAID=1`. Result states: `PASS`, `PARTIAL` (image passed; audio rejected/disabled), `FAIL`, `SKIP`; CLI exit codes 0/2/1/77. New `tests/test_multimodal_provider_verification.py` (9 tests, live provider test skips with clear SKIP reason when credentials are absent). New manual workflow `.github/workflows/multimodal-verification.yml` using secret `CSNEXT_MULTIMODAL_VERIFY_API_KEY`; run summary prints SKIP if credentials are absent. Docs updated: live semantic status changed from NOT VERIFIED to **SKIP** where appropriate, with the verification path recorded.
+- **Checks:** `python3 -m unittest tests.test_multimodal_provider_verification -v` — 9 tests run, OK (1 skipped: live provider check SKIP with required env names). Injected-transport tests cover payloads, success/failure classification, paid guard, and CLI SKIP exit 77.
+- **Remaining:** live provider check stays SKIP until credentials exist; no live model perception claimed. PDF visual/OCR and full interactive preview limits unchanged.
+- **Next action:** run `multimodal-verification.yml` or the CLI with provider credentials to obtain a real PASS/SKIP/FAIL record; push this source commit to `main`.

@@ -1,0 +1,76 @@
+name: Multimodal provider verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Provider: openrouter, groq, google, z.ai, kilo, or custom"
+        required: true
+        default: "openrouter"
+        type: string
+      model:
+        description: "Exact model ID (for free tiers use a :free or /free model where required)"
+        required: true
+        type: string
+      allow_paid:
+        description: "Set to 1 only after confirming paid/free-tier terms for this model"
+        required: false
+        default: "0"
+        type: string
+      audio:
+        description: "Set to 0 to skip the audio semantic check"
+        required: false
+        default: "1"
+        type: string
+      base_url:
+        description: "Optional custom OpenAI-compatible base URL (required for provider=custom)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run multimodal provider verification
+        env:
+          CSNEXT_MULTIMODAL_VERIFY_PROVIDER: ${{ inputs.provider }}
+          CSNEXT_MULTIMODAL_VERIFY_MODEL: ${{ inputs.model }}
+          CSNEXT_MULTIMODAL_VERIFY_API_KEY: ${{ secrets.CSNEXT_MULTIMODAL_VERIFY_API_KEY }}
+          CSNEXT_MULTIMODAL_VERIFY_BASE_URL: ${{ inputs.base_url }}
+          CSNEXT_MULTIMODAL_VERIFY_ALLOW_PAID: ${{ inputs.allow_paid }}
+          CSNEXT_MULTIMODAL_VERIFY_AUDIO: ${{ inputs.audio }}
+        run: |
+          set +e
+          python3 -m engine.multimodal_verification | tee multimodal-verification.json
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -eq 77 ]; then
+            echo "### SKIP: multimodal provider credentials are not configured." >> "$GITHUB_STEP_SUMMARY"
+            echo "Set repository secret CSNEXT_MULTIMODAL_VERIFY_API_KEY (or use provider=kilo anonymous free model with no secret) and rerun." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$rc" -eq 0 ]; then
+            echo "### PASS: image and audio semantic checks passed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$rc" -eq 2 ]; then
+            echo "### PARTIAL: image semantic check passed; audio semantic check was not verified." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### FAIL: multimodal provider semantic verification failed (exit $rc)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$rc"
+      - name: Upload verification result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multimodal-verification-result
+          path: multimodal-verification.json
+          if-no-files-found: ignore
