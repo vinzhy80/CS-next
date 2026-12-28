@@ -54,12 +54,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.CSNEXT_DEBUG_KEY_PASSWORD }}
         shell: bash
         run: |
-          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub Actions secret: CSNEXT_DEBUG_${name#KEYSTORE_} (configure the four CSNEXT_DEBUG_* signing secrets once)."
-              exit 1
-            fi
-          done
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Configure these GitHub Actions secrets once: CSNEXT_DEBUG_KEYSTORE_BASE64, CSNEXT_DEBUG_KEYSTORE_PASSWORD, CSNEXT_DEBUG_KEY_ALIAS, CSNEXT_DEBUG_KEY_PASSWORD."
+            exit 1
+          fi
           KEYSTORE_PATH="$RUNNER_TEMP/csnext-product-debug.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
