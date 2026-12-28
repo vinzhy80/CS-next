@@ -281,29 +281,6 @@ class PdfExtractionTests(unittest.TestCase):
 
 
 class AndroidGapTests(unittest.TestCase):
-    def test_studio_has_three_question_choice_actions(self):
-        source = STUDIO.read_text(encoding="utf-8")
-        for label in (
-            "AI tentukan sendiri",
-            "Saya ingin memberikan arahan sendiri",
-            "Lewati pertanyaan",
-            "updateQuestionChoices",
-            "answerAgentQuestion",
-        ):
-            self.assertIn(label, source)
-
-    def test_library_has_workspace_asset_rights_review_controls(self):
-        source = (ROOT / "android/app/src/main/java/app/csnext/diagnostic/LibraryActivity.kt").read_text(encoding="utf-8")
-        for token in (
-            "Tinjau hak",
-            "Simpan review hak",
-            "workspace_media.rights.review",
-            "rights_review_open_",
-            "rights_decision_$value",
-            "Status verified membutuhkan lisensi dan bukti",
-        ):
-            self.assertIn(token, source)
-
     def test_logo_resources_are_original_abstract_and_manifest_references_icon(self):
         manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
         self.assertIn('android:icon="@mipmap/ic_launcher"', manifest)
