@@ -23,6 +23,5 @@ jobs:
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENCODE_FREE_MODEL_ID: ${{ vars.OPENCODE_FREE_MODEL_ID }}
-          OPENCODE_RUN_LIVE: ${{ vars.OPENCODE_RUN_LIVE }}
         run: |
           bash spikes/opencode/run-linux-arm64-smoke.sh
