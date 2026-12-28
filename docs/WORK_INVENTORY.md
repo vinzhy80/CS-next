@@ -1,3 +1,5 @@
+> **Two-pass execution authority (28 December 2026):** Follow `docs/ACTIVE_BATCH.md` as the sole execution map. Exactly two passes are allowed: Pass 1 completes and commits all in-scope implementation/integration; Pass 2 performs final software checks and then one product debug APK build. A third pass means FAILED. Re-audit every item below against current `main`; historical notes are not current proof. Physical-device testing and release signing are excluded, not pending. An unresolved required product item cannot be silently skipped or reported complete.
+
 > **Owner scope clarification (28 December 2026):** Physical-device testing and release signing (keystore, credentials, signed-release APK) are excluded from delivery. They are not open tasks, blockers, acceptance gates, or completion deductions. The in-scope APK is a personal-use product APK built from current `main`. Historical device/signing notes below are retained only as records of past work and must not be interpreted as current requirements.
 
 # CS-next Work Inventory
