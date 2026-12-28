@@ -61,8 +61,7 @@ class HomeActivity : ComponentActivity() {
                 outline = Line
             )) {
                 FreshStudioHome(
-                    onStart = { startLocalRuntime() },
-                    onOpenRuntime = { openRuntimeSettings() }
+                    onStart = { startLocalRuntime() }
                 )
             }
         }
@@ -83,25 +82,20 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    private fun openRuntimeSettings() {
-        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(android.net.Uri.parse("package:$packageName"))
-        startActivity(intent)
-    }
 }
 
 @androidx.compose.runtime.Composable
-private fun FreshStudioHome(onStart: () -> Unit, onOpenRuntime: () -> Unit) {
+private fun FreshStudioHome(onStart: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var snapshot by remember { mutableStateOf(RuntimeStatusStore.Snapshot(null, "", "", 0L)) }
     var bridge by remember { mutableStateOf("" to "") }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(context) {
         while (true) {
-            snapshot = RuntimeStatusStore.read(androidx.compose.ui.platform.LocalContext.current)
-            bridge = RuntimeStatusStore.readBridge(androidx.compose.ui.platform.LocalContext.current)
+            snapshot = RuntimeStatusStore.read(context)
+            bridge = RuntimeStatusStore.readBridge(context)
             delay(1200)
         }
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
     Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
