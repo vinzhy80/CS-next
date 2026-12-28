@@ -47,7 +47,7 @@ The Project workspace now exposes five connected work areas:
 - **Riset:** create claims, search public sources, promote discovery candidates into the reference library, capture source text, attach exact excerpts, review evidence, and prepare creator/reference analysis from supplied transcripts or notes.
 - **Rencana:** create and revise concepts, script sections, and scene plans; existing sections and scenes can be edited or removed.
 - **Media:** import files through Android's document picker into the Workspace media library, link assets to a Project, and record a human rights/licence review. Imported media defaults to `unknown` rights.
-- **Editing:** build a timeline from a saved scene plan, add linked media clips, trim, split, remove clips, and submit timeline renders to the local queue.
+- **Editing:** build a timeline from a saved scene plan, add linked media clips, trim, split, reorder within a track, remove clips, and submit timeline renders to the local queue.
 - **Review:** inspect render job status and QC payloads, retry/cancel eligible jobs, restore editing revisions, and move content drafts through human review to approval.
 
 These flows are connected to existing engine contracts. They do not imply that semantic AI analysis has been executed, that all media licences are verified, or that a render has passed QC. The reference-analysis action stores text signals and prepares an agent prompt; semantic analysis awaits an agent. External social publishing remains a manual handoff. Physical-device usability and long-duration media workflows still require real-device verification.
