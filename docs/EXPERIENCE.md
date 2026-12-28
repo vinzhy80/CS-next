@@ -2,7 +2,42 @@
 
 This document is binding for all Android screens and setup flows. A technically correct feature with a confusing or exhausting user journey is not a finished product.
 
-## 1. The first-minute rule
+## 1. Design identity: distinctive, fluid, and alive
+
+CS must have a recognizable visual identity of its own. Do not assemble a generic SaaS dashboard, a ChatGPT clone, a template marketplace, or a collection of identical rounded cards. Do not mistake novelty for random decoration.
+
+The design should feel like a contemporary creative instrument: confident, expressive, calm, responsive, and purpose-built for making things. It must be visually memorable without sacrificing clarity, accessibility, speed, or consistency.
+
+### Visual principles
+
+- **Distinctive, not derivative:** establish a coherent visual language through typography, hierarchy, spatial rhythm, composition, navigation, and purposeful motion. Do not copy a competitor's screen or rely on a familiar dashboard template.
+- **Dynamic, not restless:** layouts may change according to task, content, state, and available space. Motion must communicate continuity, cause-and-effect, progress, or focus; never animate merely to look busy.
+- **Expressive, not ornamental:** use contrast, scale, layering, imagery, and editorial composition when they improve meaning. Remove decoration that competes with the task.
+- **Fluid, not shapeless:** navigation and transitions should feel connected, while spatial rules and interaction behavior remain predictable.
+- **Adaptive, not inconsistent:** different work contexts may have different compositions, but controls, semantics, accessibility, and interaction patterns remain coherent.
+- **Quiet confidence:** avoid loud gradients, excessive shadows, decorative emoji, meaningless colorful icons, oversized rounded containers, dense dashboard metrics, and orange as a default accent. Color must communicate hierarchy, state, or identity.
+- **Content-led:** let actual creative material, previews, references, and deliverables occupy the visual focus when relevant. Do not bury the work beneath administration UI.
+
+Do not prescribe one universal layout, card system, color palette, or screen template for the entire product. Create a design system with clear principles and reusable primitives, then compose each surface for its purpose.
+
+## 2. UX must be designed from user goals
+
+Design the journey before designing isolated screens. Map:
+- user intent and entry points;
+- what the user already knows or has supplied;
+- the shortest successful path;
+- decisions the user must make and decisions the system can safely handle;
+- where context, Workspace DNA, Project data, and references are needed;
+- loading, empty, partial, blocked, error, recovery, completion, and return states;
+- how the user moves between related work without losing orientation or input.
+
+Do not make users understand CS's internal architecture. Labels, actions, and navigation must describe the work users want to do, not the service or agent responsible for it.
+
+Every screen must have a clear purpose and a clear next action, but not every screen needs a large primary button. Use the interaction best suited to the task: direct manipulation, contextual actions, inline editing, a focused prompt, a canvas-like work area, a timeline, a list, or a compact setting.
+
+Reduce cognitive load. Avoid asking the same question twice, exposing advanced choices too early, hiding essential actions in unexplained menus, and making users navigate several screens to perform a simple task.
+
+## 3. The first-minute rule
 
 A first-time user must be able to understand the app and begin a meaningful content task without:
 - configuring a model/provider;
@@ -14,7 +49,7 @@ A first-time user must be able to understand the app and begin a meaningful cont
 
 The first screen should answer three things immediately: what CS helps create, where to begin, and what will happen next. The primary action is to start from an idea, brief, or reference.
 
-## 2. Setup must be progressive, useful, and low-friction
+## 4. Setup must be progressive, useful, and low-friction
 
 Setup is necessary, but it must not become the product's opening obstacle.
 
@@ -40,7 +75,7 @@ Keep provider configuration in a dedicated advanced/settings area. Explain provi
 
 The app owns routine provisioning, service startup, recovery, and health checks. Do not expose internal service URLs, bearer tokens, shell scripts, package-manager commands, or port settings in the normal journey. Technical diagnostics may exist behind a separate advanced/diagnostic surface. Show meaningful progress, explain a real user action if required, and provide retry/recovery without making users decipher logs.
 
-## 3. Make setup feel like progress, not administration
+## 5. Make setup feel like progress, not administration
 
 - Use short steps with a visible purpose and a clear sense of completion.
 - Prefer a useful choice or small action over a large blank form.
@@ -53,7 +88,7 @@ The app owns routine provisioning, service startup, recovery, and health checks.
 - When possible, let the user see a useful artifact being created while background setup continues.
 - Error messages must say what failed, what it affects, and what the user can do. Keep raw technical details available for diagnostics, not as the primary message.
 
-## 4. Main information architecture
+## 6. Main information architecture
 
 Navigation should reflect user goals, not internal services. The final navigation can evolve, but must keep these conceptual destinations coherent:
 
@@ -72,28 +107,36 @@ Navigation should reflect user goals, not internal services. The final navigatio
 
 These are capability areas, not an instruction to put every item in a permanent bottom navigation bar. Use hierarchy, contextual entry points, and progressive disclosure to avoid a crowded mobile shell.
 
-## 5. Interaction model
+## 7. Interaction and motion system
 
 - Mobile-first Android-native behavior, with reliable one-handed use and reachable primary actions.
-- One obvious primary action per screen or state.
 - Keep context visible: current Workspace and Project should be clear without consuming excessive space.
 - Use progressive disclosure for advanced settings and secondary metadata.
 - Preserve drafts and state when navigating, backgrounding, or resuming.
 - Make loading, empty, success, warning, failure, retry, and unavailable states distinct and actionable.
 - Use clear Indonesian user-facing language by default; avoid exposing internal class names, provider codes, or infrastructure jargon.
 - Controls must perform the action their labels promise. No decorative or dead controls.
+- Motion must have a purpose: establish spatial continuity, show an item entering or leaving a workflow, communicate a state transition, or give feedback to a direct action.
+- Keep motion brief and interruptible. Respect reduced-motion/accessibility preferences and avoid delaying task completion.
+- Prefer direct manipulation where it makes creative work easier. Do not turn every task into a chat exchange or a multi-step wizard.
+- Use responsive compositions that adapt to screen size, orientation, content type, and task state without breaking hierarchy.
 - Avoid repetitive cards, giant rounded containers, dense dashboards, unnecessary metrics, ornamental icons, loud gradients, layered shadows, and orange as a default accent.
 - Do not imitate a generic AI chat app. Use a distinctive, calm, content-workflow visual language.
 
-## 6. Screen design test
+## 8. Screen design and usability validation
 
 Before considering a screen done, answer:
 1. What user goal does this screen serve?
-2. What is the single clearest next action?
+2. What is the clearest next action or useful interaction?
 3. What information is essential now, and what can wait?
-4. What happens on loading, no data, failure, retry, and return?
+4. What happens on loading, no data, partial data, failure, retry, and return?
 5. Can a new user understand the labels without technical knowledge?
 6. Does the screen preserve Workspace/Project context and user input?
 7. Can the user complete the actual task end to end?
+8. Does the visual composition have a reason to exist beyond looking fashionable?
+9. Does motion improve comprehension or feedback?
+10. Is the interaction usable with one hand and accessible?
+
+Validate complete journeys, not just isolated screenshots. Evaluate time-to-first-value, unnecessary decisions, navigation depth, error recovery, task completion, accessibility, and consistency across different content types. A visually attractive mockup is not evidence of a usable product.
 
 If these cannot be answered, the screen is not ready.
