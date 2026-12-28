@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-28 · **Gap-closure update:** 2026-12-28 (rights review, video footage search, PDF page text extraction, UI question choices, logo assets)
 **Audited GitHub `main` commit:** `67970ce6b3e0cda3a20586b986a6276dfa50d357`
-**Pass 1 final source commit (frozen for Pass 2 candidate):** updated by the gap-closure commit; see `SESSION_STATE.md` for the exact SHA  
+**Pass 1 final source commit (frozen for Pass 2 candidate):** `77fd2a0` (gap-closure implementation; docs after this commit are evidence-only)  
 **Pass 1 documentation repair commit:** `574f494` (canonical docs restored; no engine or Android source changed)
 **Authority:** `AGENTS.md`, `docs/ACTIVE_BATCH.md`, `docs/PRODUCT_SPECIFICATION.md`, `docs/PRODUCT_ACCEPTANCE.md`, `docs/FLEXIBLE_CONTENT_MODEL.md`.
 
