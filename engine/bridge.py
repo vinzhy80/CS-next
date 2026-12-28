@@ -10,6 +10,7 @@ import ipaddress
 import json
 import os
 import re
+import tempfile
 from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
@@ -26,7 +27,7 @@ from engine.runtime_settings import (
     get_selected_runtime_setting, list_runtime_settings, select_runtime_setting,
     update_runtime_setting,
 )
-from engine.assets import get_asset, list_assets, open_asset_stream
+from engine.assets import MAX_ASSET_BYTES, get_asset, list_assets, open_asset_stream
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
     create_workspace_account, get_workspace_account, list_workspace_accounts,
@@ -1092,6 +1093,57 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                     if stream is not None:
                         stream.close()
             self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
+
+        def do_PUT(self) -> None:
+            if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
+                self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
+                return
+            parsed = urlsplit(self.path)
+            if parsed.path != "/v1/media/upload":
+                self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
+                return
+            temporary_path = None
+            try:
+                query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                required = {"workspace_id", "title", "asset_type", "filename"}
+                if set(query) != required or any(len(values) != 1 or not values[0] for values in query.values()):
+                    raise ValueError("Parameter upload media tidak lengkap atau tidak valid")
+                try:
+                    length = int(self.headers.get("Content-Length", ""))
+                except ValueError as exc:
+                    raise ValueError("Content-Length tidak valid") from exc
+                if length < 1 or length > MAX_ASSET_BYTES:
+                    raise ValueError("Ukuran file harus lebih dari 0 dan maksimal 20 GiB")
+                filename = os.path.basename(query["filename"][0])
+                suffix = os.path.splitext(filename)[1].lower()
+                if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
+                    suffix = ".bin"
+                fd, temporary_path = tempfile.mkstemp(prefix="csnext-upload-", suffix=suffix)
+                total = 0
+                with os.fdopen(fd, "wb") as output:
+                    while total < length:
+                        chunk = self.rfile.read(min(1024 * 1024, length - total))
+                        if not chunk:
+                            raise ValueError("Upload terputus sebelum seluruh file diterima")
+                        total += len(chunk)
+                        output.write(chunk)
+                    output.flush()
+                    os.fsync(output.fileno())
+                asset = import_workspace_asset(
+                    query["workspace_id"][0], temporary_path, query["title"][0],
+                    asset_type=query["asset_type"][0], description="",
+                )
+                self._send(200, {"ok": True, "data": asset})
+            except (ValueError, TypeError, WorkspaceError) as exc:
+                self._send(400, {"ok": False, "error": str(exc)})
+            except Exception:
+                self._send(500, {"ok": False, "error": "Upload media gagal karena kesalahan internal"})
+            finally:
+                if temporary_path:
+                    try:
+                        os.unlink(temporary_path)
+                    except OSError:
+                        pass
 
         def do_POST(self) -> None:
             if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):

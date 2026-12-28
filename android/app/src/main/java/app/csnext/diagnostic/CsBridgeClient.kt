@@ -8,6 +8,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
+import java.net.URLEncoder
+import java.io.FileInputStream
 
 /**
  * Bounded HTTP client for the authenticated CS-next loopback Bridge.
@@ -40,6 +42,45 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
             response.optString("error", "Bridge operation failed")
         }
         return response.optJSONObject("data") ?: JSONObject()
+    }
+
+    fun uploadWorkspaceMedia(workspaceId: String, title: String, assetType: String, file: File): JSONObject {
+        require(file.isFile && file.length() > 0L) { "File media kosong atau tidak ditemukan" }
+        require(file.length() <= MAX_BINARY_BYTES) { "File media melebihi batas 20 GiB" }
+        val query = listOf(
+            "workspace_id" to workspaceId,
+            "title" to title,
+            "asset_type" to assetType,
+            "filename" to file.name
+        ).joinToString("&") { (key, value) ->
+            "$key=\${URLEncoder.encode(value, "UTF-8")}"
+        }
+        val connection = (URL("$baseUrl/v1/media/upload?$query").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            requestMethod = "PUT"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = 10 * 60 * 1000
+            instanceFollowRedirects = false
+            useCaches = false
+            doOutput = true
+            setFixedLengthStreamingMode(file.length())
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/octet-stream")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            FileInputStream(file).use { input ->
+                connection.outputStream.use { output -> input.copyTo(output, 1024 * 1024) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val payload = JSONObject(stream.use { it.readBytes() }.toString(Charsets.UTF_8))
+            check(code in 200..299 && payload.optBoolean("ok")) {
+                payload.optString("error", "Upload media gagal (HTTP $code)")
+            }
+            return payload.optJSONObject("data") ?: JSONObject()
+        } finally {
+            connection.disconnect()
+        }
     }
 
     fun download(path: String): ByteArray {
