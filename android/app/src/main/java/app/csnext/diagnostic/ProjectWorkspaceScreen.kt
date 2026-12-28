@@ -60,6 +60,8 @@ fun ProjectWorkspaceScreen(
     var showClaim by remember { mutableStateOf(false) }
     var claimText by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
+    var researchProvider by remember { mutableStateOf("wikipedia") }
+    var researchNotice by remember { mutableStateOf("") }
     var selectedResearchId by remember { mutableStateOf("") }
     var evidenceReferenceId by remember { mutableStateOf("") }
     var evidenceQuote by remember { mutableStateOf("") }
@@ -204,6 +206,13 @@ fun ProjectWorkspaceScreen(
                         Button(onClick = { claimText = ""; showClaim = true }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Klaim baru") }
                     }
                     OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cari sumber publik") }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Indeks:", color = Muted, fontSize = 11.sp)
+                        listOf("wikipedia", "crossref").forEach { provider ->
+                            TextButton(onClick = { researchProvider = provider }) { Text(if (researchProvider == provider) "[$provider]" else provider) }
+                        }
+                    }
+                    if (researchNotice.isNotBlank()) Text(researchNotice, color = Muted, fontSize = 10.sp)
                     Text("Pilih klaim di bawah, lalu cari sumber. Hasil discovery belum menjadi bukti sampai sumber ditangkap dan kutipannya ditinjau.", color = Muted, fontSize = 12.sp)
                     research.forEach { item ->
                         val id = item.optString("id")
@@ -251,7 +260,10 @@ fun ProjectWorkspaceScreen(
                     }
                     val chosen = research.firstOrNull { it.optString("id") == selectedResearchId }
                     if (chosen != null) {
-                        Button(onClick = { perform { execute("research.discovery.search", JSONObject().put("id", selectedResearchId).put("query", searchText.trim()).put("provider", "wikipedia").put("limit", 8)) } }, enabled = searchText.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Cari sumber untuk klaim terpilih") }
+                        Button(onClick = { perform {
+                            val result = execute("research.discovery.search", JSONObject().put("id", selectedResearchId).put("query", searchText.trim()).put("provider", researchProvider).put("limit", 8))
+                            researchNotice = result.optString("notice")
+                        } }, enabled = searchText.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Cari sumber untuk klaim terpilih") }
                     }
                 }
                 StudioTab.PLAN -> {
