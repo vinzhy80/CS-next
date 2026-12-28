@@ -857,7 +857,7 @@ class ProductShellActivity : ComponentActivity() {
                                 },
                                 enabled = !loading,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Buka Studio · Produksi") }
+                            ) { Text("Buka Studio") }
                             HorizontalDivider(color = Color(0xFFE8E8E5))
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Research & referensi", style = MaterialTheme.typography.titleSmall, color = Color(0xFF202020))
@@ -870,7 +870,7 @@ class ProductShellActivity : ComponentActivity() {
                                     },
                                     enabled = !loading,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Buka Research & Sumber") }
+                                ) { Text("Riset & Sumber") }
                             }
                             HorizontalDivider(color = Color(0xFFE8E8E5))
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -884,7 +884,7 @@ class ProductShellActivity : ComponentActivity() {
                                     },
                                     enabled = !loading,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Buka Library & Editing") }
+                                ) { Text("Gallery & Media") }
                             }
                         }
                     }
