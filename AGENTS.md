@@ -39,6 +39,7 @@ Only treat "part/section 3" as a product artifact when the surrounding instructi
 
 - `docs/ACTIVE_BATCH.md` is the **only** document that defines the concrete scope, deliverables, acceptance criteria, and five-batch outcome map. Read it before choosing or starting implementation work.
 - `docs/PRODUCT_SPECIFICATION.md` defines the complete product requirements; it outranks any narrow batch example.
+- `docs/FLEXIBLE_CONTENT_MODEL.md` is the binding product standard for goal-directed adaptive intelligence, creative flexibility, conditional workflows, reference learning, and the acceptance cases that demonstrate those behaviors. Read it before changing creative workflows, agent behavior, content schemas, or production stages.
 - `docs/WORK_INVENTORY.md` records implementation evidence and remaining gaps. Inspect current source before trusting historical notes.
 - `docs/EXECUTION_CONTROL.md` contains engineering and cost boundaries. `docs/WORKFLOW.md` contains execution/reporting conventions.
 - `docs/STATUS.md` and `docs/SESSION_STATE.md` are evidence/handoff records; they do not create or override task assignments.
@@ -48,6 +49,12 @@ If any historical note conflicts with `AGENTS.md` or `docs/ACTIVE_BATCH.md`, fol
 ## Non-negotiable product boundaries
 
 - Build one general-purpose, Android-first Content Studio; do not narrow it to one genre or format.
+- CS-next is a **goal-directed adaptive creative system**, not a rigid wizard, a fixed pipeline, or a collection of forms. Determine the outcome and context first; choose only relevant stages, artifacts, tools, and checks.
+- Structure is a support mechanism, not a gate. A valid task may skip, repeat, reorder, or branch around stages. Never require an artifact (including Script, narration, subtitles, presenter, music, or video scenes) unless the selected deliverable genuinely needs it.
+- Analyze references for transferable techniques and evidence; never overfit to one example or copy its subject as a universal template.
+- Keep research and source verification available wherever factual claims or reference-derived decisions require them.
+- Distinguish observed evidence, hypotheses, and preferences. Learning may create reviewable candidate knowledge; it must not silently rewrite user-owned DNA or approved rules.
+- Be honest about capability boundaries. Do not simulate unavailable analysis, processing, provider access, or verification.
 - Prioritize usable end-to-end product behavior over infrastructure, process, and documentation.
 - Keep the user in control of consequential edits, export, and publishing approval.
 - Do not silently incur paid-provider or infrastructure costs.
