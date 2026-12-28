@@ -544,7 +544,6 @@ class ProductShellActivity : ComponentActivity() {
                     loadAndResume()
                 } catch (e: Exception) {
                     bootError = e.message ?: e.javaClass.simpleName
-                    runtimeDetail = ""
                 }
             }
         }
