@@ -26,7 +26,7 @@ class CurrentProductUiTests(unittest.TestCase):
     def test_home_connects_workspace_and_project_operations_to_bridge(self):
         source = self.HOME.read_text(encoding="utf-8")
         for action in ("workspace.list", "workspace.create", "workspace.update_dna", "project.list", "project.create",
-                       "research.list", "research.create", "planning.create", "content.list", "content.create"):
+                       "research.list", "research.create", "planning.save", "content.list", "content.create"):
             self.assertIn(action, source)
         self.assertIn("SecureRandom().nextBytes(bytes)", source)
         self.assertIn('putString("bridge_token"', source)
