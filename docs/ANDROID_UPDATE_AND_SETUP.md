@@ -20,7 +20,7 @@ Do not commit a signing keystore or its password to this public repository. Conf
 - `CSNEXT_DEBUG_KEYSTORE_PASSWORD`: keystore password.
 - `CSNEXT_DEBUG_KEY_ALIAS`: key alias.
 
-Use the same password for the JKS store and private key. The generated owner-controlled update key currently has SHA-256 certificate fingerprint `02b5e9e141f90c4b30364871fe55079ee872c11021963c922e534905806af0ba`. Keep a secure backup of the `.jks` file and never regenerate it after installation. The product APK workflow intentionally stops if these secrets are absent. This is a private sideload update key, not Play Store/release signing.
+Use the same password for the JKS store and private key. Add the three values in GitHub: repository **Settings → Secrets and variables → Actions → New repository secret**. Set `CSNEXT_DEBUG_KEYSTORE_BASE64` to the contents of the supplied Base64 text file, `CSNEXT_DEBUG_KEYSTORE_PASSWORD` to the supplied password, and `CSNEXT_DEBUG_KEY_ALIAS` to `csnext-product`. The generated owner-controlled update key currently has SHA-256 certificate fingerprint `02b5e9e141f90c4b30364871fe55079ee872c11021963c922e534905806af0ba`. Keep a secure backup of the `.jks` file and never regenerate it after installation. The product APK workflow intentionally stops if these secrets are absent. This is a private sideload update key, not Play Store/release signing.
 
 ## One-time migration
 
