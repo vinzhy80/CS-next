@@ -635,7 +635,7 @@ private fun queryAttachmentName(context: Context, uri: Uri): String {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
     val clean = (name ?: uri.lastPathSegment ?: "attachment.bin")
-        .replace('\\\\', '_').replace('/', '_').trim()
+        .replace('\\', '_').replace('/', '_').trim()
     return clean.take(240).ifBlank { "attachment.bin" }
 }
 
