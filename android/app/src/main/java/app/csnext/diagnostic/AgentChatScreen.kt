@@ -44,7 +44,7 @@ internal fun AgentChatScreen(
     val readyKey = "cybara_agent_configured"
 
     var provider by remember { mutableStateOf(prefs.getString("provider", "kilo").orEmpty().ifBlank { "kilo" }) }
-    var model by remember { mutableStateOf(prefs.getString("model", "").orEmpty()) }
+    var model by remember { mutableStateOf(prefs.getString("model", "kilo-auto/free").orEmpty().ifBlank { "kilo-auto/free" }) }
     var providerKey by remember { mutableStateOf("") }
     var gatewayKey by remember { mutableStateOf(savedGatewayKey.ifBlank { newGatewayKey() }) }
     var confirmFreeTier by remember { mutableStateOf(false) }
@@ -210,28 +210,32 @@ internal fun AgentChatScreen(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Hubungkan runtime Agent", color = Ink, fontWeight = FontWeight.SemiBold)
-                    Text("Cybara adalah mesin orkestrasi Agent, bukan model AI. Pilih provider/model yang benar-benar dapat diakses. Kilo dapat memakai gateway keyless jika model gratis tersedia.", color = Muted, fontSize = 11.sp)
+                    Text("Cybara adalah mesin orkestrasi Agent, bukan model AI. CS-next menyiapkan Kilo Auto Free sebagai pilihan awal tanpa API key. Ketersediaan dan batas gratis mengikuti Kilo.", color = Muted, fontSize = 11.sp)
                     Text("Provider", color = Muted, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("kilo", "openrouter", "groq", "google", "z.ai").forEach { value ->
                             FilterChip(selected = provider == value, onClick = { provider = value }, label = { Text(value, fontSize = 10.sp) })
                         }
                     }
-                    OutlinedTextField(model, { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID model persis") }, singleLine = true)
+                    if (provider == "kilo") {
+                        Text("Model awal: Kilo Auto Free (kilo-auto/free). Tidak perlu memasukkan ID model atau API key. Model gratis dapat berubah, dibatasi, dan tidak dijamin selalu tersedia.", color = Muted, fontSize = 11.sp)
+                    } else {
+                        OutlinedTextField(model, { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID model persis") }, singleLine = true)
+                    }
                     if (provider != "kilo") {
                         OutlinedTextField(providerKey, { providerKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API key provider") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     }
                     OutlinedTextField(gatewayKey, { gatewayKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kunci gateway lokal") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = savedGatewayKey.isBlank())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = confirmFreeTier, onCheckedChange = { confirmFreeTier = it })
-                        Text("Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
+                        Text(if (provider == "kilo") "Saya setuju instruksi dan hasil dapat diproses oleh Kilo serta penyedia model pihak ketiga; jangan kirim rahasia atau data sensitif." else "Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
                     }
                     Button(
                         onClick = { setup() },
-                        enabled = !busy && model.isNotBlank() && gatewayKey.trim().length >= 32 && (provider == "kilo" || providerKey.isNotBlank()),
+                        enabled = !busy && model.isNotBlank() && gatewayKey.trim().length >= 32 && (if (provider == "kilo") confirmFreeTier else providerKey.isNotBlank()),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent)
-                    ) { Text(if (configured) "Simpan dan sambungkan ulang" else "Siapkan Agent") }
+                    ) { Text(if (configured) "Simpan dan sambungkan ulang" else if (provider == "kilo") "Aktifkan Agent gratis" else "Siapkan Agent") }
                     Text("Gateway hanya mendengarkan loopback perangkat. API key provider tidak ditampilkan kembali setelah proses konfigurasi.", color = Muted, fontSize = 10.sp)
                 }
             }
