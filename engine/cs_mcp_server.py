@@ -116,6 +116,7 @@ TOOLS = [
     {"name": "cs.generate_captions", "description": "Create editable caption clips on an automatic caption track from the saved Script or Scene Plan text. Timing is estimated from reading speed, not speech recognition; the result is marked review_required and must be reviewed. Replaces only prior clips on the automatic caption track.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}, "chars_per_second": {"type": "number", "minimum": 6, "maximum": 30}, "min_duration_ms": {"type": "integer", "minimum": 500, "maximum": 6000}, "max_chars": {"type": "integer", "minimum": 16, "maximum": 120}, "start_ms": {"type": "integer", "minimum": 0}, "replace_existing": {"type": "boolean"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
     {"name": "cs.list_edit_captions", "description": "List text/caption layers in an Edit Project in timeline order. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
     {"name": "cs.export_captions_srt", "description": "Export the Edit Project's text/caption layers as SRT text with checksum and cue timing. It reflects timeline text layers, not verified speech transcription. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
+    {"name": "cs.validate_content", "description": "Run deterministic structural and completeness checks on a proposed brief, concept, script, scene plan, research synthesis, media plan, edit plan, or delivery package. Returns actionable findings only; it does not fact-check, certify creative quality, or clear media rights.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "artifact_type": {"type": "string", "enum": ["brief", "concept", "script", "scene_plan", "research_synthesis", "media_plan", "edit_plan", "delivery_package", "qc_report", "other"]}, "payload": {"type": "object"}}, "required": ["workspace_id", "project_id", "artifact_type", "payload"], "additionalProperties": False}},
 ]
 
 class MCPError(Exception):
@@ -135,6 +136,7 @@ def _scope(args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> tuple[
 def _validate_arguments(name: str, args: dict[str, Any]) -> None:
     allowed = {
         "cs.get_context": {"workspace_id", "project_id", "current_instruction"},
+        "cs.validate_content": {"workspace_id", "project_id", "artifact_type", "payload"},
         "cs.list_research": {"workspace_id", "project_id"},
         "cs.create_research_claim": {"workspace_id", "project_id", "claim", "assessment", "reference_ids", "limitations"},
         "cs.capture_research_source": {"workspace_id", "project_id", "research_id", "reference_id"},
@@ -378,6 +380,14 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis must be valid JSON") from exc
         if len(encoded.encode("utf-8")) > 20_000:
             raise MCPError("analysis exceeds the 20 KB persistence limit")
+    if name == "cs.validate_content":
+        if args.get("artifact_type") not in {
+            "brief", "concept", "script", "scene_plan", "research_synthesis",
+            "media_plan", "edit_plan", "delivery_package", "qc_report", "other",
+        }:
+            raise MCPError("Unsupported artifact_type")
+        if not isinstance(args.get("payload"), dict):
+            raise MCPError("payload must be an object")
     if name == "cs.get_context":
         value = args.get("current_instruction")
         if not isinstance(value, str) or not value.strip() or len(value) > 4000:
@@ -585,6 +595,9 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
 def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> Any:
     _validate_arguments(name, args)
     workspace_id, project_id = _scope(args, allowed_scopes)
+    if name == "cs.validate_content":
+        from engine.content_validation import validate_content_payload
+        return validate_content_payload(args["artifact_type"], args["payload"])
     if name == "cs.inspect_reference_media":
         blocks = reference_media_content(workspace_id, project_id, args["reference_id"])
         delivery_report: dict[str, Any] = {}
