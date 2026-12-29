@@ -52,7 +52,7 @@ internal fun AgentChatScreen(
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
-    fun client() = CybaraAgentClient(port, prefs.getString("gateway_api_key", "").orEmpty())
+    fun client(): AgentRuntimeClient = CybaraAgentClient(port, prefs.getString("gateway_api_key", "").orEmpty())
 
     LaunchedEffect(workspaceId, projectId, sessionId, configured) {
         if (configured && sessionId.isNotBlank()) {
