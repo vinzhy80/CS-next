@@ -9,6 +9,7 @@ from typing import Any
 from engine.assets import get_asset
 from engine.content import get_content
 from engine.workspace_accounts import get_workspace_account, is_account_linked
+from engine.workspace_assets import asset_rights_accepted
 from engine.workspaces import WorkspaceError
 
 
@@ -53,18 +54,35 @@ def prepare_manual_publication(
             raise WorkspaceError("Platform akun tidak cocok dengan tujuan publikasi")
 
     media = []
+    warnings = []
     for asset_id in content.get("media_asset_ids", []):
         asset = get_asset(workspace_id, project_id, asset_id, verify_file=True)
+        rights_state = str(asset.get("rights_state", "unknown"))
+        rights_review = asset.get("rights_review") if isinstance(asset.get("rights_review"), dict) else None
+        if rights_state in {"restricted", "not_permitted"}:
+            raise WorkspaceError(
+                f"Media '{asset.get('title') or asset_id}' memiliki status hak pakai {rights_state} dan tidak boleh masuk paket handoff"
+            )
+        if not asset_rights_accepted(asset):
+            warnings.append("media_rights_unresolved")
+        if rights_review:
+            if rights_review.get("commercial_use") is False:
+                warnings.append("media_commercial_use_not_allowed")
+            if rights_review.get("modification_allowed") is False:
+                warnings.append("media_modification_not_allowed")
+            if rights_review.get("license") and not rights_review.get("attribution"):
+                warnings.append("media_attribution_not_recorded")
         media.append({
             "id": asset["id"], "title": asset.get("title", ""),
             "asset_type": asset.get("asset_type", ""), "file_name": asset.get("file_name", ""),
             "mime_type": asset.get("mime_type", ""), "size_bytes": asset.get("size_bytes", 0),
             "sha256": asset.get("sha256", ""), "source_scope": asset.get("source_scope", "project"),
+            "rights_state": rights_state, "rights_review": rights_review,
+            "rights_accepted": asset_rights_accepted(asset),
             "download_path": f"/v1/media/download?workspace_id={workspace_id}&project_id={project_id}&asset_id={asset['id']}",
             "file_verified": True,
         })
 
-    warnings = []
     if content.get("status") != "approved":
         warnings.append("content_not_approved")
     if account is None:
