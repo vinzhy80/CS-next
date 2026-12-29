@@ -319,7 +319,19 @@ def respond_to_conversation(
                 "metadata": {"tool_calls": first["tool_calls"], "activity": "tool_calls", "job_id": job_id},
             })
             for call in first["tool_calls"]:
-                result = _execute_tool(call, conversation_id)
+                try:
+                    result = _execute_tool(call, conversation_id)
+                except WorkspaceError as tool_error:
+                    call_id = call.get("id") if isinstance(call, dict) else None
+                    function = call.get("function") if isinstance(call, dict) else None
+                    tool_name = function.get("name") if isinstance(function, dict) else None
+                    if isinstance(call_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", call_id) and isinstance(tool_name, str):
+                        append_message(conversation_id, {
+                            "role": "tool",
+                            "content": json.dumps({"error": str(tool_error)}, ensure_ascii=False),
+                            "metadata": {"tool_call_id": call_id, "name": tool_name, "status": "failed", "job_id": job_id},
+                        })
+                    raise
                 tool_results.append(result)
                 append_message(conversation_id, {
                     "role": "tool",
