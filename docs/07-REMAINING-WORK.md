@@ -24,12 +24,12 @@ Status meanings:
 
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
-| C-01 | PARTIAL | Add the missing Android agent-chat surface and connect reference-analysis/creative prompts to an explicitly configured Cybara agent. Current Android action derives text signals and prepares a prompt only; no in-app chat submission/result lifecycle is exposed. | UI submits a request, shows persisted queued/running/failed/completed state, and receives a structured result linked to its Project and source. |
+| C-01 | PARTIAL | Android Project now has an Agent chat surface, authenticated local Cybara REST client, provider/gateway setup, persisted session IDs, and active Workspace:Project MCP scope is re-applied before each turn. Remaining: build/real-gateway verification, visible session activity and recoverable run state, cancellation/queue controls, structured output handoff, and source-linked result persistence. | A real configured provider returns a persisted result; the UI shows queued/running/failed/completed states, can resume or cancel safely, and links outputs to the active Project and source. |
 | C-02 | TODO | Integrate available Cybara MCP analysis operations for text and media inspection, with bounded payloads and explicit user consent. | Text/media analysis returns a persisted result linked to the source reference. |
 | C-03 | TODO | Extract transferable craft dimensions: hook, narrative beats, pacing, framing, visual grammar, editing rhythm, sound, captions, transitions, and audience framing. | Analysis output has typed fields, examples, confidence/limitations and source offsets where possible. |
 | C-04 | TODO | Separate observable facts from model inference and recommendations; avoid copying source expression or reconstructing protected material. | UI labels evidence vs inference and requires user review before reuse. |
 | C-05 | TODO | Add compare mode for multiple references and save reusable craft patterns to workspace knowledge. | User can compare references and selectively save patterns into workspace knowledge. |
-| C-06 | BLOCKED | Actual semantic model quality depends on an available provider, gateway configuration, credentials/quota, and network access. No provider response may be fabricated. | A real configured provider returns a traceable result; otherwise UI reports provider unavailable. |
+| C-06 | BLOCKED | Actual semantic model quality depends on an available provider, gateway configuration, credentials/quota, and network access. Current Android setup supports Kilo's keyless gateway path and selected BYOK providers; OAuth/CLI session reuse and broader no-auth sources are not integrated. No provider response may be fabricated. | A real configured provider returns a traceable result; otherwise UI reports provider unavailable and does not imply free or unlimited access. |
 
 ## C. Brief, concept, script, and scene planning
 
