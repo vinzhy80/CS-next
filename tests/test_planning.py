@@ -68,6 +68,19 @@ class PlanningPersistenceTests(unittest.TestCase):
         self.assertIn("scene.no_direction", codes)
         self.assertIn("research.not_verified", codes)
 
+    def test_validate_plan_flags_exact_repeated_scene_beats(self):
+        create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "A clear angle"},
+            scenes=[
+                {"title": "Opening", "duration_seconds": 5, "narration": "Same line", "visual_direction": "Same shot"},
+                {"title": "Opening", "duration_seconds": 5, "narration": "Same line", "visual_direction": "Same shot"},
+            ],
+        )
+        from engine.planning import validate_plan
+        report = validate_plan(self.workspace["id"], self.project["id"])
+        self.assertIn("scene.repeated_beat", {item["code"] for item in report["findings"]})
+
     def test_create_plan_only_once(self):
         create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"})
         with self.assertRaises(WorkspaceError):
