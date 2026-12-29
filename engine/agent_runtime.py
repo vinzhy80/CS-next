@@ -76,8 +76,8 @@ def _messages(conversation: dict[str, Any]) -> list[dict[str, Any]]:
                 entry["tool_call_id"] = call_id
                 entry["name"] = tool_name
         messages.append(entry)
-    if not messages or messages[-1]["role"] != "user":
-        raise WorkspaceError("Percakapan harus berakhir dengan pesan pengguna")
+    if not messages or messages[-1]["role"] not in {"user", "tool"}:
+        raise WorkspaceError("Percakapan harus berakhir dengan pesan pengguna atau hasil tool")
     return messages
 
 
