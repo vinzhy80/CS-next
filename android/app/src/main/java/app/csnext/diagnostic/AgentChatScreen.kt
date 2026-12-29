@@ -235,7 +235,7 @@ internal fun AgentChatScreen(
                     Text("Kunci gateway lokal dibuat otomatis dan disimpan di perangkat.", color = Muted, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = confirmFreeTier, onCheckedChange = { confirmFreeTier = it })
-                        Text(if (provider == "kilo") "Saya setuju instruksi dan hasil dapat diproses oleh Kilo serta penyedia model pihak ketiga; jangan kirim rahasia atau data sensitif." else "Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
+                        Text(if (provider == "kilo") "Saya setuju prompt/hasil dapat diteruskan, dicatat, dan digunakan untuk peningkatan layanan oleh penyedia pihak ketiga. Saya tidak akan mengirim rahasia atau data sensitif." else "Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
                     }
                     Button(
                         onClick = { setup() },
