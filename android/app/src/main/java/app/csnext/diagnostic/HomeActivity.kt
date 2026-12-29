@@ -98,6 +98,8 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var runtime by remember { mutableStateOf(RuntimeStatusStore.read(context)) }
     var bridge by remember { mutableStateOf(RuntimeStatusStore.readBridge(context)) }
     var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var artifacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var selectedArtifact by remember { mutableStateOf<JSONObject?>(null) }
     var active by remember { mutableStateOf<JSONObject?>(null) }
     var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -119,11 +121,14 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     }
 
     suspend fun openConversation(id: String) {
-        val record = withContext(Dispatchers.IO) {
-            client().execute("conversation.get", JSONObject().put("conversation_id", id))
+        val loaded = withContext(Dispatchers.IO) {
+            val record = client().execute("conversation.get", JSONObject().put("conversation_id", id))
+            val saved = client().execute("conversation.artifact.list", JSONObject().put("conversation_id", id))
+            record to saved
         }
         if (active?.optString("id") != id) pendingAttachments = emptyList()
-        active = record
+        active = loaded.first
+        artifacts = loaded.second.optJSONArray("artifacts").objects()
         error = ""
     }
 
@@ -132,6 +137,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             client().execute("conversation.create", JSONObject())
         }
         pendingAttachments = emptyList()
+        artifacts = emptyList()
         active = record
         conversations = listOf(record) + conversations
         showHistory = false
@@ -285,6 +291,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     }
 
     val messages = active?.optJSONArray("messages").objects()
+    val visibleMessages = messages.filter { it.optString("role") != "tool" }
     val engineReady = bridge.first == "running"
 
     Surface(Modifier.fillMaxSize(), color = Paper) {
@@ -363,7 +370,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(messages, key = { it.optString("id") }) { message ->
+                        items(visibleMessages, key = { it.optString("id") }) { message ->
                             val user = message.optString("role") == "user"
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
                                 Surface(
@@ -384,6 +391,19 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                                         }
                                         if (!user) Text("CS-next", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
                                     }
+                                }
+                            }
+                        }
+                        items(artifacts, key = { "artifact-${it.optString("id")}" }) { artifact ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable { selectedArtifact = artifact },
+                                color = Color.White,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(Modifier.padding(13.dp)) {
+                                    Text("Hasil tersimpan", color = Muted, fontSize = 10.sp)
+                                    Text(artifact.optString("title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(artifact.optString("type").replace('_', ' '), color = Muted, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -439,6 +459,21 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                 }
             }
         }
+    }
+    selectedArtifact?.let { artifact ->
+        AlertDialog(
+            onDismissRequest = { selectedArtifact = null },
+            title = { Text(artifact.optString("title")) },
+            text = {
+                Text(
+                    artifact.optJSONObject("payload")?.toString(2) ?: "{}",
+                    color = Ink, fontSize = 12.sp, lineHeight = 17.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedArtifact = null }) { Text("Tutup") }
+            }
+        )
     }
     if (showProviderSetup) {
         AlertDialog(
