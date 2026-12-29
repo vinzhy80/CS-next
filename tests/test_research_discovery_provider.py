@@ -65,6 +65,33 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             search_media_sources(" ")
 
+    @patch("engine.research_discovery._get_json")
+    def test_openalex_results_restore_abstract_and_keep_source_metadata(self, get_json):
+        get_json.return_value = {"results": [{
+            "id": "https://openalex.org/W123",
+            "doi": "https://doi.org/10.1234/openalex",
+            "title": "A structured study",
+            "publication_year": 2025,
+            "authorships": [
+                {"author": {"display_name": "Ada Lovelace"}},
+                {"author": {"display_name": "Grace Hopper"}},
+            ],
+            "primary_location": {
+                "landing_page_url": "https://publisher.example/study",
+                "source": {"display_name": "Example Journal"},
+            },
+            "abstract_inverted_index": {"Evidence": [0], "matters.": [2], "Strong": [1]},
+        }]}
+        result = search_public_sources("structured study", provider="openalex")
+        row = result["results"][0]
+        self.assertEqual(row["url"], "https://doi.org/10.1234/openalex")
+        self.assertEqual(row["author"], "Ada Lovelace, Grace Hopper")
+        self.assertEqual(row["publisher"], "Example Journal")
+        self.assertEqual(row["published_at"], "2025")
+        self.assertEqual(row["snippet"], "Evidence Strong matters.")
+        self.assertEqual(row["provider_result_id"], "W123")
+        self.assertIn("api.openalex.org/works?", get_json.call_args.args[0])
+
     def test_unknown_provider_and_invalid_limits_are_rejected(self):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", provider="unknown")
