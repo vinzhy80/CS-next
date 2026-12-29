@@ -1,9 +1,7 @@
-"""Provider-backed assistant inference for Conversation-first CS-next.
+"""Provider-backed Conversation agent with a small, bounded CS toolset.
 
-This adapter deliberately uses Python's standard library so it can run in the
-embedded Debian ARM64 runtime without installing a local model or requiring a
-provider SDK. Credentials are request-scoped: they are never persisted,
-returned, included in prompts, or written to logs.
+Uses only Python's standard library for the embedded Debian ARM64 runtime.
+Provider credentials are request-scoped and are never persisted or logged.
 """
 from __future__ import annotations
 
@@ -14,6 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from engine.conversations import append_message, get_conversation
+from engine.research_discovery import search_public_sources
 from engine.workspaces import WorkspaceError
 
 PROVIDERS = {
@@ -27,6 +26,23 @@ _MAX_REPLY_CHARS = 60_000
 _MAX_RESPONSE_BYTES = 1_000_000
 _TIMEOUT_SECONDS = 45
 _MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+-]{1,200}$")
+_TOOL_DEFINITIONS = [{
+    "type": "function",
+    "function": {
+        "name": "research_search_public_sources",
+        "description": "Search public Wikipedia or Crossref indexes for source candidates. Results are leads, not verified facts.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "maxLength": 500},
+                "provider": {"type": "string", "enum": ["wikipedia", "crossref"]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+            },
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+    },
+}]
 
 
 def _required_text(value: Any, field: str, limit: int) -> str:
@@ -38,30 +54,51 @@ def _required_text(value: Any, field: str, limit: int) -> str:
     return clean
 
 
-def _messages(conversation: dict[str, Any]) -> list[dict[str, str]]:
-    messages = []
+def _messages(conversation: dict[str, Any]) -> list[dict[str, Any]]:
+    messages: list[dict[str, Any]] = []
     total = 0
-    for item in conversation.get("messages", [])[-40:]:
+    for item in conversation.get("messages", [])[-50:]:
         role = item.get("role")
         content = item.get("content", "")
-        if role not in {"user", "assistant"} or not isinstance(content, str) or not content.strip():
+        if role not in {"user", "assistant", "tool"} or not isinstance(content, str) or not content.strip():
             continue
         total += len(content)
         if total > _MAX_PROMPT_CHARS:
             raise WorkspaceError("Riwayat percakapan terlalu panjang untuk satu permintaan")
-        messages.append({"role": role, "content": content})
+        entry: dict[str, Any] = {"role": role, "content": content}
+        metadata = item.get("metadata", {})
+        if role == "assistant" and isinstance(metadata, dict) and isinstance(metadata.get("tool_calls"), list):
+            entry["tool_calls"] = metadata["tool_calls"]
+        if role == "tool" and isinstance(metadata, dict):
+            call_id = metadata.get("tool_call_id")
+            tool_name = metadata.get("name")
+            if isinstance(call_id, str) and isinstance(tool_name, str):
+                entry["tool_call_id"] = call_id
+                entry["name"] = tool_name
+        messages.append(entry)
     if not messages or messages[-1]["role"] != "user":
         raise WorkspaceError("Percakapan harus berakhir dengan pesan pengguna")
     return messages
 
 
-def _request_completion(endpoint: str, api_key: str, model: str, messages: list[dict[str, str]]) -> str:
-    payload = json.dumps({
+def _request_completion(
+    endpoint: str,
+    api_key: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    *,
+    allow_tools: bool,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
         "model": model,
         "messages": messages,
         "temperature": 0.7,
         "stream": False,
-    }, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    }
+    if allow_tools:
+        body["tools"] = _TOOL_DEFINITIONS
+        body["tool_choice"] = "auto"
+    payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
     request = Request(
         endpoint,
         data=payload,
@@ -79,23 +116,55 @@ def _request_completion(endpoint: str, api_key: str, model: str, messages: list[
             if len(raw) > _MAX_RESPONSE_BYTES:
                 raise WorkspaceError("Respons provider melebihi batas 1 MB")
     except HTTPError as exc:
-        # Never forward provider response bodies: they may contain request
-        # echoes or other sensitive diagnostic data.
         raise WorkspaceError(f"Provider menolak permintaan (HTTP {exc.code})") from None
-    except (URLError, TimeoutError, OSError) as exc:
+    except (URLError, TimeoutError, OSError):
         raise WorkspaceError("Provider tidak dapat dijangkau atau waktu permintaan habis") from None
 
     try:
         data = json.loads(raw.decode("utf-8"))
-        answer = data["choices"][0]["message"]["content"]
-    except (UnicodeError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+        message = data["choices"][0]["message"]
+    except (UnicodeError, json.JSONDecodeError, KeyError, IndexError, TypeError):
         raise WorkspaceError("Provider mengembalikan format respons yang tidak didukung") from None
-    if not isinstance(answer, str) or not answer.strip():
-        raise WorkspaceError("Provider tidak mengembalikan jawaban teks")
-    answer = answer.strip()
-    if len(answer) > _MAX_REPLY_CHARS:
-        answer = answer[:_MAX_REPLY_CHARS].rstrip()
-    return answer
+    if not isinstance(message, dict):
+        raise WorkspaceError("Provider mengembalikan format pesan yang tidak didukung")
+    content = message.get("content")
+    tool_calls = message.get("tool_calls", [])
+    if content is not None and not isinstance(content, str):
+        raise WorkspaceError("Isi respons provider tidak valid")
+    if not isinstance(tool_calls, list) or len(tool_calls) > 3:
+        raise WorkspaceError("Jumlah pemanggilan tool provider tidak diizinkan")
+    if not (isinstance(content, str) and content.strip()) and not tool_calls:
+        raise WorkspaceError("Provider tidak mengembalikan jawaban atau pemanggilan tool")
+    return {"content": content.strip() if isinstance(content, str) else "", "tool_calls": tool_calls}
+
+
+def _execute_tool(call: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(call, dict):
+        raise WorkspaceError("Format pemanggilan tool tidak valid")
+    call_id = call.get("id")
+    function = call.get("function")
+    if not isinstance(call_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", call_id):
+        raise WorkspaceError("ID pemanggilan tool tidak valid")
+    if not isinstance(function, dict) or function.get("name") != "research_search_public_sources":
+        raise WorkspaceError("Tool yang diminta tidak tersedia atau tidak diizinkan")
+    raw_arguments = function.get("arguments", "{}")
+    if not isinstance(raw_arguments, str) or len(raw_arguments) > 4096:
+        raise WorkspaceError("Argumen tool tidak valid")
+    try:
+        arguments = json.loads(raw_arguments)
+    except json.JSONDecodeError:
+        raise WorkspaceError("Argumen tool bukan JSON valid") from None
+    if not isinstance(arguments, dict) or set(arguments) - {"query", "provider", "limit"}:
+        raise WorkspaceError("Tool hanya menerima query, provider, dan limit")
+    query = _required_text(arguments.get("query"), "Query riset", 500)
+    provider = arguments.get("provider", "wikipedia")
+    limit = arguments.get("limit", 5)
+    if provider not in {"wikipedia", "crossref"}:
+        raise WorkspaceError("Provider riset tidak diizinkan")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+        raise WorkspaceError("Limit riset harus antara 1 dan 10")
+    result = search_public_sources(query, provider=provider, limit=limit)
+    return {"tool_call_id": call_id, "name": "research_search_public_sources", "result": result}
 
 
 def respond_to_conversation(
@@ -106,12 +175,7 @@ def respond_to_conversation(
     model: str,
     api_key: str,
 ) -> dict[str, Any]:
-    """Persist a user turn, request one real provider completion, then persist it.
-
-    On provider failure the user message remains saved and no assistant success
-    message is fabricated. The caller must supply credentials for this request;
-    this module does not store them.
-    """
+    """Persist a user turn, execute bounded CS research tools if requested, and reply."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
         raise WorkspaceError("Provider belum didukung oleh adapter percakapan")
     clean_model = _required_text(model, "Model", 200)
@@ -126,8 +190,37 @@ def respond_to_conversation(
     if conversation.get("status") != "active":
         raise WorkspaceError("Percakapan yang diarsipkan tidak dapat menerima pesan")
     append_message(conversation_id, {"role": "user", "content": clean_message})
-    updated = get_conversation(conversation_id)
-    answer = _request_completion(PROVIDERS[provider], clean_key, clean_model, _messages(updated))
+    endpoint = PROVIDERS[provider]
+    first = _request_completion(endpoint, clean_key, clean_model, _messages(get_conversation(conversation_id)), allow_tools=True)
+
+    tool_results = []
+    if first["tool_calls"]:
+        assistant_content = first["content"] or "Menjalankan pencarian sumber publik."
+        append_message(conversation_id, {
+            "role": "assistant",
+            "content": assistant_content,
+            "metadata": {"tool_calls": first["tool_calls"], "activity": "tool_calls"},
+        })
+        for call in first["tool_calls"]:
+            result = _execute_tool(call)
+            tool_results.append(result)
+            append_message(conversation_id, {
+                "role": "tool",
+                "content": json.dumps(result["result"], ensure_ascii=False, allow_nan=False),
+                "metadata": {"tool_call_id": result["tool_call_id"], "name": result["name"], "status": "completed"},
+            })
+        final = _request_completion(
+            endpoint, clean_key, clean_model,
+            _messages(get_conversation(conversation_id)), allow_tools=False,
+        )
+        if final["tool_calls"] or not final["content"]:
+            raise WorkspaceError("Provider tidak menyelesaikan jawaban setelah hasil tool diterima")
+        answer = final["content"]
+    else:
+        answer = first["content"]
+
+    if len(answer) > _MAX_REPLY_CHARS:
+        answer = answer[:_MAX_REPLY_CHARS].rstrip()
     assistant_message = append_message(
         conversation_id,
         {"role": "assistant", "content": answer, "metadata": {"provider": provider, "model": clean_model}},
@@ -137,4 +230,5 @@ def respond_to_conversation(
         "assistant_message": assistant_message,
         "provider": provider,
         "model": clean_model,
+        "tool_count": len(tool_results),
     }
