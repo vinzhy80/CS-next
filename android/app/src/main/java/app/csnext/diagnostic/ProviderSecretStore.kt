@@ -67,6 +67,11 @@ internal object ProviderSecretStore {
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().remove(CIPHER_KEY).remove(PROVIDER_KEY).remove(MODEL_KEY).apply()
+        try {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(KEY_ALIAS)
+        } catch (_: Exception) {
+            // Clearing stored ciphertext remains best-effort if Keystore is unavailable.
+        }
     }
 
     private fun getKey(): java.security.Key {
