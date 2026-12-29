@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import mimetypes
 import os
 import re
@@ -131,6 +132,15 @@ def read_attachment_text(conversation_id: str, attachment: dict[str, Any], *, ma
     path = matches[0]
     if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != folder:
         raise WorkspaceError("Lokasi file Attachment tidak aman")
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    expected = attachment.get("sha256", "")
+    if expected and not hmac.compare_digest(digest.hexdigest(), str(expected).lower()):
+        raise WorkspaceError("Checksum Attachment tidak cocok dengan file tersimpan")
+    if path.stat().st_size != attachment.get("size_bytes"):
+        raise WorkspaceError("Ukuran Attachment tidak cocok dengan metadata")
     extension = path.suffix.lower()
     if extension in {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".html", ".srt", ".vtt", ".rtf"}:
         raw = path.read_bytes()[:2 * 1024 * 1024]
