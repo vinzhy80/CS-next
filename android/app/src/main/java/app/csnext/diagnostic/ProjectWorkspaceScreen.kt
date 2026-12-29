@@ -418,6 +418,32 @@ fun ProjectWorkspaceScreen(
                         }
                     }
                     Text("Revisi disimpan melalui Planning engine dan riwayat revisinya tetap dipertahankan.", color = Muted, fontSize = 12.sp)
+                    Button(onClick = { perform {
+                        val referencePacket = JSONArray().apply {
+                            references.take(20).forEach { ref ->
+                                put(JSONObject()
+                                    .put("reference_id", ref.optString("id"))
+                                    .put("title", ref.optString("title"))
+                                    .put("source_url", ref.optString("source_url"))
+                                    .put("analysis_state", "unavailable"))
+                            }
+                        }
+                        val instruction = "Kembangkan konsep konten secara adaptif berdasarkan brief dan DNA Workspace. Bandingkan tiga arah konsep yang benar-benar berbeda dari sisi angle, hook, janji untuk audiens, format, kekuatan bukti, orisinalitas, biaya/kelayakan produksi, dan risiko. Pilih satu arah terbaik dengan alasan yang dapat diperiksa, lalu susun treatment produksi lengkap sesuai skema JSON yang diminta prompt. Jangan mengarang hasil analisis referensi, fakta, aset, atau izin penggunaan. Pertahankan pilihan genre dan format tetap terbuka; jangan memaksakan video jika brief tidak mengharuskannya."
+                        val prepared = execute("creative.treatment.prepare", JSONObject()
+                            .put("instruction", instruction)
+                            .put("references", referencePacket)
+                            .put("research_evidence", JSONArray(research))
+                            .put("available_assets", JSONArray(projectAssets))
+                            .put("constraints", JSONObject()
+                                .put("current_concept", plan?.optJSONObject("concept") ?: JSONObject())
+                                .put("target_duration_seconds", plan?.optJSONObject("concept")?.optInt("duration_seconds") ?: 0)))
+                        agentPrefill = prepared.optString("prompt")
+                        require(agentPrefill.isNotBlank()) { "Prompt pengembangan konsep tidak tersedia." }
+                        tab = StudioTab.AGENT
+                    } }, enabled = !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                        Text("Kembangkan konsep dengan Agent")
+                    }
+                    Text("Agent akan membandingkan arah konsep menggunakan DNA, brief, referensi, riset, dan aset yang tersedia. Hasilnya tetap perlu ditinjau dan disimpan; prompt bukan hasil analisis.", color = Muted, fontSize = 11.sp)
                     val concept = plan?.optJSONObject("concept") ?: JSONObject()
                     StudioCard {
                         Text("KONSEP", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
