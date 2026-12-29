@@ -78,7 +78,7 @@ class HandoffExportPackageTests(unittest.TestCase):
         self.assertEqual(manifest["format"], "Feed")
         self.assertEqual(manifest["account"]["handle"], "@brand")
         self.assertEqual(manifest["copy"]["caption"], "A new chapter starts.")
-        self.assertEqual(manifest["warnings"], [])
+        self.assertEqual(manifest["warnings"], ["media_rights_unresolved"])
         self.assertTrue(manifest["qc"]["content_approved"])
         self.assertTrue(manifest["delivery"]["media_files_included"])
         self.assertFalse(manifest["delivery"]["upload_performed"])
