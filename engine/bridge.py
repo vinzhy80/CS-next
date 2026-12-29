@@ -246,6 +246,7 @@ CAPABILITIES = {
     },
     "partial": {
         "cybara_agent_execution": "Authenticated local chat and per-Project session/scope are integrated; streaming, cancellation, durable run state and structured output persistence remain incomplete.",
+        "android_product_agent_chat": "Initial Android Project chat UI and prompt handoff are present; build/device verification, visible run lifecycle and structured output persistence remain incomplete.",
     },
     "not_implemented": {
         "multimodal_semantic_ai_inspection": True,
