@@ -196,7 +196,7 @@ CAPABILITIES = {
         "video_frame_and_audio_preparation": True,
         "image_pixel_decode_preview": True,
         "research_discovery_candidate_registry": True,
-        "research_public_search_wikipedia_crossref": True,
+        "research_public_search_wikipedia_crossref_openalex": True,
         "openverse_image_audio_candidate_discovery": True,
         "video_footage_candidate_discovery": True,
         "pdf_page_text_extraction": True,
@@ -244,9 +244,10 @@ CAPABILITIES = {
         "android_document_picker": True,
         "authenticated_workspace_media_upload": True,
     },
+    "partial": {
+        "cybara_agent_execution": "Authenticated local chat and per-Project session/scope are integrated; streaming, cancellation, durable run state and structured output persistence remain incomplete.",
+    },
     "not_implemented": {
-        "cybara_agent_execution": True,
-        "android_product_agent_chat": True,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
