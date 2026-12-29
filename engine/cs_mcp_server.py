@@ -117,6 +117,7 @@ TOOLS = [
     {"name": "cs.list_edit_captions", "description": "List text/caption layers in an Edit Project in timeline order. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
     {"name": "cs.export_captions_srt", "description": "Export the Edit Project's text/caption layers as SRT text with checksum and cue timing. It reflects timeline text layers, not verified speech transcription. Read-only.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_id": {"type": "string"}}, "required": ["workspace_id", "project_id", "edit_id"], "additionalProperties": False}},
     {"name": "cs.validate_content", "description": "Run deterministic structural and completeness checks on a proposed brief, concept, script, scene plan, research synthesis, media plan, edit plan, or delivery package. Returns actionable findings only; it does not fact-check, certify creative quality, or clear media rights.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "artifact_type": {"type": "string", "enum": ["brief", "concept", "script", "scene_plan", "research_synthesis", "media_plan", "edit_plan", "delivery_package", "qc_report", "other"]}, "payload": {"type": "object"}}, "required": ["workspace_id", "project_id", "artifact_type", "payload"], "additionalProperties": False}},
+    {"name": "cs.run_quality_control", "description": "Build and persist a consolidated CS Project QC report covering plan structure, research review/evidence state, linked-media rights and file integrity, caption timing, render verification/audio flags, and manual DNA/visual review gates. Does not certify factual truth or creative quality.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "edit_project_id": {"type": "string"}, "render_id": {"type": "string"}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
 ]
 
 class MCPError(Exception):
@@ -137,6 +138,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
     allowed = {
         "cs.get_context": {"workspace_id", "project_id", "current_instruction"},
         "cs.validate_content": {"workspace_id", "project_id", "artifact_type", "payload"},
+        "cs.run_quality_control": {"workspace_id", "project_id", "edit_project_id", "render_id"},
         "cs.list_research": {"workspace_id", "project_id"},
         "cs.create_research_claim": {"workspace_id", "project_id", "claim", "assessment", "reference_ids", "limitations"},
         "cs.capture_research_source": {"workspace_id", "project_id", "research_id", "reference_id"},
@@ -598,6 +600,13 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
     if name == "cs.validate_content":
         from engine.content_validation import validate_content_payload
         return validate_content_payload(args["artifact_type"], args["payload"])
+    if name == "cs.run_quality_control":
+        from engine.quality_control import build_project_qc_report
+        return build_project_qc_report(
+            workspace_id, project_id,
+            edit_project_id=args.get("edit_project_id"),
+            render_id=args.get("render_id"),
+        )
     if name == "cs.inspect_reference_media":
         blocks = reference_media_content(workspace_id, project_id, args["reference_id"])
         delivery_report: dict[str, Any] = {}
