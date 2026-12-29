@@ -571,9 +571,30 @@ fun ProjectWorkspaceScreen(
                         val data = edit.optJSONObject("data") ?: JSONObject()
                         val tracks = data.optJSONArray("tracks").objects()
                         Text("TIMELINE · ${data.optLong("duration_ms") / 1000.0}s", fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("video", "audio", "image", "text", "graphics", "captions").forEach { type ->
+                                OutlinedButton(onClick = { perform {
+                                    execute("editing.track.add", JSONObject().put("id", edit.optString("id"))
+                                        .put("name", type.replaceFirstChar { it.uppercase() }).put("track_type", type))
+                                    selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                } }) { Text("+ $type") }
+                            }
+                        }
                         tracks.forEach { track ->
                             StudioCard {
-                                Text("${track.optString("name")} · ${track.optString("track_type")}", fontWeight = FontWeight.Medium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${track.optString("name")} · ${track.optString("track_type")}", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                    TextButton(onClick = { perform {
+                                        execute("editing.track.update", JSONObject().put("id", edit.optString("id"))
+                                            .put("track_id", track.optString("id")).put("muted", !track.optBoolean("muted")))
+                                        selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                    } }) { Text(if (track.optBoolean("muted")) "Unmute" else "Mute") }
+                                    TextButton(onClick = { perform {
+                                        execute("editing.track.update", JSONObject().put("id", edit.optString("id"))
+                                            .put("track_id", track.optString("id")).put("locked", !track.optBoolean("locked")))
+                                        selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                    } }) { Text(if (track.optBoolean("locked")) "Unlock" else "Lock") }
+                                }
                                 track.optJSONArray("clips").objects().forEach { clip ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
