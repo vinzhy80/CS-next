@@ -178,6 +178,9 @@ CAPABILITIES = {
         "persistent_workflow_jobs": True,
         "cybara_agent_execution": True,
         "android_product_agent_chat": True,
+        "cybara_live_session_status_stream": True,
+        "cybara_session_stop_control": True,
+        "agent_structured_concept_candidate_handoff": True,
         "verified_job_output_linking": True,
         "leased_job_claims": True,
         "expired_lease_recovery": True,
@@ -247,8 +250,8 @@ CAPABILITIES = {
         "authenticated_workspace_media_upload": True,
     },
     "partial": {
-        "cybara_agent_execution": "Authenticated local chat and per-Project session/scope are integrated; streaming, cancellation, durable run state and structured output persistence remain incomplete.",
-        "android_product_agent_chat": "Initial Android Project chat UI and prompt handoff are present; build/device verification, visible run lifecycle and structured output persistence remain incomplete.",
+        "cybara_agent_execution": "Authenticated local chat, durable per-Project session IDs, live assistant-token/status streaming, and remote stop requests are integrated. Automatic structured response persistence is still a reviewed handoff: JSON treatments are validated and saved as versioned concept candidates; provider/gateway availability and on-device lifecycle recovery still require verification.",
+        "android_product_agent_chat": "Android Project chat now exposes live Agent activity, token streaming, stop control, persisted session history and draft recovery. Structured treatment JSON can be validated and saved as concept candidates; build/device verification remains outstanding.",
     },
     "not_implemented": {
         "multimodal_semantic_ai_inspection": True,
