@@ -14,6 +14,9 @@ from typing import Any
 
 from engine.assets import get_asset, open_asset_stream
 from engine.content import get_content
+from engine.evidence import capture_reference_snapshot, is_snapshot_valid
+from engine.planning import get_plan
+from engine.research import get_research_item
 from engine.projects import _project_dir, get_project
 from engine.publication_package import prepare_manual_publication
 from engine.workspaces import WorkspaceError, _now
@@ -506,6 +509,21 @@ def _handoff_markdown(handoff: dict[str, Any], media: list[dict[str, Any]]) -> b
         value = str(copy.get(key) or "").strip()
         if value:
             lines.extend(["", f"**{label}:**", "", value])
+    provenance = handoff.get("source_provenance") or {}
+    if provenance.get("available"):
+        lines.extend(["", "## Research and source provenance"])
+        lines.append(f"Planning revision: {provenance.get('plan_revision', 'n/a')}")
+        for claim in provenance.get("research_claims", []):
+            lines.extend(["", f"- Claim: {claim.get('claim') or claim.get('research_id')}",
+                          f"  - verdict: {claim.get('verdict', 'unverified')}",
+                          f"  - verification_state: {claim.get('verification_state', 'assessment_only')}"])
+            for evidence in claim.get("evidence", []):
+                lines.append(f"  - evidence ({evidence.get('relation', 'context')}): {evidence.get('quote', '')}")
+        for snapshot in provenance.get("reference_snapshots", []):
+            source = snapshot.get("source") if isinstance(snapshot.get("source"), dict) else {}
+            lines.append(f"- Source: {source.get('title') or snapshot.get('reference_id')} · {source.get('source_url', '')} · snapshot SHA-256: {snapshot.get('content_sha256', '')}")
+        if provenance.get("unresolved_reference_ids"):
+            lines.append("- Unresolved source IDs: " + ", ".join(provenance["unresolved_reference_ids"]))
     warnings = handoff.get("warnings", [])
     if warnings:
         lines.extend(["", "## Warnings"])
@@ -528,6 +546,70 @@ def _handoff_markdown(handoff: dict[str, Any], media: list[dict[str, Any]]) -> b
     ])
     return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
 
+
+
+def _handoff_source_provenance(workspace_id: str, project_id: str) -> dict[str, Any]:
+    """Freeze the plan-linked claim/evidence trail into a manual handoff package."""
+    try:
+        plan = get_plan(workspace_id, project_id)
+    except WorkspaceError:
+        return {"available": False, "reason": "planning_not_found", "reference_snapshots": [], "research_claims": []}
+
+    scene_reference_ids: set[str] = set()
+    research_ids: set[str] = set()
+    for scene in plan.get("scenes", []):
+        scene_reference_ids.update(value for value in scene.get("reference_ids", []) if isinstance(value, str))
+        research_ids.update(value for value in scene.get("research_ids", []) if isinstance(value, str))
+
+    claims = []
+    snapshots: dict[str, dict[str, Any]] = {}
+    for research_id in sorted(research_ids):
+        try:
+            item = get_research_item(workspace_id, project_id, research_id)
+        except WorkspaceError:
+            claims.append({"research_id": research_id, "available": False, "reason": "research_not_found"})
+            continue
+        item_snapshots = item.get("reference_snapshots", [])
+        if isinstance(item_snapshots, list):
+            for snapshot in item_snapshots:
+                if isinstance(snapshot, dict) and isinstance(snapshot.get("reference_id"), str):
+                    snapshots[snapshot["reference_id"]] = snapshot
+        claims.append({
+            "research_id": item.get("id", research_id),
+            "claim": item.get("claim", ""),
+            "assessment": item.get("assessment", ""),
+            "verdict": item.get("verdict", "unverified"),
+            "verification_state": item.get("verification_state", "assessment_only"),
+            "limitations": item.get("limitations", ""),
+            "reference_ids": item.get("reference_ids", []),
+            "evidence": [
+                {key: evidence[key] for key in ("id", "reference_id", "relation", "quote", "locator", "source_text_sha256", "created_at") if key in evidence}
+                for evidence in item.get("evidence", []) if isinstance(evidence, dict)
+            ],
+            "human_review": item.get("human_review") if isinstance(item.get("human_review"), dict) else None,
+        })
+
+    unresolved = []
+    for reference_id in sorted(scene_reference_ids):
+        if reference_id in snapshots:
+            continue
+        try:
+            snapshots[reference_id] = capture_reference_snapshot(
+                workspace_id, reference_id, project_id=project_id,
+            )
+        except WorkspaceError:
+            unresolved.append(reference_id)
+
+    return {
+        "available": True,
+        "plan_id": plan.get("id"),
+        "plan_revision": plan.get("revision", 1),
+        "scene_reference_ids": sorted(scene_reference_ids),
+        "research_claims": claims,
+        "reference_snapshots": [snapshots[key] for key in sorted(snapshots)],
+        "unresolved_reference_ids": unresolved,
+        "notice": "Snapshot sumber dan kutipan membuktikan jejak provenance, bukan kebenaran mutlak klaim.",
+    }
 
 def create_handoff_export(
     workspace_id: str, project_id: str, content_id: str, *,
@@ -579,7 +661,9 @@ def create_handoff_export(
         now = _now()
         handoff_payload = dict(handoff)
         handoff_payload["media"] = media
-        handoff_markdown = _handoff_markdown(handoff, media)
+        source_provenance = _handoff_source_provenance(workspace_id, project_id)
+        handoff_payload["source_provenance"] = source_provenance
+        handoff_markdown = _handoff_markdown({**handoff, "source_provenance": source_provenance}, media)
         handoff_json = (
             json.dumps(handoff_payload, ensure_ascii=False, indent=2) + "\n"
         ).encode("utf-8")
@@ -631,6 +715,7 @@ def create_handoff_export(
             "created_at": now,
             "files": files,
             "media": media,
+            "source_provenance": source_provenance,
             "archive": {
                 "name": archive_name, "size_bytes": archive_size, "sha256": archive_sha,
             },
@@ -639,6 +724,9 @@ def create_handoff_export(
                 "media_checksums_verified": True,
                 "media_file_count": len(media),
                 "warnings_count": len(handoff.get("warnings", [])),
+                "source_claim_count": len(source_provenance.get("research_claims", [])),
+                "source_snapshot_count": len(source_provenance.get("reference_snapshots", [])),
+                "source_provenance_available": source_provenance.get("available", False),
             },
             "delivery": {
                 "mode": "manual_handoff_package",
@@ -743,6 +831,14 @@ def verify_handoff_export(workspace_id: str, project_id: str, export_id: str) ->
         or embedded_handoff.get("format") != manifest.get("format")
     ):
         raise WorkspaceError("Isi handoff.json tidak cocok dengan manifest")
+    provenance = embedded_handoff.get("source_provenance")
+    if provenance != manifest.get("source_provenance"):
+        raise WorkspaceError("Source provenance handoff tidak cocok dengan manifest")
+    if isinstance(provenance, dict):
+        for snapshot in provenance.get("reference_snapshots", []):
+            if not is_snapshot_valid(snapshot):
+                raise WorkspaceError("Snapshot Referensi dalam handoff tidak valid")
+
     media_count = 0
     for item in manifest.get("media", []):
         asset_id = item.get("id") if isinstance(item, dict) else None
