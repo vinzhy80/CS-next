@@ -55,6 +55,10 @@ fun ProjectWorkspaceScreen(
     var contents by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var plan by remember { mutableStateOf<JSONObject?>(null) }
     var planValidation by remember { mutableStateOf<JSONObject?>(null) }
+    var conceptCandidates by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var showConceptImport by remember { mutableStateOf(false) }
+    var conceptJsonDraft by remember { mutableStateOf("") }
+    var editingConceptCandidateId by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf("") }
     var qcReport by remember { mutableStateOf<JSONObject?>(null) }
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -154,7 +158,8 @@ fun ProjectWorkspaceScreen(
             val pl = try { client.execute("planning.get", input()) } catch (_: Exception) { JSONObject() }
             val accounts = client.execute("workspace_account.list", JSONObject().put("workspace_id", workspaceId))
             val linkedAccounts = client.execute("project.account.list", input())
-            listOf(r, refs, wa, pa, co, ep, q, pl, accounts, linkedAccounts)
+            val candidates = client.execute("artifact.list", input().put("artifact_type", "concept"))
+            listOf(r, refs, wa, pa, co, ep, q, pl, accounts, linkedAccounts, candidates)
         }
         research = loaded[0].optJSONArray("research").objects()
         references = loaded[1].optJSONArray("references").objects()
@@ -166,6 +171,7 @@ fun ProjectWorkspaceScreen(
         plan = loaded[7].takeIf { it.has("revision") }
         workspaceAccounts = loaded[8].optJSONArray("accounts").objects()
         projectAccounts = loaded[9].optJSONArray("accounts").objects()
+        conceptCandidates = loaded[10].optJSONArray("artifacts").objects()
         selectedEdit = selectedEdit?.let { old -> edits.firstOrNull { it.optString("id") == old.optString("id") } }
         if (deliveryContentId.isBlank()) deliveryContentId = contents.firstOrNull { it.optString("status") == "approved" }?.optString("id").orEmpty()
     }
@@ -475,6 +481,60 @@ fun ProjectWorkspaceScreen(
                             conceptStructure = concept.optString("structure")
                             showConcept = true
                         }) { Text("Edit konsep") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Kandidat konsep", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = {
+                            editingConceptCandidateId = ""
+                            conceptJsonDraft = ""
+                            showConceptImport = true
+                        }) { Text("Impor hasil Agent") }
+                    }
+                    Text(
+                        "Bandingkan arah berdasarkan alasan, format, durasi, struktur, kebutuhan media, dan risiko. Status pilihan disimpan per Project.",
+                        color = Muted, fontSize = 11.sp
+                    )
+                    if (conceptCandidates.isEmpty()) {
+                        Text("Belum ada kandidat konsep tersimpan. Kirim hasil JSON terstruktur Agent melalui Impor hasil Agent.", color = Muted, fontSize = 12.sp)
+                    }
+                    conceptCandidates.forEach { candidate ->
+                        val candidateData = candidate.optJSONObject("data") ?: JSONObject()
+                        val treatment = candidateData.optJSONObject("custom_fields")?.optJSONObject("creative_treatment") ?: JSONObject()
+                        val candidateStatus = candidate.optString("status", "draft")
+                        StudioCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(candidate.optString("title", "Kandidat konsep"), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                Text(candidateStatus.uppercase(), color = if (candidateStatus == "selected") Accent else Muted, fontSize = 10.sp)
+                            }
+                            Text("Format: ${treatment.optString("format").ifBlank { candidateData.optString("format", "—") }} · Jenis: ${treatment.optString("content_type", "—")}", color = Muted, fontSize = 11.sp)
+                            Text(treatment.optString("creative_rationale").ifBlank { candidateData.optString("angle", "Alasan kreatif belum tersedia.") }, color = Ink, fontSize = 12.sp, maxLines = 4)
+                            Text("Durasi: ${treatment.opt("planned_duration_seconds") ?: "—"} detik · Scene/beat: ${treatment.optJSONArray("scenes")?.length() ?: 0} · Dependencies: ${treatment.optJSONArray("dependencies")?.length() ?: 0}", color = Muted, fontSize = 10.sp)
+                            Text("Pendekatan: ${treatment.optString("creative_approach").ifBlank { "—" }}", color = Muted, fontSize = 11.sp, maxLines = 3)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (candidateStatus != "selected" && candidateStatus != "rejected") {
+                                    TextButton(onClick = { perform {
+                                        execute("artifact.transition", JSONObject().put("id", candidate.optString("id")).put("status", "selected"))
+                                    } }, enabled = !loading) { Text("Pilih") }
+                                }
+                                if (candidateStatus == "selected") {
+                                    TextButton(onClick = { perform {
+                                        execute("artifact.transition", JSONObject().put("id", candidate.optString("id")).put("status", "draft"))
+                                    } }, enabled = !loading) { Text("Batalkan pilihan") }
+                                }
+                                if (candidateStatus == "draft") {
+                                    TextButton(onClick = { perform {
+                                        execute("artifact.transition", JSONObject().put("id", candidate.optString("id")).put("status", "rejected"))
+                                    } }, enabled = !loading) { Text("Tolak") }
+                                }
+                                if (candidateStatus != "rejected" && treatment.length() > 0) {
+                                    TextButton(onClick = {
+                                        editingConceptCandidateId = candidate.optString("id")
+                                        conceptJsonDraft = treatment.toString(2)
+                                        showConceptImport = true
+                                    }) { Text("Revisi JSON") }
+                                }
+                            }
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Script", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
@@ -923,6 +983,30 @@ fun ProjectWorkspaceScreen(
     }) {
         OutlinedTextField(reviewer, { reviewer = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Peninjau") })
         OutlinedTextField(reviewNotes, { reviewNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catatan review") }, minLines = 2)
+    }
+
+    if (showConceptImport) StudioDialog(
+        if (editingConceptCandidateId.isBlank()) "Simpan kandidat konsep" else "Revisi kandidat konsep",
+        "Validasi dan simpan",
+        { showConceptImport = false },
+        {
+            perform {
+                val treatment = JSONObject(conceptJsonDraft)
+                execute("creative.treatment.validate", JSONObject().put("treatment", treatment))
+                val payload = JSONObject().put("treatment", treatment)
+                if (editingConceptCandidateId.isNotBlank()) payload.put("concept_id", editingConceptCandidateId)
+                execute("creative.treatment.save", payload)
+            }
+            showConceptImport = false
+        },
+        canConfirm = conceptJsonDraft.isNotBlank()
+    ) {
+        Text("Masukkan JSON lengkap dari Agent. Validasi struktur dilakukan sebelum kandidat dibuat atau revisi disimpan; hasil validasi tidak menjamin fakta atau kualitas kreatif.", color = Muted, fontSize = 11.sp)
+        OutlinedTextField(
+            conceptJsonDraft, { conceptJsonDraft = it },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Creative treatment JSON") },
+            minLines = 10, maxLines = 18
+        )
     }
 
     if (showConcept) StudioDialog("Edit konsep", "Simpan konsep", { showConcept = false }, {
