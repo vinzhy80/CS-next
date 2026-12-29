@@ -43,7 +43,7 @@ from engine.account_performance import (
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, list_workspace_assets,
     link_asset_to_project, unlink_asset_from_project, review_workspace_asset_rights,
-    update_workspace_asset_tags,
+    update_workspace_asset_tags, open_workspace_asset_stream,
 )
 from engine.workspace_knowledge import (
     create_workspace_knowledge, get_workspace_knowledge, list_workspace_knowledge,
@@ -1081,6 +1081,43 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                     return
                 except WorkspaceError:
                     self._send(404, {"ok": False, "error": "Export tidak ditemukan atau tidak dapat diverifikasi"})
+                    return
+                except ValueError as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
+                    return
+                finally:
+                    if stream is not None:
+                        stream.close()
+            if parsed.path == "/v1/workspace-media/download":
+                stream = None
+                try:
+                    query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                    if set(query) != {"workspace_id", "asset_id", "variant"} or any(
+                        len(values) != 1 or not values[0] for values in query.values()
+                    ):
+                        raise ValueError("Parameter download Workspace media tidak lengkap atau tidak valid")
+                    stream, asset = open_workspace_asset_stream(
+                        query["workspace_id"][0], query["asset_id"][0],
+                        variant=query["variant"][0],
+                    )
+                    filename = os.path.basename(asset.get("download_file_name", "media.bin"))
+                    filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)[:120] or "media.bin"
+                    mime_type = asset.get("download_mime_type", "application/octet-stream")
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime_type)
+                    self.send_header("Content-Length", str(asset["download_size_bytes"]))
+                    self.send_header("Content-Disposition", f'inline; filename="{filename}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                    return
+                except WorkspaceError:
+                    self._send(404, {"ok": False, "error": "Workspace media tidak ditemukan atau tidak dapat diverifikasi"})
                     return
                 except ValueError as exc:
                     self._send(400, {"ok": False, "error": str(exc)})
