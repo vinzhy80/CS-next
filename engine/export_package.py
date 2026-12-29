@@ -196,6 +196,55 @@ def create_text_export(
     return manifest
 
 
+def list_exports(workspace_id: str, project_id: str, *, limit: int = 50) -> dict[str, Any]:
+    """List persisted export manifests without trusting unverified output files."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
+        raise WorkspaceError("Batas riwayat export harus 1 sampai 200")
+    root = _export_root(workspace_id, project_id)
+    if not root.exists():
+        return {"exports": [], "count": 0}
+    rows: list[dict[str, Any]] = []
+    for directory in root.iterdir():
+        if directory.is_symlink() or not directory.is_dir() or not _ID_PATTERN.fullmatch(directory.name):
+            continue
+        manifest_path = directory / "manifest.json"
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        if manifest.get("workspace_id") != workspace_id or manifest.get("project_id") != project_id:
+            continue
+        if manifest.get("id") != directory.name or manifest.get("schema_version") != 1:
+            continue
+        files = manifest.get("files") if isinstance(manifest.get("files"), list) else []
+        rows.append({
+            "id": directory.name,
+            "kind": manifest.get("kind", "unknown"),
+            "created_at": manifest.get("created_at", ""),
+            "content_id": manifest.get("content_id", ""),
+            "content_status": manifest.get("content_status", ""),
+            "file_count": len(files),
+            "files": [
+                {
+                    "name": item.get("name", ""),
+                    "size_bytes": item.get("size_bytes", 0),
+                    "sha256": item.get("sha256", ""),
+                    "mime_type": item.get("mime_type", ""),
+                }
+                for item in files if isinstance(item, dict)
+            ],
+            "qc": manifest.get("qc") if isinstance(manifest.get("qc"), dict) else {},
+            "manifest_present": True,
+            "verification_required": True,
+        })
+    rows.sort(key=lambda item: str(item.get("created_at", "")), reverse=True)
+    return {"exports": rows[:limit], "count": len(rows)}
+
+
 def open_export_file(
     workspace_id: str,
     project_id: str,
