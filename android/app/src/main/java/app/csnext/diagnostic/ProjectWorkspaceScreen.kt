@@ -54,6 +54,7 @@ fun ProjectWorkspaceScreen(
     var projectAssets by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var contents by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var plan by remember { mutableStateOf<JSONObject?>(null) }
+    var planValidation by remember { mutableStateOf<JSONObject?>(null) }
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
     var renderJobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -398,6 +399,22 @@ fun ProjectWorkspaceScreen(
                 }
                 StudioTab.PLAN -> {
                     Text("Pengembangan konsep dan naskah", fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pemeriksaan struktur", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                        OutlinedButton(onClick = { perform {
+                            planValidation = execute("planning.validate")
+                        } }, enabled = plan != null && !loading) { Text("Validasi rencana") }
+                    }
+                    planValidation?.let { report ->
+                        val summary = report.optJSONObject("summary")
+                        StudioCard {
+                            Text("Status: ${report.optString("status")} · ${summary?.optInt("errors") ?: 0} error · ${summary?.optInt("warnings") ?: 0} peringatan", fontWeight = FontWeight.Medium)
+                            Text(report.optString("notice"), color = Muted, fontSize = 10.sp)
+                            report.optJSONArray("findings").objects().forEach { finding ->
+                                Text("${finding.optString("severity").uppercase()} · ${finding.optString("message")}", color = if (finding.optString("severity") == "error") Color(0xFF9B3838) else Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     Text("Revisi disimpan melalui Planning engine dan riwayat revisinya tetap dipertahankan.", color = Muted, fontSize = 12.sp)
                     val concept = plan?.optJSONObject("concept") ?: JSONObject()
                     StudioCard {
