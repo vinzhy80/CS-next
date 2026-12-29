@@ -1,0 +1,247 @@
+package app.csnext.diagnostic
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.security.SecureRandom
+
+@Composable
+internal fun AgentChatScreen(
+    workspaceId: String,
+    projectId: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val port = prefs.getInt("gateway_port", 4269)
+    val savedGatewayKey = prefs.getString("gateway_api_key", "").orEmpty()
+    val sessionKey = remember(workspaceId, projectId) { "agent_session_${workspaceId}_${projectId}" }
+    val readyKey = remember(workspaceId, projectId) { "agent_ready_${workspaceId}_${projectId}" }
+
+    var provider by remember { mutableStateOf("kilo") }
+    var model by remember { mutableStateOf("") }
+    var providerKey by remember { mutableStateOf("") }
+    var gatewayKey by remember { mutableStateOf(savedGatewayKey.ifBlank { newGatewayKey() }) }
+    var confirmFreeTier by remember { mutableStateOf(false) }
+    var configured by remember { mutableStateOf(prefs.getBoolean(readyKey, false)) }
+    var showSettings by remember { mutableStateOf(!configured) }
+    var sessionId by remember { mutableStateOf(prefs.getString(sessionKey, "").orEmpty()) }
+    var messages by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    fun client() = CybaraAgentClient(port, prefs.getString("gateway_api_key", "").orEmpty())
+
+    LaunchedEffect(workspaceId, projectId, sessionId, configured) {
+        if (configured && sessionId.isNotBlank()) {
+            try {
+                val history = withContext(Dispatchers.IO) { client().sessionMessages(client().getSession(sessionId)) }
+                if (history.isNotEmpty()) messages = history.takeLast(30)
+            } catch (e: Exception) {
+                status = "Sesi tersimpan belum dapat dimuat: ${e.message ?: "gateway tidak tersedia"}"
+            }
+        }
+    }
+
+    fun setup() {
+        scope.launch {
+            busy = true
+            error = ""
+            status = "Menyiapkan gateway Agent lokal…"
+            try {
+                withContext(Dispatchers.IO) {
+                    CybaraConfiguration.prepareGatewayCredentials(context, gatewayKey.trim(), port)
+                    val intent = Intent(context, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+                    else context.startService(intent)
+
+                    val gateway = CybaraAgentClient(port, gatewayKey.trim())
+                    var healthy = false
+                    repeat(180) {
+                        try {
+                            gateway.health()
+                            healthy = true
+                            return@repeat
+                        } catch (_: Exception) {
+                            Thread.sleep(1_000)
+                        }
+                    }
+                    check(healthy) { "Gateway Cybara belum siap. Periksa log runtime dan ruang penyimpanan." }
+
+                    CybaraConfiguration.registerProvider(
+                        context, provider, model.trim(), providerKey.trim(),
+                        "http://127.0.0.1:$port", gatewayKey.trim(), confirmFreeTier
+                    ) { }
+                    CybaraConfiguration.registerMcpServers(
+                        context, "$workspaceId:$projectId", "http://127.0.0.1:$port",
+                        gatewayKey.trim(), false
+                    ) { }
+                }
+                prefs.edit().putBoolean(readyKey, true).putString(sessionKey, "").apply()
+                sessionId = ""
+                messages = emptyList()
+                configured = true
+                showSettings = false
+                status = "Agent siap. Konfigurasi provider dan akses MCP berhasil disimpan."
+            } catch (e: Exception) {
+                error = e.message ?: "Konfigurasi Agent gagal"
+                status = "Agent belum siap."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun send() {
+        val text = draft.trim()
+        if (text.isBlank() || busy || !configured) return
+        scope.launch {
+            busy = true
+            error = ""
+            messages = messages + ("user" to text)
+            draft = ""
+            try {
+                val response = withContext(Dispatchers.IO) { client().sendMessage(text, sessionId.ifBlank { null }) }
+                val newSession = response.optString("sessionId").ifBlank { sessionId }
+                if (newSession.isNotBlank()) {
+                    sessionId = newSession
+                    prefs.edit().putString(sessionKey, newSession).apply()
+                }
+                val reply = response.optJSONObject("message")?.optString("content").orEmpty()
+                check(reply.isNotBlank()) { "Gateway tidak mengembalikan isi jawaban Agent." }
+                messages = messages + ("assistant" to reply)
+                status = "Jawaban diterima dari Agent."
+            } catch (e: Exception) {
+                error = e.message ?: "Pesan gagal dikirim"
+                status = "Pesan belum selesai. Percakapan sebelumnya tetap tersimpan."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("AGENT WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                Text("Asisten Project", fontSize = 20.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Konteks dibatasi ke Workspace dan Project aktif melalui MCP.", fontSize = 11.sp, color = Muted)
+            }
+            if (configured) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Tutup setelan" else "Setelan") }
+        }
+
+        if (showSettings) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hubungkan runtime Agent", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Cybara adalah mesin orkestrasi Agent, bukan model AI. Pilih provider/model yang benar-benar dapat diakses. Kilo dapat memakai gateway keyless jika model gratis tersedia.", color = Muted, fontSize = 11.sp)
+                    Text("Provider", color = Muted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("kilo", "openrouter", "groq", "google", "z.ai").forEach { value ->
+                            FilterChip(selected = provider == value, onClick = { provider = value }, label = { Text(value, fontSize = 10.sp) })
+                        }
+                    }
+                    OutlinedTextField(model, { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID model persis") }, singleLine = true)
+                    if (provider != "kilo") {
+                        OutlinedTextField(providerKey, { providerKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API key provider") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    }
+                    OutlinedTextField(gatewayKey, { gatewayKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kunci gateway lokal") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = confirmFreeTier, onCheckedChange = { confirmFreeTier = it })
+                        Text("Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
+                    }
+                    Button(
+                        onClick = { setup() },
+                        enabled = !busy && model.isNotBlank() && gatewayKey.trim().length >= 32 && (provider == "kilo" || providerKey.isNotBlank()),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                    ) { Text(if (configured) "Simpan dan sambungkan ulang" else "Siapkan Agent") }
+                    Text("Gateway hanya mendengarkan loopback perangkat. API key provider tidak ditampilkan kembali setelah proses konfigurasi.", color = Muted, fontSize = 10.sp)
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFFF5F7F5),
+                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Agent terhubung ke Project ini", color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                    Text("Percakapan menggunakan provider yang dikonfigurasi di runtime Cybara. Biaya, kuota, dan ketersediaan mengikuti provider tersebut.", color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
+
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+        if (status.isNotBlank()) Text(status, color = Muted, fontSize = 11.sp)
+        if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 11.sp)
+
+        messages.takeLast(16).forEach { (role, text) ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(9.dp),
+                color = if (role == "user") Color(0xFFEAF0EB) else Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (role == "user") "ANDA" else "AGENT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+
+        if (configured) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Instruksi untuk Agent") },
+                minLines = 2,
+                maxLines = 5
+            )
+            Button(
+                onClick = { send() },
+                enabled = !busy && draft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent)
+            ) { Text(if (busy) "Memproses…" else "Kirim ke Agent") }
+            Text("Agent dapat membaca konteks Project dan menggunakan operasi CS yang terdaftar. Periksa hasil dan perubahan sebelum menyetujuinya.", color = Muted, fontSize = 10.sp)
+        } else {
+            Text("Konfigurasikan gateway dan provider untuk mengaktifkan percakapan Agent. Tanpa provider yang dapat diakses, CS tetap dapat digunakan untuk alur manual.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun newGatewayKey(): String {
+    val bytes = ByteArray(32)
+    SecureRandom().nextBytes(bytes)
+    return bytes.joinToString("") { "%02x".format(it) }
+}
