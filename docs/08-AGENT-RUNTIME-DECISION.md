@@ -76,7 +76,8 @@ Keep the product-facing Agent contract independent from Cybara-specific API shap
 - [ ] Verify that MCP calls cannot cross Workspace/Project scope when switching sessions.
 - [ ] Add streaming activity, cancellation, retry/recovery and structured result persistence.
 - [ ] Measure install size, memory, startup time, battery and thermal behavior on the target Android phone.
-- [ ] Implement a CS-owned Agent runtime interface and at least one alternative adapter before considering a replacement.
+- [x] Add a CS-owned Agent runtime client interface around the initial Cybara adapter.
+- [ ] Implement at least one alternative adapter before considering a replacement.
 
 ## Change control
 
