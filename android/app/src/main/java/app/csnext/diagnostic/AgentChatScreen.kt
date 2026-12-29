@@ -72,6 +72,13 @@ internal fun AgentChatScreen(
             status = "Menyiapkan gateway Agent lokal…"
             try {
                 withContext(Dispatchers.IO) {
+                    val previousGatewayKey = prefs.getString("gateway_api_key", "").orEmpty()
+                    if (previousGatewayKey.isNotBlank() && previousGatewayKey != gatewayKey.trim()) {
+                        val stopIntent = Intent(context, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_STOP)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(stopIntent)
+                        else context.startService(stopIntent)
+                        Thread.sleep(750)
+                    }
                     CybaraConfiguration.prepareGatewayCredentials(context, gatewayKey.trim(), port)
                     ensureCybaraGatewayReady(context, port, gatewayKey.trim())
 
