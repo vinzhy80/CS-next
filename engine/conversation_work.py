@@ -127,7 +127,7 @@ def list_conversation_jobs(conversation_id: str, *, status: str | None = None) -
     folder = _folder(conversation_id, "jobs")
     if not folder.exists():
         return []
-    if status is not None and status not in _JOB_STATUSES:
+    if status is not None and (not isinstance(status, str) or status not in _JOB_STATUSES):
         raise WorkspaceError("Filter status Job tidak valid")
     records = []
     for path in folder.glob("*.json"):
@@ -176,7 +176,7 @@ def transition_conversation_job(
     result: dict[str, Any] | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
-    if status not in _JOB_STATUSES:
+    if not isinstance(status, str) or status not in _JOB_STATUSES:
         raise WorkspaceError("Status Job tidak valid")
     path = _record_path(conversation_id, "jobs", job_id)
     record = get_conversation_job(conversation_id, job_id)
@@ -232,9 +232,9 @@ def create_conversation_artifact(
     status: str = "draft", source_job_id: str | None = None,
 ) -> dict[str, Any]:
     _conversation_dir(conversation_id)
-    if artifact_type not in _ARTIFACT_TYPES:
+    if not isinstance(artifact_type, str) or artifact_type not in _ARTIFACT_TYPES:
         raise WorkspaceError("Jenis Artifact tidak didukung")
-    if status not in _ARTIFACT_STATUSES:
+    if not isinstance(status, str) or status not in _ARTIFACT_STATUSES:
         raise WorkspaceError("Status Artifact tidak valid")
     clean_title = _text(title, "Judul Artifact", 160, required=True)
     clean_payload = _json(payload, "Payload Artifact")
@@ -260,7 +260,7 @@ def update_conversation_artifact(
     if title is not None:
         record["title"] = _text(title, "Judul Artifact", 160, required=True)
     if status is not None:
-        if status not in _ARTIFACT_STATUSES:
+        if not isinstance(status, str) or status not in _ARTIFACT_STATUSES:
             raise WorkspaceError("Status Artifact tidak valid")
         record["status"] = status
     if payload is not None:
