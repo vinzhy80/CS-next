@@ -175,6 +175,10 @@ fun ProjectWorkspaceScreen(
         finally { loading = false }
     }
 
+    LaunchedEffect(tab) {
+        if (tab != StudioTab.AGENT) agentPrefill = ""
+    }
+
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null && handoffId.isNotBlank()) {
             scope.launch {
