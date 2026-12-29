@@ -15,6 +15,9 @@ from engine.export_package import (
     verify_handoff_export,
 )
 from engine.projects import create_project
+from engine.planning import create_plan
+from engine.references import create_reference
+from engine.research import create_research_item
 from engine.workspace_accounts import create_workspace_account, link_account_to_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -132,6 +135,42 @@ class HandoffExportPackageTests(unittest.TestCase):
             stream.close()
         self.assertEqual(len(data), size)
         self.assertEqual(data, archive.read_bytes())
+
+    def test_handoff_includes_plan_linked_research_and_immutable_source_provenance(self):
+        reference = create_reference(
+            self.workspace["id"], self.project["id"], "Research source",
+            source_url="https://example.org/research-source", source_type="article",
+        )
+        claim = create_research_item(
+            self.workspace["id"], self.project["id"], "A plan-linked claim",
+            reference_ids=[reference["id"]], verdict="supported",
+        )
+        create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "A sourced angle"},
+            scenes=[{
+                "title": "Evidence scene", "duration_seconds": 5,
+                "reference_ids": [reference["id"]],
+                "research_ids": [claim["id"]],
+            }],
+        )
+        _, content = self._approved_content_with_media()
+        manifest = create_handoff_export(
+            self.workspace["id"], self.project["id"], content["id"],
+            platform="Instagram", account_id=self.account["id"], format="Feed",
+        )
+        provenance = manifest["source_provenance"]
+        self.assertTrue(provenance["available"])
+        self.assertEqual(provenance["plan_revision"], 1)
+        self.assertEqual(provenance["research_claims"][0]["claim"], "A plan-linked claim")
+        self.assertEqual(provenance["research_claims"][0]["verification_state"], "assessment_only")
+        snapshot = provenance["reference_snapshots"][0]
+        self.assertEqual(snapshot["source"]["title"], "Research source")
+        self.assertEqual(len(snapshot["content_sha256"]), 64)
+        verification = verify_handoff_export(
+            self.workspace["id"], self.project["id"], manifest["id"],
+        )
+        self.assertTrue(verification["verified"])
 
     def test_rejects_draft_content_and_platform_without_variant(self):
         draft = create_content(
