@@ -33,6 +33,7 @@ _WORKER_LOCK = threading.Lock()
 _WORKER_THREAD: threading.Thread | None = None
 _PENDING: "queue.Queue[tuple[str, str, str]]" = queue.Queue()
 _ACTIVE: dict[str, dict[str, Any]] = {}
+_SCHEDULED: set[str] = set()
 
 
 def _queue_dir(workspace_id: str, project_id: str, *, create: bool = False) -> Path:
@@ -157,6 +158,16 @@ def _ensure_worker() -> None:
         _WORKER_THREAD = thread
 
 
+def _enqueue_job(workspace_id: str, project_id: str, job_id: str) -> None:
+    """Queue a persisted job once per process; safe to call during reconciliation."""
+    with _QUEUE_LOCK:
+        if job_id in _SCHEDULED or job_id in _ACTIVE:
+            return
+        _SCHEDULED.add(job_id)
+        _PENDING.put((workspace_id, project_id, job_id))
+    _ensure_worker()
+
+
 def _worker_loop() -> None:
     while True:
         workspace_id, project_id, job_id = _PENDING.get()
@@ -166,6 +177,8 @@ def _worker_loop() -> None:
             # _run_job persists its own failure state. Never let the worker die.
             pass
         finally:
+            with _QUEUE_LOCK:
+                _SCHEDULED.discard(job_id)
             _PENDING.task_done()
 
 
@@ -283,10 +296,11 @@ def _run_job(workspace_id: str, project_id: str, job_id: str) -> None:
 
 
 def _reconcile(workspace_id: str, project_id: str) -> None:
-    """Mark running jobs that no live worker owns as interrupted."""
+    """Recover abandoned work and requeue persisted jobs after process restart."""
     directory = _queue_dir(workspace_id, project_id)
     if not directory.exists():
         return
+    queued: list[str] = []
     with _QUEUE_LOCK:
         for path in directory.glob("*.json"):
             if path.is_symlink() or not path.is_file():
@@ -294,6 +308,8 @@ def _reconcile(workspace_id: str, project_id: str) -> None:
             try:
                 record = _read_job(path)
             except WorkspaceError:
+                continue
+            if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
                 continue
             job_id = path.stem
             if record.get("status") in {"running", "cancelling"} and job_id not in _ACTIVE:
@@ -311,6 +327,11 @@ def _reconcile(workspace_id: str, project_id: str) -> None:
                 })
                 record["attempts"] = attempts[-20:]
                 _write_job(directory, path, record)
+            elif record.get("status") == "queued":
+                queued.append(job_id)
+    # A process restart clears the in-memory queue. Rebuild it from durable records.
+    for job_id in queued:
+        _enqueue_job(workspace_id, project_id, job_id)
 
 
 def submit_render_job(workspace_id: str, project_id: str, kind: Any, data: dict[str, Any]) -> dict[str, Any]:
@@ -340,8 +361,7 @@ def submit_render_job(workspace_id: str, project_id: str, kind: Any, data: dict[
     }
     with _QUEUE_LOCK:
         _write_job(directory, directory / f"{job_id}.json", record)
-    _PENDING.put((workspace_id, project_id, job_id))
-    _ensure_worker()
+    _enqueue_job(workspace_id, project_id, job_id)
     return _summary(record)
 
 
@@ -443,8 +463,7 @@ def retry_render_job(workspace_id: str, project_id: str, job_id: Any) -> dict[st
         record["updated_at"] = _now()
         _write_job(directory, path, record)
         summary = _summary(record)
-    _PENDING.put((workspace_id, project_id, normalized))
-    _ensure_worker()
+    _enqueue_job(workspace_id, project_id, normalized)
     return summary
 
 
