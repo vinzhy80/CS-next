@@ -285,6 +285,7 @@ def respond_to_conversation(
     model: str,
     api_key: str,
     attachments: list[dict[str, Any]] | None = None,
+    append_user_message: bool = True,
 ) -> dict[str, Any]:
     """Persist a user turn, run a durable conversation job, and reply."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
@@ -312,10 +313,15 @@ def respond_to_conversation(
         checkpoint={"phase": "provider_request", "provider": provider, "model": clean_model},
     )
     try:
-        user_message: dict[str, Any] = {"role": "user", "content": clean_message}
-        if attachments is not None:
-            user_message["attachments"] = attachments
-        append_message(conversation_id, user_message)
+        if append_user_message:
+            user_message: dict[str, Any] = {"role": "user", "content": clean_message}
+            if attachments is not None:
+                user_message["attachments"] = attachments
+            append_message(conversation_id, user_message)
+        else:
+            existing_messages = get_conversation(conversation_id).get("messages", [])
+            if not existing_messages or existing_messages[-1].get("role") not in {"user", "tool"}:
+                raise WorkspaceError("Tidak ada giliran gagal yang dapat dilanjutkan")
         endpoint = PROVIDERS[provider]
         first = _request_completion(
             endpoint, clean_key, clean_model,
