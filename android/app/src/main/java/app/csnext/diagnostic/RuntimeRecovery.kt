@@ -203,10 +203,10 @@ internal object RuntimeSetupProgressMapper {
                 RuntimeSetupProgress(4, "Memasang Debian ARM64", "Menyiapkan sistem Debian dan paket yang diperlukan. Tahap ini dapat memerlukan waktu dan jaringan internet.")
             "run-debian-proot-probe.sh" in normalized ->
                 RuntimeSetupProgress(5, "Memeriksa Debian", "Memastikan lingkungan Debian dapat dijalankan dengan benar.")
-            "cs engine" in normalized || "csengine" in normalized ->
-                RuntimeSetupProgress(6, "Menyiapkan mesin Content Studio", "Memasang dan memeriksa komponen inti Content Studio.")
             "runtime lokal siap" in normalized ->
                 RuntimeSetupProgress(6, "Penyelesaian", "Lingkungan Debian dan mesin Content Studio siap.")
+            "cs engine" in normalized || "csengine" in normalized ->
+                RuntimeSetupProgress(6, "Menyiapkan mesin Content Studio", "Memasang dan memeriksa komponen inti Content Studio.")
             else -> null
         }
     }
