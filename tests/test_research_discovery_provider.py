@@ -92,6 +92,30 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         self.assertEqual(row["provider_result_id"], "W123")
         self.assertIn("api.openalex.org/works?", get_json.call_args.args[0])
 
+    @patch("engine.research_discovery._get_json")
+    def test_public_discovery_paginates_with_provider_native_offsets(self, get_json):
+        get_json.return_value = {"query": {"search": [
+            {"pageid": 10, "title": "First"}, {"pageid": 11, "title": "Second"},
+        ]}}
+        wiki = search_public_sources("topic", limit=2, offset=4)
+        self.assertEqual(wiki["next_offset"], 6)
+        self.assertTrue(wiki["has_more"])
+        self.assertIn("sroffset=4", get_json.call_args.args[0])
+
+        get_json.return_value = {"message": {"items": [
+            {"DOI": "10.1/a", "title": ["A"]},
+        ]}}
+        crossref = search_public_sources("topic", provider="crossref", limit=2, offset=6)
+        self.assertIsNone(crossref["next_offset"])
+        self.assertFalse(crossref["has_more"])
+        self.assertIn("offset=6", get_json.call_args.args[0])
+
+    def test_public_discovery_rejects_invalid_offset(self):
+        with self.assertRaises(WorkspaceError):
+            search_public_sources("topic", offset=-1)
+        with self.assertRaises(WorkspaceError):
+            search_public_sources("topic", offset=True)
+
     def test_unknown_provider_and_invalid_limits_are_rejected(self):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", provider="unknown")
