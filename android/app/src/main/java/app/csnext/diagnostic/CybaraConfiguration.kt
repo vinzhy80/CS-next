@@ -20,6 +20,19 @@ internal object CybaraConfiguration {
     private val loopbackUrl = Regex("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}$")
     private val uuidPair = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
+    fun prepareGatewayCredentials(context: Context, gatewayKey: String, port: Int = 4269) {
+        require(gatewayKey.length >= 32) { "Kunci gateway harus memiliki minimal 32 karakter" }
+        require(gatewayKey.none { it.isWhitespace() }) { "Kunci gateway tidak boleh mengandung spasi" }
+        require(port in 1024..65535) { "Port gateway tidak valid" }
+        check(
+            context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
+                .putString("gateway_api_key", gatewayKey)
+                .putInt("gateway_port", port)
+                .putString("gateway_url", "http://127.0.0.1:$port")
+                .commit()
+        ) { "Tidak dapat menyimpan kredensial gateway lokal" }
+    }
+
     fun registerProvider(
         context: Context, provider: String, model: String, providerKey: String,
         gatewayUrl: String, gatewayKey: String, confirmFreeTier: Boolean, log: (String) -> Unit
