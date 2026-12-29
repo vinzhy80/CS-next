@@ -11,7 +11,7 @@ from engine.content import create_content, get_content, update_content
 from engine.projects import create_project
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, link_asset_to_project,
-    list_workspace_assets, unlink_asset_from_project,
+    list_workspace_assets, unlink_asset_from_project, update_workspace_asset_tags,
 )
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -111,6 +111,26 @@ class WorkspaceMediaLibraryTests(unittest.TestCase):
         metadata.write_text(json.dumps(record), encoding="utf-8")
         with self.assertRaises(WorkspaceError):
             get_workspace_asset(self.workspace["id"], asset["id"], verify_file=True)
+
+    def test_workspace_asset_collection_tags_can_be_updated_and_cleared(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Tagged footage",
+            asset_type="video", tags=["campaign-a"],
+        )
+        updated = update_workspace_asset_tags(
+            self.workspace["id"], asset["id"], ["campaign-b", "behind the scenes", "CAMPAIGN-B"],
+        )
+        self.assertEqual(updated["tags"], ["campaign-b", "behind the scenes"])
+        self.assertEqual(get_workspace_asset(self.workspace["id"], asset["id"])["tags"], updated["tags"])
+        cleared = update_workspace_asset_tags(self.workspace["id"], asset["id"], [])
+        self.assertEqual(cleared["tags"], [])
+
+    def test_workspace_asset_collection_tags_reject_invalid_values(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Tagged footage", asset_type="video",
+        )
+        with self.assertRaises(WorkspaceError):
+            update_workspace_asset_tags(self.workspace["id"], asset["id"], [" "])
 
     def test_workspace_asset_can_be_linked_to_multiple_projects(self):
         asset = import_workspace_asset(
