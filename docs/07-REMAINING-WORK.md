@@ -36,7 +36,7 @@ Status meanings:
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
 | P-01 | PARTIAL | Expand the brief to cover objective, audience, channel, content type, format, duration, tone, constraints, CTA, resources, and output requirements. | Brief can be saved, reopened, and revised without losing fields. |
-| P-02 | TODO | Build concept generation/comparison/selection using brief, workspace DNA, research evidence, originality and feasibility. | Multiple concepts are compared with rationale and can be selected/rejected. |
+| P-02 | PARTIAL | Project Plan now has a direct handoff that builds an adaptive treatment prompt from Workspace DNA, Project brief, reference metadata, Research items and available assets, then opens Agent chat. The instruction asks Agent to compare three distinct directions and justify a recommendation. Remaining: parse/validate structured response, persist multiple concept candidates, and support explicit select/reject. | Multiple concepts are compared with rationale and can be selected/rejected.
 | P-03 | TODO | Connect research evidence and reference craft patterns to concept/script development. | Generated factual statements cite evidence; unsupported statements are flagged. |
 | P-04 | PARTIAL | Expand script structures beyond basic editable sections; support format-aware structures, voice-over, dialogue, on-screen text, narration, CTA, and production notes. | At least more than one content format can be planned without forcing video scenes. |
 | P-05 | PARTIAL | Improve scene plans with shot size, angle, movement, location, talent/subject, asset requirements, audio, text overlays, transitions, timing, and continuity. | Scene plan contains enough production detail to execute and can be revised safely. |
