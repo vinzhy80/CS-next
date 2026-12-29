@@ -300,6 +300,33 @@ def import_workspace_asset(
 
 
 @serialized_update(lambda args, kwargs: _library_root(args[0]) / '.rights-update.lock')
+@serialized_update(lambda args, kwargs: _library_root(args[0]) / ".metadata-update.lock")
+def update_workspace_asset_tags(workspace_id: str, asset_id: str, tags: list[str]) -> dict[str, Any]:
+    """Replace the collection tags on one Workspace asset."""
+    normalized = _normalize_id(asset_id)
+    if not isinstance(tags, list) or len(tags) > 40:
+        raise WorkspaceError("Tag koleksi harus berupa daftar maksimal 40 item")
+    clean: list[str] = []
+    for tag in tags:
+        value = _text(tag, "Tag koleksi", 60, required=True)
+        if value.casefold() not in {item.casefold() for item in clean}:
+            clean.append(value)
+    root = _library_root(workspace_id)
+    directory = _child(root, "assets")
+    path = directory / f"{normalized}.json"
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != directory:
+        raise WorkspaceError("Media Asset Workspace tidak ditemukan atau tidak aman")
+    record = _read(path)
+    if record.get("workspace_id") != workspace_id or record.get("id") != normalized:
+        raise WorkspaceError("Media Asset tidak cocok dengan Workspace")
+    if record.get("tags", []) == clean:
+        return record
+    record["tags"] = clean
+    record["updated_at"] = _now()
+    _write(directory, path, record)
+    return record
+
+
 def review_workspace_asset_rights(
     workspace_id: str, asset_id: str, decision: Any, *,
     reviewer: Any, license: Any = "", license_url: Any = "",
