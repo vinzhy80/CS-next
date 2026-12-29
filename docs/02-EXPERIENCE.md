@@ -19,6 +19,14 @@ The composer is the central action. The conversation timeline presents user mess
 - Make errors actionable and preserve drafts, attachments, and outputs across restarts.
 - Request approval for consequential external or destructive actions.
 
+## Capability-first UI boundary
+
+Frontend surfaces exist to support user decisions and direct manipulation—not to expose the internal module map. Agent runtime, model providers, MCP/tools, research engines, reference analysis, planning, media processing, editing, QC, workflow orchestration, and delivery services are backend capabilities by default.
+
+The agent should select and combine those capabilities in response to the user's intent. Their activity may appear as concise timeline events when useful, but each capability does not need its own screen, tab, setup card, or navigation destination. Add a dedicated UI only when the user needs to configure, inspect, approve, edit, compare, or directly operate a result and a conversation/artifact view is insufficient.
+
+Prefer one coherent conversation surface plus contextual artifact/editor views. Keep settings and libraries optional and task-driven; do not turn architecture diagrams into navigation menus.
+
 ## Progressive disclosure
 
 Workspace identity/DNA, reusable knowledge, references, asset libraries, social accounts, provider connections, and advanced controls are secondary context/settings surfaces. They are available when useful, but never block the first conversation. Configuration should be requested at the point of need, with a clear explanation of why it is required.
