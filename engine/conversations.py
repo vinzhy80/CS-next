@@ -140,8 +140,20 @@ def _message(value: dict[str, Any]) -> dict[str, Any]:
         digest = attachment.get("sha256", "")
         if digest and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest, re.I)):
             raise WorkspaceError("Checksum Attachment harus SHA-256")
+        name = _text(attachment.get("name", ""), "Nama Attachment", 240, required=True)
+        # Attachments store display names, never filesystem paths. Reject both
+        # POSIX and Windows separators so metadata cannot become a path-traversal
+        # primitive when a later importer materializes the file.
+        if (
+            name in {".", ".."}
+            or "/" in name
+            or "\\\\" in name
+            or re.match(r"^[A-Za-z]:", name)
+            or any(ord(char) < 32 for char in name)
+        ):
+            raise WorkspaceError("Nama Attachment tidak boleh berupa path")
         clean_attachments.append({
-            "name": _text(attachment.get("name", ""), "Nama Attachment", 240, required=True),
+            "name": name,
             "mime_type": _text(attachment.get("mime_type", ""), "MIME Attachment", 160),
             "size_bytes": size,
             "sha256": digest.lower() if digest else "",
