@@ -176,6 +176,8 @@ CAPABILITIES = {
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
         "persistent_workflow_jobs": True,
+        "cybara_agent_execution": True,
+        "android_product_agent_chat": True,
         "verified_job_output_linking": True,
         "leased_job_claims": True,
         "expired_lease_recovery": True,
