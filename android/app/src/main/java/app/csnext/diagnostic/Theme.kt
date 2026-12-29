@@ -347,6 +347,7 @@ internal fun withoutIndex(source: JSONArray?, index: Int): JSONArray {
     return result
 }
 
+@Composable
 internal fun CsDot(color: Color, size: Dp = 8.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(color))
 }
