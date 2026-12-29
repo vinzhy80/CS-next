@@ -118,7 +118,7 @@ internal fun AgentChatScreen(
                             context, expectedScope, "http://127.0.0.1:$port", key, false
                         ) { }
                     }
-                    client().sendMessage(text, sessionId.ifBlank { null })
+                    client().sendMessage(text, sessionId.ifBlank { null }, prefs.getString("agent_id", "").orEmpty())
                 }
                 val newSession = response.optString("sessionId").ifBlank { sessionId }
                 if (newSession.isNotBlank()) {
