@@ -374,3 +374,91 @@ def restore_plan_revision(workspace_id: str, project_id: str, revision: int) -> 
         workspace_id, project_id, concept=snapshot["concept"],
         script=snapshot["script"], scenes=snapshot["scenes"],
     )
+
+
+def validate_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
+    """Return actionable, read-only validation findings for a saved plan."""
+    record = get_plan(workspace_id, project_id)
+    concept = record.get("concept") or {}
+    script = record.get("script") or []
+    scenes = record.get("scenes") or []
+    findings: list[dict[str, Any]] = []
+
+    def add(code: str, severity: str, message: str, target: str = "project") -> None:
+        findings.append({"code": code, "severity": severity, "message": message, "target": target})
+
+    if not concept.get("angle", "").strip():
+        add("concept.angle_missing", "error", "Sudut konsep belum diisi.", "concept")
+    if not concept.get("audience", "").strip():
+        add("concept.audience_missing", "warning", "Target audiens belum ditentukan.", "concept")
+    if not concept.get("promise", "").strip():
+        add("concept.promise_missing", "warning", "Janji/manfaat utama konten belum dirumuskan.", "concept")
+    if not script:
+        add("script.empty", "warning", "Naskah belum memiliki bagian.", "script")
+    else:
+        for index, part in enumerate(script):
+            if not part.get("text", "").strip():
+                add("script.empty_section", "error", f"Bagian naskah {index + 1} kosong.", f"script:{index}")
+    if not scenes:
+        add("scenes.empty", "warning", "Belum ada scene/struktur produksi.", "scenes")
+
+    target_duration = concept.get("duration_seconds")
+    scene_duration = sum(int(scene.get("duration_seconds", 0)) for scene in scenes)
+    if target_duration and scenes:
+        tolerance = max(5, round(target_duration * 0.15))
+        difference = abs(scene_duration - target_duration)
+        if difference > tolerance:
+            add("duration.mismatch", "warning",
+                f"Total durasi scene {scene_duration} detik, target {target_duration} detik (selisih {difference} detik).",
+                "scenes")
+
+    used_research: set[str] = set()
+    for index, scene in enumerate(scenes):
+        target = f"scene:{index}"
+        if not scene.get("narration", "").strip() and not scene.get("visual_direction", "").strip():
+            add("scene.no_direction", "warning",
+                f"{scene.get('title') or 'Scene ' + str(index + 1)} belum memiliki narasi maupun arahan visual.", target)
+        used_research.update(scene.get("research_ids", []))
+        for requirement_index, requirement in enumerate(scene.get("media_requirements", [])):
+            if requirement.get("asset_assignment") is None:
+                add("media.unassigned_requirement", "warning",
+                    f"Kebutuhan media '{requirement.get('description', 'tanpa deskripsi')}' belum dipasangkan dengan aset.",
+                    f"{target}:media:{requirement_index}")
+        for asset_id in scene.get("asset_ids", []):
+            try:
+                asset = get_asset(workspace_id, project_id, asset_id)
+            except WorkspaceError:
+                add("asset.missing", "error", f"Aset {asset_id} pada {scene.get('title') or target} tidak ditemukan.", target)
+                continue
+            rights = asset.get("rights_review") if isinstance(asset.get("rights_review"), dict) else {}
+            state = str(rights.get("decision", asset.get("rights_state", "unknown"))).lower()
+            if state in {"restricted", "not_permitted", "rejected"}:
+                add("rights.restricted_asset", "error",
+                    f"Aset {asset.get('title') or asset_id} memiliki status hak terbatas.", target)
+            elif state not in {"approved", "permitted", "cleared"}:
+                add("rights.unresolved_asset", "warning",
+                    f"Hak penggunaan aset {asset.get('title') or asset_id} belum dinyatakan jelas.", target)
+
+    for research_id in sorted(used_research):
+        try:
+            item = get_research_item(workspace_id, project_id, research_id)
+        except WorkspaceError:
+            add("research.missing", "error", f"Research {research_id} yang dipakai scene tidak ditemukan.", "research")
+            continue
+        if item.get("verdict") != "supported" or item.get("verification_state") != "verified":
+            add("research.not_verified", "warning",
+                f"Klaim '{item.get('claim', research_id)}' belum berstatus verified; verdict/assessment saja bukan verifikasi final.",
+                f"research:{research_id}")
+
+    errors = sum(item["severity"] == "error" for item in findings)
+    warnings = sum(item["severity"] == "warning" for item in findings)
+    return {
+        "workspace_id": workspace_id, "project_id": project_id,
+        "plan_id": record.get("id"), "revision": record.get("revision", 1),
+        "status": "blocked" if errors else ("needs_review" if warnings else "ready"),
+        "scene_duration_seconds": scene_duration,
+        "target_duration_seconds": target_duration,
+        "summary": {"errors": errors, "warnings": warnings, "checks": len(findings)},
+        "findings": findings,
+        "notice": "Validasi struktural dan kelengkapan; bukan penilaian kebenaran fakta, legal clearance, atau persetujuan editorial.",
+    }
