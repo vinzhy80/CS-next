@@ -30,7 +30,7 @@ import java.io.FileOutputStream
 import java.net.URLEncoder
 
 private enum class StudioTab(val label: String) {
-    RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review"), DELIVER("Serahkan")
+    AGENT("Agent"), RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review"), DELIVER("Serahkan")
 }
 
 @Composable
@@ -253,6 +253,7 @@ fun ProjectWorkspaceScreen(
                 Text(tab.label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                 Text(
                     when (tab) {
+                        StudioTab.AGENT -> "Bekerja dengan konteks Workspace dan Project aktif."
                         StudioTab.RESEARCH -> "Telusuri sumber dan periksa bukti."
                         StudioTab.PLAN -> "Susun konsep, naskah, dan struktur konten."
                         StudioTab.MEDIA -> "Kelola aset dan status hak penggunaannya."
@@ -292,6 +293,9 @@ fun ProjectWorkspaceScreen(
         if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
+                StudioTab.AGENT -> {
+                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, modifier = Modifier.fillMaxWidth())
+                }
                 StudioTab.RESEARCH -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Klaim dan sumber", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
