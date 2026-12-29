@@ -76,7 +76,7 @@ from engine.editing import (
 )
 from engine.planning import (
     create_plan, get_plan, get_plan_revision, list_plan_revisions,
-    restore_plan_revision, save_plan, update_plan,
+    restore_plan_revision, save_plan, update_plan, validate_plan,
 )
 from engine.projects import create_project, get_project, list_projects, update_project, patch_project_creative_overrides
 from engine.references import create_reference, get_reference, list_references, update_reference
@@ -117,7 +117,7 @@ CAPABILITIES = {
         "project.knowledge.list", "project.knowledge.link", "project.knowledge.unlink",
         "research.list", "research.create", "research.get", "research.update",
         "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
-        "planning.get", "planning.create", "planning.update", "planning.save",
+        "planning.get", "planning.create", "planning.update", "planning.save", "planning.validate",
         "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
         "creative.patterns.prepare", "creative.patterns.save", "creative.media_manifest", "creative.workflow.get",
         "creative.workflow.prepare_step", "creative.workflow.prepare_starter", "creative.workflow.starter_fallback",
@@ -654,6 +654,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return migrate_legacy_planning(w, p)
     if action == "planning.get":
         return get_plan(w, p)
+    if action == "planning.validate":
+        return validate_plan(w, p)
     if action == "planning.create":
         return create_plan(
             w, p, concept=data.get("concept", {}),
