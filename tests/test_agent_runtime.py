@@ -1,0 +1,101 @@
+import json
+import os
+import tempfile
+import unittest
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.agent_runtime import respond_to_conversation
+from engine.bridge import CAPABILITIES, dispatch
+from engine.conversations import create_conversation, get_conversation
+from engine.workspaces import WorkspaceError
+
+
+class ProviderInferenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {
+            "CSNEXT_CONVERSATIONS_DIR": str(Path(self.temp.name) / "conversations")
+        })
+        self.env.start()
+        self.thread = create_conversation("Uji provider")
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def response(self, payload):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, size=-1):
+                raw = json.dumps(payload).encode("utf-8")
+                return raw[:size]
+        return FakeResponse()
+
+    def test_provider_reply_is_real_response_and_secret_is_not_persisted(self):
+        with patch("engine.agent_runtime.urlopen", return_value=self.response({
+            "choices": [{"message": {"content": "Jawaban dari provider."}}]
+        })) as request:
+            result = dispatch("agent.respond", {
+                "conversation_id": self.thread["id"],
+                "message": "Buatkan konsep",
+                "provider": "groq",
+                "model": "llama-3.3-70b-versatile",
+                "api_key": "secret-test-key",
+            })
+        self.assertEqual(result["assistant_message"]["content"], "Jawaban dari provider.")
+        self.assertEqual(result["provider"], "groq")
+        self.assertEqual(request.call_args.args[0].full_url, "https://api.groq.com/openai/v1/chat/completions")
+        saved = get_conversation(self.thread["id"])
+        self.assertEqual([m["role"] for m in saved["messages"]], ["user", "assistant"])
+        self.assertNotIn("secret-test-key", json.dumps(saved))
+        self.assertNotIn("secret-test-key", json.dumps(result))
+
+    def test_provider_failure_keeps_user_turn_without_fabricating_assistant(self):
+        with patch("engine.agent_runtime.urlopen", side_effect=OSError("offline")):
+            with self.assertRaisesRegex(WorkspaceError, "tidak dapat dijangkau"):
+                respond_to_conversation(
+                    self.thread["id"], "Coba riset",
+                    provider="groq", model="model-name", api_key="secret-test-key",
+                )
+        saved = get_conversation(self.thread["id"])
+        self.assertEqual([m["role"] for m in saved["messages"]], ["user"])
+        self.assertNotIn("secret-test-key", json.dumps(saved))
+
+    def test_rejects_unknown_provider_and_invalid_credentials_before_persisting(self):
+        invalid = [
+            {"provider": "unknown", "model": "model", "api_key": "secret"},
+            {"provider": "groq", "model": "bad model", "api_key": "secret"},
+            {"provider": "groq", "model": "model", "api_key": ""},
+        ]
+        for values in invalid:
+            with self.subTest(values=values):
+                with self.assertRaises(WorkspaceError):
+                    respond_to_conversation(
+                        self.thread["id"], "Pesan", **values
+                    )
+        self.assertEqual(get_conversation(self.thread["id"])["messages"], [])
+
+    def test_response_payload_is_bounded_and_validated(self):
+        with patch("engine.agent_runtime.urlopen", return_value=self.response({
+            "choices": [{"message": {"content": ""}}]
+        })):
+            with self.assertRaisesRegex(WorkspaceError, "tidak mengembalikan"):
+                respond_to_conversation(
+                    self.thread["id"], "Pesan",
+                    provider="groq", model="model", api_key="secret",
+                )
+        saved = get_conversation(self.thread["id"])
+        self.assertEqual([m["role"] for m in saved["messages"]], ["user"])
+
+    def test_bridge_advertises_provider_action_without_claiming_android_chat(self):
+        self.assertIn("agent.respond", CAPABILITIES["domain_operations"])
+        self.assertFalse(CAPABILITIES["implemented"]["android_product_agent_chat"])
+
+
+if __name__ == "__main__":
+    unittest.main()
