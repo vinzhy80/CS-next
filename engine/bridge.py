@@ -1195,7 +1195,7 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                         raise ValueError("Ukuran Attachment harus 1 byte sampai 512 MB")
                     filename = query["filename"][0]
                     suffix = os.path.splitext(os.path.basename(filename))[1].lower()
-                    if not re.fullmatch(r"\\.[a-z0-9]{1,12}", suffix):
+                    if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
                         suffix = ".bin"
                     fd, temporary_path = tempfile.mkstemp(prefix="csnext-conversation-upload-", suffix=suffix)
                     total = 0
