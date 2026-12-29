@@ -74,7 +74,7 @@ The primary Home action is a single natural-language brief, not a multi-field se
 
 ### Low-friction Agent activation
 
-The initial Agent path defaults to Kilo Auto Free (kilo-auto/free) with no provider API key or manual model ID. The app generates its local gateway credential itself. The user must explicitly acknowledge that prompts and outputs may be processed by Kilo and third-party model providers before activating this route; free-model availability and rate limits are not guaranteed. Other providers remain optional advanced choices. Do not silently send user content to a third-party inference provider without this acknowledgement.
+The initial Agent path defaults to Kilo Auto Free (kilo-auto/free) with no provider API key or manual model ID. The app generates its local gateway credential itself. The user must explicitly acknowledge that prompts and outputs may be forwarded to third-party model providers, logged, and potentially used to improve their services before activating this route; do not submit secrets or sensitive data. Free-model availability and rate limits are not guaranteed. Other providers remain optional advanced choices. Do not silently send user content to a third-party inference provider without this acknowledgement.
 
 Human decisions remain explicit where they cannot safely be automated: account authentication, legal/media-rights decisions, creative approval, and final publication. These should be requested only at the point they become necessary, not as prerequisites to starting a content brief.
 
