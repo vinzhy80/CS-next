@@ -1,6 +1,7 @@
 package app.csnext.diagnostic
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,6 +30,46 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URLEncoder
+
+private suspend fun openWorkspaceAssetPreview(
+    context: Context,
+    client: CsBridgeClient,
+    workspaceId: String,
+    asset: JSONObject,
+    thumbnail: Boolean,
+) {
+    val assetId = asset.optString("id")
+    require(assetId.isNotBlank()) { "ID media tidak valid" }
+    val variant = if (thumbnail) "thumbnail" else "original"
+    val filename = if (thumbnail) "$assetId-thumbnail.jpg" else {
+        val extension = asset.optString("file_name").substringAfterLast('.', "bin")
+            .lowercase().take(12).filter { it.isLetterOrDigit() }.ifBlank { "bin" }
+        "$assetId.$extension"
+    }
+    val directory = File(context.cacheDir, "media-preview").apply { mkdirs() }
+    val target = File(directory, filename)
+    val query = listOf(
+        "workspace_id" to workspaceId,
+        "asset_id" to assetId,
+        "variant" to variant,
+    ).joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+    withContext(Dispatchers.IO) {
+        client.downloadToFile(
+            "/v1/workspace-media/download?$query",
+            target,
+            if (thumbnail) 2L * 1024L * 1024L else 512L * 1024L * 1024L,
+        )
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+    val mime = if (thumbnail) "image/jpeg" else asset.optString("mime_type").ifBlank { "*/*" }
+    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        throw IllegalStateException("Tidak ada aplikasi Android yang dapat membuka media bertipe $mime.")
+    }
+}
 
 private enum class StudioTab(val label: String) {
     AGENT("Agent"), RESEARCH("Riset"), PLAN("Rencana"), MEDIA("Media"), EDIT("Editing"), REVIEW("Review"), DELIVER("Serahkan")
@@ -712,6 +754,14 @@ fun ProjectWorkspaceScreen(
                             Text("$dimensions$duration · SHA-256 ${asset.optString("sha256").take(12)}…", color = Muted, fontSize = 10.sp)
                             Text("Hak pakai: ${asset.optString("rights_state", "unknown")}", color = if (asset.optString("rights_state") == "verified") Accent else Muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { perform {
+                                    openWorkspaceAssetPreview(context, client, workspaceId, asset, false)
+                                } }, enabled = !loading) { Text("Preview") }
+                                if (asset.optString("thumbnail_state") == "available") {
+                                    TextButton(onClick = { perform {
+                                        openWorkspaceAssetPreview(context, client, workspaceId, asset, true)
+                                    } }, enabled = !loading) { Text("Thumbnail") }
+                                }
                                 TextButton(onClick = {
                                     rightsAsset = asset; rightsDecision = "unknown"; rightsLicense = ""
                                     rightsUrl = ""; rightsSource = ""; rightsAttribution = ""; rightsEvidence = ""
