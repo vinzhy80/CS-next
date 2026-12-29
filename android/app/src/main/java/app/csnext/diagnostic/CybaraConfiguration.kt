@@ -123,7 +123,7 @@ internal object CybaraConfiguration {
         val tmp = File(prefix, "tmp/csnext-proot").apply { mkdirs() }
         log("> $scriptName")
         val process = ProcessBuilder(File(prefix, "bin/bash").absolutePath, File(scriptDir, scriptName).absolutePath)
-            .directory(context.filesDir).redirectErrorStream(true).redirectInput(File("/dev/null"))
+            .directory(context.filesDir).redirectErrorStream(true)
             .apply {
                 environment().apply {
                     putAll(env)
@@ -140,6 +140,7 @@ internal object CybaraConfiguration {
                     remove("LD_PRELOAD")
                 }
             }.start()
+        process.outputStream.close()
         val outputLines = mutableListOf<String>()
         process.inputStream.bufferedReader().useLines { lines ->
             lines.forEach { line ->
