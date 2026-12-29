@@ -204,6 +204,7 @@ def build_project_qc_report(
         "status": status,
         "summary": {"errors": errors, "warnings": warnings, "manual_checks_required": len(manual_checks)},
         "planning": plan_report,
+        "concept_review": plan_report.get("concept_review", {}),
         "research": research,
         "media_rights": rights,
         "captions": captions,
