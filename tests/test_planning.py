@@ -51,6 +51,23 @@ class PlanningPersistenceTests(unittest.TestCase):
         self.assertEqual(loaded["scenes"][0]["research_ids"], [self.research["id"]])
         self.assertEqual(plan["project_id"], self.project["id"])
 
+    def test_validate_plan_reports_duration_missing_direction_and_unverified_claim(self):
+        plan = create_plan(
+            self.workspace["id"], self.project["id"],
+            concept={"angle": "A clear angle", "duration_seconds": 20},
+            script=[{"label": "Hook", "text": "A useful opening."}],
+            scenes=[{"title": "Opening", "duration_seconds": 45, "research_ids": [self.research["id"]]}],
+        )
+        from engine.planning import validate_plan
+        report = validate_plan(self.workspace["id"], self.project["id"])
+        codes = {item["code"] for item in report["findings"]}
+        self.assertEqual(report["plan_id"], plan["id"])
+        self.assertEqual(report["scene_duration_seconds"], 45)
+        self.assertEqual(report["status"], "needs_review")
+        self.assertIn("duration.mismatch", codes)
+        self.assertIn("scene.no_direction", codes)
+        self.assertIn("research.not_verified", codes)
+
     def test_create_plan_only_once(self):
         create_plan(self.workspace["id"], self.project["id"], concept={"angle": "Angle"})
         with self.assertRaises(WorkspaceError):
