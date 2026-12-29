@@ -73,23 +73,7 @@ internal fun AgentChatScreen(
             try {
                 withContext(Dispatchers.IO) {
                     CybaraConfiguration.prepareGatewayCredentials(context, gatewayKey.trim(), port)
-                    val intent = Intent(context, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-                    else context.startService(intent)
-
-                    val gateway = CybaraAgentClient(port, gatewayKey.trim())
-                    var healthy = false
-                    var attempts = 0
-                    while (!healthy && attempts < 180) {
-                        attempts += 1
-                        try {
-                            gateway.health()
-                            healthy = true
-                        } catch (_: Exception) {
-                            Thread.sleep(1_000)
-                        }
-                    }
-                    check(healthy) { "Gateway Cybara belum siap setelah 3 menit. Periksa log runtime, jaringan, dan ruang penyimpanan." }
+                    ensureCybaraGatewayReady(context, port, gatewayKey.trim())
 
                     CybaraConfiguration.registerProvider(
                         context, provider, model.trim(), providerKey.trim(),
@@ -124,7 +108,17 @@ internal fun AgentChatScreen(
             messages = messages + ("user" to text)
             draft = ""
             try {
-                val response = withContext(Dispatchers.IO) { client().sendMessage(text, sessionId.ifBlank { null }) }
+                val response = withContext(Dispatchers.IO) {
+                    val key = prefs.getString("gateway_api_key", "").orEmpty()
+                    ensureCybaraGatewayReady(context, port, key)
+                    val expectedScope = "$workspaceId:$projectId"
+                    if (prefs.getString("mcp_scope", "") != expectedScope) {
+                        CybaraConfiguration.registerMcpServers(
+                            context, expectedScope, "http://127.0.0.1:$port", key, false
+                        ) { }
+                    }
+                    client().sendMessage(text, sessionId.ifBlank { null })
+                }
                 val newSession = response.optString("sessionId").ifBlank { sessionId }
                 if (newSession.isNotBlank()) {
                     sessionId = newSession
@@ -246,3 +240,25 @@ private fun newGatewayKey(): String {
     SecureRandom().nextBytes(bytes)
     return bytes.joinToString("") { "%02x".format(it) }
 }
+
+private fun ensureCybaraGatewayReady(context: Context, port: Int, apiKey: String) {
+    require(apiKey.length >= 32) { "Kunci gateway lokal belum valid" }
+    val intent = Intent(context, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_START)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+    else context.startService(intent)
+
+    val gateway = CybaraAgentClient(port, apiKey)
+    var healthy = false
+    var attempts = 0
+    while (!healthy && attempts < 180) {
+        attempts += 1
+        try {
+            gateway.health()
+            healthy = true
+        } catch (_: Exception) {
+            Thread.sleep(1_000)
+        }
+    }
+    check(healthy) { "Gateway Cybara belum siap setelah 3 menit. Periksa log runtime, jaringan, dan ruang penyimpanan." }
+}
+
