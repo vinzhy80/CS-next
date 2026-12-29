@@ -413,8 +413,21 @@ def validate_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
                 "scenes")
 
     used_research: set[str] = set()
+    seen_beats: dict[tuple[str, str, str], int] = {}
     for index, scene in enumerate(scenes):
         target = f"scene:{index}"
+        beat = (
+            " ".join(str(scene.get("title", "")).casefold().split()),
+            " ".join(str(scene.get("narration", "")).casefold().split()),
+            " ".join(str(scene.get("visual_direction", "")).casefold().split()),
+        )
+        if beat[1] or beat[2]:
+            if beat in seen_beats:
+                add("scene.repeated_beat", "warning",
+                    f"Isi scene ini identik dengan scene {seen_beats[beat] + 1}; periksa pengulangan yang tidak disengaja.",
+                    target)
+            else:
+                seen_beats[beat] = index
         if not scene.get("narration", "").strip() and not scene.get("visual_direction", "").strip():
             add("scene.no_direction", "warning",
                 f"{scene.get('title') or 'Scene ' + str(index + 1)} belum memiliki narasi maupun arahan visual.", target)
