@@ -95,6 +95,25 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertEqual(saved["messages"][2]["metadata"]["status"], "completed")
         self.assertEqual(list_conversation_jobs(self.thread["id"])[0]["status"], "succeeded")
 
+    def test_text_attachment_is_extracted_into_provider_context(self):
+        from engine.conversation_attachments import import_conversation_attachment
+        source = Path(self.temp.name) / "brief.txt"
+        source.write_text("Revenue grew 12 percent in the audited report.", encoding="utf-8")
+        attachment = import_conversation_attachment(
+            self.thread["id"], "brief.txt", "text/plain", str(source)
+        )
+        response = self.response({"choices": [{"message": {"content": "Saya akan meninjau brief."}}]})
+        with patch("engine.agent_runtime.urlopen", return_value=response) as request:
+            result = respond_to_conversation(
+                self.thread["id"], "Ringkas lampiran ini",
+                provider="groq", model="model-name", api_key="secret-test-key",
+                attachments=[attachment],
+            )
+        sent = json.loads(request.call_args.args[0].data.decode("utf-8"))
+        self.assertIn("Revenue grew 12 percent", sent["messages"][-1]["content"])
+        self.assertIn("brief.txt", sent["messages"][-1]["content"])
+        self.assertEqual(result["assistant_message"]["content"], "Saya akan meninjau brief.")
+
     def test_rejects_unallowlisted_tool_name(self):
         call = {
             "id": "call_bad",
