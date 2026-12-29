@@ -42,7 +42,24 @@ _TOOL_DEFINITIONS = [{
             "additionalProperties": False,
         },
     },
-}]
+    {
+        "type": "function",
+        "function": {
+            "name": "conversation_artifact_create",
+            "description": "Save a structured, reusable creative deliverable in this Conversation. Use when the user asks to create a brief, concept, script, scene plan, media plan, edit plan, research synthesis, QC report, or delivery package.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "artifact_type": {"type": "string", "enum": ["brief", "reference_analysis", "research_synthesis", "concept", "script", "scene_plan", "media_plan", "edit_plan", "qc_report", "delivery_package", "other"]},
+                    "title": {"type": "string", "maxLength": 160},
+                    "payload": {"type": "object"},
+                },
+                "required": ["artifact_type", "title", "payload"],
+                "additionalProperties": False,
+            },
+        },
+    },
+]
 
 
 def _required_text(value: Any, field: str, limit: int) -> str:
@@ -55,7 +72,19 @@ def _required_text(value: Any, field: str, limit: int) -> str:
 
 
 def _messages(conversation: dict[str, Any]) -> list[dict[str, Any]]:
-    messages: list[dict[str, Any]] = []
+    messages: list[dict[str, Any]] = [{
+        "role": "system",
+        "content": (
+            "You are CS-next, a general-purpose content creation assistant. "
+            "Understand the user's intent before choosing a workflow; do not force one genre or format. "
+            "Separate sourced facts, inference, and creative suggestions. Never claim a source is verified merely because it appears in search results. "
+            "When asked to research, use research_search_public_sources for source candidates and explain their limitations. "
+            "When asked to create a durable brief, concept, script, scene plan, media plan, edit plan, research synthesis, QC report, or delivery package, "
+            "use conversation_artifact_create to save a structured artifact, then explain what was saved. "
+            "Do not claim to inspect image, audio, video, PDF, or other attachments unless their content was actually extracted or provided to you. "
+            "Ask only for essential missing information; otherwise make clearly stated, reversible assumptions."
+        ),
+    }]
     total = 0
     for item in conversation.get("messages", [])[-50:]:
         role = item.get("role")
@@ -157,33 +186,49 @@ def _request_completion(
     return {"content": content.strip() if isinstance(content, str) else "", "tool_calls": tool_calls}
 
 
-def _execute_tool(call: dict[str, Any]) -> dict[str, Any]:
+def _execute_tool(call: dict[str, Any], conversation_id: str) -> dict[str, Any]:
     if not isinstance(call, dict):
         raise WorkspaceError("Format pemanggilan tool tidak valid")
     call_id = call.get("id")
     function = call.get("function")
     if not isinstance(call_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", call_id):
         raise WorkspaceError("ID pemanggilan tool tidak valid")
-    if not isinstance(function, dict) or function.get("name") != "research_search_public_sources":
+    if not isinstance(function, dict) or function.get("name") not in {
+        "research_search_public_sources", "conversation_artifact_create"
+    }:
         raise WorkspaceError("Tool yang diminta tidak tersedia atau tidak diizinkan")
     raw_arguments = function.get("arguments", "{}")
-    if not isinstance(raw_arguments, str) or len(raw_arguments) > 4096:
+    if not isinstance(raw_arguments, str) or len(raw_arguments) > 256_000:
         raise WorkspaceError("Argumen tool tidak valid")
     try:
         arguments = json.loads(raw_arguments)
     except json.JSONDecodeError:
         raise WorkspaceError("Argumen tool bukan JSON valid") from None
-    if not isinstance(arguments, dict) or set(arguments) - {"query", "provider", "limit"}:
-        raise WorkspaceError("Tool hanya menerima query, provider, dan limit")
-    query = _required_text(arguments.get("query"), "Query riset", 500)
-    provider = arguments.get("provider", "wikipedia")
-    limit = arguments.get("limit", 5)
-    if provider not in {"wikipedia", "crossref"}:
-        raise WorkspaceError("Provider riset tidak diizinkan")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
-        raise WorkspaceError("Limit riset harus antara 1 dan 10")
-    result = search_public_sources(query, provider=provider, limit=limit)
-    return {"tool_call_id": call_id, "name": "research_search_public_sources", "result": result}
+    if not isinstance(arguments, dict):
+        raise WorkspaceError("Argumen tool harus berupa objek")
+    tool_name = function["name"]
+    if tool_name == "research_search_public_sources":
+        if set(arguments) - {"query", "provider", "limit"}:
+            raise WorkspaceError("Tool riset hanya menerima query, provider, dan limit")
+        query = _required_text(arguments.get("query"), "Query riset", 500)
+        provider = arguments.get("provider", "wikipedia")
+        limit = arguments.get("limit", 5)
+        if provider not in {"wikipedia", "crossref"}:
+            raise WorkspaceError("Provider riset tidak diizinkan")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+            raise WorkspaceError("Limit riset harus antara 1 dan 10")
+        result = search_public_sources(query, provider=provider, limit=limit)
+    else:
+        if set(arguments) != {"artifact_type", "title", "payload"}:
+            raise WorkspaceError("Tool Artifact hanya menerima artifact_type, title, dan payload")
+        from engine.conversation_work import create_conversation_artifact
+        result = create_conversation_artifact(
+            conversation_id,
+            arguments.get("artifact_type"),
+            arguments.get("title"),
+            arguments.get("payload"),
+        )
+    return {"tool_call_id": call_id, "name": tool_name, "result": result}
 
 
 def respond_to_conversation(
@@ -244,7 +289,7 @@ def respond_to_conversation(
                 "metadata": {"tool_calls": first["tool_calls"], "activity": "tool_calls", "job_id": job_id},
             })
             for call in first["tool_calls"]:
-                result = _execute_tool(call)
+                result = _execute_tool(call, conversation_id)
                 tool_results.append(result)
                 append_message(conversation_id, {
                     "role": "tool",
