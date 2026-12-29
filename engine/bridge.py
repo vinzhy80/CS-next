@@ -108,12 +108,20 @@ from engine.conversations import (
     update_conversation,
 )
 from engine.agent_runtime import respond_to_conversation
+from engine.conversation_work import (
+    create_conversation_artifact, create_conversation_job,
+    get_conversation_artifact, get_conversation_job,
+    list_conversation_artifacts, list_conversation_jobs,
+    transition_conversation_job, update_conversation_artifact,
+)
 
 MAX_BODY_BYTES = 256 * 1024
 
 CAPABILITIES = {
     "domain_operations": [
-        "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update", "agent.respond",
+        "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update",
+        "conversation.job.create", "conversation.job.list", "conversation.job.get", "conversation.job.transition",
+        "conversation.artifact.create", "conversation.artifact.list", "conversation.artifact.get", "conversation.artifact.update", "agent.respond",
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
@@ -171,6 +179,8 @@ CAPABILITIES = {
         "authenticated_loopback_api": True,
         "conversation_provider_inference": True,
         "conversation_research_tool_call": True,
+        "conversation_scoped_jobs": True,
+        "conversation_scoped_artifacts": True,
         "workspace_scoped_agent_context": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
@@ -449,6 +459,38 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "conversation.update":
         changes = {key: data[key] for key in ("title", "status") if key in data}
         return update_conversation(data.get("conversation_id"), **changes)
+
+    if action == "conversation.job.create":
+        return create_conversation_job(
+            data.get("conversation_id"), data.get("type", "agent"),
+            data.get("title", "Pekerjaan baru"), input_data=data.get("input", {}),
+        )
+    if action == "conversation.job.list":
+        return {"jobs": list_conversation_jobs(data.get("conversation_id"), status=data.get("status"))}
+    if action == "conversation.job.get":
+        return get_conversation_job(data.get("conversation_id"), data.get("job_id"))
+    if action == "conversation.job.transition":
+        return transition_conversation_job(
+            data.get("conversation_id"), data.get("job_id"), data.get("status"),
+            checkpoint=data.get("checkpoint"), result=data.get("result"), error=data.get("error"),
+        )
+    if action == "conversation.artifact.create":
+        return create_conversation_artifact(
+            data.get("conversation_id"), data.get("type"), data.get("title"),
+            data.get("payload", {}), status=data.get("status", "draft"),
+            source_job_id=data.get("source_job_id"),
+        )
+    if action == "conversation.artifact.list":
+        return {"artifacts": list_conversation_artifacts(
+            data.get("conversation_id"), artifact_type=data.get("type"),
+        )}
+    if action == "conversation.artifact.get":
+        return get_conversation_artifact(data.get("conversation_id"), data.get("artifact_id"))
+    if action == "conversation.artifact.update":
+        return update_conversation_artifact(
+            data.get("conversation_id"), data.get("artifact_id"),
+            title=data.get("title"), payload=data.get("payload"), status=data.get("status"),
+        )
 
     if action == "agent.respond":
         return respond_to_conversation(
