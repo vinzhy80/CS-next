@@ -24,7 +24,7 @@ Status meanings:
 
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
-| C-01 | PARTIAL | Connect the existing reference-analysis prompt to an actual configured agent execution path; current Android action only derives text signals and prepares a prompt. | UI submits a request, shows running/failed/completed state, and receives a structured result. |
+| C-01 | PARTIAL | Add the missing Android agent-chat surface and connect reference-analysis/creative prompts to an explicitly configured Cybara agent. Current Android action derives text signals and prepares a prompt only; no in-app chat submission/result lifecycle is exposed. | UI submits a request, shows persisted queued/running/failed/completed state, and receives a structured result linked to its Project and source. |
 | C-02 | TODO | Integrate available Cybara MCP analysis operations for text and media inspection, with bounded payloads and explicit user consent. | Text/media analysis returns a persisted result linked to the source reference. |
 | C-03 | TODO | Extract transferable craft dimensions: hook, narrative beats, pacing, framing, visual grammar, editing rhythm, sound, captions, transitions, and audience framing. | Analysis output has typed fields, examples, confidence/limitations and source offsets where possible. |
 | C-04 | TODO | Separate observable facts from model inference and recommendations; avoid copying source expression or reconstructing protected material. | UI labels evidence vs inference and requires user review before reuse. |
