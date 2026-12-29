@@ -101,6 +101,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var artifacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var jobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedArtifact by remember { mutableStateOf<JSONObject?>(null) }
+    var artifactPayloadDraft by remember { mutableStateOf("{}") }
     var active by remember { mutableStateOf<JSONObject?>(null) }
     var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -467,7 +468,10 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                         }
                         items(artifacts, key = { "artifact-${it.optString("id")}" }) { artifact ->
                             Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { selectedArtifact = artifact },
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedArtifact = artifact
+                                    artifactPayloadDraft = artifact.optJSONObject("payload")?.toString(2) ?: "{}"
+                                },
                                 color = Color.White,
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -602,13 +606,43 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             onDismissRequest = { selectedArtifact = null },
             title = { Text(artifact.optString("title")) },
             text = {
-                Text(
-                    artifact.optJSONObject("payload")?.toString(2) ?: "{}",
-                    color = Ink, fontSize = 12.sp, lineHeight = 17.sp
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Status: ${artifact.optString("status", "draft")}. Perubahan disimpan sebagai versi baru.",
+                        color = Muted, fontSize = 11.sp
+                    )
+                    OutlinedTextField(
+                        value = artifactPayloadDraft,
+                        onValueChange = { artifactPayloadDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 8,
+                        maxLines = 14,
+                        label = { Text("Payload JSON") }
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = { selectedArtifact = null }) { Text("Tutup") }
+                Row {
+                    TextButton(
+                        enabled = !busy && artifactPayloadDraft.isNotBlank(),
+                        onClick = {
+                            runTask {
+                                val payload = JSONObject(artifactPayloadDraft)
+                                withContext(Dispatchers.IO) {
+                                    client().execute(
+                                        "conversation.artifact.update",
+                                        JSONObject().put("conversation_id", active?.optString("id"))
+                                            .put("artifact_id", artifact.optString("id"))
+                                            .put("payload", payload)
+                                    )
+                                }
+                                openConversation(active?.optString("id").orEmpty())
+                                selectedArtifact = null
+                            }
+                        }
+                    ) { Text("Simpan revisi") }
+                    TextButton(onClick = { selectedArtifact = null }) { Text("Tutup") }
+                }
             }
         )
     }
