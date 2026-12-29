@@ -75,7 +75,7 @@ Status meanings:
 
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
-| Q-01 | PARTIAL | Review tab now exposes the read-only planning validation report; content approval runs the same preflight and is blocked on structural errors. It covers duration, scene direction, media assignment, asset existence/rights and unverified Research links. Remaining: consolidate caption/audio/visual/technical render QC and DNA review into one report. | Review report shows each check, result, severity, evidence and remediation. |
+| Q-01 | PARTIAL | Review tab now exposes the read-only planning validation report; content approval runs the same preflight and is blocked on structural errors. It covers duration, scene direction, media assignment, asset existence/rights and unverified Research links. Review tab now also presents render QC dimensions, duration, codecs, peak/clipping, stream, clip and transition counts. Remaining: consolidate caption/audio/visual/technical render QC and DNA review into one report. | Review report shows each check, result, severity, evidence and remediation. |
 | Q-02 | TODO | Add automatic checks for unsupported factual claims, missing citations, rights gaps, duration mismatch, missing assets, blank scenes, caption overflow and media stream problems. | QC findings are reproducible and point to the affected item/time range. |
 | Q-03 | PARTIAL | Strengthen revision workflow so findings can be assigned to a scene/clip/script item, corrected, and rechecked. | A finding can be resolved with a new revision and audit trail. |
 | Q-04 | PARTIAL | Ensure approval is bound to an exact immutable output/revision and invalidated when the approved content changes. | Any post-approval change requires a new review/approval. |
