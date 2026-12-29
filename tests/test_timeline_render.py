@@ -1082,14 +1082,16 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
-        source_ffmpeg = Path("/opt/freebuff/ffmpeg/bin/ffmpeg")
-        source_ffprobe = Path("/opt/freebuff/ffmpeg/bin/ffprobe")
-        if not source_ffmpeg.is_file() or not source_ffprobe.is_file():
+        source_ffmpeg = shutil.which("ffmpeg")
+        source_ffprobe = shutil.which("ffprobe")
+        if not source_ffmpeg or not source_ffprobe:
             self.skipTest("Real ffmpeg/ffprobe tidak tersedia di lingkungan ini")
+        self.ffmpeg = source_ffmpeg
+        self.ffprobe = source_ffprobe
         self.env = patch.dict(os.environ, {
             "CSNEXT_WORKSPACES_DIR": str(self.base / "workspaces"),
-            "CSNEXT_FFMPEG": str(source_ffmpeg),
-            "CSNEXT_FFPROBE": str(source_ffprobe),
+            "CSNEXT_FFMPEG": self.ffmpeg,
+            "CSNEXT_FFPROBE": self.ffprobe,
         })
         self.env.start()
         self.workspace = create_workspace("Audio Render Lab")
@@ -1104,7 +1106,7 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
     def _video_asset(self) -> dict:
         source = self.base / "visual.mp4"
         result = subprocess.run(
-            ["/opt/freebuff/ffmpeg/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
              "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=25",
              "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(source)],
