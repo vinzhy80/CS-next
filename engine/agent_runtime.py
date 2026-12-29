@@ -62,6 +62,41 @@ _TOOL_DEFINITIONS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "research_search_media_candidates",
+            "description": "Find openly indexed image, audio, or video candidates. Never treat a result as rights-cleared or automatically download it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "maxLength": 500},
+                    "media_type": {"type": "string", "enum": ["image", "audio", "video"]},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 10}
+                },
+                "required": ["query"],
+                "additionalProperties": False
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "reference_analyze_supplied_text",
+            "description": "Analyze supplied reference text or transcript for explainable lexical cues and structure. This is not visual/audio analysis or semantic classification.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "maxLength": 80000},
+                    "title": {"type": "string", "maxLength": 300},
+                    "source_url": {"type": "string", "maxLength": 2048},
+                    "source_type": {"type": "string", "maxLength": 40}
+                },
+                "required": ["text"],
+                "additionalProperties": False
+            }
+        }
+    },
 ]
 
 
@@ -240,7 +275,8 @@ def _execute_tool(call: dict[str, Any], conversation_id: str) -> dict[str, Any]:
     if not isinstance(call_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", call_id):
         raise WorkspaceError("ID pemanggilan tool tidak valid")
     if not isinstance(function, dict) or function.get("name") not in {
-        "research_search_public_sources", "conversation_artifact_create"
+        "research_search_public_sources", "conversation_artifact_create",
+        "research_search_media_candidates", "reference_analyze_supplied_text"
     }:
         raise WorkspaceError("Tool yang diminta tidak tersedia atau tidak diizinkan")
     raw_arguments = function.get("arguments", "{}")
@@ -264,6 +300,29 @@ def _execute_tool(call: dict[str, Any], conversation_id: str) -> dict[str, Any]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
             raise WorkspaceError("Limit riset harus antara 1 dan 10")
         result = search_public_sources(query, provider=provider, limit=limit)
+    elif tool_name == "research_search_media_candidates":
+        if set(arguments) - {"query", "media_type", "limit"}:
+            raise WorkspaceError("Tool media hanya menerima query, media_type, dan limit")
+        from engine.research_discovery import search_media_sources
+        result = search_media_sources(
+            _required_text(arguments.get("query"), "Query media", 500),
+            media_type=arguments.get("media_type", "image"),
+            limit=arguments.get("limit", 5),
+        )
+    elif tool_name == "reference_analyze_supplied_text":
+        if set(arguments) - {"text", "title", "source_url", "source_type"}:
+            raise WorkspaceError("Tool analisis referensi hanya menerima text dan metadata sumber")
+        from engine.reference_intelligence import analyze_reference_text
+        try:
+            result = analyze_reference_text(
+                arguments.get("text"),
+                title=arguments.get("title", ""),
+                source_url=arguments.get("source_url", ""),
+                source_type=arguments.get("source_type", "unknown"),
+                transcript_supplied=True,
+            )
+        except ValueError as exc:
+            raise WorkspaceError(str(exc)) from None
     else:
         if set(arguments) != {"artifact_type", "title", "payload"}:
             raise WorkspaceError("Tool Artifact hanya menerima artifact_type, title, dan payload")
