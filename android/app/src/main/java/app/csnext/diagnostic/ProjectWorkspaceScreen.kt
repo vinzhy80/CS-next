@@ -413,6 +413,16 @@ fun ProjectWorkspaceScreen(
                         StudioCard {
                             Text("Status: ${report.optString("status")} · ${summary?.optInt("errors") ?: 0} error · ${summary?.optInt("warnings") ?: 0} peringatan", fontWeight = FontWeight.Medium)
                             Text(report.optString("notice"), color = Muted, fontSize = 10.sp)
+                            report.optJSONObject("concept_review")?.let { concept ->
+                                Text(
+                                    "Kelengkapan konsep: ${concept.optInt("coverage_percent")}% (${concept.optInt("covered_fields")}/${concept.optInt("total_fields")} elemen)",
+                                    color = Muted, fontSize = 11.sp
+                                )
+                                val missing = concept.optJSONArray("missing_fields").strings()
+                                if (missing.isNotEmpty()) {
+                                    Text("Belum dirumuskan: ${missing.joinToString(", ")}", color = Muted, fontSize = 10.sp)
+                                }
+                            }
                             report.optJSONArray("findings").objects().forEach { finding ->
                                 Text("${finding.optString("severity").uppercase()} · ${finding.optString("message")}", color = if (finding.optString("severity") == "error") Color(0xFF9B3838) else Muted, fontSize = 11.sp)
                             }
@@ -779,6 +789,16 @@ fun ProjectWorkspaceScreen(
                         val summary = report.optJSONObject("summary")
                         StudioCard {
                             Text("Status: ${report.optString("status")} · ${summary?.optInt("errors") ?: 0} error · ${summary?.optInt("warnings") ?: 0} peringatan", fontWeight = FontWeight.Medium)
+                            report.optJSONObject("concept_review")?.let { concept ->
+                                Text(
+                                    "Kelengkapan konsep: ${concept.optInt("coverage_percent")}% (${concept.optInt("covered_fields")}/${concept.optInt("total_fields")} elemen)",
+                                    color = Muted, fontSize = 11.sp
+                                )
+                                val missing = concept.optJSONArray("missing_fields").strings()
+                                if (missing.isNotEmpty()) {
+                                    Text("Belum dirumuskan: ${missing.joinToString(", ")}", color = Muted, fontSize = 10.sp)
+                                }
+                            }
                             report.optJSONArray("findings").objects().forEach { finding ->
                                 Text("${finding.optString("severity").uppercase()} · ${finding.optString("message")}", color = if (finding.optString("severity") == "error") Color(0xFF9B3838) else Muted, fontSize = 11.sp)
                             }
