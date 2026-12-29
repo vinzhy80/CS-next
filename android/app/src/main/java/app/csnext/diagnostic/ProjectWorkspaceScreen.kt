@@ -60,6 +60,7 @@ fun ProjectWorkspaceScreen(
     var conceptJsonDraft by remember { mutableStateOf("") }
     var editingConceptCandidateId by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf("") }
+    var mediaCollectionFilter by remember { mutableStateOf("") }
     var qcReport by remember { mutableStateOf<JSONObject?>(null) }
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
@@ -590,7 +591,19 @@ fun ProjectWorkspaceScreen(
                 StudioTab.MEDIA -> {
                     Text("Media Library Workspace", fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(mediaFilter, { mediaFilter = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cari aset berdasarkan nama, tipe, atau status hak") }, singleLine = true)
-                    Text("File disimpan pada library privat. Status hak pakai tetap unknown sampai ada review manusia.", color = Muted, fontSize = 12.sp)
+                    val collectionTags = workspaceAssets.flatMap { it.optJSONArray("tags").strings() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+                    if (collectionTags.isNotEmpty()) {
+                        Text("Koleksi / tag", fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = mediaCollectionFilter.isBlank(), onClick = { mediaCollectionFilter = "" }, label = { Text("Semua") })
+                            collectionTags.forEach { tag ->
+                                FilterChip(selected = mediaCollectionFilter.equals(tag, true), onClick = {
+                                    mediaCollectionFilter = if (mediaCollectionFilter.equals(tag, true)) "" else tag
+                                }, label = { Text(tag) })
+                            }
+                        }
+                    }
+                    Text("File disimpan pada library privat. Status hak pakai tetap unknown sampai ada review manusia. Tag dapat digunakan sebagai koleksi lintas Project.", color = Muted, fontSize = 12.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("video", "image", "audio", "document").forEach { type ->
                             OutlinedButton(onClick = { importType = type; picker.launch(arrayOf(
@@ -601,11 +614,15 @@ fun ProjectWorkspaceScreen(
                     if (workspaceAssets.isEmpty()) Text("Belum ada aset media.", color = Muted, fontSize = 12.sp)
                     workspaceAssets.filter { asset ->
                         val query = mediaFilter.trim().lowercase()
-                        query.isBlank() || listOf(asset.optString("title"), asset.optString("asset_type"), asset.optString("mime_type"), asset.optString("rights_state")).any { it.lowercase().contains(query) }
+                        val matchesText = query.isBlank() || listOf(asset.optString("title"), asset.optString("asset_type"), asset.optString("mime_type"), asset.optString("rights_state")).any { it.lowercase().contains(query) }
+                        val matchesCollection = mediaCollectionFilter.isBlank() || asset.optJSONArray("tags").strings().any { it.equals(mediaCollectionFilter, true) }
+                        matchesText && matchesCollection
                     }.sortedBy { it.optString("title").lowercase() }.forEach { asset ->
                         StudioCard {
                             Text(asset.optString("title"), fontWeight = FontWeight.Medium)
                             Text("${asset.optString("asset_type")} · ${asset.optString("mime_type")} · ${asset.optLong("size_bytes") / 1024} KB", color = Muted, fontSize = 11.sp)
+                            val tags = asset.optJSONArray("tags").strings()
+                            if (tags.isNotEmpty()) Text("Koleksi: ${tags.joinToString(" · ")}", color = Muted, fontSize = 10.sp)
                             val dimensions = if (asset.optInt("width") > 0 && asset.optInt("height") > 0) "${asset.optInt("width")}×${asset.optInt("height")}" else "dimensi belum tersedia"
                             val duration = if (asset.optLong("duration_ms") > 0L) " · ${asset.optLong("duration_ms") / 1000.0}s" else ""
                             Text("$dimensions$duration · SHA-256 ${asset.optString("sha256").take(12)}…", color = Muted, fontSize = 10.sp)
