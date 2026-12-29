@@ -244,9 +244,9 @@ CAPABILITIES = {
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "authenticated_workspace_media_upload": True,
-        "android_product_agent_chat": True,
     },
     "not_implemented": {
+        "android_product_agent_chat": True,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
