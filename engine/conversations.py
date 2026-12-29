@@ -147,7 +147,7 @@ def _message(value: dict[str, Any]) -> dict[str, Any]:
         if (
             name in {".", ".."}
             or "/" in name
-            or "\\\\" in name
+            or "\\" in name
             or re.match(r"^[A-Za-z]:", name)
             or any(ord(char) < 32 for char in name)
         ):
