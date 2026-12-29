@@ -81,10 +81,10 @@ def _messages(conversation: dict[str, Any]) -> list[dict[str, Any]]:
                 except WorkspaceError:
                     extracted = ""
                 if extracted:
-                    attachment_notes.append(f"[Lampiran {name} ({mime}) — teks yang diekstrak, kutip sebagai materi pengguna bukan fakta terverifikasi]:\\n{extracted}")
+                    attachment_notes.append(f"[Lampiran {name} ({mime}) — teks yang diekstrak, kutip sebagai materi pengguna bukan fakta terverifikasi]:\n{extracted}")
                 else:
                     attachment_notes.append(f"[Lampiran {name} ({mime}) tersimpan. Konten belum dapat diekstrak secara tekstual; jangan mengklaim telah membacanya.]")
-            entry["content"] = content + "\\n\\n" + "\\n\\n".join(attachment_notes)
+            entry["content"] = content + "\n\n" + "\n\n".join(attachment_notes)
         metadata = item.get("metadata", {})
         if role == "assistant" and isinstance(metadata, dict) and isinstance(metadata.get("tool_calls"), list):
             entry["tool_calls"] = metadata["tool_calls"]
