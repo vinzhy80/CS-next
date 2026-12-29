@@ -18,9 +18,17 @@ internal object ProviderSecretStore {
     private const val KEY_ALIAS = "csnext.provider.credentials.v1"
     private const val PREFS_NAME = "csnext_provider_secrets"
     private const val CIPHER_KEY = "provider_api_key_v1"
+    private const val PROVIDER_KEY = "provider_id_v1"
+    private const val MODEL_KEY = "provider_model_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
+
+    fun readProvider(context: Context): String = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .getString(PROVIDER_KEY, "groq") ?: "groq"
+
+    fun readModel(context: Context): String = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .getString(MODEL_KEY, "llama-3.3-70b-versatile") ?: "llama-3.3-70b-versatile"
 
     fun read(context: Context): String? {
         val encoded = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -39,7 +47,9 @@ internal object ProviderSecretStore {
         }
     }
 
-    fun save(context: Context, apiKey: String) {
+    fun save(context: Context, apiKey: String, provider: String, model: String) {
+        require(provider in setOf("groq", "openrouter", "google", "z.ai")) { "Provider tidak didukung" }
+        require(model.isNotBlank() && model.length <= 200) { "Model tidak valid" }
         require(apiKey.isNotBlank()) { "API key kosong" }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getKey())
@@ -47,12 +57,16 @@ internal object ProviderSecretStore {
         val packed = cipher.iv + encrypted
         val encoded = Base64.encodeToString(packed, Base64.NO_WRAP)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(CIPHER_KEY, encoded).apply()
+            .edit()
+            .putString(CIPHER_KEY, encoded)
+            .putString(PROVIDER_KEY, provider)
+            .putString(MODEL_KEY, model)
+            .apply()
     }
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().remove(CIPHER_KEY).apply()
+            .edit().remove(CIPHER_KEY).remove(PROVIDER_KEY).remove(MODEL_KEY).apply()
     }
 
     private fun getKey(): java.security.Key {
