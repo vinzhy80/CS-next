@@ -6,26 +6,34 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Product-facing contract; concrete runtimes must preserve CS session/scope boundaries. */
+internal interface AgentRuntimeClient {
+    fun health(): JSONObject
+    fun sendMessage(message: String, sessionId: String? = null): JSONObject
+    fun getSession(sessionId: String): JSONObject
+    fun sessionMessages(session: JSONObject): List<Pair<String, String>>
+}
+
 /** Small authenticated client for the optional local Cybara gateway. */
 internal class CybaraAgentClient(
     private val port: Int,
     private val apiKey: String
-) {
+) : AgentRuntimeClient {
     init {
         require(port in 1024..65535) { "Port gateway tidak valid" }
         require(apiKey.isNotBlank()) { "Kunci gateway belum dikonfigurasi" }
     }
 
-    fun health(): JSONObject = request("GET", "/api/health")
+    override fun health(): JSONObject = request("GET", "/api/health")
 
-    fun sendMessage(message: String, sessionId: String? = null): JSONObject {
+    override fun sendMessage(message: String, sessionId: String?): JSONObject {
         require(message.isNotBlank()) { "Pesan tidak boleh kosong" }
         val body = JSONObject().put("message", message.trim()).put("queueMode", "queue")
         if (!sessionId.isNullOrBlank()) body.put("sessionId", sessionId)
         return request("POST", "/api/chat", body)
     }
 
-    fun getSession(sessionId: String): JSONObject {
+    override fun getSession(sessionId: String): JSONObject {
         require(sessionId.matches(Regex("^[A-Za-z0-9_-]{1,128}$"))) { "ID sesi tidak valid" }
         return request("GET", "/api/sessions/$sessionId")
     }
@@ -72,7 +80,7 @@ internal class CybaraAgentClient(
         }
     }
 
-    fun sessionMessages(session: JSONObject): List<Pair<String, String>> {
+    override fun sessionMessages(session: JSONObject): List<Pair<String, String>> {
         val root = session.optJSONObject("session") ?: session
         val rows = root.optJSONArray("messages") ?: session.optJSONArray("messages") ?: JSONArray()
         return buildList {
