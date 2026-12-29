@@ -22,7 +22,9 @@ Data Project lama tidak dihapus. Migrasi ke Conversation harus mempertahankan ID
 
 ## Status implementasi
 
-Launcher Android kini menggunakan shell Conversation-first. Riwayat, pembuatan thread, timeline, dan penyimpanan pesan terhubung ke Bridge lokal. Ini belum merupakan chatbot AI: runtime inference provider-backed dan pemanggilan CS tools belum terhubung ke composer. Lampiran masih berupa metadata, belum file ingestion yang dapat dianalisis. Job/artifact conversation-scoped dan migrasi Project lama juga belum selesai. Status tersebut harus diverifikasi dari kode dan acceptance evidence, bukan diasumsikan dari dokumen arsitektur.
+Launcher Android menggunakan shell Conversation-first dan composer kini terhubung ke adapter inference provider melalui Bridge. Provider yang tersedia pada adapter awal: Groq, OpenRouter, Google OpenAI-compatible endpoint, dan Z.AI. Kunci API dimasukkan melalui dialog AI, hanya berada di memori sesi Android, dikirim melalui Bridge lokal terautentikasi, dan tidak disimpan ke riwayat atau file. Tanpa provider, pesan tetap dapat disimpan sebagai percakapan lokal.
+
+Agent dapat meminta satu tool riset yang diizinkan (Wikipedia atau Crossref) melalui function calling; hasil tool disimpan sebagai event percakapan dan dikirim kembali ke provider untuk jawaban akhir. Ini adalah implementasi awal berbasis standard library, belum PydanticAI, belum mendukung toolset luas, dan belum setara dengan agent runtime penuh. Lampiran masih metadata, belum file ingestion/inspection. Job/artifact conversation-scoped, cancellation/recovery, migrasi Project, credential storage berbasis Android Keystore, serta validasi APK/perangkat masih belum selesai. Jangan menganggap kemampuan yang belum memiliki acceptance evidence sebagai selesai.
 
 ## Mulai membaca
 
