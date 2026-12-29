@@ -55,7 +55,7 @@ from engine.content import (
 )
 from engine.publication_package import prepare_manual_publication
 from engine.export_package import (
-    create_archive_export, create_handoff_export, create_text_export, open_export_file,
+    create_archive_export, create_handoff_export, create_text_export, list_exports, open_export_file,
     verify_archive_export, verify_handoff_export, verify_text_export,
 )
 from engine.render import render_edit_project, render_media, verify_render, verify_timeline_render
@@ -134,6 +134,7 @@ CAPABILITIES = {
         "content.list", "content.create", "content.get", "content.update",
         "publication.add", "publication.update", "publication.prepare",
         "export.create",
+        "export.history.list",
         "export.verify",
         "export.create_archive",
         "export.verify_archive",
@@ -175,6 +176,7 @@ CAPABILITIES = {
         "workspace_gallery_index": True,
         "authenticated_media_download": True,
         "authenticated_export_download": True,
+        "persistent_export_history": True,
         "manual_publication_handoff": True,
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
@@ -797,6 +799,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "export.create":
         return create_text_export(w, p, item)
+    if action == "export.history.list":
+        return list_exports(w, p, limit=data.get("limit", 50))
     if action == "export.verify":
         return verify_text_export(w, p, item)
     if action == "export.create_archive":
