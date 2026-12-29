@@ -88,6 +88,7 @@ internal fun AgentChatScreen(
                 sessionId = ""
                 messages = emptyList()
                 configured = true
+                providerKey = ""
                 showSettings = false
                 status = "Agent siap. Konfigurasi provider dan akses MCP berhasil disimpan."
             } catch (e: Exception) {
@@ -129,8 +130,9 @@ internal fun AgentChatScreen(
                 messages = messages + ("assistant" to reply)
                 status = "Jawaban diterima dari Agent."
             } catch (e: Exception) {
+                draft = text
                 error = e.message ?: "Pesan gagal dikirim"
-                status = "Pesan belum selesai. Percakapan sebelumnya tetap tersimpan."
+                status = "Pesan belum terkirim; instruksi dikembalikan agar dapat dicoba lagi."
             } finally {
                 busy = false
             }
