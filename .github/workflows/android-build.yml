@@ -5,6 +5,13 @@ on:
     workflows: ["Core tests"]
     types: [completed]
     branches: [main]
+  pull_request:
+    paths:
+      - "android/**"
+      - "engine/**"
+      - "spikes/android-runtime/**"
+      - "spikes/cybara/**"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +23,7 @@ concurrency:
 
 jobs:
   assemble-debug:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       CSNEXT_RELEASE_KEYSTORE_BASE64: ${{ secrets.CSNEXT_RELEASE_KEYSTORE_BASE64 }}
