@@ -10,6 +10,7 @@ import re
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+import time
 
 from engine.conversations import append_message, get_conversation
 from engine.research_discovery import search_public_sources
@@ -188,15 +189,30 @@ def _request_completion(
         },
         method="POST",
     )
-    try:
-        with urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
-            raw = response.read(_MAX_RESPONSE_BYTES + 1)
+    raw = None
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+                raw = response.read(_MAX_RESPONSE_BYTES + 1)
             if len(raw) > _MAX_RESPONSE_BYTES:
                 raise WorkspaceError("Respons provider melebihi batas 1 MB")
-    except HTTPError as exc:
-        raise WorkspaceError(f"Provider menolak permintaan (HTTP {exc.code})") from None
-    except (URLError, TimeoutError, OSError):
-        raise WorkspaceError("Provider tidak dapat dijangkau atau waktu permintaan habis") from None
+            break
+        except HTTPError as exc:
+            retryable = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
+            if not retryable or attempt == 2:
+                raise WorkspaceError(f"Provider menolak permintaan (HTTP {exc.code})") from None
+            retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
+            try:
+                delay = min(2.0, max(0.0, float(retry_after)))
+            except (TypeError, ValueError):
+                delay = 0.5 * (2 ** attempt)
+            time.sleep(delay)
+        except (URLError, TimeoutError, OSError):
+            if attempt == 2:
+                raise WorkspaceError("Provider tidak dapat dijangkau atau waktu permintaan habis") from None
+            time.sleep(0.5 * (2 ** attempt))
+    if raw is None:
+        raise WorkspaceError("Provider gagal mengembalikan respons")
 
     try:
         data = json.loads(raw.decode("utf-8"))
