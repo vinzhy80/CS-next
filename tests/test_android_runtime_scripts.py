@@ -36,7 +36,8 @@ class CurrentProductUiTests(unittest.TestCase):
         self.assertIn("Dispatchers.IO", source)
         self.assertIn("Jawaban dibuat melalui provider", source)
         self.assertIn("PasswordVisualTransformation()", source)
-        self.assertIn("Kunci hanya berada di memori selama sesi aplikasi", source)
+        self.assertIn("ProviderSecretStore.save(context, apiKey)", source)
+        self.assertIn("Android Keystore", source)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
         source = self.HOME.read_text(encoding="utf-8")
