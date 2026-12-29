@@ -796,7 +796,7 @@ fun ProjectWorkspaceScreen(
                 selectedEdit = execute("editing.project.get", JSONObject().put("id", editId))
             }
             removeTarget = null
-    }, canConfirm = (movePosition.toIntOrNull() ?: -1) >= 0) {
+    }) {
             Text("Clip dilepas dari timeline. File media asli tidak dihapus.", color = Muted, fontSize = 12.sp)
             Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, fontWeight = FontWeight.Medium)
         }
