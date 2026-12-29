@@ -97,6 +97,22 @@ _TOOL_DEFINITIONS = [
             }
         }
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "content_artifact_validate",
+            "description": "Run deterministic structural and completeness checks on a proposed brief, concept, script, scene plan, research synthesis, media plan, edit plan, or delivery package. Saves a QC report in this Conversation. It does not fact-check or clear media rights.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "artifact_type": {"type": "string", "enum": ["brief", "concept", "script", "scene_plan", "research_synthesis", "media_plan", "edit_plan", "delivery_package"]},
+                    "payload": {"type": "object"}
+                },
+                "required": ["artifact_type", "payload"],
+                "additionalProperties": False
+            }
+        }
+    },
 ]
 
 
@@ -118,6 +134,8 @@ def _messages(conversation: dict[str, Any]) -> list[dict[str, Any]]:
         "When asked to research, use research_search_public_sources for source candidates and explain their limitations. "
         "When asked to create a durable brief, concept, script, scene plan, media plan, edit plan, research synthesis, QC report, or delivery package, "
         "use conversation_artifact_create to save a structured artifact, then explain what was saved. "
+        "When preparing a brief, concept, script, scene plan, research synthesis, media plan, edit plan, or delivery package, " +
+        "use content_artifact_validate and report warnings before asking for final approval. "
         "Do not claim to inspect image, audio, video, PDF, or other attachments unless their content was actually extracted or provided to you. "
         "Ask only for essential missing information; otherwise make clearly stated, reversible assumptions."
     )
@@ -276,7 +294,8 @@ def _execute_tool(call: dict[str, Any], conversation_id: str) -> dict[str, Any]:
         raise WorkspaceError("ID pemanggilan tool tidak valid")
     if not isinstance(function, dict) or function.get("name") not in {
         "research_search_public_sources", "conversation_artifact_create",
-        "research_search_media_candidates", "reference_analyze_supplied_text"
+        "research_search_media_candidates", "reference_analyze_supplied_text",
+        "content_artifact_validate"
     }:
         raise WorkspaceError("Tool yang diminta tidak tersedia atau tidak diizinkan")
     raw_arguments = function.get("arguments", "{}")
@@ -323,6 +342,20 @@ def _execute_tool(call: dict[str, Any], conversation_id: str) -> dict[str, Any]:
             )
         except ValueError as exc:
             raise WorkspaceError(str(exc)) from None
+    elif tool_name == "content_artifact_validate":
+        if set(arguments) != {"artifact_type", "payload"}:
+            raise WorkspaceError("Tool validasi hanya menerima artifact_type dan payload")
+        from engine.content_validation import validate_content_payload
+        from engine.conversation_work import create_conversation_artifact
+        artifact_type = arguments.get("artifact_type")
+        report = validate_content_payload(artifact_type, arguments.get("payload"))
+        saved = create_conversation_artifact(
+            conversation_id,
+            "qc_report",
+            f"Validasi: {artifact_type}",
+            {"subject_type": artifact_type, "report": report},
+        )
+        result = {"validation": report, "qc_artifact": saved}
     else:
         if set(arguments) != {"artifact_type", "title", "payload"}:
             raise WorkspaceError("Tool Artifact hanya menerima artifact_type, title, dan payload")
