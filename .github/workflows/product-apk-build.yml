@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cs-next-product-apk-build-${{ github.ref }}
+  # Give each source commit its own evidence run; another commit cannot cancel it.
+  group: cs-next-product-apk-build-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
