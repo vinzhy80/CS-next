@@ -21,7 +21,7 @@ _ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 _JOB_STATUSES = {"queued", "running", "waiting_approval", "succeeded", "failed", "cancelled"}
 _JOB_TRANSITIONS = {
     "queued": {"running", "cancelled"},
-    "running": {"waiting_approval", "succeeded", "failed", "cancelled"},
+    "running": {"running", "waiting_approval", "succeeded", "failed", "cancelled"},
     "waiting_approval": {"queued", "cancelled"},
     "failed": {"queued", "cancelled"},
     "succeeded": set(),
