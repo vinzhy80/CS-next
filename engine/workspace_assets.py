@@ -175,6 +175,26 @@ def get_workspace_asset(workspace_id: str, asset_id: str, *, verify_file: bool =
                     digest.update(chunk)
             if digest.hexdigest() != record.get("sha256"):
                 raise WorkspaceError("Checksum file Media Asset tidak cocok dengan metadata")
+            if record.get("thumbnail_state") == "available":
+                thumbnail_path = record.get("thumbnail_path", "")
+                if thumbnail_path != f"files/{asset_id}.thumbnail.jpg":
+                    raise WorkspaceError("Path thumbnail Media Asset tidak valid")
+                thumb = root / thumbnail_path
+                thumb_fd = os.open(thumb, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    thumb_meta = os.fstat(thumb_fd)
+                    if not stat.S_ISREG(thumb_meta.st_mode) or thumb_meta.st_size != record.get("thumbnail_size_bytes"):
+                        raise WorkspaceError("Ukuran thumbnail Media Asset tidak cocok")
+                    thumb_digest = hashlib.sha256()
+                    with os.fdopen(thumb_fd, "rb") as thumb_stream:
+                        thumb_fd = None
+                        for chunk in iter(lambda: thumb_stream.read(128 * 1024), b""):
+                            thumb_digest.update(chunk)
+                    if thumb_digest.hexdigest() != record.get("thumbnail_sha256"):
+                        raise WorkspaceError("Checksum thumbnail Media Asset tidak cocok")
+                finally:
+                    if thumb_fd is not None:
+                        os.close(thumb_fd)
         except FileNotFoundError as exc:
             raise WorkspaceError("File Media Asset hilang atau tidak aman") from exc
         except OSError as exc:
@@ -183,6 +203,44 @@ def get_workspace_asset(workspace_id: str, asset_id: str, *, verify_file: bool =
             if "fd" in locals() and fd is not None:
                 os.close(fd)
     return record
+
+
+def open_workspace_asset_stream(
+    workspace_id: str, asset_id: str, *, variant: str = "original",
+):
+    """Open an integrity-checked original or generated preview from the Workspace library."""
+    if variant not in {"original", "thumbnail"}:
+        raise WorkspaceError("Varian Media Asset tidak dikenal")
+    record = get_workspace_asset(workspace_id, asset_id, verify_file=True)
+    root = _library_root(workspace_id)
+    files = _child(root, "files")
+    if variant == "thumbnail":
+        if record.get("thumbnail_state") != "available":
+            raise WorkspaceError("Thumbnail belum tersedia untuk Media Asset ini")
+        expected = f"{record['id']}.thumbnail.jpg"
+        if record.get("thumbnail_path") != f"files/{expected}":
+            raise WorkspaceError("Path thumbnail Media Asset tidak valid")
+        filename = expected
+        mime_type = "image/jpeg"
+        size_bytes = record.get("thumbnail_size_bytes")
+    else:
+        _validated_stored_path(record, record["id"])
+        filename = Path(record["stored_path"]).name
+        mime_type = record.get("mime_type", "application/octet-stream")
+        size_bytes = record.get("size_bytes")
+    path = files / filename
+    if path.is_symlink() or not path.is_file() or path.resolve(strict=True).parent != files:
+        raise WorkspaceError("File Media Asset tidak ditemukan atau tidak aman")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    metadata = os.fstat(fd)
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size != size_bytes:
+        os.close(fd)
+        raise WorkspaceError("Ukuran file Media Asset tidak cocok dengan metadata")
+    result = dict(record)
+    result["download_mime_type"] = mime_type
+    result["download_size_bytes"] = size_bytes
+    result["download_file_name"] = filename
+    return os.fdopen(fd, "rb"), result
 
 
 def list_workspace_assets(workspace_id: str, *, asset_type: str | None = None) -> list[dict[str, Any]]:
