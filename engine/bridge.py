@@ -107,12 +107,13 @@ from engine.conversations import (
     append_message, create_conversation, get_conversation, list_conversations,
     update_conversation,
 )
+from engine.agent_runtime import respond_to_conversation
 
 MAX_BODY_BYTES = 256 * 1024
 
 CAPABILITIES = {
     "domain_operations": [
-        "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update",
+        "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update", "agent.respond",
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
@@ -249,7 +250,7 @@ CAPABILITIES = {
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "authenticated_workspace_media_upload": True,
-        "android_product_agent_chat": True,
+        "android_product_agent_chat": False,
     },
     "not_implemented": {
         "multimodal_semantic_ai_inspection": True,
@@ -446,6 +447,15 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "conversation.update":
         changes = {key: data[key] for key in ("title", "status") if key in data}
         return update_conversation(data.get("conversation_id"), **changes)
+
+    if action == "agent.respond":
+        return respond_to_conversation(
+            data.get("conversation_id"),
+            data.get("message"),
+            provider=data.get("provider"),
+            model=data.get("model"),
+            api_key=data.get("api_key"),
+        )
 
     if action == "workspace.list":
         return {"workspaces": list_workspaces()}
