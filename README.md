@@ -8,8 +8,9 @@ Produk ini ditujukan untuk membantu pengguna mengembangkan ide, melakukan riset,
 
 Repository saat ini memiliki:
 - aplikasi Android berbasis Kotlin dan Jetpack Compose;
-- layanan provisioning runtime lokal;
+- layanan provisioning runtime inti secara lokal;
 - Debian/PRoot dan pengelolaan aset runtime di penyimpanan privat aplikasi;
+- Cybara ARM64 sebagai komponen Agent opsional yang diunduh saat gateway diaktifkan, bukan prasyarat Workspace/Project;
 - Python engine yang dikemas ke aset APK;
 - authenticated loopback Bridge untuk komunikasi aplikasi dengan engine;
 - modul domain untuk workspace, DNA, referensi, riset, perencanaan, job, media, editing, render, artifact, dan paket publikasi.
