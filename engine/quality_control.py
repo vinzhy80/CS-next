@@ -69,7 +69,18 @@ def build_project_qc_report(
     """Build and persist one consolidated report for the current Project state."""
     get_project(workspace_id, project_id)
     workspace = get_workspace(workspace_id)
-    plan_report = validate_plan(workspace_id, project_id)
+    try:
+        plan_report = validate_plan(workspace_id, project_id)
+    except WorkspaceError as exc:
+        plan_report = {
+            "status": "blocked",
+            "summary": {"errors": 1, "warnings": 0, "checks": 1},
+            "findings": [{
+                "severity": "error", "code": "planning.missing",
+                "message": str(exc),
+            }],
+            "concept_review": {},
+        }
     findings = list(plan_report.get("findings", []))
     research_rows = list_research_items(workspace_id, project_id)
     research = {
