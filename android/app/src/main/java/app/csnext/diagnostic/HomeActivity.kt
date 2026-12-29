@@ -171,7 +171,10 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         if (uris.isNotEmpty()) {
             runTask {
                 val current = active ?: run { createConversation(); active!! }
+                var remainingBytes = (512L * 1024L * 1024L) -
+                    pendingAttachments.sumOf { it.optLong("size_bytes", 0L) }
                 for (uri in uris.take(20 - pendingAttachments.size)) {
+                    if (remainingBytes <= 0L) error("Total lampiran per pesan maksimal 512 MB.")
                     var staged: File? = null
                     try {
                         val name = queryAttachmentName(context, uri)
@@ -189,8 +192,8 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                                         val count = input.read(buffer)
                                         if (count < 0) break
                                         total += count
-                                        require(total <= 512L * 1024L * 1024L) {
-                                            "Ukuran lampiran melebihi batas 512 MB."
+                                        require(total <= remainingBytes) {
+                                            "Total lampiran per pesan maksimal 512 MB."
                                         }
                                         output.write(buffer, 0, count)
                                     }
@@ -201,6 +204,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                             client().uploadConversationAttachment(current.optString("id"), name, mime, staged!!)
                         }.also { attachment ->
                             pendingAttachments = pendingAttachments + attachment
+                            remainingBytes -= attachment.optLong("size_bytes", 0L)
                         }
                     } finally {
                         staged?.delete()
