@@ -22,7 +22,7 @@ Data Project lama tidak dihapus. Migrasi ke Conversation harus mempertahankan ID
 
 ## Status implementasi
 
-Launcher Android yang ada saat ini masih Workspace/Project-first dan belum memenuhi arah Conversation-first. Dokumen arsitektur target tidak boleh dianggap sebagai bukti fitur chat sudah berfungsi. Pekerjaan implementasi mencakup UI percakapan, persistence conversation/message/attachment, agent runtime provider-backed, CS tool execution, job scope berbasis conversation, dan migrasi aman data lama.
+Launcher Android kini menggunakan shell Conversation-first. Riwayat, pembuatan thread, timeline, dan penyimpanan pesan terhubung ke Bridge lokal. Ini belum merupakan chatbot AI: runtime inference provider-backed dan pemanggilan CS tools belum terhubung ke composer. Lampiran masih berupa metadata, belum file ingestion yang dapat dianalisis. Job/artifact conversation-scoped dan migrasi Project lama juga belum selesai. Status tersebut harus diverifikasi dari kode dan acceptance evidence, bukan diasumsikan dari dokumen arsitektur.
 
 ## Mulai membaca
 
