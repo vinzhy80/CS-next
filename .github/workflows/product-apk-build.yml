@@ -76,10 +76,10 @@ jobs:
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
           {
             printf "%s\\n" "## CS-next product debug APK"
-            printf "%s\\n" "- Source commit: `$(git rev-parse HEAD)`"
-            printf "%s\\n" "- Artifact: `cs-next-product-debug.apk`"
-            printf "%s\\n" "- Size: `$SIZE` bytes"
-            printf "%s\\n" "- SHA-256: `$SHA`"
+            printf "%s\\n" "- Source commit: $(git rev-parse HEAD)"
+            printf "%s\\n" "- Artifact: cs-next-product-debug.apk"
+            printf "%s\\n" "- Size: $SIZE bytes"
+            printf "%s\\n" "- SHA-256: $SHA"
             printf "%s\\n" "- Build-only workflow: no test tasks were invoked."
           } >> "$GITHUB_STEP_SUMMARY"
 
