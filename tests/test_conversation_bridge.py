@@ -24,6 +24,8 @@ class ConversationBridgeTests(unittest.TestCase):
         expected = {
             "conversation.list", "conversation.create", "conversation.get",
             "conversation.message.append", "conversation.update",
+            "conversation.job.create", "conversation.job.list", "conversation.job.get", "conversation.job.transition",
+            "conversation.artifact.create", "conversation.artifact.list", "conversation.artifact.get", "conversation.artifact.update",
         }
         self.assertTrue(expected.issubset(actions))
 
@@ -51,6 +53,32 @@ class ConversationBridgeTests(unittest.TestCase):
             "conversation_id": created["id"], "title": "Analisis referensi",
         })
         self.assertEqual(updated["title"], "Analisis referensi")
+
+    def test_job_and_artifact_operations_are_conversation_scoped(self):
+        thread = dispatch("conversation.create", {"title": "Workspace-less"})
+        job = dispatch("conversation.job.create", {
+            "conversation_id": thread["id"], "type": "research", "title": "Riset sumber",
+            "input": {"query": "climate adaptation"},
+        })
+        self.assertEqual(job["status"], "queued")
+        running = dispatch("conversation.job.transition", {
+            "conversation_id": thread["id"], "job_id": job["id"], "status": "running",
+            "checkpoint": {"phase": "search"},
+        })
+        self.assertEqual(running["status"], "running")
+        done = dispatch("conversation.job.transition", {
+            "conversation_id": thread["id"], "job_id": job["id"], "status": "succeeded",
+            "result": {"candidate_count": 3},
+        })
+        self.assertEqual(done["result"]["candidate_count"], 3)
+        artifact = dispatch("conversation.artifact.create", {
+            "conversation_id": thread["id"], "type": "concept", "title": "Concept A",
+            "payload": {"hook": "A new angle"},
+            "source_job_id": job["id"],
+        })
+        self.assertEqual(artifact["source_job_id"], job["id"])
+        listed = dispatch("conversation.artifact.list", {"conversation_id": thread["id"]})
+        self.assertEqual(listed["artifacts"][0]["id"], artifact["id"])
 
     def test_unknown_conversation_action_is_not_accepted_as_a_fallback(self):
         with self.assertRaises(Exception):
