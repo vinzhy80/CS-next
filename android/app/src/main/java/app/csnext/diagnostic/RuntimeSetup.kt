@@ -8,10 +8,9 @@ import java.io.RandomAccessFile
 import java.util.zip.ZipInputStream
 
 /**
- * One-tap local runtime provisioning shared by the diagnostic screen and the
- * product app: Termux bootstrap, Debian ARM64 rootfs (PRoot), CS engine and the
- * Cybara ARM64 binary. No user shell is needed and nothing is downloaded
- * outside the pinned bootstrap and the existing RuntimeProvisioner sources.
+ * One-tap core runtime provisioning: Termux bootstrap, Debian ARM64 rootfs
+ * (PRoot), and the CS engine. The optional Cybara agent sidecar is installed
+ * on demand when its gateway is explicitly started. No user shell is needed.
  */
 internal object RuntimeSetup {
     private const val READY_MARKER = "runtime-ready-v1"
@@ -85,11 +84,10 @@ internal object RuntimeSetup {
         runScript(context, File(scriptDir, "install-debian-rootfs.sh"), env, log)
         runScript(context, File(scriptDir, "run-debian-proot-probe.sh"), env, log)
         RuntimeProvisioner.ensureCsEngine(context, log)
-        RuntimeProvisioner.ensureCybaraBinary(context, log)
         File(context.filesDir, READY_MARKER).writeText(
-            "cybara=${RuntimeProvisioner.CYBARA_VERSION}\n", Charsets.UTF_8
+            "core=debian-arm64+csengine\ncybara=on-demand\n", Charsets.UTF_8
         )
-        log("Runtime lokal siap: Debian ARM64 + CS engine + Cybara v${RuntimeProvisioner.CYBARA_VERSION}.")
+        log("Runtime lokal siap: Debian ARM64 + CS engine. Komponen Agent bersifat opsional dan dipasang saat gateway diaktifkan.")
     }
 
     private fun runScript(context: Context, script: File, env: Map<String, String>, log: (String) -> Unit) {
