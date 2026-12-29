@@ -99,7 +99,7 @@ Status meanings:
 | S-02 | TODO | Add persisted workflow-stage status derived from actual records and jobs, including blocked and awaiting-approval states. | Stage status never advances based only on button taps. |
 | S-03 | PARTIAL | Project stages now share clearer loading/error feedback, and required creation/edit inputs are guarded. Continue with consistent empty/offline states, per-operation retry affordances, and recovery guidance across all stages. | Every operation communicates success/failure and preserves prior data. |
 | S-04 | VERIFY | Verify Bridge authentication, request-size limits, upload bounds, lifecycle, restart, and concurrent requests on device. | Security and reliability scenarios pass on the packaged runtime. |
-| S-05 | BLOCKED | Physical install, document-provider behavior, battery/thermal impact, and real-device usability require access to a target Android device. | Install and complete a representative end-to-end project on device. |
+| S-05 | BLOCKED | Physical install, document-provider behavior, battery/thermal impact, and real-device usability require access to a target Android device. The execution checklist and pass criteria are defined in docs/09-ANDROID-DEVICE-ACCEPTANCE.md; all scenarios remain NOT VERIFIED until run on-device. | Install and complete a representative end-to-end project on device. |
 | S-06 | TODO | Add backup/restore and workspace export/import with integrity checks. | Workspace can be restored without broken asset links. |
 
 ## Work that cannot be truthfully completed by source changes alone
