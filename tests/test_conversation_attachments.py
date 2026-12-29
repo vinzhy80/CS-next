@@ -1,12 +1,18 @@
 import hashlib
 import os
 import tempfile
+import threading
 import unittest
+import json
+from http.server import ThreadingHTTPServer
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 from pathlib import Path
 from unittest.mock import patch
 
 from engine.conversation_attachments import import_conversation_attachment, read_attachment_text
 from engine.conversations import append_message, create_conversation, get_conversation
+from engine.bridge import make_handler
 from engine.workspaces import WorkspaceError
 
 
@@ -49,6 +55,33 @@ class ConversationAttachmentTests(unittest.TestCase):
         link.symlink_to(self.source)
         with self.assertRaisesRegex(WorkspaceError, "file reguler"):
             import_conversation_attachment(self.thread["id"], "link.txt", "text/plain", str(link))
+
+    def test_authenticated_bridge_upload_stores_conversation_attachment(self):
+        token = "test-bridge-token-that-is-long-enough"
+        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(token))
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            query = urlencode({
+                "conversation_id": self.thread["id"],
+                "filename": "brief.txt",
+                "mime_type": "text/plain",
+            })
+            request = Request(
+                f"http://127.0.0.1:{server.server_port}/v1/conversations/attachments?{query}",
+                data=self.source.read_bytes(),
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/octet-stream"},
+                method="PUT",
+            )
+            with urlopen(request, timeout=5) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            attachment = payload["data"]["attachment"]
+            self.assertEqual(attachment["name"], "brief.txt")
+            self.assertEqual(read_attachment_text(self.thread["id"], attachment), self.source.read_text())
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
 
     def test_archived_conversation_rejects_attachment(self):
         from engine.conversations import update_conversation
