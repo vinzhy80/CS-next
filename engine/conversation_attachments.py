@@ -143,7 +143,8 @@ def read_attachment_text(conversation_id: str, attachment: dict[str, Any], *, ma
         raise WorkspaceError("Ukuran Attachment tidak cocok dengan metadata")
     extension = path.suffix.lower()
     if extension in {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".html", ".srt", ".vtt", ".rtf"}:
-        raw = path.read_bytes()[:2 * 1024 * 1024]
+        with path.open("rb") as stream:
+            raw = stream.read(2 * 1024 * 1024)
         return raw.decode("utf-8-sig", errors="replace")[:max_chars]
     if extension == ".docx":
         import zipfile
