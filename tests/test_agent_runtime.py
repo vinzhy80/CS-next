@@ -159,7 +159,7 @@ class ProviderInferenceTests(unittest.TestCase):
         }
         output = _execute_tool(call, self.thread["id"])
         self.assertEqual(output["result"]["analysis_state"], "text_signals_only")
-        self.assertIn("visual composition", output["result"]["unobserved_dimensions"])
+        self.assertTrue(any(item.startswith("visual composition") for item in output["result"]["unobserved_dimensions"]))
         self.assertEqual(output["result"]["text_basis"], "supplied_transcript")
 
     def test_model_can_call_allowlisted_research_tool_and_receive_real_result(self):
