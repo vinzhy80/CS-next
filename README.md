@@ -24,7 +24,11 @@ Data Project lama tidak dihapus. Migrasi ke Conversation harus mempertahankan ID
 
 Launcher Android menggunakan shell Conversation-first dan composer kini terhubung ke adapter inference provider melalui Bridge. Provider yang tersedia pada adapter awal: Groq, OpenRouter, Google OpenAI-compatible endpoint, dan Z.AI. Kunci API dimasukkan melalui dialog AI, dienkripsi menggunakan Android Keystore dan disimpan sebagai ciphertext di preferensi privat aplikasi. Kunci dikirim melalui Bridge lokal terautentikasi dan tidak masuk riwayat percakapan atau log. Tanpa provider, pesan tetap dapat disimpan sebagai percakapan lokal.
 
-Agent dapat meminta satu tool riset yang diizinkan (Wikipedia atau Crossref) melalui function calling; hasil tool disimpan sebagai event percakapan dan dikirim kembali ke provider untuk jawaban akhir. Ini adalah implementasi awal berbasis standard library, belum PydanticAI, belum mendukung toolset luas, dan belum setara dengan agent runtime penuh. Lampiran masih metadata, belum file ingestion/inspection. Job/artifact conversation-scoped, cancellation/recovery, migrasi Project, credential storage berbasis Android Keystore, serta validasi APK/perangkat masih belum selesai. Jangan menganggap kemampuan yang belum memiliki acceptance evidence sebagai selesai.
+Agent memiliki dua tool yang dibatasi: pencarian kandidat sumber publik Wikipedia/Crossref dan pembuatan artifact terstruktur (brief, concept, script, scene plan, research synthesis, media plan, QC, dan delivery package). Job setiap giliran AI disimpan dengan status, checkpoint, hasil, dan error; artifact tersimpan terpisah dengan riwayat versi dan ditampilkan sebagai kartu hasil dalam Conversation.
+
+Lampiran dapat dipilih dari Android document picker, diunggah melalui Bridge lokal terautentikasi, disimpan di direktori privat Conversation, dan checksum/ukuran diverifikasi saat dibaca. Teks diekstrak untuk TXT, Markdown, CSV/TSV, JSON, XML, HTML, subtitle, RTF, dan DOCX. PDF, gambar, audio, dan video saat ini hanya disimpan sebagai lampiran dengan metadata; analisis semantik multimodal belum tersedia. Batas total lampiran per pesan 512 MB.
+
+Runtime agent masih adapter standard-library milik CS, bukan PydanticAI; toolset masih terbatas, belum ada streaming, pembatalan/resume job dari UI, dan integrasi penuh ke seluruh workflow produksi. API key dienkripsi Android Keystore dan provider/model disimpan sebagai preferensi lokal. Validasi pemulihan Keystore dan penggunaan provider tetap membutuhkan perangkat fisik dan koneksi nyata.
 
 ## Mulai membaca
 
