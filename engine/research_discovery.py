@@ -77,7 +77,7 @@ def _get_json(url: str, *, timeout: float) -> dict[str, Any]:
 
 
 def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int = 10,
-                          timeout: float = 8.0) -> dict[str, Any]:
+                          offset: int = 0, timeout: float = 8.0) -> dict[str, Any]:
     """Search a no-auth public index; results are candidates, never verified evidence."""
     if not isinstance(query, str) or not query.strip() or len(query) > 500:
         raise WorkspaceError("Query pencarian wajib diisi dan maksimal 500 karakter")
@@ -85,10 +85,12 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
         raise WorkspaceError("Limit pencarian harus antara 1 dan 20")
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 20:
         raise WorkspaceError("Timeout pencarian harus antara 1 dan 20 detik")
+    if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 10_000:
+        raise WorkspaceError("Offset pencarian harus antara 0 dan 10000")
     query = query.strip()
     if provider == "wikipedia":
         params = urlencode({"action": "query", "list": "search", "srsearch": query,
-                            "format": "json", "utf8": "1", "srlimit": limit})
+                            "format": "json", "utf8": "1", "srlimit": limit, "sroffset": offset})
         payload = _get_json("https://en.wikipedia.org/w/api.php?" + params, timeout=float(timeout))
         rows = payload.get("query", {}).get("search", [])
         results = []
@@ -102,10 +104,12 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
             results.append({"url": "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"), safe="()"),
                 "title": title, "snippet": _plain_text(row.get("snippet", "")),
                 "publisher": "Wikipedia", "provider_result_id": str(page or "")})
-        return {"provider": provider, "query": query, "results": results,
+        return {"provider": provider, "query": query, "results": results, "offset": offset,
+                "next_offset": offset + len(results) if len(results) == limit else None,
+                "has_more": len(results) == limit,
                 "notice": "Kandidat indeks ensiklopedia; bukan sumber terverifikasi."}
     if provider == "crossref":
-        params = urlencode({"query.bibliographic": query, "rows": limit})
+        params = urlencode({"query.bibliographic": query, "rows": limit, "offset": offset})
         payload = _get_json("https://api.crossref.org/works?" + params, timeout=float(timeout))
         rows = payload.get("message", {}).get("items", [])
         results = []
@@ -125,13 +129,15 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
                 "snippet": _plain_text(row.get("abstract", "")),
                 "publisher": str(row.get("publisher", ""))[:200], "author": author[:160],
                 "published_at": date[:80], "provider_result_id": row["DOI"][:200]})
-        return {"provider": provider, "query": query, "results": results,
+        return {"provider": provider, "query": query, "results": results, "offset": offset,
+                "next_offset": offset + len(results) if len(results) == limit else None,
+                "has_more": len(results) == limit,
                 "notice": "Metadata Crossref; abstrak dan metadata tidak membuktikan kebenaran klaim."}
 
 
     if provider == "openalex":
         params = urlencode({
-            "search": query, "per-page": limit,
+            "search": query, "per-page": limit, "page": (offset // limit) + 1,
             "select": "id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index",
         })
         payload = _get_json("https://api.openalex.org/works?" + params, timeout=float(timeout))
@@ -181,7 +187,9 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
                 "provider": "openalex",
             })
         return {
-            "provider": provider, "query": query, "results": results,
+            "provider": provider, "query": query, "results": results, "offset": offset,
+            "next_offset": offset + len(results) if len(results) == limit else None,
+            "has_more": len(results) == limit,
             "notice": "Metadata OpenAlex; abstrak dan metadata membantu penemuan, bukan bukti final atas klaim.",
         }
 
