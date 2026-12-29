@@ -618,6 +618,25 @@ fun ProjectWorkspaceScreen(
                                                 .put("track_id", track.optString("id")).put("clip_id", clip.optString("id")).put("at_ms", splitAt))
                                             selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                                         } }) { Text("Split") }
+                                        if (clip.optString("clip_type") in setOf("video", "image", "graphic")) {
+                                            val transitionIn = clip.optJSONObject("transition_in")
+                                            val transitionOut = clip.optJSONObject("transition_out")
+                                            val transitionDuration = minOf(500L, clip.optLong("duration_ms")).coerceAtLeast(1L).toInt()
+                                            TextButton(onClick = { perform {
+                                                val value = if (transitionIn == null) JSONObject().put("type", "fade").put("duration_ms", transitionDuration) else JSONObject.NULL
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("transition_in", value))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text(if (transitionIn == null) "Transisi masuk" else "Hapus masuk") }
+                                            TextButton(onClick = { perform {
+                                                val value = if (transitionOut == null) JSONObject().put("type", "fade").put("duration_ms", transitionDuration) else JSONObject.NULL
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("transition_out", value))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text(if (transitionOut == null) "Transisi keluar" else "Hapus keluar") }
+                                        }
                                         if (clip.optString("clip_type") in setOf("audio", "video")) {
                                             val props = clip.optJSONObject("properties")
                                             val fadeIn = props?.optLong("fade_in_ms", 0L) ?: 0L
