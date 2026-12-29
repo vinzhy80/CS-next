@@ -55,6 +55,8 @@ fun ProjectWorkspaceScreen(
     var contents by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var plan by remember { mutableStateOf<JSONObject?>(null) }
     var planValidation by remember { mutableStateOf<JSONObject?>(null) }
+    var mediaFilter by remember { mutableStateOf("") }
+    var qcReport by remember { mutableStateOf<JSONObject?>(null) }
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
     var renderJobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -483,6 +485,7 @@ fun ProjectWorkspaceScreen(
                 }
                 StudioTab.MEDIA -> {
                     Text("Media Library Workspace", fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(mediaFilter, { mediaFilter = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cari aset berdasarkan nama, tipe, atau status hak") }, singleLine = true)
                     Text("File disimpan pada library privat. Status hak pakai tetap unknown sampai ada review manusia.", color = Muted, fontSize = 12.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("video", "image", "audio", "document").forEach { type ->
@@ -492,7 +495,10 @@ fun ProjectWorkspaceScreen(
                         }
                     }
                     if (workspaceAssets.isEmpty()) Text("Belum ada aset media.", color = Muted, fontSize = 12.sp)
-                    workspaceAssets.forEach { asset ->
+                    workspaceAssets.filter { asset ->
+                        val query = mediaFilter.trim().lowercase()
+                        query.isBlank() || listOf(asset.optString("title"), asset.optString("asset_type"), asset.optString("mime_type"), asset.optString("rights_state")).any { it.lowercase().contains(query) }
+                    }.sortedBy { it.optString("title").lowercase() }.forEach { asset ->
                         StudioCard {
                             Text(asset.optString("title"), fontWeight = FontWeight.Medium)
                             Text("${asset.optString("asset_type")} · ${asset.optString("mime_type")} · ${asset.optLong("size_bytes") / 1024} KB", color = Muted, fontSize = 11.sp)
@@ -556,6 +562,21 @@ fun ProjectWorkspaceScreen(
                                                 .put("track_id", track.optString("id")).put("clip_id", clip.optString("id")).put("at_ms", splitAt))
                                             selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                                         } }) { Text("Split") }
+                                        if (clip.optString("clip_type") in setOf("audio", "video")) {
+                                            val gain = clip.optJSONObject("properties")?.optDouble("gain_db", 0.0) ?: 0.0
+                                            TextButton(onClick = { perform {
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("gain_db", if (gain <= -59.0) 0.0 else -60.0))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text(if (gain <= -59.0) "Suara aktif" else "Mute") }
+                                            TextButton(onClick = { perform {
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("gain_db", (gain + 3.0).coerceIn(-60.0, 24.0)))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text("Gain +3 dB") }
+                                        }
                                         TextButton(onClick = { removeTarget = clip; removeTrackId = track.optString("id") }) { Text("Hapus") }
                                     }
                                 }
@@ -654,6 +675,19 @@ fun ProjectWorkspaceScreen(
                 }
                 StudioTab.REVIEW -> {
                     Text("Review, QC, dan persetujuan", fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("QC rencana", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                        OutlinedButton(onClick = { perform { qcReport = execute("planning.validate") } }, enabled = plan != null && !loading) { Text("Periksa") }
+                    }
+                    qcReport?.let { report ->
+                        val summary = report.optJSONObject("summary")
+                        StudioCard {
+                            Text("Status: ${report.optString("status")} · ${summary?.optInt("errors") ?: 0} error · ${summary?.optInt("warnings") ?: 0} peringatan", fontWeight = FontWeight.Medium)
+                            report.optJSONArray("findings").objects().forEach { finding ->
+                                Text("${finding.optString("severity").uppercase()} · ${finding.optString("message")}", color = if (finding.optString("severity") == "error") Color(0xFF9B3838) else Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     Text("Status approved hanya dicatat setelah keputusan manual. Render/QC tidak otomatis menerbitkan konten.", color = Muted, fontSize = 12.sp)
                     Text("ANTREAN RENDER", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
                     renderJobs.forEach { job ->
