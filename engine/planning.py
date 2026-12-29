@@ -387,12 +387,49 @@ def validate_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
     def add(code: str, severity: str, message: str, target: str = "project") -> None:
         findings.append({"code": code, "severity": severity, "message": message, "target": target})
 
-    if not concept.get("angle", "").strip():
-        add("concept.angle_missing", "error", "Sudut konsep belum diisi.", "concept")
-    if not concept.get("audience", "").strip():
-        add("concept.audience_missing", "warning", "Target audiens belum ditentukan.", "concept")
-    if not concept.get("promise", "").strip():
-        add("concept.promise_missing", "warning", "Janji/manfaat utama konten belum dirumuskan.", "concept")
+    concept_fields = [
+        ("angle", "Sudut konsep", True),
+        ("hook", "Hook atau pembuka", False),
+        ("audience", "Target audiens", True),
+        ("promise", "Janji/manfaat utama", True),
+        ("format", "Format atau medium", True),
+        ("differentiator", "Pembeda/orisinalitas", False),
+        ("structure", "Struktur atau alur", False),
+    ]
+    concept_coverage = []
+    missing_concept_fields = []
+    for field, label, required in concept_fields:
+        value = concept.get(field)
+        present = isinstance(value, str) and bool(value.strip())
+        concept_coverage.append({
+            "field": field, "label": label, "present": present,
+            "importance": "required" if required else "recommended",
+        })
+        if not present:
+            missing_concept_fields.append(field)
+            severity = "error" if field == "angle" else "warning"
+            add(
+                f"concept.{field}_missing", severity,
+                f"{label} belum dirumuskan.", "concept",
+            )
+    if not concept.get("duration_seconds"):
+        add(
+            "concept.duration_missing", "warning",
+            "Durasi target belum ditentukan; tetapkan bila format konten memerlukannya.",
+            "concept",
+        )
+    concept_covered = sum(item["present"] for item in concept_coverage)
+    concept_review = {
+        "status": "needs_input" if missing_concept_fields else "covered",
+        "coverage_percent": round(concept_covered * 100 / len(concept_coverage)),
+        "covered_fields": concept_covered,
+        "total_fields": len(concept_coverage),
+        "missing_fields": missing_concept_fields,
+        "fields": concept_coverage,
+        "interpretation": (
+            "Ukuran kelengkapan field, bukan penilaian kualitas kreatif atau prediksi performa."
+        ),
+    }
     if not script:
         add("script.empty", "warning", "Naskah belum memiliki bagian.", "script")
     else:
@@ -484,6 +521,7 @@ def validate_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
         "scene_duration_seconds": scene_duration,
         "target_duration_seconds": target_duration,
         "summary": {"errors": errors, "warnings": warnings, "checks": len(findings)},
+        "concept_review": concept_review,
         "findings": findings,
         "notice": "Validasi struktural dan kelengkapan; bukan penilaian kebenaran fakta, legal clearance, atau persetujuan editorial.",
     }
