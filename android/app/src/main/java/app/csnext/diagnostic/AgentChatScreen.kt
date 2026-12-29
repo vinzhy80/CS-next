@@ -240,7 +240,7 @@ internal fun AgentChatScreen(
 private fun newGatewayKey(): String {
     val bytes = ByteArray(32)
     SecureRandom().nextBytes(bytes)
-    return bytes.joinToString("") { "%02x".format(it) }
+    return bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
 
 private fun ensureCybaraGatewayReady(context: Context, port: Int, apiKey: String) {
