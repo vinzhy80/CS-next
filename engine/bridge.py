@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 from engine.agent_context import build_agent_context
 from engine.planning_migration import migrate_legacy_planning
+from engine.quality_control import build_project_qc_report
 from engine.artifacts import (
     create_artifact, get_artifact, get_artifact_version, list_artifact_versions,
     list_artifacts, restore_artifact_version, transition_artifact, update_artifact,
@@ -118,6 +119,7 @@ CAPABILITIES = {
         "research.list", "research.create", "research.get", "research.update",
         "research.discovery.search", "media.discovery.search", "research.discovery.record", "research.discovery.promote", "research.capture_source", "research.source.assess", "research.evidence.add", "research.evidence.review",
         "planning.get", "planning.create", "planning.update", "planning.save", "planning.validate",
+        "qc.report",
         "creative.treatment.prepare", "creative.treatment.validate", "creative.treatment.save",
         "creative.patterns.prepare", "creative.patterns.save", "creative.media_manifest", "creative.workflow.get",
         "creative.workflow.prepare_step", "creative.workflow.prepare_starter", "creative.workflow.starter_fallback",
@@ -168,6 +170,7 @@ CAPABILITIES = {
         "project_reference_linking": True,
         "workspace_media_library": True,
         "workspace_asset_rights_review": True,
+        "project_quality_control_report": True,
         "project_media_linking": True,
         "workspace_gallery_index": True,
         "authenticated_media_download": True,
@@ -251,6 +254,7 @@ CAPABILITIES = {
     },
     "partial": {
         "cybara_agent_execution": "Authenticated local chat, durable per-Project session IDs, live assistant-token/status streaming, and remote stop requests are integrated. Automatic structured response persistence is still a reviewed handoff: JSON treatments are validated and saved as versioned concept candidates; provider/gateway availability and on-device lifecycle recovery still require verification.",
+        "project_quality_control": "Consolidated QC reports combine deterministic plan checks, research review state, linked-media rights and file checks, caption timing, render integrity/audio flags, and explicit manual DNA/visual review gates.",
         "android_product_agent_chat": "Android Project chat now exposes live Agent activity, token streaming, stop control, persisted session history and draft recovery. Structured treatment JSON can be validated and saved as concept candidates; build/device verification remains outstanding.",
     },
     "not_implemented": {
@@ -661,6 +665,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return get_plan(w, p)
     if action == "planning.validate":
         return validate_plan(w, p)
+    if action == "qc.report":
+        return build_project_qc_report(
+            w, p, edit_project_id=data.get("edit_project_id"),
+            render_id=data.get("render_id"),
+        )
     if action == "planning.create":
         return create_plan(
             w, p, concept=data.get("concept", {}),
