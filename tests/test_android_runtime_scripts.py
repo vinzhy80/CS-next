@@ -23,15 +23,19 @@ class CurrentProductUiTests(unittest.TestCase):
     BUILD_GRADLE = ROOT / "android/app/build.gradle.kts"
     ANDROID_WORKFLOW = ROOT / ".github/workflows/android-build.yml"
 
-    def test_home_connects_workspace_and_project_operations_to_bridge(self):
+    def test_home_is_conversation_first_and_uses_local_bridge(self):
         source = self.HOME.read_text(encoding="utf-8")
-        for action in ("workspace.list", "workspace.create", "workspace.update_dna", "project.list", "project.create",
-                       "research.list", "research.create", "planning.save", "content.list", "content.create"):
+        for action in ("conversation.list", "conversation.create", "conversation.get",
+                       "conversation.message.append"):
             self.assertIn(action, source)
+        for mandatory_setup in ("workspace.create", "project.create", "workspace.update_dna"):
+            self.assertNotIn(mandatory_setup, source)
         self.assertIn("SecureRandom().nextBytes(bytes)", source)
         self.assertIn('putString("bridge_token"', source)
         self.assertIn("CsBridgeService.ACTION_START", source)
         self.assertIn("Dispatchers.IO", source)
+        self.assertIn("Percakapan disimpan lokal", source)
+        self.assertIn("Runtime AI belum terhubung", source)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
         source = self.HOME.read_text(encoding="utf-8")
