@@ -563,6 +563,21 @@ fun ProjectWorkspaceScreen(
                                             selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                                         } }) { Text("Split") }
                                         if (clip.optString("clip_type") in setOf("audio", "video")) {
+                                            val props = clip.optJSONObject("properties")
+                                            val fadeIn = props?.optLong("fade_in_ms", 0L) ?: 0L
+                                            val fadeOut = props?.optLong("fade_out_ms", 0L) ?: 0L
+                                            TextButton(onClick = { perform {
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("fade_in_ms", if (fadeIn > 0L) 0 else minOf(500L, clip.optLong("duration_ms") / 2).toInt()))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text(if (fadeIn > 0L) "Hapus fade-in" else "Fade-in 0,5s") }
+                                            TextButton(onClick = { perform {
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("fade_out_ms", if (fadeOut > 0L) 0 else minOf(500L, clip.optLong("duration_ms") / 2).toInt()))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text(if (fadeOut > 0L) "Hapus fade-out" else "Fade-out 0,5s") }
                                             val gain = clip.optJSONObject("properties")?.optDouble("gain_db", 0.0) ?: 0.0
                                             TextButton(onClick = { perform {
                                                 execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
@@ -576,6 +591,12 @@ fun ProjectWorkspaceScreen(
                                                     .put("gain_db", (gain + 3.0).coerceIn(-60.0, 24.0)))
                                                 selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                                             } }) { Text("Gain +3 dB") }
+                                            TextButton(onClick = { perform {
+                                                execute("editing.clip.update", JSONObject().put("id", edit.optString("id"))
+                                                    .put("track_id", track.optString("id")).put("clip_id", clip.optString("id"))
+                                                    .put("gain_db", (gain - 3.0).coerceIn(-60.0, 24.0)))
+                                                selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
+                                            } }) { Text("Gain -3 dB") }
                                         }
                                         TextButton(onClick = { removeTarget = clip; removeTrackId = track.optString("id") }) { Text("Hapus") }
                                     }
@@ -707,7 +728,15 @@ fun ProjectWorkspaceScreen(
                             Text("${content.optString("content_type")} · ${content.optString("status")}", color = Muted, fontSize = 11.sp)
                             Row {
                                 if (content.optString("status") in setOf("draft", "idea")) TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "in_review")) } }) { Text("Kirim ke review") }
-                                if (content.optString("status") == "in_review") TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "approved")) } }) { Text("Setujui") }
+                                if (content.optString("status") == "in_review") TextButton(onClick = { perform {
+                                    if (plan != null) {
+                                        val report = execute("planning.validate")
+                                        qcReport = report
+                                        val errors = report.optJSONObject("summary")?.optInt("errors") ?: 0
+                                        require(errors == 0) { "Persetujuan ditahan: QC rencana menemukan $errors error. Perbaiki temuan error terlebih dahulu." }
+                                    }
+                                    execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "approved"))
+                                } }) { Text("Setujui") }
                                 if (content.optString("status") == "approved") Text("Disetujui", color = Accent, fontSize = 12.sp)
                             }
                         }
