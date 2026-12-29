@@ -323,6 +323,7 @@ Jangan meminta pengguna mengisi formulir panjang. Gunakan informasi yang sudah t
                         workspaceId = selected?.optString("id").orEmpty(),
                         projectId = selectedProject?.optString("id").orEmpty(),
                         initialPrompt = quickPrompt,
+                        onInitialPromptConsumed = { quickPrompt = "" },
                         modifier = Modifier.weight(1f)
                     )
                 } else if (selected == null) {
