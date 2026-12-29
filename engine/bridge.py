@@ -43,6 +43,7 @@ from engine.account_performance import (
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, list_workspace_assets,
     link_asset_to_project, unlink_asset_from_project, review_workspace_asset_rights,
+    update_workspace_asset_tags,
 )
 from engine.workspace_knowledge import (
     create_workspace_knowledge, get_workspace_knowledge, list_workspace_knowledge,
@@ -128,7 +129,7 @@ CAPABILITIES = {
         "artifact.transition", "artifact.versions.list", "artifact.version.get",
         "artifact.version.restore", "planning.migrate_legacy",
         "media.list", "media.get", "media.download",
-        "workspace_media.list", "workspace_media.get", "workspace_media.import", "workspace_media.rights.review",
+        "workspace_media.list", "workspace_media.get", "workspace_media.import", "workspace_media.tags.update", "workspace_media.rights.review",
         "project.media.link", "project.media.unlink",
         "gallery.list",
         "content.list", "content.create", "content.get", "content.update",
@@ -731,6 +732,8 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return {"assets": list_workspace_assets(w, asset_type=data.get("asset_type"))}
     if action == "workspace_media.get":
         return get_workspace_asset(w, item, verify_file=_boolean_option(data, "verify_file"))
+    if action == "workspace_media.tags.update":
+        return update_workspace_asset_tags(w, item, data.get("tags", []))
     if action == "workspace_media.rights.review":
         return review_workspace_asset_rights(
             w, item, data.get("decision"), reviewer=data.get("reviewer"),
