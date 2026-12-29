@@ -171,6 +171,7 @@ CAPABILITIES = {
         "workspace_reference_library": True,
         "project_reference_linking": True,
         "workspace_media_library": True,
+        "workspace_media_collections": True,
         "workspace_asset_rights_review": True,
         "project_quality_control_report": True,
         "project_media_linking": True,
