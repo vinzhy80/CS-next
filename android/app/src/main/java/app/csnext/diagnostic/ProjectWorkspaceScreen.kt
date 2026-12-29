@@ -65,6 +65,9 @@ fun ProjectWorkspaceScreen(
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
     var renderJobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var timelinePlayheadMs by remember { mutableLongStateOf(0L) }
+    var timelineZoom by remember { mutableFloatStateOf(1f) }
+    var timelineSnap by remember { mutableStateOf(true) }
     var revisions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var workspaceAccounts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var projectAccounts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -665,7 +668,26 @@ fun ProjectWorkspaceScreen(
                     if (edit != null) {
                         val data = edit.optJSONObject("data") ?: JSONObject()
                         val tracks = data.optJSONArray("tracks").objects()
-                        Text("TIMELINE · ${data.optLong("duration_ms") / 1000.0}s", fontWeight = FontWeight.SemiBold)
+                        val timelineDurationMs = data.optLong("duration_ms").coerceAtLeast(1L)
+                        val safePlayheadMs = timelinePlayheadMs.coerceIn(0L, timelineDurationMs)
+                        Text("TIMELINE · ${timelineDurationMs / 1000.0}s", fontWeight = FontWeight.SemiBold)
+                        Text("Playhead · ${"%.2f".format(safePlayheadMs / 1000.0)}s", color = Muted, fontSize = 11.sp)
+                        Slider(
+                            value = safePlayheadMs.toFloat(),
+                            onValueChange = { value ->
+                                val raw = value.toLong()
+                                timelinePlayheadMs = if (timelineSnap) ((raw + 50L) / 100L) * 100L else raw
+                            },
+                            valueRange = 0f..timelineDurationMs.toFloat()
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Zoom", Modifier.weight(1f), color = Muted, fontSize = 11.sp)
+                            Text("${timelineZoom.toInt()}×", color = Muted, fontSize = 11.sp)
+                        }
+                        Slider(value = timelineZoom, onValueChange = { timelineZoom = it }, valueRange = 1f..4f, steps = 2)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(selected = timelineSnap, onClick = { timelineSnap = !timelineSnap }, label = { Text(if (timelineSnap) "Snap 100 ms aktif" else "Snap nonaktif") })
+                        }
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("video", "audio", "image", "text", "graphics", "captions").forEach { type ->
                                 OutlinedButton(onClick = { perform {
@@ -677,6 +699,24 @@ fun ProjectWorkspaceScreen(
                         }
                         tracks.forEach { track ->
                             StudioCard {
+                                Text("TRACK · ${track.optString("name")} · ${track.optString("track_type")}", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                                    track.optJSONArray("clips").objects().sortedBy { it.optLong("start_ms") }.forEach { clip ->
+                                        val offsetWidth = (clip.optLong("start_ms") / 1000f * 52f * timelineZoom).coerceIn(0f, 900f)
+                                        val clipWidth = (clip.optLong("duration_ms") / 1000f * 52f * timelineZoom).coerceIn(36f, 600f)
+                                        Spacer(Modifier.width(offsetWidth.dp))
+                                        Surface(
+                                            modifier = Modifier.width(clipWidth.dp).height(30.dp),
+                                            shape = RoundedCornerShape(5.dp),
+                                            color = if (clip.optLong("start_ms") <= safePlayheadMs && safePlayheadMs < clip.optLong("start_ms") + clip.optLong("duration_ms")) Color(0xFFDCE9E0) else Color(0xFFEFF2EF),
+                                            border = BorderStroke(1.dp, Color(0xFFD9E0DA))
+                                        ) {
+                                            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = 5.dp)) {
+                                                Text(clip.optString("title").ifBlank { clip.optString("clip_type") }, color = Ink, fontSize = 9.sp, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("${track.optString("name")} · ${track.optString("track_type")}", Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                     TextButton(onClick = { perform {
@@ -794,9 +834,15 @@ fun ProjectWorkspaceScreen(
                                 selectedEdit = execute("editing.project.get", JSONObject().put("id", edit.optString("id")))
                             } }) { Text("+ ${asset.optString("title")}") }
                         }
+                        OutlinedButton(onClick = { perform {
+                            execute("render.queue.submit", JSONObject()
+                                .put("job_kind", "timeline").put("edit_project_id", edit.optString("id"))
+                                .put("preview", true).put("preview_duration_ms", 5000)
+                                .put("title", "Preview ${edit.optString("title")}"))
+                        } }, modifier = Modifier.fillMaxWidth(), enabled = !loading) { Text("Buat preview draft 5 detik") }
                         Button(onClick = { perform {
                             execute("render.queue.submit", JSONObject().put("job_kind", "timeline").put("edit_project_id", edit.optString("id")).put("title", "Render ${edit.optString("title")}"))
-                        } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Masukkan ke antrean render") }
+                        } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Masukkan ke antrean render final") }
                     }
                 }
                 StudioTab.DELIVER -> {
