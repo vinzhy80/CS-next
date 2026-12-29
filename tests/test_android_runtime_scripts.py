@@ -36,7 +36,10 @@ class CurrentProductUiTests(unittest.TestCase):
         self.assertIn("Dispatchers.IO", source)
         self.assertIn("Jawaban dibuat melalui provider", source)
         self.assertIn("PasswordVisualTransformation()", source)
-        self.assertIn("ProviderSecretStore.save(context, apiKey)", source)
+        self.assertIn("ProviderSecretStore.save(context, apiKey, provider.trim(), model.trim())", source)
+        self.assertIn("ActivityResultContracts.OpenMultipleDocuments()", source)
+        self.assertIn("uploadConversationAttachment", source)
+        self.assertIn("conversation.artifact.list", source)
         self.assertIn("Android Keystore", source)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
