@@ -604,12 +604,13 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "research.discovery.search":
         found = search_public_sources(
             data.get("query"), provider=data.get("provider", "wikipedia"),
-            limit=data.get("limit", 10), timeout=data.get("timeout", 8.0),
+            limit=data.get("limit", 10), offset=data.get("offset", 0),
+            timeout=data.get("timeout", 8.0),
         )
         stored = record_research_discovery(
             w, p, item, found["query"], found["provider"], found["results"],
         )
-        return {**stored, "notice": found["notice"]}
+        return {**stored, "offset": found["offset"], "next_offset": found["next_offset"], "has_more": found["has_more"], "notice": found["notice"]}
     if action == "media.discovery.search":
         return search_media_sources(
             data.get("query"), media_type=data.get("media_type", "image"),
