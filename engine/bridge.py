@@ -502,6 +502,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             provider=data.get("provider"),
             model=data.get("model"),
             api_key=data.get("api_key"),
+            attachments=data.get("attachments"),
         )
 
     if action == "workspace.list":
