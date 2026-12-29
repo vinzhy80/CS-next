@@ -84,6 +84,7 @@ fun ProjectWorkspaceScreen(
     var analysisReferenceId by remember { mutableStateOf("") }
     var analysisText by remember { mutableStateOf("") }
     var referenceAnalysisPrompt by remember { mutableStateOf("") }
+    var agentPrefill by remember { mutableStateOf("") }
 
     var conceptAngle by remember { mutableStateOf("") }
     var conceptHook by remember { mutableStateOf("") }
@@ -294,7 +295,7 @@ fun ProjectWorkspaceScreen(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 StudioTab.AGENT -> {
-                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, modifier = Modifier.fillMaxWidth())
+                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, initialPrompt = agentPrefill, modifier = Modifier.fillMaxWidth())
                 }
                 StudioTab.RESEARCH -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -668,8 +669,13 @@ fun ProjectWorkspaceScreen(
     }
 
     if (referenceAnalysisPrompt.isNotBlank()) StudioDialog("Prompt analisis siap", "Tutup", { referenceAnalysisPrompt = "" }, { referenceAnalysisPrompt = "" }) {
-        Text("Prompt siap diteruskan ke agent yang terhubung. Hasil analisis AI belum diklaim selesai.", color = Muted, fontSize = 11.sp)
+        Text("Prompt siap diteruskan ke Agent. Hasil analisis AI belum diklaim selesai sampai Agent mengembalikan hasil nyata.", color = Muted, fontSize = 11.sp)
         Text(referenceAnalysisPrompt.take(5000), fontSize = 10.sp, color = Ink)
+        TextButton(onClick = {
+            agentPrefill = referenceAnalysisPrompt
+            referenceAnalysisPrompt = ""
+            tab = StudioTab.AGENT
+        }) { Text("Kirim prompt ke Agent") }
     }
 
     if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
