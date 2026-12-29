@@ -104,6 +104,8 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     var workspaceDescription by remember { mutableStateOf("") }
     var projectTitle by remember { mutableStateOf("") }
     var projectBrief by remember { mutableStateOf("") }
+    var quickIdea by remember { mutableStateOf("") }
+    var quickPrompt by remember { mutableStateOf("") }
 
     fun client(): CsBridgeClient {
         val prefs = context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE)
@@ -257,6 +259,54 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                     }
                 }
             } else {
+                if (selectedProject == null) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Mulai dari ide", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(
+                            value = quickIdea,
+                            onValueChange = { quickIdea = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Ceritakan konten yang ingin dibuat. Tidak perlu mengisi brief atau DNA satu per satu.") },
+                            minLines = 3,
+                            maxLines = 6
+                        )
+                        Button(
+                            onClick = {
+                                val brief = quickIdea.trim()
+                                perform {
+                                    val workspace = selected ?: workspaces.firstOrNull() ?: withContext(Dispatchers.IO) {
+                                        client().execute("workspace.create", JSONObject()
+                                            .put("name", "Studio Utama")
+                                            .put("description", "Workspace utama untuk mengembangkan berbagai jenis konten.")
+                                            .put("dna", JSONObject()))
+                                    }
+                                    val workspaceId = workspace.optString("id")
+                                    require(workspaceId.isNotBlank()) { "Workspace tidak berhasil disiapkan." }
+                                    val title = brief.replace(Regex("\\s+"), " ").take(72).ifBlank { "Konten baru" }
+                                    val project = withContext(Dispatchers.IO) {
+                                        client().execute("project.create", JSONObject()
+                                            .put("workspace_id", workspaceId)
+                                            .put("title", title)
+                                            .put("brief", brief))
+                                    }
+                                    require(project.optString("id").isNotBlank()) { "Ruang konten tidak berhasil dibuat." }
+                                    selected = workspace
+                                    selectedProject = project
+                                    quickPrompt = """Bantu saya mulai dan mengembangkan konten ini sampai siap ditinjau. Instruksi dan brief asli pengguna berikut adalah sumber utama: 
+
+$brief
+
+Jangan meminta pengguna mengisi formulir panjang. Gunakan informasi yang sudah tersedia di brief, Workspace DNA, referensi, riset, dan aset. Simpulkan detail yang wajar sebagai asumsi sementara dan tandai asumsi tersebut. Ajukan hanya satu pertanyaan jika benar-benar menghambat keputusan penting; jika tidak, lanjutkan. Mulai dengan memahami tujuan, format, audiens, dan batasan; lakukan riset sumber nyata untuk klaim faktual; bedakan fakta, interpretasi, dan ide; kemudian tawarkan arah konsep yang berbeda beserta alasan dan rekomendasi. Jangan mengarang sumber, fakta, akses akun, atau hasil produksi. Simpan hasil ke Project melalui operasi CS yang tersedia dan minta persetujuan untuk keputusan kreatif/publikasi yang berdampak. Pengguna tetap memegang persetujuan akhir."""
+                                    quickIdea = ""
+                                }
+                            },
+                            enabled = !busy && quickIdea.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                        ) { Text(if (busy) "Menyiapkan ruang konten…" else "Mulai dengan Agent") }
+                        Text("Workspace dan Project disiapkan otomatis. Detail yang belum diketahui akan ditangani Agent secara bertahap.", color = Muted, fontSize = 11.sp)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(when { selectedProject != null -> "RUANG PROJECT"; selected == null -> "WORKSPACE"; else -> "PROJECT" }, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (selectedProject != null) TextButton(onClick = { selectedProject = null }) { Text("Daftar Project") }
@@ -272,6 +322,7 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                     ProjectWorkspaceScreen(
                         workspaceId = selected?.optString("id").orEmpty(),
                         projectId = selectedProject?.optString("id").orEmpty(),
+                        initialPrompt = quickPrompt,
                         modifier = Modifier.weight(1f)
                     )
                 } else if (selected == null) {
