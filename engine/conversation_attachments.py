@@ -56,10 +56,12 @@ def import_conversation_attachment(
         raise WorkspaceError("Conversation yang diarsipkan tidak dapat menerima Attachment")
     name = _display_name(filename)
     extension = Path(name).suffix.lower()
-    if extension not in _ALLOWED_EXTENSIONS:
-        raise WorkspaceError("Jenis file belum didukung untuk Attachment Conversation")
     if not isinstance(mime_type, str) or len(mime_type) > 160 or any(ord(ch) < 32 for ch in mime_type):
         raise WorkspaceError("MIME type Attachment tidak valid")
+    if extension not in _ALLOWED_EXTENSIONS:
+        extension = mimetypes.guess_extension(mime_type.strip().lower()) or ""
+    if extension not in _ALLOWED_EXTENSIONS:
+        raise WorkspaceError("Jenis file belum didukung untuk Attachment Conversation")
     source = Path(source_path)
     try:
         info = source.lstat()
