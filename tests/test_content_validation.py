@@ -53,5 +53,5 @@ class ContentValidationTests(unittest.TestCase):
             validate_content_payload("brief", {"text": "x" * 300_000})
 
 
-if __unit__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
