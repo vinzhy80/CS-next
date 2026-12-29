@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
@@ -55,32 +56,46 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         ).joinToString("&") { (key, value) ->
             "$key=${URLEncoder.encode(value, "UTF-8")}"
         }
-        val connection = (URL("$baseUrl/v1/media/upload?$query").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
-            requestMethod = "PUT"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = 10 * 60 * 1000
-            instanceFollowRedirects = false
-            useCaches = false
-            doOutput = true
-            setFixedLengthStreamingMode(file.length())
-            setRequestProperty("Authorization", "Bearer $token")
-            setRequestProperty("Content-Type", "application/octet-stream")
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            FileInputStream(file).use { input ->
-                connection.outputStream.use { output -> input.copyTo(output, 1024 * 1024) }
+        var lastFailure: IOException? = null
+        for (attempt in 1..3) {
+            val connection = (URL("$baseUrl/v1/media/upload?$query").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = 10 * 60 * 1000
+                instanceFollowRedirects = false
+                useCaches = false
+                doOutput = true
+                setFixedLengthStreamingMode(file.length())
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/octet-stream")
+                setRequestProperty("Accept", "application/json")
             }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val payload = JSONObject(stream.use { it.readBytes() }.toString(Charsets.UTF_8))
-            check(code in 200..299 && payload.optBoolean("ok")) {
-                payload.optString("error", "Upload media gagal (HTTP $code)")
+            try {
+                FileInputStream(file).use { input ->
+                    connection.outputStream.use { output -> input.copyTo(output, 1024 * 1024) }
+                }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val payload = JSONObject(stream?.use { it.readBytes() }?.toString(Charsets.UTF_8).orEmpty())
+                if (code in 500..599) throw IOException("Server upload merespons HTTP $code; percobaan $attempt/3.")
+                check(code in 200..299 && payload.optBoolean("ok")) {
+                    payload.optString("error", "Upload media gagal (HTTP $code)")
+                }
+                return payload.optJSONObject("data") ?: JSONObject()
+            } catch (e: IOException) {
+                lastFailure = e
+                if (attempt == 3) throw e
+                try {
+                    Thread.sleep(400L * attempt)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IOException("Upload dihentikan sebelum selesai.", interrupted)
+                }
+            } finally {
+                connection.disconnect()
             }
-            return payload.optJSONObject("data") ?: JSONObject()
-        } finally {
-            connection.disconnect()
         }
+        throw lastFailure ?: IOException("Upload media gagal setelah tiga percobaan.")
     }
 
     fun download(path: String): ByteArray {
