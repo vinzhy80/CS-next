@@ -143,7 +143,9 @@ internal fun AgentChatScreen(
                 prefs.edit().remove(draftKey).apply()
                 status = "Jawaban diterima dari Agent."
             } catch (e: Exception) {
+                if (messages.lastOrNull() == ("user" to text)) messages = messages.dropLast(1)
                 draft = text
+                prefs.edit().putString(draftKey, text).apply()
                 error = e.message ?: "Pesan gagal dikirim"
                 status = "Pesan belum terkirim; instruksi dikembalikan agar dapat dicoba lagi."
             } finally {
