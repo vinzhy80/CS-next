@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -97,6 +98,10 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var loading by remember { mutableStateOf(true) }
     var showHistory by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var showProviderSetup by remember { mutableStateOf(false) }
+    var provider by remember { mutableStateOf("groq") }
+    var model by remember { mutableStateOf("llama-3.3-70b-versatile") }
+    var apiKey by remember { mutableStateOf("") }
 
     fun client(): CsBridgeClient {
         val prefs = context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE)
@@ -142,6 +147,36 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             try { block() }
             catch (e: Exception) { error = e.message ?: "Operasi gagal" }
             finally { busy = false; loading = false }
+        }
+    }
+
+    fun sendDraft() {
+        val text = draft.trim()
+        if (text.isEmpty() || busy) return
+        if (apiKey.isBlank() || model.isBlank()) {
+            showProviderSetup = true
+            return
+        }
+        draft = ""
+        runTask {
+            val current = active ?: run { createConversation(); active!! }
+            try {
+                withContext(Dispatchers.IO) {
+                    client().execute(
+                        "agent.respond",
+                        JSONObject()
+                            .put("conversation_id", current.optString("id"))
+                            .put("message", text)
+                            .put("provider", provider.trim())
+                            .put("model", model.trim())
+                            .put("api_key", apiKey)
+                    )
+                }
+            } catch (e: Exception) {
+                openConversation(current.optString("id"))
+                throw e
+            }
+            openConversation(current.optString("id"))
         }
     }
 
@@ -199,6 +234,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                         fontSize = 12.sp, color = Muted, maxLines = 1
                     )
                 }
+                TextButton(onClick = { showProviderSetup = true }) { Text("AI") }
                 TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) "Tutup" else "Riwayat") }
                 TextButton(
                     enabled = engineReady && !busy,
@@ -296,56 +332,64 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                         maxLines = 5,
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = {
-                            val text = draft.trim()
-                            if (text.isNotEmpty() && !busy) {
-                                draft = ""
-                                runTask {
-                                    val current = active ?: run {
-                                        createConversation()
-                                        active!!
-                                    }
-                                    withContext(Dispatchers.IO) {
-                                        client().execute(
-                                            "conversation.message.append",
-                                            JSONObject().put("conversation_id", current.optString("id"))
-                                                .put("message", JSONObject().put("role", "user").put("content", text))
-                                        )
-                                    }
-                                    openConversation(current.optString("id"))
-                                    error = "Pesan tersimpan. Runtime AI belum terhubung; belum ada jawaban AI yang dibuat."
-                                }
-                            }
-                        }),
+                        keyboardActions = KeyboardActions(onSend = { sendDraft() }),
                         trailingIcon = {
                             TextButton(
                                 enabled = draft.isNotBlank() && !busy,
-                                onClick = {
-                                    val text = draft.trim()
-                                    draft = ""
-                                    runTask {
-                                        val current = active ?: run { createConversation(); active!! }
-                                        withContext(Dispatchers.IO) {
-                                            client().execute(
-                                                "conversation.message.append",
-                                                JSONObject().put("conversation_id", current.optString("id"))
-                                                    .put("message", JSONObject().put("role", "user").put("content", text))
-                                            )
-                                        }
-                                        openConversation(current.optString("id"))
-                                        error = "Pesan tersimpan. Runtime AI belum terhubung; belum ada jawaban AI yang dibuat."
-                                    }
-                                }
+                                onClick = { sendDraft() }
                             ) { Text("Kirim", color = Accent, fontWeight = FontWeight.SemiBold) }
                         }
                     )
                     Text(
-                        "Percakapan disimpan lokal. Kemampuan AI akan ditampilkan hanya saat benar-benar tersedia.",
+                        "Jawaban dibuat melalui provider yang Anda pilih. Kunci hanya dipakai selama sesi ini.",
                         color = Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp, top = 5.dp)
                     )
                 }
             }
         }
+    }
+    if (showProviderSetup) {
+        AlertDialog(
+            onDismissRequest = { showProviderSetup = false },
+            title = { Text("Koneksi AI") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = provider,
+                        onValueChange = { provider = it },
+                        label = { Text("Provider") },
+                        supportingText = { Text("groq, openrouter, google, atau z.ai") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { model = it },
+                        label = { Text("ID model") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        label = { Text("API key") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    Text(
+                        "Kunci tidak disimpan ke disk, riwayat percakapan, atau log. Kunci hanya berada di memori selama sesi aplikasi.",
+                        color = Muted, fontSize = 11.sp, lineHeight = 15.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = provider.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank(),
+                    onClick = { showProviderSetup = false }
+                ) { Text("Gunakan sesi ini") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProviderSetup = false }) { Text("Tutup") }
+            }
+        )
     }
 }
 
