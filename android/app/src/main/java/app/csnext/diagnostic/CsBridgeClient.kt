@@ -125,7 +125,7 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
 
     /** Stream one authenticated export or media download into a private app file. */
     fun downloadToFile(path: String, target: File, maxBytes: Long = MAX_BINARY_BYTES): Long {
-        require(path.startsWith("/v1/export/download?") || path.startsWith("/v1/media/download?")) {
+        require(path.startsWith("/v1/export/download?") || path.startsWith("/v1/media/download?") || path.startsWith("/v1/workspace-media/download?")) {
             "Only authenticated Bridge downloads are allowed"
         }
         val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
