@@ -435,7 +435,7 @@ def validate_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
             if state in {"restricted", "not_permitted", "rejected"}:
                 add("rights.restricted_asset", "error",
                     f"Aset {asset.get('title') or asset_id} memiliki status hak terbatas.", target)
-            elif state not in {"approved", "permitted", "cleared"}:
+            elif state not in {"verified", "public_domain", "approved", "permitted", "cleared"}:
                 add("rights.unresolved_asset", "warning",
                     f"Hak penggunaan aset {asset.get('title') or asset_id} belum dinyatakan jelas.", target)
 
