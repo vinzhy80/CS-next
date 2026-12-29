@@ -9,7 +9,7 @@ from unittest.mock import patch
 from engine.assets import import_asset
 from engine.bridge import dispatch
 from engine.content import create_content
-from engine.export_package import create_text_export, open_export_file, verify_text_export
+from engine.export_package import create_text_export, list_exports, open_export_file, verify_text_export
 from engine.projects import create_project
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -179,6 +179,24 @@ class TextExportPackageTests(unittest.TestCase):
         })
         self.assertEqual(result["kind"], "csnext_text_export")
         self.assertTrue(result["delivery"]["user_approval_required"])
+
+
+    def test_export_history_lists_persisted_manifest_and_checksum(self):
+        content = create_content(
+            self.workspace["id"], self.project["id"], "History item",
+            content_type="article", body="Persisted output.", status="approved",
+        )
+        export = create_text_export(self.workspace["id"], self.project["id"], content["id"])
+        history = list_exports(self.workspace["id"], self.project["id"])
+        self.assertEqual(history["count"], 1)
+        self.assertEqual(history["exports"][0]["id"], export["id"])
+        self.assertEqual(history["exports"][0]["kind"], "csnext_text_export")
+        self.assertEqual(history["exports"][0]["files"][0]["sha256"], export["files"][0]["sha256"])
+        self.assertTrue(history["exports"][0]["verification_required"])
+
+    def test_export_history_is_scoped_to_project_and_manifest_identity(self):
+        other = create_project(self.workspace["id"], "Other export project")
+        self.assertEqual(list_exports(self.workspace["id"], other["id"])["exports"], [])
 
 
 if __name__ == "__main__":
