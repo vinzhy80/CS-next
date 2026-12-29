@@ -105,6 +105,10 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var showHistory by remember { mutableStateOf(false) }
+    var historyQuery by remember { mutableStateOf("") }
+    var renameConversationId by remember { mutableStateOf("") }
+    var renameTitle by remember { mutableStateOf("") }
+    var archiveTarget by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }
     var showProviderSetup by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf(ProviderSecretStore.readProvider(context)) }
@@ -146,7 +150,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
 
     suspend fun refreshConversations(selectId: String? = active?.optString("id")) {
         val data = withContext(Dispatchers.IO) {
-            client().execute("conversation.list", JSONObject().put("limit", 100))
+            client().execute("conversation.list", JSONObject().put("status", "active").put("limit", 100))
         }
         conversations = data.optJSONArray("conversations").objects()
         val target = conversations.firstOrNull { it.optString("id") == selectId }
@@ -340,18 +344,41 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                     }
                 }
             } else if (showHistory) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-                    items(conversations, key = { it.optString("id") }) { item ->
-                        Column(
-                            Modifier.fillMaxWidth().clickable {
-                                runTask { openConversation(item.optString("id")); showHistory = false }
-                            }.padding(vertical = 13.dp)
-                        ) {
-                            Text(item.optString("title", "Percakapan"), color = Ink, fontWeight = FontWeight.Medium)
-                            Text(item.optJSONObject("last_message")?.optString("content").orEmpty().ifBlank { "Belum ada pesan" },
-                                color = Muted, fontSize = 12.sp, maxLines = 2)
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = historyQuery,
+                        onValueChange = { historyQuery = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        singleLine = true,
+                        placeholder = { Text("Cari percakapan") }
+                    )
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                        items(
+                            conversations.filter {
+                                val preview = it.optJSONObject("last_message")?.optString("content").orEmpty()
+                                it.optString("title").contains(historyQuery, ignoreCase = true) ||
+                                    preview.contains(historyQuery, ignoreCase = true)
+                            },
+                            key = { it.optString("id") }
+                        ) { item ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(
+                                    Modifier.weight(1f).clickable {
+                                        runTask { openConversation(item.optString("id")); showHistory = false }
+                                    }
+                                ) {
+                                    Text(item.optString("title", "Percakapan"), color = Ink, fontWeight = FontWeight.Medium)
+                                    Text(item.optJSONObject("last_message")?.optString("content").orEmpty().ifBlank { "Belum ada pesan" },
+                                        color = Muted, fontSize = 12.sp, maxLines = 2)
+                                }
+                                TextButton(onClick = {
+                                    renameConversationId = item.optString("id")
+                                    renameTitle = item.optString("title")
+                                }) { Text("Ubah") }
+                                TextButton(onClick = { archiveTarget = item }) { Text("Arsip") }
+                            }
+                            Divider(color = Color(0xFFE8EBE7))
                         }
-                        Divider(color = Color(0xFFE8EBE7))
                     }
                 }
             } else {
@@ -463,6 +490,66 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                 }
             }
         }
+    }
+    if (renameConversationId.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { renameConversationId = "" },
+            title = { Text("Ubah judul") },
+            text = {
+                OutlinedTextField(
+                    value = renameTitle,
+                    onValueChange = { renameTitle = it },
+                    singleLine = true,
+                    label = { Text("Judul percakapan") }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameTitle.isNotBlank() && !busy,
+                    onClick = {
+                        val id = renameConversationId
+                        val title = renameTitle.trim()
+                        runTask {
+                            client().execute(
+                                "conversation.update",
+                                JSONObject().put("conversation_id", id).put("title", title)
+                            )
+                            renameConversationId = ""
+                            refreshConversations(selectId = id)
+                        }
+                    }
+                ) { Text("Simpan") }
+            },
+            dismissButton = { TextButton(onClick = { renameConversationId = "" }) { Text("Batal") } }
+        )
+    }
+    archiveTarget?.let { item ->
+        AlertDialog(
+            onDismissRequest = { archiveTarget = null },
+            title = { Text("Arsipkan percakapan?") },
+            text = { Text("Percakapan ini akan disembunyikan dari riwayat aktif. Data tetap tersimpan.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        val id = item.optString("id")
+                        runTask {
+                            client().execute(
+                                "conversation.update",
+                                JSONObject().put("conversation_id", id).put("status", "archived")
+                            )
+                            if (active?.optString("id") == id) {
+                                active = null
+                                artifacts = emptyList()
+                            }
+                            archiveTarget = null
+                            refreshConversations(selectId = null)
+                        }
+                    }
+                ) { Text("Arsipkan") }
+            },
+            dismissButton = { TextButton(onClick = { archiveTarget = null }) { Text("Batal") } }
+        )
     }
     selectedArtifact?.let { artifact ->
         AlertDialog(
