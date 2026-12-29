@@ -69,8 +69,15 @@ class CybaraGatewayService : Service() {
         val prefix = File(filesDir, "usr")
         val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
         val packageDir = File(filesDir, "cybara")
-        if (!File(packageDir, "cybara").canExecute()) {
-            log("FAIL: Cybara binary missing at ${packageDir.absolutePath}/cybara; run 1-Tap Setup first")
+        val cybaraBinary = try {
+            RuntimeProvisioner.ensureCybaraBinary(this) { log(it) }
+        } catch (e: Exception) {
+            log("FAIL: optional Cybara agent component could not be installed: ${e.message ?: e.javaClass.simpleName}")
+            stopGateway()
+            return
+        }
+        if (!cybaraBinary.canExecute()) {
+            log("FAIL: Cybara binary is unavailable after on-demand installation.")
             stopGateway()
             return
         }
