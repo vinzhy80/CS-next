@@ -65,6 +65,7 @@ fun ProjectWorkspaceScreen(
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
     var renderJobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var exportHistory by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var timelinePlayheadMs by remember { mutableLongStateOf(0L) }
     var timelineZoom by remember { mutableFloatStateOf(1f) }
     var timelineSnap by remember { mutableStateOf(true) }
@@ -163,7 +164,8 @@ fun ProjectWorkspaceScreen(
             val accounts = client.execute("workspace_account.list", JSONObject().put("workspace_id", workspaceId))
             val linkedAccounts = client.execute("project.account.list", input())
             val candidates = client.execute("artifact.list", input().put("artifact_type", "concept"))
-            listOf(r, refs, wa, pa, co, ep, q, pl, accounts, linkedAccounts, candidates)
+            val exports = client.execute("export.history.list", input())
+            listOf(r, refs, wa, pa, co, ep, q, pl, accounts, linkedAccounts, candidates, exports)
         }
         research = loaded[0].optJSONArray("research").objects()
         references = loaded[1].optJSONArray("references").objects()
@@ -176,6 +178,7 @@ fun ProjectWorkspaceScreen(
         workspaceAccounts = loaded[8].optJSONArray("accounts").objects()
         projectAccounts = loaded[9].optJSONArray("accounts").objects()
         conceptCandidates = loaded[10].optJSONArray("artifacts").objects()
+        exportHistory = loaded[11].optJSONArray("exports").objects()
         selectedEdit = selectedEdit?.let { old -> edits.firstOrNull { it.optString("id") == old.optString("id") } }
         if (deliveryContentId.isBlank()) deliveryContentId = contents.firstOrNull { it.optString("status") == "approved" }?.optString("id").orEmpty()
     }
@@ -931,6 +934,33 @@ fun ProjectWorkspaceScreen(
                         }
                     }
                     if (deliveryNotice.isNotBlank()) Text(deliveryNotice, color = Muted, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("RIWAYAT EKSPOR", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { perform { execute("export.history.list").also { exportHistory = it.optJSONArray("exports").objects() } } }) { Text("Muat ulang") }
+                    }
+                    if (exportHistory.isEmpty()) {
+                        Text("Belum ada hasil ekspor tersimpan.", color = Muted, fontSize = 11.sp)
+                    }
+                    exportHistory.forEach { export ->
+                        StudioCard {
+                            Text(export.optString("kind").removePrefix("csnext_").replace('_', ' ').uppercase(), fontWeight = FontWeight.Medium, fontSize = 11.sp)
+                            Text("${export.optString("created_at")} · ${export.optInt("file_count")} file", color = Muted, fontSize = 10.sp)
+                            Text("ID ${export.optString("id")}", color = Muted, fontSize = 9.sp)
+                            export.optJSONArray("files").objects().forEach { file ->
+                                Text("${file.optString("name")} · ${file.optLong("size_bytes") / 1024} KB · SHA-256 ${file.optString("sha256").take(16)}…", color = Muted, fontSize = 10.sp)
+                            }
+                            TextButton(onClick = { perform {
+                                val action = when (export.optString("kind")) {
+                                    "csnext_text_export" -> "export.verify"
+                                    "csnext_archive_export" -> "export.verify_archive"
+                                    "csnext_handoff_export" -> "export.verify_handoff"
+                                    else -> throw IllegalArgumentException("Jenis export tidak dikenal; verifikasi manual diperlukan.")
+                                }
+                                val verified = execute(action, JSONObject().put("id", export.optString("id")))
+                                require(verified.optBoolean("verified")) { "Verifikasi ekspor gagal; jangan gunakan file ini." }
+                            } }, enabled = !loading) { Text("Verifikasi integritas") }
+                        }
+                    }
                 }
                 StudioTab.REVIEW -> {
                     Text("Review, QC, dan persetujuan", fontWeight = FontWeight.SemiBold)
