@@ -99,6 +99,8 @@ fun ProjectWorkspaceScreen(
     var conceptPromise by remember { mutableStateOf("") }
     var conceptFormat by remember { mutableStateOf("") }
     var conceptDuration by remember { mutableStateOf("") }
+    var conceptDifferentiator by remember { mutableStateOf("") }
+    var conceptStructure by remember { mutableStateOf("") }
     var showConcept by remember { mutableStateOf(false) }
     var showScript by remember { mutableStateOf(false) }
     var scriptLabel by remember { mutableStateOf("") }
@@ -466,6 +468,8 @@ fun ProjectWorkspaceScreen(
                             conceptAngle = concept.optString("angle"); conceptHook = concept.optString("hook")
                             conceptAudience = concept.optString("audience"); conceptPromise = concept.optString("promise")
                             conceptFormat = concept.optString("format"); conceptDuration = concept.optString("duration_seconds").takeUnless { it == "null" || it == "0" }.orEmpty()
+                            conceptDifferentiator = concept.optString("differentiator")
+                            conceptStructure = concept.optString("structure")
                             showConcept = true
                         }) { Text("Edit konsep") }
                     }
@@ -925,6 +929,8 @@ fun ProjectWorkspaceScreen(
                 .put("angle", conceptAngle.trim()).put("hook", conceptHook.trim())
                 .put("audience", conceptAudience.trim()).put("promise", conceptPromise.trim())
                 .put("format", conceptFormat.trim())
+                .put("differentiator", conceptDifferentiator.trim())
+                .put("structure", conceptStructure.trim())
             if (conceptDuration.isNotBlank()) concept.put("duration_seconds", conceptDuration.toIntOrNull() ?: throw IllegalArgumentException("Durasi harus angka"))
             else concept.put("duration_seconds", JSONObject.NULL)
             execute("planning.save", JSONObject().put("concept", concept)
@@ -937,6 +943,8 @@ fun ProjectWorkspaceScreen(
         OutlinedTextField(conceptAudience, { conceptAudience = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Audiens") })
         OutlinedTextField(conceptPromise, { conceptPromise = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Janji konten") })
         OutlinedTextField(conceptFormat, { conceptFormat = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Format / medium") })
+        OutlinedTextField(conceptDifferentiator, { conceptDifferentiator = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pembeda / nilai orisinal") }, minLines = 2)
+        OutlinedTextField(conceptStructure, { conceptStructure = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Struktur / alur") }, minLines = 2)
         OutlinedTextField(conceptDuration, { conceptDuration = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Durasi target (detik)") })
     }
 
