@@ -3,8 +3,10 @@ package app.csnext.diagnostic
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Product-facing contract; concrete runtimes must preserve CS session/scope boundaries. */
 internal interface AgentRuntimeClient {
@@ -12,6 +14,8 @@ internal interface AgentRuntimeClient {
     fun sendMessage(message: String, sessionId: String? = null, agentId: String? = null): JSONObject
     fun getSession(sessionId: String): JSONObject
     fun sessionMessages(session: JSONObject): List<Pair<String, String>>
+    fun stopSession(sessionId: String): JSONObject = JSONObject().put("success", false)
+    fun observeSession(sessionId: String, onEvent: (JSONObject) -> Unit): Closeable? = null
 }
 
 /** Small authenticated client for the optional local Cybara gateway. */
@@ -22,6 +26,67 @@ internal class CybaraAgentClient(
     init {
         require(port in 1024..65535) { "Port gateway tidak valid" }
         require(apiKey.isNotBlank()) { "Kunci gateway belum dikonfigurasi" }
+    }
+
+    override fun stopSession(sessionId: String): JSONObject {
+        require(sessionId.matches(Regex("^[A-Za-z0-9_-]{1,128}$"))) { "ID sesi tidak valid" }
+        return request("POST", "/api/chat/sessions/$sessionId/stop")
+    }
+
+    override fun observeSession(sessionId: String, onEvent: (JSONObject) -> Unit): Closeable {
+        require(sessionId.matches(Regex("^[A-Za-z0-9_-]{1,128}$"))) { "ID sesi tidak valid" }
+        val closed = AtomicBoolean(false)
+        val connectionRef = arrayOfNulls<HttpURLConnection>(1)
+        val thread = Thread({
+            while (!closed.get()) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL("http://127.0.0.1:$port/api/sse/status").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 4_000
+                        readTimeout = 0
+                        instanceFollowRedirects = false
+                        setRequestProperty("Authorization", "Bearer $apiKey")
+                        setRequestProperty("Accept", "text/event-stream")
+                        setRequestProperty("Cache-Control", "no-cache")
+                    }
+                    connectionRef[0] = connection
+                    val code = connection.responseCode
+                    check(code in 200..299) { "Status stream Agent merespons HTTP $code" }
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        while (!closed.get()) {
+                            val line = reader.readLine() ?: break
+                            if (!line.startsWith("data:")) continue
+                            val payload = line.substringAfter("data:").trim()
+                            if (payload.isBlank()) continue
+                            try {
+                                val event = JSONObject(payload)
+                                if (event.optString("sessionId") == sessionId) {
+                                    try { onEvent(event) } catch (_: Exception) { }
+                                }
+                            } catch (_: Exception) {
+                                // Ignore malformed or non-JSON SSE events; reconnect remains available.
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    if (!closed.get()) {
+                        try { Thread.sleep(1_000) } catch (_: InterruptedException) { break }
+                    }
+                } finally {
+                    connection?.disconnect()
+                    if (connectionRef[0] === connection) connectionRef[0] = null
+                }
+            }
+        }, "csnext-agent-status-$sessionId").apply {
+            isDaemon = true
+            start()
+        }
+        return Closeable {
+            closed.set(true)
+            connectionRef[0]?.disconnect()
+            thread.interrupt()
+        }
     }
 
     override fun health(): JSONObject = request("GET", "/api/health")
