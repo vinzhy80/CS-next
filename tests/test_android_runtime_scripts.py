@@ -132,7 +132,13 @@ class PrepareProotScriptTests(unittest.TestCase):
 
     def test_android_script_runs_noninteractively_without_stdin(self):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('.redirectInput(File("/dev/null"))', source)
+        self.assertIn("process.outputStream.close()", source)
+        self.assertNotIn('.redirectInput(File("/dev/null"))', source)
+        cybara_source = (
+            ROOT / "android/app/src/main/java/app/csnext/diagnostic/CybaraConfiguration.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("process.outputStream.close()", cybara_source)
+        self.assertNotIn('.redirectInput(File("/dev/null"))', cybara_source)
         self.assertIn('put("DEBIAN_FRONTEND", "noninteractive")', source)
         for script in (PREPARE_PROOT, INSTALL_DEBIAN):
             self.assertIn(
