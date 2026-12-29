@@ -514,8 +514,13 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                                 "conversation.update",
                                 JSONObject().put("conversation_id", id).put("title", title)
                             )
+                            conversations = conversations.map { item ->
+                                if (item.optString("id") == id) JSONObject(item.toString()).put("title", title) else item
+                            }
+                            if (active?.optString("id") == id) {
+                                active = active?.let { JSONObject(it.toString()).put("title", title) }
+                            }
                             renameConversationId = ""
-                            refreshConversations(selectId = id)
                         }
                     }
                 ) { Text("Simpan") }
