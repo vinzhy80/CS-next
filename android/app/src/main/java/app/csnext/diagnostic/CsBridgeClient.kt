@@ -127,10 +127,11 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             if (code !in 200..299) {
                 val message = try {
-                    JSONObject(stream.use { it.readBytes() }.toString(Charsets.UTF_8)).optString("error")
+                    JSONObject(readBoundedBytes(stream, MAX_RESPONSE_BYTES.toLong()).toString(Charsets.UTF_8)).optString("error")
                 } catch (_: Exception) { "" }
                 throw IllegalStateException(message.ifBlank { "Download returned HTTP $code" })
             }
+            require(maxBytes >= 0L) { "Download limit must not be negative" }
             val parent = target.parentFile
                 ?: throw IllegalArgumentException("Target download harus memiliki direktori induk")
             check(parent.isDirectory || parent.mkdirs()) { "Cannot create download directory" }
