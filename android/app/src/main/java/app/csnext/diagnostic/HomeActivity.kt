@@ -101,7 +101,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var showProviderSetup by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("groq") }
     var model by remember { mutableStateOf("llama-3.3-70b-versatile") }
-    var apiKey by remember { mutableStateOf("") }
+    var apiKey by remember { mutableStateOf(ProviderSecretStore.read(context).orEmpty()) }
 
     fun client(): CsBridgeClient {
         val prefs = context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE)
@@ -349,7 +349,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                         }
                     )
                     Text(
-                        "Jawaban dibuat melalui provider yang Anda pilih. Kunci hanya dipakai selama sesi ini.",
+                        "Jawaban dibuat melalui provider yang Anda pilih. Kunci tersimpan terenkripsi di perangkat.",
                         color = Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp, top = 5.dp)
                     )
                 }
@@ -383,7 +383,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                         singleLine = true
                     )
                     Text(
-                        "Kunci tidak disimpan ke disk, riwayat percakapan, atau log. Kunci hanya berada di memori selama sesi aplikasi.",
+                        "Kunci dienkripsi dengan Android Keystore. Teks asli tidak disimpan di preferensi, riwayat percakapan, atau log.",
                         color = Muted, fontSize = 11.sp, lineHeight = 15.sp
                     )
                 }
@@ -391,8 +391,16 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             confirmButton = {
                 TextButton(
                     enabled = provider.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank(),
-                    onClick = { showProviderSetup = false }
-                ) { Text("Gunakan sesi ini") }
+                    onClick = {
+                        try {
+                            ProviderSecretStore.save(context, apiKey)
+                            showProviderSetup = false
+                            error = ""
+                        } catch (_: Exception) {
+                            error = "Kunci AI tidak dapat disimpan dengan aman di perangkat ini."
+                        }
+                    }
+                ) { Text("Simpan aman") }
             },
             dismissButton = {
                 TextButton(onClick = { showProviderSetup = false }) { Text("Tutup") }
