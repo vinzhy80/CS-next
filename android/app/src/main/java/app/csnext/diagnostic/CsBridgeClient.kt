@@ -97,8 +97,7 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val data = stream.use { it.readBytes() }
-            check(data.size <= MAX_EXPORT_BYTES) { "Export file is too large" }
+            val data = readBoundedBytes(stream, MAX_EXPORT_BYTES.toLong())
             if (code !in 200..299) {
                 val message = try { JSONObject(data.toString(Charsets.UTF_8)).optString("error") } catch (_: Exception) { "" }
                 throw IllegalStateException(message.ifBlank { "Export download returned HTTP $code" })
@@ -194,6 +193,24 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
             return payload
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun readBoundedBytes(stream: InputStream?, maxBytes: Long): ByteArray {
+        if (stream == null) return ByteArray(0)
+        require(maxBytes >= 0L) { "Download limit must not be negative" }
+        stream.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                check(total <= maxBytes) { "Export file is too large" }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray()
         }
     }
 
