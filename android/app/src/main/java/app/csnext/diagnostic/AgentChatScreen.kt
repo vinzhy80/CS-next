@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.Closeable
+import java.util.UUID
 import java.security.SecureRandom
 
 @Composable
@@ -54,6 +56,9 @@ internal fun AgentChatScreen(
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var streamingReply by remember { mutableStateOf("") }
+    var streamStatus by remember { mutableStateOf("") }
+    var activeStatusStream by remember { mutableStateOf<Closeable?>(null) }
 
     LaunchedEffect(initialPrompt, draftKey) {
         if (initialPrompt.isNotBlank()) {
@@ -117,11 +122,17 @@ internal fun AgentChatScreen(
         scope.launch {
             busy = true
             error = ""
+            streamStatus = "Menyiapkan sesi Agent…"
+            streamingReply = ""
             prefs.edit().putString(draftKey, text).apply()
             messages = messages + ("user" to text)
             draft = ""
+            val currentSession = sessionId.ifBlank { UUID.randomUUID().toString() }
+            sessionId = currentSession
+            prefs.edit().putString(sessionKey, currentSession).apply()
+            val requestClient = client()
             try {
-                val response = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     val key = prefs.getString("gateway_api_key", "").orEmpty()
                     ensureCybaraGatewayReady(context, port, key)
                     val expectedScope = "$workspaceId:$projectId"
@@ -130,7 +141,27 @@ internal fun AgentChatScreen(
                             context, expectedScope, "http://127.0.0.1:$port", key, false
                         ) { }
                     }
-                    client().sendMessage(text, sessionId.ifBlank { null }, prefs.getString("agent_id", "").orEmpty())
+                }
+                activeStatusStream?.close()
+                activeStatusStream = requestClient.observeSession(currentSession) { event ->
+                    scope.launch {
+                        when (event.optString("type")) {
+                            "assistant_token" -> {
+                                streamingReply += event.optString("delta")
+                                streamStatus = "Agent sedang menyusun jawaban…"
+                            }
+                            "status" -> {
+                                val detail = event.optString("detail")
+                                streamStatus = detail.ifBlank { event.optString("status").replace('_', ' ') }
+                            }
+                            "session_message" -> if (event.optString("role") == "assistant") {
+                                streamStatus = "Jawaban Agent diterima; menyinkronkan sesi…"
+                            }
+                        }
+                    }
+                }
+                val response = withContext(Dispatchers.IO) {
+                    requestClient.sendMessage(text, currentSession, prefs.getString("agent_id", "").orEmpty())
                 }
                 val newSession = response.optString("sessionId").ifBlank { sessionId }
                 if (newSession.isNotBlank()) {
@@ -140,6 +171,8 @@ internal fun AgentChatScreen(
                 val reply = response.optJSONObject("message")?.optString("content").orEmpty()
                 check(reply.isNotBlank()) { "Gateway tidak mengembalikan isi jawaban Agent." }
                 messages = messages + ("assistant" to reply)
+                streamingReply = ""
+                streamStatus = ""
                 prefs.edit().remove(draftKey).apply()
                 status = "Jawaban diterima dari Agent."
             } catch (e: Exception) {
@@ -148,7 +181,11 @@ internal fun AgentChatScreen(
                 prefs.edit().putString(draftKey, text).apply()
                 error = e.message ?: "Pesan gagal dikirim"
                 status = "Pesan belum terkirim; instruksi dikembalikan agar dapat dicoba lagi."
+                streamStatus = ""
             } finally {
+                activeStatusStream?.close()
+                activeStatusStream = null
+                streamingReply = ""
                 busy = false
             }
         }
@@ -212,7 +249,25 @@ internal fun AgentChatScreen(
             }
         }
 
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+        if (busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(streamStatus.ifBlank { "Agent sedang bekerja…" }, Modifier.weight(1f), color = Muted, fontSize = 11.sp)
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) { client().stopSession(sessionId) }
+                                status = if (result.optBoolean("stopped")) "Permintaan penghentian diterima oleh Cybara." else result.optString("error").ifBlank { "Tidak ada proses Agent aktif untuk dihentikan." }
+                            } catch (e: Exception) {
+                                error = e.message ?: "Gagal menghentikan Agent"
+                            }
+                        }
+                    },
+                    enabled = sessionId.isNotBlank()
+                ) { Text("Hentikan Agent") }
+            }
+        }
         if (status.isNotBlank()) Text(status, color = Muted, fontSize = 11.sp)
         if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 11.sp)
 
@@ -226,6 +281,20 @@ internal fun AgentChatScreen(
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (role == "user") "ANDA" else "AGENT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                     Text(text, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+
+        if (streamingReply.isNotBlank()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(9.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("AGENT · LANGSUNG", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text(streamingReply, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         }
