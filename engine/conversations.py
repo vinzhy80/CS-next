@@ -128,6 +128,7 @@ def _message(value: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(attachments, list) or len(attachments) > _MAX_ATTACHMENT_COUNT:
         raise WorkspaceError("Attachments harus berupa daftar maksimal 20 item")
     clean_attachments = []
+    total_attachment_bytes = 0
     for index, attachment in enumerate(attachments):
         if not isinstance(attachment, dict) or set(attachment) - {
             "name", "mime_type", "size_bytes", "sha256", "source_uri", "asset_id"
@@ -136,6 +137,9 @@ def _message(value: dict[str, Any]) -> dict[str, Any]:
         size = attachment.get("size_bytes", 0)
         if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= 20 * 1024 * 1024 * 1024:
             raise WorkspaceError("Ukuran Attachment tidak valid")
+        total_attachment_bytes += size
+        if total_attachment_bytes > 512 * 1024 * 1024:
+            raise WorkspaceError("Total Attachment per Message maksimal 512 MB")
         asset_id = _uuid(attachment.get("asset_id"), "Attachment asset_id", optional=True)
         digest = attachment.get("sha256", "")
         if digest != "" and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest, re.I)):
