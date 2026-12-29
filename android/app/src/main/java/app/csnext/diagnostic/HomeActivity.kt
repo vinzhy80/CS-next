@@ -200,22 +200,60 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                 }
             }
             Text(
-                selected?.optString("name") ?: "Ruang kerja kreatif",
-                fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = Ink
+                when {
+                    bridge.first == "running" && selected != null -> selected?.optString("name").orEmpty()
+                    bridge.first == "running" -> "Apa yang ingin kamu buat?"
+                    runtime.phase == RuntimeStatusStore.Phase.FAILED -> "Mesin kerja perlu diperbaiki"
+                    else -> "Menyiapkan ruang kreatif"
+                },
+                fontSize = if (bridge.first == "running") 25.sp else 23.sp,
+                fontWeight = FontWeight.SemiBold, color = Ink
             )
-            Text(
-                if (bridge.first == "running") "Workspace menyimpan DNA, referensi, riset, akun, dan seluruh hasil kerja konten."
-                else runtime.error.ifBlank { runtime.message.ifBlank { "Menyiapkan mesin kerja lokal…" } },
-                color = Muted, fontSize = 13.sp, lineHeight = 19.sp
-            )
+            if (bridge.first == "running") {
+                Text(
+                    "Mulai dari ide, lalu kembangkan bersama agent menjadi konten siap ditinjau.",
+                    color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+                )
+            }
 
             if (bridge.first != "running") {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Mesin kerja lokal", fontWeight = FontWeight.SemiBold)
-                        Text(bridge.second.ifBlank { "CS menjalankan engine pada lingkungan Debian pribadi." }, color = Muted, fontSize = 13.sp)
-                        Button(onClick = onStartRuntime, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (runtime.phase == RuntimeStatusStore.Phase.FAILED) "Coba lagi" else "Siapkan lingkungan") }
-                        if (runtime.phase == RuntimeStatusStore.Phase.READY) TextButton(onClick = onStartBridge) { Text("Nyalakan layanan data") }
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        when (runtime.phase) {
+                            RuntimeStatusStore.Phase.FAILED -> runtime.error.ifBlank { "Persiapan mesin kerja belum berhasil." }
+                            RuntimeStatusStore.Phase.READY -> "Lingkungan lokal siap. Menghubungkan layanan data."
+                            else -> runtime.message.ifBlank { bridge.second.ifBlank { "CS sedang menyiapkan mesin kerja lokal." } }
+                        },
+                        color = Muted, fontSize = 14.sp, lineHeight = 21.sp
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    if (runtime.phase == RuntimeStatusStore.Phase.FAILED) {
+                        Button(
+                            onClick = onStartRuntime,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                            shape = RoundedCornerShape(10.dp)
+                        ) { Text("Coba lagi") }
+                    } else if (runtime.phase == RuntimeStatusStore.Phase.READY) {
+                        Button(
+                            onClick = onStartBridge,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                            shape = RoundedCornerShape(10.dp)
+                        ) { Text("Hubungkan layanan") }
+                    } else {
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth(),
+                            color = Accent,
+                            trackColor = Color(0xFFE6EAE6)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text("Persiapan berjalan otomatis. Halaman ini akan terbuka saat siap.", color = Muted, fontSize = 11.sp)
                     }
                 }
             } else {
