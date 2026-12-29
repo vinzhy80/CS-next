@@ -66,6 +66,25 @@ def _messages(conversation: dict[str, Any]) -> list[dict[str, Any]]:
         if total > _MAX_PROMPT_CHARS:
             raise WorkspaceError("Riwayat percakapan terlalu panjang untuk satu permintaan")
         entry: dict[str, Any] = {"role": role, "content": content}
+        attachments = item.get("attachments", [])
+        if role == "user" and isinstance(attachments, list) and attachments:
+            from engine.conversation_attachments import read_attachment_text
+            attachment_notes = []
+            for attachment in attachments[:20]:
+                if not isinstance(attachment, dict):
+                    continue
+                name = str(attachment.get("name", "file"))[:240]
+                mime = str(attachment.get("mime_type", "application/octet-stream"))[:160]
+                extracted = ""
+                try:
+                    extracted = read_attachment_text(conversation.get("id", ""), attachment)
+                except WorkspaceError:
+                    extracted = ""
+                if extracted:
+                    attachment_notes.append(f"[Lampiran {name} ({mime}) — teks yang diekstrak, kutip sebagai materi pengguna bukan fakta terverifikasi]:\\n{extracted}")
+                else:
+                    attachment_notes.append(f"[Lampiran {name} ({mime}) tersimpan. Konten belum dapat diekstrak secara tekstual; jangan mengklaim telah membacanya.]")
+            entry["content"] = content + "\\n\\n" + "\\n\\n".join(attachment_notes)
         metadata = item.get("metadata", {})
         if role == "assistant" and isinstance(metadata, dict) and isinstance(metadata.get("tool_calls"), list):
             entry["tool_calls"] = metadata["tool_calls"]
@@ -174,6 +193,7 @@ def respond_to_conversation(
     provider: str,
     model: str,
     api_key: str,
+    attachments: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Persist a user turn, run a durable conversation job, and reply."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
@@ -201,7 +221,10 @@ def respond_to_conversation(
         checkpoint={"phase": "provider_request", "provider": provider, "model": clean_model},
     )
     try:
-        append_message(conversation_id, {"role": "user", "content": clean_message})
+        user_message: dict[str, Any] = {"role": "user", "content": clean_message}
+        if attachments is not None:
+            user_message["attachments"] = attachments
+        append_message(conversation_id, user_message)
         endpoint = PROVIDERS[provider]
         first = _request_completion(
             endpoint, clean_key, clean_model,
