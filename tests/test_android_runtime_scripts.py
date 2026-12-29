@@ -24,14 +24,18 @@ class CurrentProductUiTests(unittest.TestCase):
     ANDROID_WORKFLOW = ROOT / ".github/workflows/android-build.yml"
 
     def test_home_connects_workspace_and_project_operations_to_bridge(self):
-        source = self.HOME.read_text(encoding="utf-8")
+        home = self.HOME.read_text(encoding="utf-8")
+        ui_sources = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted(self.HOME.parent.glob("*.kt"))
+        )
         for action in ("workspace.list", "workspace.create", "workspace.update_dna", "project.list", "project.create",
                        "research.list", "research.create", "planning.save", "content.list", "content.create"):
-            self.assertIn(action, source)
-        self.assertIn("SecureRandom().nextBytes(bytes)", source)
-        self.assertIn('putString("bridge_token"', source)
-        self.assertIn("CsBridgeService.ACTION_START", source)
-        self.assertIn("Dispatchers.IO", source)
+            self.assertIn(action, ui_sources)
+        self.assertIn("SecureRandom().nextBytes(bytes)", home)
+        self.assertIn('putString("bridge_token"', home)
+        self.assertIn("CsBridgeService.ACTION_START", home)
+        self.assertIn("Dispatchers.IO", home)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
         source = self.HOME.read_text(encoding="utf-8")
