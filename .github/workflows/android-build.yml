@@ -57,14 +57,22 @@ jobs:
             -PproductBuild=true \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
-      - name: Upload Android test reports on failure
-        if: failure()
+      - name: Run Android lint checks (product manifest)
+        run: |
+          gradle -p android :app:lintDebug --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next"
+      - name: Upload Android test and lint reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cs-next-android-test-reports
           path: |
             android/app/build/reports/tests/testDebugUnitTest/**
             android/app/build/test-results/testDebugUnitTest/**
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/reports/lint-results-debug.xml
           if-no-files-found: warn
           retention-days: 7
       - name: Assemble diagnostic APK after Android tests pass
