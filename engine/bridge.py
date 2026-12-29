@@ -172,6 +172,7 @@ CAPABILITIES = {
         "project_reference_linking": True,
         "workspace_media_library": True,
         "workspace_media_collections": True,
+        "workspace_media_thumbnails_and_preview": True,
         "workspace_asset_rights_review": True,
         "project_quality_control_report": True,
         "project_media_linking": True,
@@ -259,6 +260,7 @@ CAPABILITIES = {
     "partial": {
         "cybara_agent_execution": "Authenticated local chat, durable per-Project session IDs, live assistant-token/status streaming, and remote stop requests are integrated. Automatic structured response persistence is still a reviewed handoff: JSON treatments are validated and saved as versioned concept candidates; provider/gateway availability and on-device lifecycle recovery still require verification.",
         "project_quality_control": "Consolidated QC reports combine deterministic plan checks, research review state, linked-media rights and file checks, caption timing, render integrity/audio flags, and explicit manual DNA/visual review gates.",
+        "workspace_media_import_recovery": "Android keeps a private staged source file after an interrupted upload and retries the upload; byte-range resume is not implemented.",
         "android_product_agent_chat": "Android Project chat now exposes live Agent activity, token streaming, stop control, persisted session history and draft recovery. Structured treatment JSON can be validated and saved as concept candidates; build/device verification remains outstanding.",
     },
     "not_implemented": {
