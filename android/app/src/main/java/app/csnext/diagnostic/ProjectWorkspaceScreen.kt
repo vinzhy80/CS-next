@@ -675,7 +675,9 @@ fun ProjectWorkspaceScreen(
                             Button(onClick = { perform {
                                 val staged = File(pendingMediaImportPath)
                                 require(staged.isFile && staged.length() > 0L) { "File staging impor tidak ditemukan; pilih ulang file sumber." }
-                                executeUploadMedia(staged, pendingMediaImportTitle, pendingMediaImportType)
+                                withContext(Dispatchers.IO) {
+                                    client.uploadWorkspaceMedia(workspaceId, pendingMediaImportTitle, pendingMediaImportType, staged)
+                                }
                                 staged.delete()
                                 mediaImportPrefs.edit().clear().apply()
                                 pendingMediaImportPath = ""
