@@ -28,6 +28,7 @@ from engine.runtime_settings import (
     update_runtime_setting,
 )
 from engine.assets import MAX_ASSET_BYTES, get_asset, list_assets, open_asset_stream
+from engine.conversation_attachments import MAX_ATTACHMENT_BYTES, import_conversation_attachment, read_attachment_text
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
     create_workspace_account, get_workspace_account, list_workspace_accounts,
@@ -181,6 +182,8 @@ CAPABILITIES = {
         "conversation_research_tool_call": True,
         "conversation_scoped_jobs": True,
         "conversation_scoped_artifacts": True,
+        "conversation_attachment_file_ingestion": True,
+        "conversation_attachment_text_extraction": True,
         "workspace_scoped_agent_context": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
@@ -1180,6 +1183,46 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                 self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
                 return
             parsed = urlsplit(self.path)
+            if parsed.path == "/v1/conversations/attachments":
+                temporary_path = None
+                try:
+                    query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                    required = {"conversation_id", "filename", "mime_type"}
+                    if set(query) != required or any(len(values) != 1 or not values[0] for values in query.values()):
+                        raise ValueError("Parameter upload Attachment tidak lengkap atau tidak valid")
+                    length = int(self.headers.get("Content-Length", ""))
+                    if length < 1 or length > MAX_ATTACHMENT_BYTES:
+                        raise ValueError("Ukuran Attachment harus 1 byte sampai 512 MB")
+                    filename = query["filename"][0]
+                    suffix = os.path.splitext(os.path.basename(filename))[1].lower()
+                    if not re.fullmatch(r"\\.[a-z0-9]{1,12}", suffix):
+                        suffix = ".bin"
+                    fd, temporary_path = tempfile.mkstemp(prefix="csnext-conversation-upload-", suffix=suffix)
+                    total = 0
+                    with os.fdopen(fd, "wb") as output:
+                        while total < length:
+                            chunk = self.rfile.read(min(1024 * 1024, length - total))
+                            if not chunk:
+                                raise ValueError("Upload Attachment terputus sebelum selesai")
+                            total += len(chunk)
+                            output.write(chunk)
+                        output.flush()
+                        os.fsync(output.fileno())
+                    attachment = import_conversation_attachment(
+                        query["conversation_id"][0], filename, query["mime_type"][0], temporary_path,
+                    )
+                    self._send(201, {"ok": True, "data": {"attachment": attachment}})
+                except (ValueError, TypeError, WorkspaceError) as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
+                except Exception:
+                    self._send(500, {"ok": False, "error": "Upload Attachment gagal karena kesalahan internal"})
+                finally:
+                    if temporary_path:
+                        try:
+                            os.unlink(temporary_path)
+                        except OSError:
+                            pass
+                return
             if parsed.path != "/v1/media/upload":
                 self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
                 return
