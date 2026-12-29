@@ -100,6 +100,35 @@ class ProviderInferenceTests(unittest.TestCase):
         request.assert_called_once()
         sleep.assert_not_called()
 
+    def test_failed_agent_job_can_retry_without_duplicating_user_turn(self):
+        with patch("engine.agent_runtime.urlopen", side_effect=OSError("offline")):
+            with self.assertRaises(WorkspaceError):
+                dispatch("agent.respond", {
+                    "conversation_id": self.thread["id"], "message": "Buat konsep",
+                    "provider": "groq", "model": "model-name", "api_key": "secret",
+                })
+        failed = list_conversation_jobs(self.thread["id"])[0]
+        response = self.response({"choices": [{"message": {"content": "Konsep berhasil."}}]})
+        with patch("engine.agent_runtime.urlopen", return_value=response):
+            result = dispatch("agent.retry", {
+                "conversation_id": self.thread["id"], "job_id": failed["id"], "api_key": "secret",
+            })
+        saved = get_conversation(self.thread["id"])
+        self.assertEqual([item["role"] for item in saved["messages"]], ["user", "assistant"])
+        self.assertEqual(saved["messages"][0]["content"], "Buat konsep")
+        self.assertEqual(result["assistant_message"]["content"], "Konsep berhasil.")
+        self.assertEqual(len(list_conversation_jobs(self.thread["id"])), 2)
+
+    def test_agent_retry_rejects_non_failed_jobs(self):
+        job = dispatch("conversation.job.create", {
+            "conversation_id": self.thread["id"], "type": "agent.respond",
+            "title": "Still queued", "input": {"provider": "groq", "model": "model-name", "message": "Hello"},
+        })
+        with self.assertRaisesRegex(WorkspaceError, "gagal"):
+            dispatch("agent.retry", {
+                "conversation_id": self.thread["id"], "job_id": job["id"], "api_key": "secret",
+            })
+
     def test_model_can_call_allowlisted_research_tool_and_receive_real_result(self):
         tool_call = {
             "id": "call_research_1",
