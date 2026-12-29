@@ -141,7 +141,17 @@ def create_text_export(
                 f"  - asset_id: `{item['id']}`",
                 f"  - sha256: `{item['sha256']}`",
                 f"  - source_scope: `{item['source_scope']}`",
+                f"  - rights_state: `{item.get('rights_state', 'unknown')}`",
+                f"  - rights_accepted: `{bool(item.get('rights_accepted', False))}`",
             ])
+            rights_review = item.get("rights_review")
+            if isinstance(rights_review, dict):
+                for key, label in (("license", "license"), ("license_url", "license_url"),
+                                   ("source_url", "source_url"), ("attribution", "attribution"),
+                                   ("commercial_use", "commercial_use"),
+                                   ("modification_allowed", "modification_allowed")):
+                    if rights_review.get(key) is not None and rights_review.get(key) != "":
+                        lines.append(f"  - {label}: {rights_review[key]}")
 
     data = ("\n".join(lines).rstrip() + "\n").encode("utf-8")
     content_path = directory / "content.md"
@@ -299,6 +309,9 @@ def create_archive_export(
             "size_bytes": asset.get("size_bytes", 0),
             "sha256": asset.get("sha256", ""),
             "source_scope": asset.get("source_scope", "project"),
+            "rights_state": asset.get("rights_state", "unknown"),
+            "rights_review": asset.get("rights_review") if isinstance(asset.get("rights_review"), dict) else None,
+            "rights_accepted": str(asset.get("rights_state", "unknown")) in {"verified", "approved", "public_domain"},
             "archive_path": f"media/{asset['id']}{suffix}",
         })
 
