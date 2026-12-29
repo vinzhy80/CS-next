@@ -374,6 +374,14 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                                 ) {
                                     Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
                                         Text(message.optString("content"), color = Ink, fontSize = 14.sp, lineHeight = 20.sp)
+                                        val attached = message.optJSONArray("attachments").objects()
+                                        attached.forEach { file ->
+                                            Text(
+                                                "Lampiran: ${file.optString("name")}",
+                                                color = Muted, fontSize = 11.sp,
+                                                modifier = Modifier.padding(top = 5.dp)
+                                            )
+                                        }
                                         if (!user) Text("CS-next", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
                                     }
                                 }
