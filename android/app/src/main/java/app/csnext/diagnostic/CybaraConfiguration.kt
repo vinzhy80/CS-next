@@ -55,8 +55,10 @@ internal object CybaraConfiguration {
             check(
                 context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
                     .putString("provider", provider).putString("model", model)
-                    .putString("gateway_url", gatewayUrl).commit()
-            ) { "Tidak dapat menyimpan pengaturan provider" }
+                    .putString("gateway_url", gatewayUrl).putString("gateway_api_key", gatewayKey)
+                    .putInt("gateway_port", gatewayUrl.substringAfterLast(':').toInt())
+                    .commit()
+            ) { "Tidak dapat menyimpan pengaturan provider dan gateway" }
             log("PASS: provider '$provider' tersimpan di Cybara.")
         } finally {
             keyFile.delete()
@@ -72,6 +74,11 @@ internal object CybaraConfiguration {
             put("CYBARA_API_KEY", gatewayKey)
         }
         run(context, "run-debian-apply-gateway-policy.sh", env, log)
+        val saved = context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
+            .putString("gateway_url", gatewayUrl).putString("gateway_api_key", gatewayKey)
+            .putInt("gateway_port", gatewayUrl.substringAfterLast(':').toInt())
+            .commit()
+        check(saved) { "Tidak dapat menyimpan pengaturan gateway" }
         log("PASS: kebijakan keamanan gateway Cybara diterapkan.")
     }
 
@@ -82,9 +89,6 @@ internal object CybaraConfiguration {
         require(loopbackUrl.matches(gatewayUrl)) { "URL gateway harus loopback HTTP" }
         require(gatewayKey.isNotBlank()) { "Kunci API gateway Cybara belum diisi" }
         require(uuidPair.matches(scope)) { "Scope MCP harus WORKSPACE_UUID:PROJECT_UUID" }
-        context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
-            .putString("gateway_url", gatewayUrl).putString("mcp_scope", scope)
-            .putBoolean("mcp_allow_extensions", allowExtensions).apply()
         val dataDir = File(context.filesDir, "csdata").apply { mkdirs() }
         File(dataDir, "workspaces").mkdirs()
         val env = baseEnv(context).apply {
@@ -97,6 +101,12 @@ internal object CybaraConfiguration {
         val csEngine = RuntimeProvisioner.ensureCsEngine(context, log)
         if (File(csEngine, "engine/cs_mcp_server.py").isFile) env.put("CS_ENGINE_DIR", csEngine.absolutePath)
         run(context, "run-debian-register-mcp-servers.sh", env, log)
+        val saved = context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
+            .putString("gateway_url", gatewayUrl).putString("gateway_api_key", gatewayKey)
+            .putInt("gateway_port", gatewayUrl.substringAfterLast(':').toInt())
+            .putString("mcp_scope", scope).putBoolean("mcp_allow_extensions", allowExtensions)
+            .commit()
+        check(saved) { "Tidak dapat menyimpan pengaturan MCP gateway" }
         log("PASS: CS MCP servers terdaftar (extensions ${if (allowExtensions) "enabled" else "read-only"}).")
     }
 
