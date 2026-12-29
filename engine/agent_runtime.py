@@ -26,20 +26,22 @@ _MAX_REPLY_CHARS = 60_000
 _MAX_RESPONSE_BYTES = 1_000_000
 _TIMEOUT_SECONDS = 45
 _MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+-]{1,200}$")
-_TOOL_DEFINITIONS = [{
-    "type": "function",
-    "function": {
-        "name": "research_search_public_sources",
-        "description": "Search public Wikipedia or Crossref indexes for source candidates. Results are leads, not verified facts.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "maxLength": 500},
-                "provider": {"type": "string", "enum": ["wikipedia", "crossref"]},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+_TOOL_DEFINITIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "research_search_public_sources",
+            "description": "Search public Wikipedia or Crossref indexes for source candidates. Results are leads, not verified facts.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "maxLength": 500},
+                    "provider": {"type": "string", "enum": ["wikipedia", "crossref"]},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+                },
+                "required": ["query"],
+                "additionalProperties": False,
             },
-            "required": ["query"],
-            "additionalProperties": False,
         },
     },
     {
