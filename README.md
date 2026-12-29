@@ -10,7 +10,7 @@ Repository saat ini memiliki:
 - aplikasi Android berbasis Kotlin dan Jetpack Compose;
 - layanan provisioning runtime inti secara lokal;
 - Debian/PRoot dan pengelolaan aset runtime di penyimpanan privat aplikasi;
-- Cybara ARM64 sebagai komponen Agent opsional yang diunduh saat gateway diaktifkan, bukan prasyarat Workspace/Project;
+- Cybara ARM64 sebagai komponen Agent opsional yang diunduh hanya saat gateway service dijalankan; konfigurasi gateway dan chat Agent di UI Android belum selesai;
 - Python engine yang dikemas ke aset APK;
 - authenticated loopback Bridge untuk komunikasi aplikasi dengan engine;
 - modul domain untuk workspace, DNA, referensi, riset, perencanaan, job, media, editing, render, artifact, dan paket publikasi.
