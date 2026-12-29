@@ -58,21 +58,25 @@ jobs:
         id: evidence
         shell: bash
         run: |
+          set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/cs-next-product"
           cp "$APK" "$RUNNER_TEMP/cs-next-product/cs-next-product-debug.apk"
-          SIZE="$(stat -c%s "$RUNNER_TEMP/cs-next-product/cs-next-product-debug.apk")"
-          SHA="$(sha256sum "$RUNNER_TEMP/cs-next-product/cs-next-product-debug.apk" | awk '{print $1}')"
+          OUTPUT_APK="$RUNNER_TEMP/cs-next-product/cs-next-product-debug.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$OUTPUT_APK"
+          SIZE="$(stat -c%s "$OUTPUT_APK")"
+          SHA="$(sha256sum "$OUTPUT_APK" | awk '{print $1}')"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
           {
-            echo "## CS-next product debug APK"
-            echo "- Source commit: `$(git rev-parse HEAD)`"
-            echo "- Artifact: `cs-next-product-debug.apk`"
-            echo "- Size: `$SIZE` bytes"
-            echo "- SHA-256: `$SHA`"
-            echo "- Build-only workflow: no test tasks were invoked."
+            printf '%s\\n' '## CS-next product debug APK'
+            printf '%s\\n' "- Source commit: $(git rev-parse HEAD)"
+            printf '%s\\n' '- Artifact: cs-next-product-debug.apk'
+            printf '%s\\n' "- Size: $SIZE bytes"
+            printf '%s\\n' "- SHA-256: $SHA"
+            printf '%s\\n' '- APK signature verification: passed'
+            printf '%s\\n' '- Build-only workflow: no test tasks were invoked.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload product debug APK
