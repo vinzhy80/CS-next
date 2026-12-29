@@ -138,7 +138,7 @@ def _message(value: dict[str, Any]) -> dict[str, Any]:
             raise WorkspaceError("Ukuran Attachment tidak valid")
         asset_id = _uuid(attachment.get("asset_id"), "Attachment asset_id", optional=True)
         digest = attachment.get("sha256", "")
-        if digest and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest, re.I)):
+        if digest != "" and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest, re.I)):
             raise WorkspaceError("Checksum Attachment harus SHA-256")
         name = _text(attachment.get("name", ""), "Nama Attachment", 240, required=True)
         # Attachments store display names, never filesystem paths. Reject both
