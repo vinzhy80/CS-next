@@ -169,6 +169,8 @@ CAPABILITIES = {
     "implemented": {
         "local_persistence": True,
         "authenticated_loopback_api": True,
+        "conversation_provider_inference": True,
+        "conversation_research_tool_call": True,
         "workspace_scoped_agent_context": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
@@ -250,7 +252,7 @@ CAPABILITIES = {
         "cybara_agent_execution": True,
         "android_document_picker": True,
         "authenticated_workspace_media_upload": True,
-        "android_product_agent_chat": False,
+        "android_product_agent_chat": True,
     },
     "not_implemented": {
         "multimodal_semantic_ai_inspection": True,
