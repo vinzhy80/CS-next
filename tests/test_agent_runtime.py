@@ -55,6 +55,50 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertNotIn("secret-test-key", json.dumps(saved))
         self.assertNotIn("secret-test-key", json.dumps(result))
 
+    def test_model_can_call_allowlisted_research_tool_and_receive_real_result(self):
+        tool_call = {
+            "id": "call_research_1",
+            "type": "function",
+            "function": {
+                "name": "research_search_public_sources",
+                "arguments": json.dumps({"query": "renewable energy", "provider": "crossref", "limit": 2}),
+            },
+        }
+        responses = [
+            self.response({"choices": [{"message": {"content": None, "tool_calls": [tool_call]}}]}),
+            self.response({"choices": [{"message": {"content": "Saya menemukan dua kandidat sumber."}}]}),
+        ]
+        search_result = {
+            "provider": "crossref", "query": "renewable energy",
+            "results": [{"title": "Research paper", "url": "https://doi.org/10.0000/example"}],
+            "notice": "Kandidat indeks; bukan sumber terverifikasi.",
+        }
+        with patch("engine.agent_runtime.urlopen", side_effect=responses) as request, patch(
+            "engine.agent_runtime.search_public_sources", return_value=search_result
+        ) as search:
+            result = respond_to_conversation(
+                self.thread["id"], "Riset energi terbarukan",
+                provider="groq", model="model-name", api_key="secret-test-key",
+            )
+        self.assertEqual(result["tool_count"], 1)
+        self.assertEqual(result["assistant_message"]["content"], "Saya menemukan dua kandidat sumber.")
+        search.assert_called_once_with("renewable energy", provider="crossref", limit=2)
+        second_payload = json.loads(request.call_args_list[1].args[0].data.decode("utf-8"))
+        self.assertEqual(second_payload["messages"][-1]["role"], "tool")
+        saved = get_conversation(self.thread["id"])
+        self.assertEqual([m["role"] for m in saved["messages"]], ["user", "assistant", "tool", "assistant"])
+        self.assertEqual(saved["messages"][2]["metadata"]["status"], "completed")
+
+    def test_rejects_unallowlisted_tool_name(self):
+        call = {
+            "id": "call_bad",
+            "type": "function",
+            "function": {"name": "run_shell", "arguments": "{}"},
+        }
+        from engine.agent_runtime import _execute_tool
+        with self.assertRaisesRegex(WorkspaceError, "tidak tersedia"):
+            _execute_tool(call)
+
     def test_provider_failure_keeps_user_turn_without_fabricating_assistant(self):
         with patch("engine.agent_runtime.urlopen", side_effect=OSError("offline")):
             with self.assertRaisesRegex(WorkspaceError, "tidak dapat dijangkau"):
