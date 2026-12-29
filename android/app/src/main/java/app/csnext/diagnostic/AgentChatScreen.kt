@@ -38,8 +38,8 @@ internal fun AgentChatScreen(
     val sessionKey = remember(workspaceId, projectId) { "agent_session_${workspaceId}_${projectId}" }
     val readyKey = remember(workspaceId, projectId) { "agent_ready_${workspaceId}_${projectId}" }
 
-    var provider by remember { mutableStateOf("kilo") }
-    var model by remember { mutableStateOf("") }
+    var provider by remember { mutableStateOf(prefs.getString("provider", "kilo").orEmpty().ifBlank { "kilo" }) }
+    var model by remember { mutableStateOf(prefs.getString("model", "").orEmpty()) }
     var providerKey by remember { mutableStateOf("") }
     var gatewayKey by remember { mutableStateOf(savedGatewayKey.ifBlank { newGatewayKey() }) }
     var confirmFreeTier by remember { mutableStateOf(false) }
@@ -250,7 +250,7 @@ private fun ensureCybaraGatewayReady(context: Context, port: Int, apiKey: String
     val gateway = CybaraAgentClient(port, apiKey)
     var healthy = false
     var attempts = 0
-    while (!healthy && attempts < 180) {
+    while (!healthy && attempts < 300) {
         attempts += 1
         try {
             gateway.health()
@@ -259,6 +259,6 @@ private fun ensureCybaraGatewayReady(context: Context, port: Int, apiKey: String
             Thread.sleep(1_000)
         }
     }
-    check(healthy) { "Gateway Cybara belum siap setelah 3 menit. Periksa log runtime, jaringan, dan ruang penyimpanan." }
+    check(healthy) { "Gateway Cybara belum siap setelah 5 menit. Periksa log runtime, jaringan, dan ruang penyimpanan." }
 }
 
