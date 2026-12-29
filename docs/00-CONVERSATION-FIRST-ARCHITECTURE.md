@@ -19,6 +19,21 @@ The user must be able to open the app and send a message immediately. No Workspa
 7. **Honest capability reporting.** A prompt, prepared context, metadata record, or queued job is not an AI result. Show provider/tool failures and partial results explicitly. Never fabricate research, file analysis, publishing, or successful execution.
 8. **Visual direction.** Native-feeling Android, quiet neutral palette, restrained typography, compact navigation, strong reading hierarchy, direct manipulation of artifacts, and a thumb-reachable composer. No orange by default, no setup dashboard, no decorative stats, no giant rounded cards, and no generic AI landing-page layout.
 
+## Capability-first boundary: internal capability is not a UI requirement
+
+A module, agent, provider, tool, workflow, or service does not earn a frontend screen merely because it exists in the architecture. The UI is an interaction surface, not a one-to-one map of backend modules.
+
+Default to internal, callable capabilities:
+- Agent runtime, model/provider adapters, MCP servers and tools.
+- Research/discovery, evidence evaluation, reference analysis.
+- Concept/script/scene planning and creative intelligence.
+- Media processing, editing/rendering, QC, job orchestration and publishing preparation.
+- Context assembly, memory/retrieval, routing, retries and persistence infrastructure.
+
+Expose a UI only when the user must meaningfully configure, inspect, approve, edit, compare, or act on something. Prefer invoking capabilities through natural-language conversation and presenting their outputs as contextual artifacts or concise activity events. A dedicated screen/editor is justified only by a distinct task that cannot be handled clearly in the conversation/artifact view.
+
+Do not create separate frontend pages for every agent, tool, provider, research module, pipeline stage, or backend service. Do not add permanent navigation tabs simply to mirror internal architecture. Internal capabilities must remain modular and testable without having their own UI.
+
 ## Core domain model
 
 - **Conversation**: durable thread, title, timestamps, status, selected context, and message ordering.
