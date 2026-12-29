@@ -128,7 +128,64 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
         return {"provider": provider, "query": query, "results": results,
                 "notice": "Metadata Crossref; abstrak dan metadata tidak membuktikan kebenaran klaim."}
 
-    raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia atau crossref.")
+
+    if provider == "openalex":
+        params = urlencode({
+            "search": query, "per-page": limit,
+            "select": "id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index",
+        })
+        payload = _get_json("https://api.openalex.org/works?" + params, timeout=float(timeout))
+        rows = payload.get("results", [])
+        results = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            title = _plain_text(row.get("title", ""), 500)
+            work_id = row.get("id")
+            if not title or not isinstance(work_id, str) or not work_id.startswith("https://openalex.org/"):
+                continue
+            doi = row.get("doi")
+            location = row.get("primary_location") or {}
+            source = location.get("source") if isinstance(location, dict) else {}
+            source = source if isinstance(source, dict) else {}
+            landing = location.get("landing_page_url") if isinstance(location, dict) else None
+            authorships = row.get("authorships") or []
+            authors = []
+            for authorship in authorships[:6] if isinstance(authorships, list) else []:
+                author = authorship.get("author") if isinstance(authorship, dict) else {}
+                name = author.get("display_name") if isinstance(author, dict) else None
+                if isinstance(name, str) and name.strip():
+                    authors.append(_plain_text(name, 100))
+            inverted = row.get("abstract_inverted_index")
+            abstract = ""
+            if isinstance(inverted, dict):
+                positioned = []
+                for word, positions in inverted.items():
+                    if isinstance(word, str) and isinstance(positions, list):
+                        positioned.extend((position, word) for position in positions
+                                          if isinstance(position, int) and position >= 0)
+                positioned.sort(key=lambda pair: pair[0])
+                abstract = " ".join(word for _, word in positioned)
+            url = doi if isinstance(doi, str) and doi.startswith("https://doi.org/") else (
+                landing if isinstance(landing, str) and landing.startswith("https://") else work_id
+            )
+            year = row.get("publication_year")
+            results.append({
+                "url": url[:2048],
+                "title": title,
+                "snippet": _plain_text(abstract, 1500),
+                "publisher": _plain_text(source.get("display_name", ""), 200),
+                "author": ", ".join(authors)[:300],
+                "published_at": str(year) if isinstance(year, int) else "",
+                "provider_result_id": work_id.rsplit("/", 1)[-1][:200],
+                "provider": "openalex",
+            })
+        return {
+            "provider": provider, "query": query, "results": results,
+            "notice": "Metadata OpenAlex; abstrak dan metadata membantu penemuan, bukan bukti final atas klaim.",
+        }
+
+    raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia, crossref, atau openalex.")
 
 def search_media_sources(query: str, *, media_type: str = "image", limit: int = 10,
                          timeout: float = 8.0) -> dict[str, Any]:
