@@ -132,8 +132,10 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
                 } catch (_: Exception) { "" }
                 throw IllegalStateException(message.ifBlank { "Download returned HTTP $code" })
             }
-            target.parentFile?.mkdirs()
-            val temporary = File(target.parentFile, ".${target.name}.part")
+            val parent = target.parentFile
+                ?: throw IllegalArgumentException("Target download harus memiliki direktori induk")
+            check(parent.isDirectory || parent.mkdirs()) { "Cannot create download directory" }
+            val temporary = File.createTempFile(".csnext-", ".part", parent)
             var total = 0L
             try {
                 stream.use { input ->
@@ -151,8 +153,9 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
                 }
                 check(temporary.renameTo(target)) { "Cannot activate downloaded file" }
             } catch (e: Exception) {
+                // The target is an existing user file until the temp file is activated.
+                // Never delete it when a download or rename fails.
                 temporary.delete()
-                target.delete()
                 throw e
             }
             return total
