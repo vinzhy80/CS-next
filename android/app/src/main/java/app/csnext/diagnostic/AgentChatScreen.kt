@@ -79,16 +79,17 @@ internal fun AgentChatScreen(
 
                     val gateway = CybaraAgentClient(port, gatewayKey.trim())
                     var healthy = false
-                    repeat(180) {
+                    var attempts = 0
+                    while (!healthy && attempts < 180) {
+                        attempts += 1
                         try {
                             gateway.health()
                             healthy = true
-                            return@repeat
                         } catch (_: Exception) {
                             Thread.sleep(1_000)
                         }
                     }
-                    check(healthy) { "Gateway Cybara belum siap. Periksa log runtime dan ruang penyimpanan." }
+                    check(healthy) { "Gateway Cybara belum siap setelah 3 menit. Periksa log runtime, jaringan, dan ruang penyimpanan." }
 
                     CybaraConfiguration.registerProvider(
                         context, provider, model.trim(), providerKey.trim(),
