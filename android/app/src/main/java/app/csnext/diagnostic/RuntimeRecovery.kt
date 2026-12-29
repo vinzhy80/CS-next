@@ -11,7 +11,7 @@ import java.io.File
  * messages so the product UI can show why the workspace is not ready yet.
  */
 internal object RuntimeRecovery {
-    data class Component(val name: String, val ready: Boolean)
+    data class Component(val name: String, val ready: Boolean, val required: Boolean = true)
 
     fun checklist(context: Context): List<Component> {
         val files = context.filesDir
@@ -26,15 +26,15 @@ internal object RuntimeRecovery {
             ),
             Component("Sistem Debian ARM64", File(rootfs, "etc/os-release").isFile),
             Component("Mesin CS (Python)", File(files, "csengine/engine/bridge.py").isFile),
-            Component("Cybara ARM64", File(files, "cybara/cybara").isFile),
+            Component("Cybara ARM64 (opsional)", File(files, "cybara/cybara").isFile, required = false),
             Component("Penanda runtime", File(files, "runtime-ready-v1").isFile)
         )
     }
 
-    fun isRuntimeReady(context: Context): Boolean = checklist(context).all { it.ready }
+    fun isRuntimeReady(context: Context): Boolean = checklist(context).filter { it.required }.all { it.ready }
 
     fun missingComponents(context: Context): List<String> =
-        checklist(context).filterNot { it.ready }.map { it.name }
+        checklist(context).filter { it.required && !it.ready }.map { it.name }
 
     fun bridgeLogTail(context: Context, maxLines: Int = 12): List<String> {
         val file = File(context.filesDir, "logs/cs-bridge.log")
@@ -187,14 +187,11 @@ internal data class RuntimeSetupProgress(
  * byte-based percentage.
  */
 internal object RuntimeSetupProgressMapper {
-    const val TOTAL_STEPS = 7
+    const val TOTAL_STEPS = 6
 
     fun fromMessage(message: String): RuntimeSetupProgress? {
         val value = message.trim()
         val normalized = value.lowercase()
-        val percent = Regex("""cybara download:\s*(\d+)%""", RegexOption.IGNORE_CASE)
-            .find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 100)
-
         return when {
             "mengekstrak bootstrap" in normalized || "bootstrap sudah tersedia" in normalized ->
                 RuntimeSetupProgress(1, "Menyiapkan fondasi Linux", "Mempersiapkan alat dasar ARM64 untuk menjalankan lingkungan Linux.")
@@ -208,16 +205,8 @@ internal object RuntimeSetupProgressMapper {
                 RuntimeSetupProgress(5, "Memeriksa Debian", "Memastikan lingkungan Debian dapat dijalankan dengan benar.")
             "cs engine" in normalized || "csengine" in normalized ->
                 RuntimeSetupProgress(6, "Menyiapkan mesin Content Studio", "Memasang dan memeriksa komponen inti Content Studio.")
-            "cybara download" in normalized || "downloading cybara" in normalized || "cybara v" in normalized ->
-                RuntimeSetupProgress(
-                    7,
-                    "Menyiapkan komponen Agent",
-                    if (percent != null) "Mengunduh komponen Agent dan memverifikasi integritas berkas."
-                    else "Memeriksa komponen Agent untuk lingkungan lokal.",
-                    percent
-                )
             "runtime lokal siap" in normalized ->
-                RuntimeSetupProgress(7, "Penyelesaian", "Seluruh komponen lokal sudah siap.")
+                RuntimeSetupProgress(6, "Penyelesaian", "Lingkungan Debian dan mesin Content Studio siap.")
             else -> null
         }
     }
