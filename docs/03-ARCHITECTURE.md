@@ -24,7 +24,7 @@ Current primary entry point: `android/app/src/main/java/app/csnext/diagnostic/Ho
 
 ### Local runtime
 
-The runtime is provisioned into the application's private files area. The setup path uses Termux bootstrap assets and a Debian ARM64 root filesystem under PRoot. The application does not require the user to operate a separate terminal for normal provisioning.
+The core runtime is provisioned into the application's private files area. The setup path uses Termux bootstrap assets and a Debian ARM64 root filesystem under PRoot, then installs the Python engine. The application does not require the user to operate a separate terminal for normal provisioning. The Cybara ARM64 agent sidecar is optional: it is downloaded and checksum-verified only when the user explicitly starts the agent gateway, so core Workspace/Project operations do not depend on that extra download or provider configuration.
 
 Runtime state and Bridge state are persisted locally so the UI can explain setup progress and service failures.
 
