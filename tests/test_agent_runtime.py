@@ -339,5 +339,25 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertTrue(CAPABILITIES["implemented"]["conversation_scoped_artifacts"])
 
 
+
+    def test_agent_validation_tool_persists_qc_report(self):
+        call = {
+            "id": "call_validate_1",
+            "type": "function",
+            "function": {
+                "name": "content_artifact_validate",
+                "arguments": json.dumps({
+                    "artifact_type": "scene_plan",
+                    "payload": {"scenes": [{"visual": "Opening", "duration_seconds": 8}]},
+                }),
+            },
+        }
+        from engine.agent_runtime import _execute_tool
+        result = _execute_tool(call, self.thread["id"])
+        self.assertEqual(result["name"], "content_artifact_validate")
+        self.assertEqual(result["result"]["validation"]["status"], "ready_for_review")
+        self.assertEqual(result["result"]["qc_artifact"]["type"], "qc_report")
+
+
 if __name__ == "__main__":
     unittest.main()
