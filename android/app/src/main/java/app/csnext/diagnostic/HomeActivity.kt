@@ -153,13 +153,21 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     fun sendDraft() {
         val text = draft.trim()
         if (text.isEmpty() || busy) return
-        if (apiKey.isBlank() || model.isBlank()) {
-            showProviderSetup = true
-            return
-        }
         draft = ""
         runTask {
             val current = active ?: run { createConversation(); active!! }
+            if (apiKey.isBlank() || model.isBlank()) {
+                withContext(Dispatchers.IO) {
+                    client().execute(
+                        "conversation.message.append",
+                        JSONObject().put("conversation_id", current.optString("id"))
+                            .put("message", JSONObject().put("role", "user").put("content", text))
+                    )
+                }
+                openConversation(current.optString("id"))
+                error = "Pesan tersimpan. Hubungkan provider melalui tombol AI untuk memperoleh jawaban."
+                return@runTask
+            }
             try {
                 withContext(Dispatchers.IO) {
                     client().execute(
