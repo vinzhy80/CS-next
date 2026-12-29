@@ -129,6 +129,7 @@ fun ProjectWorkspaceScreen(
     var trimDuration by remember { mutableStateOf("") }
     var moveTarget by remember { mutableStateOf<JSONObject?>(null) }
     var moveTrackId by remember { mutableStateOf("") }
+    var moveTargetTrackId by remember { mutableStateOf("") }
     var movePosition by remember { mutableStateOf("0") }
     var removeTarget by remember { mutableStateOf<JSONObject?>(null) }
     var removeTrackId by remember { mutableStateOf("") }
@@ -605,7 +606,12 @@ fun ProjectWorkspaceScreen(
                                             trimTarget = clip; trimTrackId = track.optString("id")
                                             trimDuration = clip.optString("duration_ms")
                                         }) { Text("Trim") }
-                                        TextButton(onClick = { moveTarget = clip; moveTrackId = track.optString("id"); movePosition = track.optJSONArray("clips").objects().indexOfFirst { it.optString("id") == clip.optString("id") }.coerceAtLeast(0).toString() }) { Text("Pindah urutan") }
+                                        TextButton(onClick = {
+                                            moveTarget = clip
+                                            moveTrackId = track.optString("id")
+                                            moveTargetTrackId = track.optString("id")
+                                            movePosition = track.optJSONArray("clips").objects().indexOfFirst { it.optString("id") == clip.optString("id") }.coerceAtLeast(0).toString()
+                                        }) { Text("Pindah") }
                                         TextButton(onClick = { perform {
                                             val splitAt = clip.optLong("start_ms") + clip.optLong("duration_ms") / 2
                                             execute("editing.clip.split", JSONObject().put("id", edit.optString("id"))
@@ -983,12 +989,28 @@ fun ProjectWorkspaceScreen(
             perform {
                 execute("editing.clip.move", JSONObject().put("id", editId)
                     .put("track_id", moveTrackId).put("clip_id", clip.optString("id"))
-                    .put("position", position))
+                    .put("target_track_id", moveTargetTrackId).put("position", position))
                 selectedEdit = execute("editing.project.get", JSONObject().put("id", editId))
             }
             moveTarget = null
         }) {
-            Text("Posisi dimulai dari 0. Clip lain pada track yang sama akan bergeser mengikuti urutan baru.", color = Muted, fontSize = 12.sp)
+            Text("Pilih track tujuan yang kompatibel. Posisi dimulai dari 0; backend akan menolak perpindahan yang tidak cocok atau track terkunci.", color = Muted, fontSize = 12.sp)
+            val compatibleTypes = when (clip.optString("clip_type")) {
+                "video" -> setOf("video", "graphics")
+                "audio" -> setOf("audio")
+                "image" -> setOf("video", "image", "graphics")
+                "text" -> setOf("text", "graphics", "captions")
+                "graphic" -> setOf("video", "image", "graphics")
+                else -> emptySet()
+            }
+            selectedEdit?.optJSONObject("data")?.optJSONArray("tracks").objects()
+                .filter { it.optString("track_type") in compatibleTypes && !it.optBoolean("locked") }
+                .forEach { target ->
+                    TextButton(onClick = {
+                        moveTargetTrackId = target.optString("id")
+                        if (moveTargetTrackId != moveTrackId) movePosition = "0"
+                    }) { Text(if (moveTargetTrackId == target.optString("id")) "✓ ${target.optString("name")}" else target.optString("name")) }
+                }
             OutlinedTextField(movePosition, { movePosition = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Indeks posisi") }, singleLine = true)
         }
     }
