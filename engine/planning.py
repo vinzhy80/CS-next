@@ -433,10 +433,22 @@ def validate_plan(workspace_id: str, project_id: str) -> dict[str, Any]:
                 f"{scene.get('title') or 'Scene ' + str(index + 1)} belum memiliki narasi maupun arahan visual.", target)
         used_research.update(scene.get("research_ids", []))
         for requirement_index, requirement in enumerate(scene.get("media_requirements", [])):
-            if requirement.get("asset_assignment") is None:
+            assignment = requirement.get("asset_assignment")
+            if assignment is None:
                 add("media.unassigned_requirement", "warning",
                     f"Kebutuhan media '{requirement.get('description', 'tanpa deskripsi')}' belum dipasangkan dengan aset.",
                     f"{target}:media:{requirement_index}")
+            else:
+                if assignment not in scene.get("asset_ids", []):
+                    add("media.assignment_not_linked", "warning",
+                        f"Aset yang dipilih untuk '{requirement.get('description', 'kebutuhan media')}' belum ditautkan ke daftar aset scene.",
+                        f"{target}:media:{requirement_index}")
+                try:
+                    get_asset(workspace_id, project_id, assignment)
+                except WorkspaceError:
+                    add("media.assignment_missing", "error",
+                        f"Aset yang dipasangkan pada kebutuhan '{requirement.get('description', 'media')}' tidak ditemukan.",
+                        f"{target}:media:{requirement_index}")
         for asset_id in scene.get("asset_ids", []):
             try:
                 asset = get_asset(workspace_id, project_id, asset_id)
