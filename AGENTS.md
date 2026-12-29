@@ -4,6 +4,7 @@
 
 - Work against repository `vinzhy80/CS-next`, branch `main`, unless the owner explicitly selects another branch.
 - The current repository contents and the owner's latest explicit direction are authoritative. Do not treat old conversations, generated plans, stale status notes, or an agent's assumptions as product truth.
+- `docs/00-CONVERSATION-FIRST-ARCHITECTURE.md` is the controlling product/architecture decision for the Conversation-first migration. Read it before changing Home, navigation, agent runtime, persistence, or workflow scope.
 - Read this file and the relevant files under `docs/` before making product or architecture changes.
 - Do not reintroduce deleted screens, navigation, documentation, or legacy concepts for continuity.
 - Do not broaden or narrow the product based on one example, genre, content format, or recent task.
@@ -20,8 +21,12 @@
 
 ## Product and UX constraints
 
-- CS-next is a general-purpose Content Studio, not a single-genre or single-format application.
-- Workspace identity and rules are represented by its DNA. Research, references, and source quality must inform creative decisions and remain constrained by the relevant workspace DNA.
+- CS-next is a general-purpose AI-powered Content Studio, not a single-genre or single-format application.
+- Conversation is the primary product surface and durable unit of work. The user must be able to begin without creating a Workspace or Project, filling DNA, or configuring a provider.
+- Project-first Home, mandatory setup forms, and manual data-entry-first flows are rejected. New work must be Conversation-scoped; preserve legacy Project records during migration.
+- Workspace identity and rules are optional reusable context represented by DNA. When a Workspace is attached, research, references, and source quality must inform creative decisions and respect its DNA.
+- The agent must perform real work through CS tools and workflow operations. Preparing a prompt, storing metadata, or creating a job is not equivalent to completed AI work.
+- Cybara is not the product's core agent architecture. Follow the PydanticAI/provider-adapter decision in `docs/00-CONVERSATION-FIRST-ARCHITECTURE.md`; keep Cybara only as a temporary optional adapter until replacement acceptance passes.
 - Design for Android first: compact, quiet, task-oriented, readable, and usable on a phone.
 - Avoid the retired Home/Inbox/Explore/Copilot tab shell and do not restore it.
 - Do not use orange unless the owner explicitly chooses it. Avoid generic SaaS dashboards, decorative gradients, noisy statistics, ornamental icons, and oversized layered cards.

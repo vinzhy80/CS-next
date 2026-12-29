@@ -1,8 +1,35 @@
 # 07 — Remaining implementation backlog
 
+## Priority 0 — Conversation-first migration (supersedes the Project-first Home flow)
+
+| ID | Status | Remaining work | Acceptance evidence |
+|---|---|---|---|
+| CF-01 | PARTIAL | Conversation persistence, Bridge actions, Android launcher, history, composer, message timeline, and first-run empty state now exist. Complete lifecycle/error handling and prove the launcher works on a fresh install without Workspace/Project setup. | Fresh install opens a usable conversation; thread creation, sending, history, restart recovery, and errors work end-to-end. |
+| CF-02 | PARTIAL | Android document picker uploads files to private Conversation storage through the authenticated Bridge; SHA-256 and size are recorded and verified. Agent context extracts TXT/Markdown/CSV/TSV/JSON/XML/HTML/subtitles/RTF/DOCX. PDF and image/audio/video are retained as metadata only; there is no in-app download/reopen action yet. Add verified attachment retrieval, PDF extraction, multimodal inspection, and bounded storage cleanup. | User can attach a supported file, restart, inspect it again, and the agent uses actual extracted content without overstating unsupported formats. |
+| CF-03 | PARTIAL | Provider inference supports Groq, OpenRouter, Google OpenAI-compatible, and Z.AI. Allowlisted public-source search and structured artifact creation are available; transient provider failures use bounded retries. Failed agent turns can be retried from the UI without duplicating the original user message. Optional Workspace DNA and linked legacy Project context are injected. Added deterministic artifact validation for brief, concept, script, scene plan, research synthesis, media plan, edit plan, and delivery package; the agent saves each result as a Conversation QC artifact. Remaining: richer research evidence/provenance, semantic reference analysis, full creative planning execution, streaming, approval policy, and provider recovery. PydanticAI remains deferred until a reliable embedded-runtime package path is demonstrated; the current adapter uses Python standard library. | Real provider response, actual research tool result, and saved artifact are visible in a Conversation; failures remain explicit and secrets are protected. |
+| CF-04 | PARTIAL | Conversation-scoped jobs and artifacts persist independently of Project IDs. Android lists job status/errors, retries failed agent turns without duplicating user messages, and allows artifact JSON payloads to be edited and saved as a new version. Durable background worker recovery and long-running orchestration remain. | New Conversation can create, inspect, update, and version jobs/artifacts without a Project ID; long-running work resumes after process restart. |
+| CF-05 | TODO | Migrate Project stage views into contextual artifact/editor surfaces opened from a conversation. Preserve old Project data and access during migration. | Existing records remain readable; new work is Conversation-first. |
+| CF-06 | PARTIAL | The launcher supports active Conversation search, rename, archive, artifact cards, job status/error visibility, failed-agent retry, and versioned artifact editing. Streaming activity, cancellation of in-flight provider requests, approval prompts, and background worker recovery remain. | Long-running work is observable, cancellable where safe, and resumable after process restart. |
+| CF-07 | DONE | The first screen is a Conversation composer; no Workspace, Project, DNA, or provider setup form blocks local conversation creation and message saving. Provider configuration is requested only when an AI response is needed. | First message can be sent without completing setup forms. |
+
+The Conversation-first architecture decision is documented in [00-CONVERSATION-FIRST-ARCHITECTURE.md](00-CONVERSATION-FIRST-ARCHITECTURE.md). The Android launcher has local Conversation persistence, history, a composer, encrypted provider credentials, a provider-backed completion path, file upload to private Conversation storage, bounded text extraction for supported text/DOCX formats, durable job records, and versioned creative artifacts. Failed agent turns can be retried without appending a duplicate user turn. Artifacts can be edited as JSON and saved as a new version. A provider key is required for a live AI response, but not to open the app or save a local message. The agent adapter uses Python standard library and is not PydanticAI. PDF and media attachments are not yet semantically inspected; the app must not claim otherwise. Existing Workspace/Project functionality and records remain preserved.
+
+### Verification evidence — 2026-12-29
+
+All evidence below is for application source commit `8c5e28ee3d1175838056a0041bc9c4890f57d192` (the subsequent documentation-only update does not change app/test source):
+
+- **Python/core:** Core tests run #1345 passed: 623 tests in 39.791 seconds, 1 skipped. The only skip is the live multimodal provider semantic-inspection test because provider/model/API credentials are not configured. FFmpeg and FFprobe were installed in CI, and the real media-render tests ran.
+- **Android JVM:** Android diagnostic workflow #461 passed the Robolectric product-manifest suite: 5 tests, 0 failures, 0 errors, 0 skipped.
+- **Android lint:** `:app:lintDebug` passed with 0 errors, 12 warnings, and 2 informational findings. Remaining warnings include API-26 navigation-bar constants on minSdk 24, intentional Termux path references, dependency-age notices, and unused/icon resource notices.
+- **APK/build:** Product APK workflow #150 passed and uploaded the debug APK. Android diagnostic workflow #461 also assembled and uploaded both diagnostic and product debug APKs. The release variant was intentionally not produced because no release keystore is configured; the explicit fail-closed release guard passed.
+- **Artifact inspection:** The downloaded product APK is 39,999,709 bytes with SHA-256 `0cd1ec0bc5b3a65c08632a6e920906aa8912f92a5440ea352dcc18206cdeecd2`. APK, embedded ARM64 bootstrap ZIP, and embedded CS engine ZIP passed archive-integrity checks. Embedded Bash is an AArch64 Android ELF (API 24). All 24 packaged shell scripts passed `bash -n`; the multimodal acceptance-validator shell test passed; Python engine modules passed `compileall`; artifact-validation smoke checks passed.
+- **Not verified:** No physical-device installation, first-run Debian rootfs provisioning, live provider inference, or end-to-end media rendering on the target phone is claimed.
+
+
 This document is the active gap register for completing CS-next as a usable Content Studio. It records unfinished behavior, not aspirational feature names. A capability is complete only when its domain operation, persisted state, Android interaction, failure/recovery behavior, and acceptance evidence are connected.
 
 Status meanings:
+- **DONE** — the stated acceptance condition is implemented; broader product acceptance may still remain.
 - **PARTIAL** — a real implementation exists, but important behavior or integration is missing.
 - **TODO** — not implemented to an acceptable product level.
 - **BLOCKED** — cannot be completed responsibly without an external dependency, credential, human decision, or physical device.
@@ -101,6 +128,10 @@ Status meanings:
 | S-04 | VERIFY | Verify Bridge authentication, request-size limits, upload bounds, lifecycle, restart, and concurrent requests on device. | Security and reliability scenarios pass on the packaged runtime. |
 | S-05 | BLOCKED | Physical install, document-provider behavior, battery/thermal impact, and real-device usability require access to a target Android device. | Install and complete a representative end-to-end project on device. |
 | S-06 | TODO | Add backup/restore and workspace export/import with integrity checks. | Workspace can be restored without broken asset links. |
+
+## Newly connected capability in this implementation batch
+
+`engine/content_validation.py` now performs bounded, deterministic structure/completeness checks for brief, concept, script, scene plan, research synthesis, media plan, edit plan, and delivery package payloads. The Conversation agent exposes this as `content_artifact_validate` and persists the report as a versionable `qc_report` artifact. Checks can flag missing planning context, incomplete scenes, duration mismatches, claims without recorded evidence links, and unresolved media-rights status. A `ready_for_review` result is not approval, factual verification, or legal rights clearance.
 
 ## Work that cannot be truthfully completed by source changes alone
 

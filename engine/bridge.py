@@ -28,6 +28,7 @@ from engine.runtime_settings import (
     update_runtime_setting,
 )
 from engine.assets import MAX_ASSET_BYTES, get_asset, list_assets, open_asset_stream
+from engine.conversation_attachments import MAX_ATTACHMENT_BYTES, import_conversation_attachment, read_attachment_text
 from engine.gallery import list_gallery_items
 from engine.workspace_accounts import (
     create_workspace_account, get_workspace_account, list_workspace_accounts,
@@ -103,11 +104,25 @@ from engine.workspaces import (
     WorkspaceError, create_workspace, get_workspace, list_workspaces,
     update_workspace_dna, patch_workspace_dna,
 )
+from engine.conversations import (
+    append_message, create_conversation, get_conversation, list_conversations,
+    update_conversation,
+)
+from engine.agent_runtime import respond_to_conversation
+from engine.conversation_work import (
+    create_conversation_artifact, create_conversation_job,
+    get_conversation_artifact, get_conversation_job,
+    list_conversation_artifacts, list_conversation_jobs,
+    transition_conversation_job, update_conversation_artifact,
+)
 
 MAX_BODY_BYTES = 256 * 1024
 
 CAPABILITIES = {
     "domain_operations": [
+        "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update",
+        "conversation.job.create", "conversation.job.list", "conversation.job.get", "conversation.job.transition", "agent.retry",
+        "conversation.artifact.create", "conversation.artifact.list", "conversation.artifact.get", "conversation.artifact.update", "agent.respond",
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
@@ -163,6 +178,12 @@ CAPABILITIES = {
     "implemented": {
         "local_persistence": True,
         "authenticated_loopback_api": True,
+        "conversation_provider_inference": True,
+        "conversation_research_tool_call": True,
+        "conversation_scoped_jobs": True,
+        "conversation_scoped_artifacts": True,
+        "conversation_attachment_file_ingestion": True,
+        "conversation_attachment_text_extraction": True,
         "workspace_scoped_agent_context": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
@@ -426,6 +447,77 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
                     raise WorkspaceError("Akun masih dipakai catatan publikasi; ubah atau lepaskan akun dari publikasi sebelum unlink")
         unlink_account_from_project(w, p, item)
         return {"unlinked": True, "account_id": normalized_id}
+
+    if action == "conversation.list":
+        return {"conversations": list_conversations(status=data.get("status"), limit=data.get("limit", 100))}
+    if action == "conversation.create":
+        return create_conversation(
+            data.get("title", ""), workspace_id=data.get("workspace_id"),
+            legacy_project_id=data.get("legacy_project_id"),
+        )
+    if action == "conversation.get":
+        return get_conversation(data.get("conversation_id", item))
+    if action == "conversation.message.append":
+        return append_message(data.get("conversation_id"), data.get("message"))
+    if action == "conversation.update":
+        changes = {key: data[key] for key in ("title", "status") if key in data}
+        return update_conversation(data.get("conversation_id"), **changes)
+
+    if action == "conversation.job.create":
+        return create_conversation_job(
+            data.get("conversation_id"), data.get("type", "agent"),
+            data.get("title", "Pekerjaan baru"), input_data=data.get("input", {}),
+        )
+    if action == "conversation.job.list":
+        return {"jobs": list_conversation_jobs(data.get("conversation_id"), status=data.get("status"))}
+    if action == "conversation.job.get":
+        return get_conversation_job(data.get("conversation_id"), data.get("job_id"))
+    if action == "conversation.job.transition":
+        return transition_conversation_job(
+            data.get("conversation_id"), data.get("job_id"), data.get("status"),
+            checkpoint=data.get("checkpoint"), result=data.get("result"), error=data.get("error"),
+        )
+    if action == "conversation.artifact.create":
+        return create_conversation_artifact(
+            data.get("conversation_id"), data.get("type"), data.get("title"),
+            data.get("payload", {}), status=data.get("status", "draft"),
+            source_job_id=data.get("source_job_id"),
+        )
+    if action == "conversation.artifact.list":
+        return {"artifacts": list_conversation_artifacts(
+            data.get("conversation_id"), artifact_type=data.get("type"),
+        )}
+    if action == "conversation.artifact.get":
+        return get_conversation_artifact(data.get("conversation_id"), data.get("artifact_id"))
+    if action == "conversation.artifact.update":
+        return update_conversation_artifact(
+            data.get("conversation_id"), data.get("artifact_id"),
+            title=data.get("title"), payload=data.get("payload"), status=data.get("status"),
+        )
+
+    if action == "agent.respond":
+        return respond_to_conversation(
+            data.get("conversation_id"),
+            data.get("message"),
+            provider=data.get("provider"),
+            model=data.get("model"),
+            api_key=data.get("api_key"),
+            attachments=data.get("attachments"),
+        )
+    if action == "agent.retry":
+        conversation_id = data.get("conversation_id")
+        previous = get_conversation_job(conversation_id, data.get("job_id"))
+        if previous.get("type") != "agent.respond" or previous.get("status") != "failed":
+            raise WorkspaceError("Hanya Job Agent yang gagal yang dapat dicoba ulang")
+        original = previous.get("input", {})
+        return respond_to_conversation(
+            conversation_id,
+            original.get("message"),
+            provider=original.get("provider"),
+            model=original.get("model"),
+            api_key=data.get("api_key"),
+            append_user_message=False,
+        )
 
     if action == "workspace.list":
         return {"workspaces": list_workspaces()}
@@ -1106,6 +1198,46 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                 self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
                 return
             parsed = urlsplit(self.path)
+            if parsed.path == "/v1/conversations/attachments":
+                temporary_path = None
+                try:
+                    query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                    required = {"conversation_id", "filename", "mime_type"}
+                    if set(query) != required or any(len(values) != 1 or not values[0] for values in query.values()):
+                        raise ValueError("Parameter upload Attachment tidak lengkap atau tidak valid")
+                    length = int(self.headers.get("Content-Length", ""))
+                    if length < 1 or length > MAX_ATTACHMENT_BYTES:
+                        raise ValueError("Ukuran Attachment harus 1 byte sampai 512 MB")
+                    filename = query["filename"][0]
+                    suffix = os.path.splitext(os.path.basename(filename))[1].lower()
+                    if not re.fullmatch(r"\.[a-z0-9]{1,12}", suffix):
+                        suffix = ".bin"
+                    fd, temporary_path = tempfile.mkstemp(prefix="csnext-conversation-upload-", suffix=suffix)
+                    total = 0
+                    with os.fdopen(fd, "wb") as output:
+                        while total < length:
+                            chunk = self.rfile.read(min(1024 * 1024, length - total))
+                            if not chunk:
+                                raise ValueError("Upload Attachment terputus sebelum selesai")
+                            total += len(chunk)
+                            output.write(chunk)
+                        output.flush()
+                        os.fsync(output.fileno())
+                    attachment = import_conversation_attachment(
+                        query["conversation_id"][0], filename, query["mime_type"][0], temporary_path,
+                    )
+                    self._send(201, {"ok": True, "data": {"attachment": attachment}})
+                except (ValueError, TypeError, WorkspaceError) as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
+                except Exception:
+                    self._send(500, {"ok": False, "error": "Upload Attachment gagal karena kesalahan internal"})
+                finally:
+                    if temporary_path:
+                        try:
+                            os.unlink(temporary_path)
+                        except OSError:
+                            pass
+                return
             if parsed.path != "/v1/media/upload":
                 self._send(404, {"ok": False, "error": "Endpoint tidak ditemukan"})
                 return

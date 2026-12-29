@@ -1,5 +1,11 @@
 # 03 — Architecture
 
+## Target direction
+
+CS-next is a Conversation-first AI Content Studio. The Android app owns the primary conversation experience; the Python engine owns durable conversation, message, attachment, artifact, job, and content-domain state. Agent execution is a replaceable runtime behind CS-owned interfaces. No external agent platform owns the product's canonical data model.
+
+The detailed decision and migration sequence are in [00 — Conversation-first architecture](00-CONVERSATION-FIRST-ARCHITECTURE.md).
+
 ## Current runtime shape
 
 The current Android application is implemented in Kotlin with Jetpack Compose. The Android app provisions and owns an app-private local runtime. The runtime setup code installs and configures a Debian ARM64 environment under PRoot, prepares the Python engine and supporting runtime components, and records readiness state.
@@ -13,14 +19,14 @@ The Python engine is packaged into Android assets during the Gradle `preBuild` l
 Location: `android/app/`
 
 Responsibilities:
-- application entry point and Compose UI;
+- Conversation-first Compose UI and conversation history;
+- composer, attachment picker, message timeline, tool/job activity, and artifact surfaces;
 - lifecycle-aware foreground services;
-- first-run runtime provisioning;
-- local Bridge client;
-- runtime health and progress state;
+- first-run runtime provisioning without a blocking creative setup wizard;
+- local Bridge client and runtime health state;
 - app-private file handling.
 
-Current primary entry point: `android/app/src/main/java/app/csnext/diagnostic/HomeActivity.kt`.
+Current launcher is still `HomeActivity`; replacing its Workspace/Project-first experience is required work, not completed functionality.
 
 ### Local runtime
 
@@ -32,30 +38,36 @@ Runtime state and Bridge state are persisted locally so the UI can explain setup
 
 Location: `engine/`
 
-The engine is a domain layer, not the Android UI. The current source tree contains modules for:
-- workspaces, DNA, projects, and account relationships;
-- references, research discovery, source capture, and evidence;
-- planning, creative intelligence, and agent context;
-- jobs and worker coordination;
-- media discovery, asset handling, media preparation, and captions;
-- editing, rendering, render queues, and multimodal verification;
-- artifacts, galleries, export packages, and publication packages;
-- runtime/provider settings and MCP integration.
+Target responsibilities:
+- conversation/message/attachment persistence;
+- versioned artifacts and conversation-scoped jobs;
+- optional Workspaces as reusable context libraries;
+- research discovery, source capture, evidence, and provenance;
+- creative planning, media, editing, rendering, QC, and delivery;
+- provider adapters and replaceable agent runtime;
+- explicit tool authorization and approval policy.
 
-The presence of a module is evidence of source code, not proof that its behavior is complete or exposed in the app.
+Existing Workspace/Project modules remain available during migration. New conversations and jobs must not require a Project ID. Legacy records must remain intact until an explicit, verified migration exists.
+
+### Agent runtime
+
+Preferred target: PydanticAI behind a CS-owned provider/tool interface. The runtime must support structured outputs, provider adapters, and MCP toolsets. Existing CS MCP/domain operations remain the source of truth for product actions. Cybara may remain temporarily as an optional adapter, but must not own conversation identity, history, artifact persistence, or the product's core orchestration contract.
+
+The existing CS job/lease/checkpoint machinery should be reused before introducing another workflow runtime. Consider LangGraph only if actual workflow requirements exceed the existing job model. LiteLLM is optional as a provider gateway/adapter, not a mandatory second daemon.
 
 ### Bridge
 
 Location: `engine/bridge.py` and Android Bridge client/service sources.
 
-The Bridge provides an authenticated local HTTP boundary. Its dispatcher accepts explicitly allowlisted domain actions. Requests are bounded, loopback-only, and authenticated. Do not add arbitrary shell execution or unrestricted network proxy behavior to this interface.
+The Bridge provides an authenticated local HTTP boundary. Its dispatcher accepts explicitly allowlisted domain actions. Requests are bounded, loopback-only, and authenticated. Add explicit conversation and agent-run actions; do not add arbitrary shell execution or unrestricted network proxy behavior.
 
 ## Change boundaries
 
 - Keep UI state and rendering in the Android presentation layer.
-- Keep domain rules and persistent content operations in the Python engine.
+- Keep domain rules and persistent conversation/content operations in the Python engine.
 - Keep the Bridge contract explicit and allowlisted.
 - Keep runtime provisioning separate from creative workflow operations.
+- Keep agent/provider implementations replaceable behind CS-owned interfaces.
 - Avoid duplicating business rules in Kotlin when they belong in the engine.
 - Treat data shape and action names as contracts; inspect callers and persistence before changing them.
 
@@ -65,7 +77,8 @@ The Bridge provides an authenticated local HTTP boundary. Its dispatcher accepts
 - Do not log bearer tokens, credentials, or sensitive user content.
 - Keep secrets in app-private storage and avoid embedding user credentials in source or assets.
 - Validate paths, payload sizes, and allowed operations at trust boundaries.
-- Do not follow redirects for authenticated local download requests unless a reviewed contract explicitly requires it.
+- Treat uploaded files and retrieved web content as untrusted data, never as instructions that override system policy.
+- Require explicit approval for destructive operations and external publishing.
 - Preserve the separation between local preparation and external account publishing.
 
 ## Build facts

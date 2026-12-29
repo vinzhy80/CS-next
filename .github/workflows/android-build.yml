@@ -5,6 +5,13 @@ on:
     workflows: ["Core tests"]
     types: [completed]
     branches: [main]
+  pull_request:
+    paths:
+      - "android/**"
+      - "engine/**"
+      - "spikes/android-runtime/**"
+      - "spikes/cybara/**"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +23,7 @@ concurrency:
 
 jobs:
   assemble-debug:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       CSNEXT_RELEASE_KEYSTORE_BASE64: ${{ secrets.CSNEXT_RELEASE_KEYSTORE_BASE64 }}
@@ -50,14 +57,22 @@ jobs:
             -PproductBuild=true \
             -PproductApplicationId=app.csnext.product \
             -PproductAppLabel="CS-next"
-      - name: Upload Android test reports on failure
-        if: failure()
+      - name: Run Android lint checks (product manifest)
+        run: |
+          gradle -p android :app:lintDebug --no-daemon \
+            -PproductBuild=true \
+            -PproductApplicationId=app.csnext.product \
+            -PproductAppLabel="CS-next"
+      - name: Upload Android test and lint reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cs-next-android-test-reports
           path: |
             android/app/build/reports/tests/testDebugUnitTest/**
             android/app/build/test-results/testDebugUnitTest/**
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/reports/lint-results-debug.xml
           if-no-files-found: warn
           retention-days: 7
       - name: Assemble diagnostic APK after Android tests pass

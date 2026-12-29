@@ -102,6 +102,9 @@ android {
         // targetSdk 28 is intentional for app-private runtime execution in
         // private sideload builds. Release lint still runs on demand.
         checkReleaseBuilds = false
+        // Private sideload APK; not submitted to Google Play. Keep targetSdk 28
+        // for app-private runtime execution and explicitly suppress Play-only policy lint.
+        disable += "ExpiredTargetSdkVersion"
     }
 }
 

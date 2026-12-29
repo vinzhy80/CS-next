@@ -100,7 +100,6 @@ internal object RuntimeSetup {
         val process = ProcessBuilder(File(prefix, "bin/bash").absolutePath, script.absolutePath)
             .directory(context.filesDir)
             .redirectErrorStream(true)
-            .redirectInput(File("/dev/null"))
             .apply {
                 environment().apply {
                     putAll(env)
@@ -118,6 +117,7 @@ internal object RuntimeSetup {
                 }
             }
             .start()
+        process.outputStream.close()
         process.inputStream.bufferedReader().useLines { lines -> lines.forEach(log) }
         val code = process.waitFor()
         check(code == 0) { "${script.name} keluar dengan kode $code" }

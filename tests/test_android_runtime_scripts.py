@@ -23,15 +23,27 @@ class CurrentProductUiTests(unittest.TestCase):
     BUILD_GRADLE = ROOT / "android/app/build.gradle.kts"
     ANDROID_WORKFLOW = ROOT / ".github/workflows/android-build.yml"
 
-    def test_home_connects_workspace_and_project_operations_to_bridge(self):
+    def test_home_is_conversation_first_and_uses_local_bridge(self):
         source = self.HOME.read_text(encoding="utf-8")
-        for action in ("workspace.list", "workspace.create", "workspace.update_dna", "project.list", "project.create",
-                       "research.list", "research.create", "planning.save", "content.list", "content.create"):
+        for action in ("conversation.list", "conversation.create", "conversation.get",
+                       "conversation.message.append", "agent.respond"):
             self.assertIn(action, source)
+        for mandatory_setup in ("workspace.create", "project.create", "workspace.update_dna"):
+            self.assertNotIn(mandatory_setup, source)
         self.assertIn("SecureRandom().nextBytes(bytes)", source)
         self.assertIn('putString("bridge_token"', source)
         self.assertIn("CsBridgeService.ACTION_START", source)
         self.assertIn("Dispatchers.IO", source)
+        self.assertIn("Jawaban dibuat melalui provider", source)
+        self.assertIn("PasswordVisualTransformation()", source)
+        self.assertIn("ProviderSecretStore.save(context, apiKey, provider.trim(), model.trim())", source)
+        self.assertIn("ActivityResultContracts.OpenMultipleDocuments()", source)
+        self.assertIn("uploadConversationAttachment", source)
+        self.assertIn("conversation.artifact.list", source)
+        self.assertIn("Cari percakapan", source)
+        self.assertIn("conversation.update", source)
+        self.assertIn('put("status", "archived")', source)
+        self.assertIn("Android Keystore", source)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
         source = self.HOME.read_text(encoding="utf-8")
@@ -120,7 +132,13 @@ class PrepareProotScriptTests(unittest.TestCase):
 
     def test_android_script_runs_noninteractively_without_stdin(self):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('.redirectInput(File("/dev/null"))', source)
+        self.assertIn("process.outputStream.close()", source)
+        self.assertNotIn('.redirectInput(File("/dev/null"))', source)
+        cybara_source = (
+            ROOT / "android/app/src/main/java/app/csnext/diagnostic/CybaraConfiguration.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("process.outputStream.close()", cybara_source)
+        self.assertNotIn('.redirectInput(File("/dev/null"))', cybara_source)
         self.assertIn('put("DEBIAN_FRONTEND", "noninteractive")', source)
         for script in (PREPARE_PROOT, INSTALL_DEBIAN):
             self.assertIn(
