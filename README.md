@@ -30,6 +30,10 @@ UI Android kini memiliki area Project untuk Agent chat (gateway Cybara opsional)
 9. [Keputusan dan batas integrasi Agent runtime](docs/08-AGENT-RUNTIME-DECISION.md)
 10. [Checklist penerimaan perangkat Android](docs/09-ANDROID-DEVICE-ACCEPTANCE.md)
 
+## Mulai tanpa formulir panjang
+
+Home Android menyediakan satu input brief bahasa alami. Setelah pengguna mengirim ide, CS-next memakai Workspace aktif, memakai Workspace utama yang sudah ada, atau membuat Workspace default jika belum ada; Project dibuat otomatis dari brief dan Agent dibuka dengan instruksi tersebut sebagai draft. Setup Agent awal memakai Kilo Auto Free tanpa API key provider atau input ID model; pengguna harus menyetujui pemrosesan prompt oleh Kilo dan penyedia model pihak ketiga. Ketersediaan model gratis dan batas pemakaian tidak dijamin. Autentikasi akun, keputusan hak media, persetujuan kreatif, dan publikasi akhir tetap memerlukan tindakan manusia.
+
 ## Source of truth
 
 Branch `main` adalah acuan kerja. Kode aktual menentukan kondisi implementasi. Dokumen ini menjelaskan tujuan, batasan, dan cara kerja; dokumen tidak boleh dipakai untuk mengklaim fitur sudah selesai tanpa bukti dari implementasi.
