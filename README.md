@@ -10,12 +10,12 @@ Repository saat ini memiliki:
 - aplikasi Android berbasis Kotlin dan Jetpack Compose;
 - layanan provisioning runtime inti secara lokal;
 - Debian/PRoot dan pengelolaan aset runtime di penyimpanan privat aplikasi;
-- Cybara ARM64 sebagai komponen Agent opsional yang diunduh hanya saat gateway service dijalankan; konfigurasi gateway dan chat Agent di UI Android belum selesai;
+- Cybara ARM64 sebagai komponen Agent opsional yang diunduh saat gateway service dijalankan; Android sudah memiliki konfigurasi gateway/provider, chat Project, pemulihan session, serta penyimpanan draft yang belum terkirim;
 - Python engine yang dikemas ke aset APK;
 - authenticated loopback Bridge untuk komunikasi aplikasi dengan engine;
 - modul domain untuk workspace, DNA, referensi, riset, perencanaan, job, media, editing, render, artifact, dan paket publikasi.
 
-UI Android kini memiliki area Project untuk Agent chat (gateway Cybara opsional), riset dan referensi, perencanaan konsep/script/scene, impor serta review hak media, editing timeline dan render queue, serta review/QC dan persetujuan konten. Integrasi Agent baru ditambahkan dan belum dinyatakan terverifikasi sampai build, koneksi provider nyata, serta isolasi scope Project dibuktikan. Belum semua fungsi kreatif otomatis atau analisis AI multimodal tersedia. Pemeriksaan pada perangkat fisik dan workflow media berukuran besar masih diperlukan.
+UI Android kini memiliki area Project untuk Agent chat (gateway Cybara opsional), riset dan referensi, perencanaan konsep/script/scene, impor serta review hak media, editing timeline dan render queue, serta review/QC dan persetujuan konten. Integrasi Agent awal telah terhubung ke gateway lokal dan scope MCP Project, tetapi streaming/cancellation, run lifecycle, structured output persistence, build terkini, dan provider nyata belum diverifikasi. Belum semua fungsi kreatif otomatis atau analisis AI multimodal tersedia. Pemeriksaan pada perangkat fisik dan workflow media berukuran besar masih diperlukan.
 
 ## Mulai membaca
 
@@ -28,6 +28,7 @@ UI Android kini memiliki area Project untuk Agent chat (gateway Cybara opsional)
 7. [Aturan delivery](docs/06-DELIVERY.md)
 8. [Daftar seluruh pekerjaan tersisa](docs/07-REMAINING-WORK.md)
 9. [Keputusan dan batas integrasi Agent runtime](docs/08-AGENT-RUNTIME-DECISION.md)
+10. [Checklist penerimaan perangkat Android](docs/09-ANDROID-DEVICE-ACCEPTANCE.md)
 
 ## Source of truth
 
