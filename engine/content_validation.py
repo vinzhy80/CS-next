@@ -85,7 +85,7 @@ def validate_content_payload(artifact_type: str, payload: dict[str, Any]) -> dic
         claims = payload.get("claims", payload.get("facts", []))
         if isinstance(claims, list) and claims:
             unsupported = sum(
-                isinstance(item, dict) and not any(item.get(key) for key in
+                not isinstance(item, dict) or not any(item.get(key) for key in
                     ("evidence_ids", "source_ids", "sources", "citations"))
                 for item in claims
             )
@@ -100,14 +100,20 @@ def validate_content_payload(artifact_type: str, payload: dict[str, Any]) -> dic
             "Daftar media tersedia." if isinstance(items, list) and bool(items) else
             "Belum ada daftar assets/clips/media.")
         if isinstance(items, list) and items:
-            unresolved = sum(
-                isinstance(item, dict) and str(item.get("rights_status", item.get("license_status", "unknown"))).lower()
-                not in {"cleared", "licensed", "public_domain", "user_owned"}
-                for item in items
-            )
+            def has_rights_evidence(item: Any) -> bool:
+                if not isinstance(item, dict):
+                    return False
+                status = str(item.get("rights_status", item.get("license_status", "unknown"))).lower()
+                documented = any(
+                    isinstance(item.get(key), str) and item[key].strip()
+                    for key in ("license_url", "rights_evidence_url", "rights_evidence", "ownership_note")
+                )
+                return status in {"cleared", "licensed", "public_domain", "user_owned"} and documented
+
+            unresolved = sum(not has_rights_evidence(item) for item in items)
             add("media.rights_review", "pass" if unresolved == 0 else "warning",
-                "Status hak semua item dinyatakan jelas; tetap perlu bukti." if unresolved == 0 else
-                f"{unresolved} item memerlukan pemeriksaan hak/lisensi. Validasi ini bukan clearance hukum.")
+                "Setiap item memiliki status dan referensi bukti yang dicatat; bukti tetap perlu ditinjau." if unresolved == 0 else
+                f"{unresolved} item belum memiliki status hak dan referensi bukti yang memadai. Validasi ini bukan clearance hukum.")
     elif artifact_type == "delivery_package":
         add("delivery.outputs", "pass" if present("outputs", "files", "deliverables", "media") else "warning",
             "Paket mencantumkan output." if present("outputs", "files", "deliverables", "media") else
