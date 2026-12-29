@@ -290,6 +290,8 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
                                             .put("brief", brief))
                                     }
                                     require(project.optString("id").isNotBlank()) { "Ruang konten tidak berhasil dibuat." }
+                                    loadWorkspaces()
+                                    loadProjects(workspaceId)
                                     selected = workspace
                                     selectedProject = project
                                     quickPrompt = """Bantu saya mulai dan mengembangkan konten ini sampai siap ditinjau. Instruksi dan brief asli pengguna berikut adalah sumber utama: 
