@@ -172,6 +172,25 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertEqual(result["tool_count"], 1)
         self.assertEqual(request.call_count, 2)
 
+    def test_failed_tool_call_is_persisted_as_tool_error_for_future_turns(self):
+        bad_call = {
+            "id": "call_unknown",
+            "type": "function",
+            "function": {"name": "run_shell", "arguments": "{}"},
+        }
+        response = self.response({"choices": [{"message": {"content": None, "tool_calls": [bad_call]}}]})
+        with patch("engine.agent_runtime.urlopen", return_value=response):
+            with self.assertRaisesRegex(WorkspaceError, "tidak tersedia"):
+                respond_to_conversation(
+                    self.thread["id"], "Jalankan sesuatu",
+                    provider="groq", model="model-name", api_key="secret-test-key",
+                )
+        saved = get_conversation(self.thread["id"])
+        self.assertEqual([item["role"] for item in saved["messages"]], ["user", "assistant", "tool"])
+        self.assertEqual(saved["messages"][-1]["metadata"]["status"], "failed")
+        from engine.agent_runtime import _messages
+        self.assertEqual(_messages(saved)[-1]["role"], "tool")
+
     def test_provider_failure_keeps_user_turn_without_fabricating_assistant(self):
         with patch("engine.agent_runtime.urlopen", side_effect=OSError("offline")):
             with self.assertRaisesRegex(WorkspaceError, "tidak dapat dijangkau"):
