@@ -121,7 +121,7 @@ MAX_BODY_BYTES = 256 * 1024
 CAPABILITIES = {
     "domain_operations": [
         "conversation.list", "conversation.create", "conversation.get", "conversation.message.append", "conversation.update",
-        "conversation.job.create", "conversation.job.list", "conversation.job.get", "conversation.job.transition",
+        "conversation.job.create", "conversation.job.list", "conversation.job.get", "conversation.job.transition", "agent.retry",
         "conversation.artifact.create", "conversation.artifact.list", "conversation.artifact.get", "conversation.artifact.update", "agent.respond",
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
@@ -503,6 +503,20 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             model=data.get("model"),
             api_key=data.get("api_key"),
             attachments=data.get("attachments"),
+        )
+    if action == "agent.retry":
+        conversation_id = data.get("conversation_id")
+        previous = get_conversation_job(conversation_id, data.get("job_id"))
+        if previous.get("type") != "agent.respond" or previous.get("status") != "failed":
+            raise WorkspaceError("Hanya Job Agent yang gagal yang dapat dicoba ulang")
+        original = previous.get("input", {})
+        return respond_to_conversation(
+            conversation_id,
+            original.get("message"),
+            provider=original.get("provider"),
+            model=original.get("model"),
+            api_key=data.get("api_key"),
+            append_user_message=False,
         )
 
     if action == "workspace.list":
