@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 from engine.agent_runtime import respond_to_conversation
 from engine.bridge import CAPABILITIES, dispatch
-from engine.conversations import create_conversation, get_conversation
+from engine.conversations import append_message, create_conversation, get_conversation
+from engine.projects import create_project
+from engine.workspaces import create_workspace
 from engine.conversation_work import list_conversation_jobs
 from engine.workspaces import WorkspaceError
 
@@ -17,7 +19,8 @@ class ProviderInferenceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {
-            "CSNEXT_CONVERSATIONS_DIR": str(Path(self.temp.name) / "conversations")
+            "CSNEXT_CONVERSATIONS_DIR": str(Path(self.temp.name) / "conversations"),
+            "CSNEXT_WORKSPACES_DIR": str(Path(self.temp.name) / "workspaces"),
         })
         self.env.start()
         self.thread = create_conversation("Uji provider")
@@ -94,6 +97,21 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertEqual([m["role"] for m in saved["messages"]], ["user", "assistant", "tool", "assistant"])
         self.assertEqual(saved["messages"][2]["metadata"]["status"], "completed")
         self.assertEqual(list_conversation_jobs(self.thread["id"])[0]["status"], "succeeded")
+
+    def test_optional_workspace_dna_and_project_context_are_injected(self):
+        workspace = create_workspace("Studio DNA", dna={"voice": "direct", "avoid": ["cliches"]})
+        project = create_project(workspace["id"], "Launch Project", "Campaign brief")
+        thread = create_conversation(
+            "Contextual thread", workspace_id=workspace["id"], legacy_project_id=project["id"]
+        )
+        append_message(thread["id"], {"role": "user", "content": "Write a campaign script"})
+        from engine.agent_runtime import _messages
+        messages = _messages(get_conversation(thread["id"]))
+        system = messages[0]["content"]
+        self.assertIn("Studio DNA", system)
+        self.assertIn("direct", system)
+        self.assertIn("Launch Project", system)
+        self.assertIn("Campaign brief", system)
 
     def test_text_attachment_is_extracted_into_provider_context(self):
         from engine.conversation_attachments import import_conversation_attachment
