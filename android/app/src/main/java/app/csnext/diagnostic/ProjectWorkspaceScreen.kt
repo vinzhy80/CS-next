@@ -791,7 +791,14 @@ fun ProjectWorkspaceScreen(
                             Text(job.optString("title"), fontWeight = FontWeight.Medium)
                             Text("${job.optString("status")} · percobaan ${job.optInt("attempt")}", color = Muted, fontSize = 11.sp)
                             val qc = job.optJSONObject("qc")
-                            if (qc != null) Text("QC: ${qc.toString().take(700)}", fontSize = 10.sp, color = Muted)
+                            if (qc != null) {
+                                val dimensions = if (qc.optInt("width") > 0 && qc.optInt("height") > 0) "${qc.optInt("width")}×${qc.optInt("height")}" else "dimensi tidak tersedia"
+                                val duration = qc.optDouble("duration_seconds", 0.0)
+                                val peak = qc.opt("audio_peak_dbfs")?.toString()?.takeUnless { it == "null" } ?: "n/a"
+                                Text("QC ${if (qc.optBoolean("passed")) "LULUS" else "GAGAL"} · $dimensions · ${"%.1f".format(java.util.Locale.ROOT, duration)}s", fontSize = 10.sp, color = Muted)
+                                Text("Video: ${qc.optString("video_codec", "n/a")} · Audio: ${qc.optString("audio_codec", "n/a")} · Peak: $peak dBFS · Clipping: ${if (qc.optBoolean("audio_clipping")) "YA" else "tidak terdeteksi"}", fontSize = 10.sp, color = Muted)
+                                Text("Stream: ${qc.optInt("stream_count")} · Clip: ${qc.optInt("clip_count")} · Transisi: ${qc.optInt("transition_count")}", fontSize = 10.sp, color = Muted)
+                            }
                             if (job.optString("status") in setOf("queued", "running", "cancelling")) TextButton(onClick = { perform { execute("render.queue.cancel", JSONObject().put("id", job.optString("id"))) } }) { Text("Batalkan") }
                             if (job.optString("status") in setOf("failed", "cancelled", "interrupted")) TextButton(onClick = { perform { execute("render.queue.retry", JSONObject().put("id", job.optString("id"))) } }) { Text("Coba lagi") }
                         }
