@@ -29,6 +29,7 @@ internal fun AgentChatScreen(
     workspaceId: String,
     projectId: String,
     initialPrompt: String = "",
+    onInitialPromptConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -58,6 +59,7 @@ internal fun AgentChatScreen(
         if (initialPrompt.isNotBlank()) {
             draft = initialPrompt
             prefs.edit().putString(draftKey, initialPrompt).apply()
+            onInitialPromptConsumed()
         }
     }
 
