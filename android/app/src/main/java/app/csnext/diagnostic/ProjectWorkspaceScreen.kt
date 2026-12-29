@@ -307,7 +307,7 @@ fun ProjectWorkspaceScreen(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 StudioTab.AGENT -> {
-                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, initialPrompt = agentPrefill, modifier = Modifier.fillMaxWidth())
+                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, initialPrompt = agentPrefill, onInitialPromptConsumed = { agentPrefill = "" }, modifier = Modifier.fillMaxWidth())
                 }
                 StudioTab.RESEARCH -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
