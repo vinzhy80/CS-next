@@ -9,6 +9,7 @@ from unittest.mock import patch
 from engine.agent_runtime import respond_to_conversation
 from engine.bridge import CAPABILITIES, dispatch
 from engine.conversations import create_conversation, get_conversation
+from engine.conversation_work import list_conversation_jobs
 from engine.workspaces import WorkspaceError
 
 
@@ -49,6 +50,10 @@ class ProviderInferenceTests(unittest.TestCase):
             })
         self.assertEqual(result["assistant_message"]["content"], "Jawaban dari provider.")
         self.assertEqual(result["provider"], "groq")
+        self.assertTrue(result["job_id"])
+        jobs = list_conversation_jobs(self.thread["id"])
+        self.assertEqual(jobs[0]["status"], "succeeded")
+        self.assertEqual(jobs[0]["result"]["assistant_message_id"], result["assistant_message"]["id"])
         self.assertEqual(request.call_args.args[0].full_url, "https://api.groq.com/openai/v1/chat/completions")
         saved = get_conversation(self.thread["id"])
         self.assertEqual([m["role"] for m in saved["messages"]], ["user", "assistant"])
@@ -88,6 +93,7 @@ class ProviderInferenceTests(unittest.TestCase):
         saved = get_conversation(self.thread["id"])
         self.assertEqual([m["role"] for m in saved["messages"]], ["user", "assistant", "tool", "assistant"])
         self.assertEqual(saved["messages"][2]["metadata"]["status"], "completed")
+        self.assertEqual(list_conversation_jobs(self.thread["id"])[0]["status"], "succeeded")
 
     def test_rejects_unallowlisted_tool_name(self):
         call = {
@@ -109,6 +115,9 @@ class ProviderInferenceTests(unittest.TestCase):
         saved = get_conversation(self.thread["id"])
         self.assertEqual([m["role"] for m in saved["messages"]], ["user"])
         self.assertNotIn("secret-test-key", json.dumps(saved))
+        jobs = list_conversation_jobs(self.thread["id"])
+        self.assertEqual(jobs[0]["status"], "failed")
+        self.assertNotIn("secret-test-key", json.dumps(jobs))
 
     def test_rejects_unknown_provider_and_invalid_credentials_before_persisting(self):
         invalid = [
@@ -141,6 +150,8 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertTrue(CAPABILITIES["implemented"]["android_product_agent_chat"])
         self.assertTrue(CAPABILITIES["implemented"]["conversation_provider_inference"])
         self.assertTrue(CAPABILITIES["implemented"]["conversation_research_tool_call"])
+        self.assertTrue(CAPABILITIES["implemented"]["conversation_scoped_jobs"])
+        self.assertTrue(CAPABILITIES["implemented"]["conversation_scoped_artifacts"])
 
 
 if __name__ == "__main__":
