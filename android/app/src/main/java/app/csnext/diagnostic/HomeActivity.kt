@@ -99,8 +99,8 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var showHistory by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showProviderSetup by remember { mutableStateOf(false) }
-    var provider by remember { mutableStateOf("groq") }
-    var model by remember { mutableStateOf("llama-3.3-70b-versatile") }
+    var provider by remember { mutableStateOf(ProviderSecretStore.readProvider(context)) }
+    var model by remember { mutableStateOf(ProviderSecretStore.readModel(context)) }
     var apiKey by remember { mutableStateOf(ProviderSecretStore.read(context).orEmpty()) }
 
     fun client(): CsBridgeClient {
@@ -393,7 +393,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                     enabled = provider.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank(),
                     onClick = {
                         try {
-                            ProviderSecretStore.save(context, apiKey)
+                            ProviderSecretStore.save(context, apiKey, provider.trim(), model.trim())
                             showProviderSetup = false
                             error = ""
                         } catch (_: Exception) {
@@ -403,7 +403,14 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                 ) { Text("Simpan aman") }
             },
             dismissButton = {
-                TextButton(onClick = { showProviderSetup = false }) { Text("Tutup") }
+                Row {
+                    TextButton(onClick = {
+                        ProviderSecretStore.clear(context)
+                        apiKey = ""
+                        showProviderSetup = false
+                    }) { Text("Hapus kunci") }
+                    TextButton(onClick = { showProviderSetup = false }) { Text("Tutup") }
+                }
             }
         )
     }
