@@ -41,6 +41,9 @@ fun ProjectWorkspaceScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE) }
+    val mediaImportPrefs = remember(context, workspaceId, projectId) {
+        context.getSharedPreferences("csnext-media-import-$workspaceId-$projectId", Context.MODE_PRIVATE)
+    }
     val client = remember(context) {
         CsBridgeClient("http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
     }
@@ -61,6 +64,9 @@ fun ProjectWorkspaceScreen(
     var editingConceptCandidateId by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf("") }
     var mediaCollectionFilter by remember { mutableStateOf("") }
+    var pendingMediaImportPath by remember { mutableStateOf("") }
+    var pendingMediaImportTitle by remember { mutableStateOf("") }
+    var pendingMediaImportType by remember { mutableStateOf("video") }
     var qcReport by remember { mutableStateOf<JSONObject?>(null) }
     var edits by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedEdit by remember { mutableStateOf<JSONObject?>(null) }
@@ -193,6 +199,14 @@ fun ProjectWorkspaceScreen(
     }
 
     LaunchedEffect(workspaceId, projectId) {
+        pendingMediaImportPath = mediaImportPrefs.getString("path", "").orEmpty()
+        pendingMediaImportTitle = mediaImportPrefs.getString("title", "").orEmpty()
+        pendingMediaImportType = mediaImportPrefs.getString("type", "video").orEmpty()
+        if (pendingMediaImportPath.isNotBlank() && !File(pendingMediaImportPath).isFile) {
+            mediaImportPrefs.edit().clear().apply()
+            pendingMediaImportPath = ""
+            pendingMediaImportTitle = ""
+        }
         loading = true
         try { reload() } catch (e: Exception) { error = e.message ?: "Data Project gagal dimuat" }
         finally { loading = false }
@@ -241,6 +255,8 @@ fun ProjectWorkspaceScreen(
                 loading = true
                 error = ""
                 var staged: File? = null
+                var imported = false
+                var mediaTitle = ""
                 try {
                     val displayName = queryDisplayName(context, uri)
                     val rawExtension = displayName.substringAfterLast('.', "").lowercase()
@@ -264,12 +280,30 @@ fun ProjectWorkspaceScreen(
                             }
                         }
                         require(staged!!.length() > 0L) { "File yang dipilih kosong" }
-                        val mediaTitle = displayName.substringBeforeLast('.', displayName).take(240).ifBlank { "Imported media" }
+                        mediaTitle = displayName.substringBeforeLast('.', displayName).take(240).ifBlank { "Imported media" }
                         client.uploadWorkspaceMedia(workspaceId, mediaTitle, importType, staged!!)
                     }
+                    imported = true
+                    mediaImportPrefs.edit().clear().apply()
+                    pendingMediaImportPath = ""
+                    pendingMediaImportTitle = ""
                     reload()
-                } catch (e: Exception) { error = e.message ?: "Impor media gagal" }
-                finally { staged?.delete(); loading = false }
+                } catch (e: Exception) {
+                    error = e.message ?: "Impor media gagal"
+                    if (staged?.isFile == true) {
+                        pendingMediaImportPath = staged!!.absolutePath
+                        pendingMediaImportTitle = mediaTitle.ifBlank { staged!!.nameWithoutExtension }
+                        pendingMediaImportType = importType
+                        mediaImportPrefs.edit()
+                            .putString("path", pendingMediaImportPath)
+                            .putString("title", pendingMediaImportTitle)
+                            .putString("type", pendingMediaImportType)
+                            .apply()
+                    }
+                } finally {
+                    if (imported) staged?.delete()
+                    loading = false
+                }
             }
         }
     }
@@ -633,6 +667,22 @@ fun ProjectWorkspaceScreen(
                         }
                     }
                     Text("File disimpan pada library privat. Status hak pakai tetap unknown sampai ada review manusia. Tag dapat digunakan sebagai koleksi lintas Project.", color = Muted, fontSize = 12.sp)
+                    if (pendingMediaImportPath.isNotBlank()) {
+                        StudioCard {
+                            Text("Impor tertunda", fontWeight = FontWeight.Medium)
+                            Text("${pendingMediaImportTitle} · ${pendingMediaImportType} · ${File(pendingMediaImportPath).length() / 1024} KB", color = Muted, fontSize = 11.sp)
+                            Text("File staging dipertahankan agar pengiriman dapat dicoba kembali setelah koneksi atau runtime pulih.", color = Muted, fontSize = 10.sp)
+                            Button(onClick = { perform {
+                                val staged = File(pendingMediaImportPath)
+                                require(staged.isFile && staged.length() > 0L) { "File staging impor tidak ditemukan; pilih ulang file sumber." }
+                                executeUploadMedia(staged, pendingMediaImportTitle, pendingMediaImportType)
+                                staged.delete()
+                                mediaImportPrefs.edit().clear().apply()
+                                pendingMediaImportPath = ""
+                                pendingMediaImportTitle = ""
+                            } }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan impor") }
+                        }
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("video", "image", "audio", "document").forEach { type ->
                             OutlinedButton(onClick = { importType = type; picker.launch(arrayOf(
