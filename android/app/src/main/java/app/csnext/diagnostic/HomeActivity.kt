@@ -289,13 +289,13 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         }
     }
 
-    LaunchedEffect(active?.optJSONArray("messages")?.length()) {
-        val count = active?.optJSONArray("messages")?.length() ?: 0
-        if (count > 0) listState.animateScrollToItem(count - 1)
-    }
-
     val messages = active?.optJSONArray("messages").objects()
     val visibleMessages = messages.filter { it.optString("role") != "tool" }
+
+    LaunchedEffect(active?.optJSONArray("messages")?.length(), artifacts.size) {
+        val count = visibleMessages.size + artifacts.size
+        if (count > 0) listState.animateScrollToItem(count - 1)
+    }
     val engineReady = bridge.first == "running"
 
     Surface(Modifier.fillMaxSize(), color = Paper) {
