@@ -2,9 +2,13 @@ package app.csnext.diagnostic
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,6 +37,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
+import java.io.File
+import java.io.FileOutputStream
 
 internal val Ink = Color(0xFF202522)
 internal val Muted = Color(0xFF69736D)
@@ -102,6 +108,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var provider by remember { mutableStateOf(ProviderSecretStore.readProvider(context)) }
     var model by remember { mutableStateOf(ProviderSecretStore.readModel(context)) }
     var apiKey by remember { mutableStateOf(ProviderSecretStore.read(context).orEmpty()) }
+    var pendingAttachments by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
 
     fun client(): CsBridgeClient {
         val prefs = context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE)
@@ -115,6 +122,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         val record = withContext(Dispatchers.IO) {
             client().execute("conversation.get", JSONObject().put("conversation_id", id))
         }
+        if (active?.optString("id") != id) pendingAttachments = emptyList()
         active = record
         error = ""
     }
@@ -123,6 +131,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         val record = withContext(Dispatchers.IO) {
             client().execute("conversation.create", JSONObject())
         }
+        pendingAttachments = emptyList()
         active = record
         conversations = listOf(record) + conversations
         showHistory = false
@@ -150,6 +159,51 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         }
     }
 
+    val attachmentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            runTask {
+                val current = active ?: run { createConversation(); active!! }
+                for (uri in uris.take(20 - pendingAttachments.size)) {
+                    var staged: File? = null
+                    try {
+                        val name = queryAttachmentName(context, uri)
+                        val suffix = name.substringAfterLast('.', "").lowercase()
+                            .takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }?.let { ".$it" } ?: ".bin"
+                        staged = File.createTempFile("csnext-attachment-", suffix, context.cacheDir)
+                        withContext(Dispatchers.IO) {
+                            val source = context.contentResolver.openInputStream(uri)
+                                ?: error("File yang dipilih tidak dapat dibuka")
+                            source.use { input ->
+                                FileOutputStream(staged!!).use { output ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    var total = 0L
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= 512L * 1024L * 1024L) {
+                                            "Ukuran lampiran melebihi batas 512 MB."
+                                        }
+                                        output.write(buffer, 0, count)
+                                    }
+                                }
+                            }
+                            require(staged!!.length() > 0L) { "File yang dipilih kosong." }
+                            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                            client().uploadConversationAttachment(current.optString("id"), name, mime, staged!!)
+                        }.also { attachment ->
+                            pendingAttachments = pendingAttachments + attachment
+                        }
+                    } finally {
+                        staged?.delete()
+                    }
+                }
+            }
+        }
+    }
+
     fun sendDraft() {
         val text = draft.trim()
         if (text.isEmpty() || busy) return
@@ -161,10 +215,12 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                     client().execute(
                         "conversation.message.append",
                         JSONObject().put("conversation_id", current.optString("id"))
-                            .put("message", JSONObject().put("role", "user").put("content", text))
+                            .put("message", JSONObject().put("role", "user").put("content", text)
+                                .put("attachments", JSONArray().apply { pendingAttachments.forEach { put(it) } }))
                     )
                 }
                 openConversation(current.optString("id"))
+                pendingAttachments = emptyList()
                 error = "Pesan tersimpan. Hubungkan provider melalui tombol AI untuk memperoleh jawaban."
                 return@runTask
             }
@@ -178,6 +234,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                             .put("provider", provider.trim())
                             .put("model", model.trim())
                             .put("api_key", apiKey)
+                            .put("attachments", JSONArray().apply { pendingAttachments.forEach { put(it) } })
                     )
                 }
             } catch (e: Exception) {
@@ -185,6 +242,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                 throw e
             }
             openConversation(current.optString("id"))
+            pendingAttachments = emptyList()
         }
     }
 
@@ -330,6 +388,24 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             }
             if (engineReady && !showHistory) {
                 Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    if (pendingAttachments.isNotEmpty()) {
+                        pendingAttachments.forEachIndexed { index, item ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(item.optString("name"), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                TextButton(onClick = { pendingAttachments = pendingAttachments.filterIndexed { i, _ -> i != index } }) {
+                                    Text("Hapus", color = Muted)
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            enabled = !busy && pendingAttachments.size < 20,
+                            onClick = { attachmentPicker.launch(arrayOf("*/*")) }
+                        ) { Text("Lampirkan") }
+                        Spacer(Modifier.weight(1f))
+                        if (busy) Text("Memproses…", color = Muted, fontSize = 11.sp)
+                    }
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
@@ -414,6 +490,14 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             }
         )
     }
+}
+
+private fun queryAttachmentName(context: Context, uri: Uri): String {
+    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    val clean = (name ?: uri.lastPathSegment ?: "attachment.bin")
+        .replace('\\\\', '_').replace('/', '_').trim()
+    return clean.take(240).ifBlank { "attachment.bin" }
 }
 
 private fun JSONArray?.objects(): List<JSONObject> {
