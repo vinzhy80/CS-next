@@ -7,6 +7,7 @@ import java.io.Closeable
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** Product-facing contract; concrete runtimes must preserve CS session/scope boundaries. */
 internal interface AgentRuntimeClient {
@@ -36,7 +37,7 @@ internal class CybaraAgentClient(
     override fun observeSession(sessionId: String, onEvent: (JSONObject) -> Unit): Closeable {
         require(sessionId.matches(Regex("^[A-Za-z0-9_-]{1,128}$"))) { "ID sesi tidak valid" }
         val closed = AtomicBoolean(false)
-        val connectionRef = arrayOfNulls<HttpURLConnection>(1)
+        val connectionRef = AtomicReference<HttpURLConnection?>(null)
         val thread = Thread({
             while (!closed.get()) {
                 var connection: HttpURLConnection? = null
@@ -50,7 +51,8 @@ internal class CybaraAgentClient(
                         setRequestProperty("Accept", "text/event-stream")
                         setRequestProperty("Cache-Control", "no-cache")
                     }
-                    connectionRef[0] = connection
+                    connectionRef.set(connection)
+                    if (closed.get()) connection.disconnect()
                     val code = connection.responseCode
                     check(code in 200..299) { "Status stream Agent merespons HTTP $code" }
                     connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
@@ -75,7 +77,7 @@ internal class CybaraAgentClient(
                     }
                 } finally {
                     connection?.disconnect()
-                    if (connectionRef[0] === connection) connectionRef[0] = null
+                    connectionRef.compareAndSet(connection, null)
                 }
             }
         }, "csnext-agent-status-$sessionId").apply {
@@ -84,7 +86,7 @@ internal class CybaraAgentClient(
         }
         return Closeable {
             closed.set(true)
-            connectionRef[0]?.disconnect()
+            connectionRef.getAndSet(null)?.disconnect()
             thread.interrupt()
         }
     }
