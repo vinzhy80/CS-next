@@ -175,7 +175,7 @@ def respond_to_conversation(
     model: str,
     api_key: str,
 ) -> dict[str, Any]:
-    """Persist a user turn, execute bounded CS research tools if requested, and reply."""
+    """Persist a user turn, run a durable conversation job, and reply."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
         raise WorkspaceError("Provider belum didukung oleh adapter percakapan")
     clean_model = _required_text(model, "Model", 200)
@@ -189,46 +189,85 @@ def respond_to_conversation(
     conversation = get_conversation(conversation_id)
     if conversation.get("status") != "active":
         raise WorkspaceError("Percakapan yang diarsipkan tidak dapat menerima pesan")
-    append_message(conversation_id, {"role": "user", "content": clean_message})
-    endpoint = PROVIDERS[provider]
-    first = _request_completion(endpoint, clean_key, clean_model, _messages(get_conversation(conversation_id)), allow_tools=True)
 
-    tool_results = []
-    if first["tool_calls"]:
-        assistant_content = first["content"] or "Menjalankan pencarian sumber publik."
-        append_message(conversation_id, {
-            "role": "assistant",
-            "content": assistant_content,
-            "metadata": {"tool_calls": first["tool_calls"], "activity": "tool_calls"},
-        })
-        for call in first["tool_calls"]:
-            result = _execute_tool(call)
-            tool_results.append(result)
-            append_message(conversation_id, {
-                "role": "tool",
-                "content": json.dumps(result["result"], ensure_ascii=False, allow_nan=False),
-                "metadata": {"tool_call_id": result["tool_call_id"], "name": result["name"], "status": "completed"},
-            })
-        final = _request_completion(
-            endpoint, clean_key, clean_model,
-            _messages(get_conversation(conversation_id)), allow_tools=False,
-        )
-        if final["tool_calls"] or not final["content"]:
-            raise WorkspaceError("Provider tidak menyelesaikan jawaban setelah hasil tool diterima")
-        answer = final["content"]
-    else:
-        answer = first["content"]
-
-    if len(answer) > _MAX_REPLY_CHARS:
-        answer = answer[:_MAX_REPLY_CHARS].rstrip()
-    assistant_message = append_message(
-        conversation_id,
-        {"role": "assistant", "content": answer, "metadata": {"provider": provider, "model": clean_model}},
+    from engine.conversation_work import create_conversation_job, transition_conversation_job
+    job = create_conversation_job(
+        conversation_id, "agent.respond", "Menjawab percakapan",
+        input_data={"provider": provider, "model": clean_model, "message": clean_message},
     )
-    return {
-        "conversation_id": conversation_id,
-        "assistant_message": assistant_message,
-        "provider": provider,
-        "model": clean_model,
-        "tool_count": len(tool_results),
-    }
+    job_id = job["id"]
+    transition_conversation_job(
+        conversation_id, job_id, "running",
+        checkpoint={"phase": "provider_request", "provider": provider, "model": clean_model},
+    )
+    try:
+        append_message(conversation_id, {"role": "user", "content": clean_message})
+        endpoint = PROVIDERS[provider]
+        first = _request_completion(
+            endpoint, clean_key, clean_model,
+            _messages(get_conversation(conversation_id)), allow_tools=True,
+        )
+
+        tool_results = []
+        if first["tool_calls"]:
+            transition_conversation_job(
+                conversation_id, job_id, "running",
+                checkpoint={"phase": "research_tool", "tool_count": len(first["tool_calls"])},
+            )
+            assistant_content = first["content"] or "Menjalankan pencarian sumber publik."
+            append_message(conversation_id, {
+                "role": "assistant",
+                "content": assistant_content,
+                "metadata": {"tool_calls": first["tool_calls"], "activity": "tool_calls", "job_id": job_id},
+            })
+            for call in first["tool_calls"]:
+                result = _execute_tool(call)
+                tool_results.append(result)
+                append_message(conversation_id, {
+                    "role": "tool",
+                    "content": json.dumps(result["result"], ensure_ascii=False, allow_nan=False),
+                    "metadata": {"tool_call_id": result["tool_call_id"], "name": result["name"], "status": "completed", "job_id": job_id},
+                })
+            transition_conversation_job(
+                conversation_id, job_id, "running",
+                checkpoint={"phase": "provider_final", "tool_count": len(tool_results)},
+            )
+            final = _request_completion(
+                endpoint, clean_key, clean_model,
+                _messages(get_conversation(conversation_id)), allow_tools=False,
+            )
+            if final["tool_calls"] or not final["content"]:
+                raise WorkspaceError("Provider tidak menyelesaikan jawaban setelah hasil tool diterima")
+            answer = final["content"]
+        else:
+            answer = first["content"]
+
+        if len(answer) > _MAX_REPLY_CHARS:
+            answer = answer[:_MAX_REPLY_CHARS].rstrip()
+        assistant_message = append_message(
+            conversation_id,
+            {"role": "assistant", "content": answer, "metadata": {"provider": provider, "model": clean_model, "job_id": job_id}},
+        )
+        transition_conversation_job(
+            conversation_id, job_id, "succeeded",
+            result={"assistant_message_id": assistant_message["id"], "tool_count": len(tool_results)},
+            checkpoint={"phase": "completed"},
+        )
+        return {
+            "conversation_id": conversation_id,
+            "assistant_message": assistant_message,
+            "provider": provider,
+            "model": clean_model,
+            "tool_count": len(tool_results),
+            "job_id": job_id,
+        }
+    except Exception as exc:
+        try:
+            transition_conversation_job(
+                conversation_id, job_id, "failed",
+                error=str(exc)[:4000] or "Agent job gagal",
+                checkpoint={"phase": "failed"},
+            )
+        except Exception:
+            pass
+        raise
