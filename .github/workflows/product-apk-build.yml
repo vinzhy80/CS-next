@@ -9,6 +9,13 @@ on:
       - "spikes/android-runtime/**"
       - "spikes/cybara/**"
       - ".github/workflows/product-apk-build.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - "engine/**"
+      - "spikes/android-runtime/**"
+      - "spikes/cybara/**"
+      - ".github/workflows/product-apk-build.yml"
   workflow_dispatch:
 
 permissions:
