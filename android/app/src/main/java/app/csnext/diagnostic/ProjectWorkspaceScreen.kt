@@ -73,6 +73,10 @@ fun ProjectWorkspaceScreen(
     var searchText by remember { mutableStateOf("") }
     var researchProvider by remember { mutableStateOf("wikipedia") }
     var researchNotice by remember { mutableStateOf("") }
+    var discoveryNextOffset by remember { mutableIntStateOf(0) }
+    var discoveryHasMore by remember { mutableStateOf(false) }
+    var discoveryActiveQuery by remember { mutableStateOf("") }
+    var discoveryActiveProvider by remember { mutableStateOf("") }
     var selectedResearchId by remember { mutableStateOf("") }
     var evidenceReferenceId by remember { mutableStateOf("") }
     var evidenceQuote by remember { mutableStateOf("") }
@@ -309,8 +313,13 @@ fun ProjectWorkspaceScreen(
                     OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cari sumber publik") }, singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Indeks:", color = Muted, fontSize = 11.sp)
-                        listOf("wikipedia", "crossref").forEach { provider ->
-                            TextButton(onClick = { researchProvider = provider }) { Text(if (researchProvider == provider) "[$provider]" else provider) }
+                        listOf("wikipedia", "crossref", "openalex").forEach { provider ->
+                            TextButton(onClick = {
+                                researchProvider = provider
+                                discoveryNextOffset = 0
+                                discoveryHasMore = false
+                                discoveryActiveProvider = ""
+                            }) { Text(if (researchProvider == provider) "[$provider]" else provider) }
                         }
                     }
                     if (researchNotice.isNotBlank()) Text(researchNotice, color = Muted, fontSize = 10.sp)
@@ -362,9 +371,29 @@ fun ProjectWorkspaceScreen(
                     val chosen = research.firstOrNull { it.optString("id") == selectedResearchId }
                     if (chosen != null) {
                         Button(onClick = { perform {
-                            val result = execute("research.discovery.search", JSONObject().put("id", selectedResearchId).put("query", searchText.trim()).put("provider", researchProvider).put("limit", 8))
+                            val query = searchText.trim()
+                            val result = execute("research.discovery.search", JSONObject()
+                                .put("id", selectedResearchId).put("query", query)
+                                .put("provider", researchProvider).put("limit", 8).put("offset", 0))
+                            discoveryActiveQuery = query
+                            discoveryActiveProvider = researchProvider
+                            discoveryNextOffset = result.optInt("next_offset", 0)
+                            discoveryHasMore = result.optBoolean("has_more", false)
                             researchNotice = result.optString("notice")
+                            reload()
                         } }, enabled = searchText.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Cari sumber untuk klaim terpilih") }
+                        if (discoveryHasMore && discoveryActiveQuery == searchText.trim() && discoveryActiveProvider == researchProvider) {
+                            OutlinedButton(onClick = { perform {
+                                val result = execute("research.discovery.search", JSONObject()
+                                    .put("id", selectedResearchId).put("query", discoveryActiveQuery)
+                                    .put("provider", discoveryActiveProvider).put("limit", 8)
+                                    .put("offset", discoveryNextOffset))
+                                discoveryNextOffset = result.optInt("next_offset", 0)
+                                discoveryHasMore = result.optBoolean("has_more", false)
+                                researchNotice = result.optString("notice")
+                                reload()
+                            } }, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan hasil berikutnya") }
+                        }
                     }
                 }
                 StudioTab.PLAN -> {
