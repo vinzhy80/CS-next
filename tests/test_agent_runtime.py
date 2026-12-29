@@ -122,7 +122,37 @@ class ProviderInferenceTests(unittest.TestCase):
         }
         from engine.agent_runtime import _execute_tool
         with self.assertRaisesRegex(WorkspaceError, "tidak tersedia"):
-            _execute_tool(call)
+            _execute_tool(call, self.thread["id"])
+
+    def test_agent_can_save_a_structured_script_artifact(self):
+        tool_call = {
+            "id": "call_artifact_1",
+            "type": "function",
+            "function": {
+                "name": "conversation_artifact_create",
+                "arguments": json.dumps({
+                    "artifact_type": "script",
+                    "title": "Video explainer script",
+                    "payload": {"sections": [{"name": "hook", "text": "Start with the problem."}]},
+                }),
+            },
+        }
+        responses = [
+            self.response({"choices": [{"message": {"content": None, "tool_calls": [tool_call]}}]}),
+            self.response({"choices": [{"message": {"content": "Naskah sudah disimpan sebagai artifact."}}]}),
+        ]
+        with patch("engine.agent_runtime.urlopen", side_effect=responses) as request:
+            result = respond_to_conversation(
+                self.thread["id"], "Buat naskah video explainer dan simpan",
+                provider="groq", model="model-name", api_key="secret-test-key",
+            )
+        from engine.conversation_work import list_conversation_artifacts
+        artifacts = list_conversation_artifacts(self.thread["id"], artifact_type="script")
+        self.assertEqual(len(artifacts), 1)
+        self.assertEqual(artifacts[0]["title"], "Video explainer script")
+        self.assertEqual(artifacts[0]["payload"]["sections"][0]["text"], "Start with the problem.")
+        self.assertEqual(result["tool_count"], 1)
+        self.assertEqual(request.call_count, 2)
 
     def test_provider_failure_keeps_user_turn_without_fabricating_assistant(self):
         with patch("engine.agent_runtime.urlopen", side_effect=OSError("offline")):
