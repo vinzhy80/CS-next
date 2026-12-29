@@ -4,7 +4,7 @@
 
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
-| CF-01 | PARTIAL | A project-independent Conversation persistence module and Bridge actions now exist. Add Android conversation history, composer, message timeline, and first-run empty state; make Conversation the launcher experience. | Fresh install opens a usable conversation without creating a Workspace or Project. |
+| CF-01 | PARTIAL | Conversation persistence, Bridge actions, Android launcher, history, composer, message timeline, and first-run empty state now exist. Complete lifecycle/error handling and prove the launcher works on a fresh install without Workspace/Project setup. | Fresh install opens a usable conversation; thread creation, sending, history, restart recovery, and errors work end-to-end. |
 | CF-02 | PARTIAL | Add conversation/message/attachment persistence APIs. Current engine stores messages and bounded attachment metadata; connect Android document-picker uploads to durable asset records and conversation messages. | User can attach a real file, restart the app, and see/reuse the exact attachment. |
 | CF-03 | TODO | Add a CS-owned agent runtime based on PydanticAI, provider adapters, and scoped CS toolsets. Cybara must become optional compatibility only. | Real provider-backed response and a real CS tool call are visible in a persisted conversation. |
 | CF-04 | TODO | Move new jobs and artifact ownership to conversation scope; retain nullable Workspace context and legacy Project provenance. | New conversation can create, resume, and inspect jobs/artifacts without a Project ID. |
