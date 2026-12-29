@@ -78,6 +78,10 @@ class ConversationPersistenceTests(unittest.TestCase):
             {"role": ["user"], "content": "x"},
             {"role": "user", "content": ""},
             {"role": "user", "content": "x", "attachments": [{"name": "../escape"}]},
+            {"role": "user", "content": "x", "attachments": [{"name": "folder/file.pdf"}]},
+            {"role": "user", "content": "x", "attachments": [{"name": "folder\\\\file.pdf"}]},
+            {"role": "user", "content": "x", "attachments": [{"name": "C:\\\\private\\\\file.pdf"}]},
+            {"role": "user", "content": "x", "attachments": [{"name": ".."}]},
             {"role": "user", "content": "x", "metadata": ["not", "object"]},
         ]
         for message in invalid:
