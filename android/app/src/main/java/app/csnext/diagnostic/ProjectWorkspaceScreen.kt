@@ -79,6 +79,7 @@ private enum class StudioTab(val label: String) {
 fun ProjectWorkspaceScreen(
     workspaceId: String,
     projectId: String,
+    initialPrompt: String = "",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -90,7 +91,7 @@ fun ProjectWorkspaceScreen(
         CsBridgeClient("http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
     }
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf(StudioTab.RESEARCH) }
+    var tab by remember(workspaceId, projectId, initialPrompt) { mutableStateOf(if (initialPrompt.isNotBlank()) StudioTab.AGENT else StudioTab.RESEARCH) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var research by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -151,7 +152,7 @@ fun ProjectWorkspaceScreen(
     var analysisReferenceId by remember { mutableStateOf("") }
     var analysisText by remember { mutableStateOf("") }
     var referenceAnalysisPrompt by remember { mutableStateOf("") }
-    var agentPrefill by remember { mutableStateOf("") }
+    var agentPrefill by remember(workspaceId, projectId) { mutableStateOf(initialPrompt) }
 
     var conceptAngle by remember { mutableStateOf("") }
     var conceptHook by remember { mutableStateOf("") }
