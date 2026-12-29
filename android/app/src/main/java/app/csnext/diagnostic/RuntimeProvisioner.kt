@@ -87,10 +87,18 @@ object RuntimeProvisioner {
 
             val backup = File(context.filesDir, "csengine-old")
             backup.deleteRecursively()
-            if (target.exists() && !target.renameTo(backup)) {
-                target.deleteRecursively()
+            val hadPreviousEngine = target.exists()
+            if (hadPreviousEngine) {
+                check(target.renameTo(backup)) {
+                    "Cannot preserve the existing CS engine before updating it"
+                }
             }
-            check(staging.renameTo(target)) { "Cannot activate extracted CS engine" }
+            if (!staging.renameTo(target)) {
+                if (hadPreviousEngine && backup.exists() && !backup.renameTo(target)) {
+                    log("FAIL: new CS engine could not be activated and the previous engine remains in csengine-old.")
+                }
+                throw IllegalStateException("Cannot activate extracted CS engine")
+            }
             backup.deleteRecursively()
             log("CS engine extracted ($fileCount files).")
             return target
