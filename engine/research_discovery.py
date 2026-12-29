@@ -87,6 +87,8 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
         raise WorkspaceError("Timeout pencarian harus antara 1 dan 20 detik")
     if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 10_000:
         raise WorkspaceError("Offset pencarian harus antara 0 dan 10000")
+    if provider == "openalex" and offset % limit:
+        raise WorkspaceError("Offset OpenAlex harus kelipatan limit halaman")
     query = query.strip()
     if provider == "wikipedia":
         params = urlencode({"action": "query", "list": "search", "srsearch": query,
