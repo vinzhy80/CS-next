@@ -463,7 +463,10 @@ fun ProjectWorkspaceScreen(
                         Text(concept.optString("angle").ifBlank { "Konsep belum disusun" }, fontWeight = FontWeight.Medium)
                         Text("Hook: " + concept.optString("hook").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
                         Text("Audiens: " + concept.optString("audience").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        Text("Janji: " + concept.optString("promise").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
                         Text("Format: " + concept.optString("format").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        Text("Pembeda: " + concept.optString("differentiator").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        Text("Struktur: " + concept.optString("structure").ifBlank { "—" }, fontSize = 12.sp, color = Muted)
                         TextButton(onClick = {
                             conceptAngle = concept.optString("angle"); conceptHook = concept.optString("hook")
                             conceptAudience = concept.optString("audience"); conceptPromise = concept.optString("promise")
