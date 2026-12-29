@@ -528,6 +528,9 @@ fun ProjectWorkspaceScreen(
                         StudioCard {
                             Text(asset.optString("title"), fontWeight = FontWeight.Medium)
                             Text("${asset.optString("asset_type")} · ${asset.optString("mime_type")} · ${asset.optLong("size_bytes") / 1024} KB", color = Muted, fontSize = 11.sp)
+                            val dimensions = if (asset.optInt("width") > 0 && asset.optInt("height") > 0) "${asset.optInt("width")}×${asset.optInt("height")}" else "dimensi belum tersedia"
+                            val duration = if (asset.optLong("duration_ms") > 0L) " · ${asset.optLong("duration_ms") / 1000.0}s" else ""
+                            Text("$dimensions$duration · SHA-256 ${asset.optString("sha256").take(12)}…", color = Muted, fontSize = 10.sp)
                             Text("Hak pakai: ${asset.optString("rights_state", "unknown")}", color = if (asset.optString("rights_state") == "verified") Accent else Muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = {
