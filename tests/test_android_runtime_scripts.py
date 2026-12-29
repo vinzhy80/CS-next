@@ -40,6 +40,9 @@ class CurrentProductUiTests(unittest.TestCase):
         self.assertIn("ActivityResultContracts.OpenMultipleDocuments()", source)
         self.assertIn("uploadConversationAttachment", source)
         self.assertIn("conversation.artifact.list", source)
+        self.assertIn("Cari percakapan", source)
+        self.assertIn("conversation.update", source)
+        self.assertIn('put("status", "archived")', source)
         self.assertIn("Android Keystore", source)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
