@@ -61,6 +61,14 @@ Replace Cybara only if evidence shows one or more of the following cannot be res
 
 Any replacement must be compared against the same acceptance cases. A prompt-only wrapper or raw model API call is not an equivalent replacement for a persistent tool-using agent runtime.
 
+## Alternative candidates reviewed
+
+- **Goose + ACP providers:** worth benchmarking if reuse of existing CLI/subscription authentication becomes a priority. Its documentation describes ACP providers that can reuse subscriptions and pass MCP extensions through, but currently documents no session fork/resume for those ACP sessions. Android ARM64/PRoot suitability and resource cost are not established. References: https://goose-docs.ai/docs/guides/acp-providers and https://goose-docs.ai/docs/getting-started/providers/
+- **Pydantic AI / Pydantic AI Harness:** useful if CS decides to own its own agent runtime and wants typed tools, provider adapters, structured output and selectable durable-execution engines. It is a Python framework/SDK, not a ready-made hosted agent runtime or a drop-in mobile chat service; CS would need to build and maintain sessions, orchestration, persistence, permissions, UI and operations. References: https://pydantic.dev/docs/ai/overview/ and https://pydantic.dev/docs/ai/production/
+- **Raw provider API / prompt-only agent:** smaller, but not equivalent. It would leave session persistence, tool orchestration, MCP lifecycle, retry/recovery, approvals and provider routing to CS.
+
+These candidates do not currently justify removing Cybara. Goose should be evaluated if subscription/ACP reuse is more important than full session continuity; Pydantic AI should be evaluated only as a deliberate move to a CS-owned runtime, not as a quick binary replacement.
+
 ## Portability requirement
 
 Keep the product-facing Agent contract independent from Cybara-specific API shapes. The current implementation may use Cybara's local REST API, but CS domain operations, Workspace/Project scope, session ownership and UI state must remain behind a CS-owned adapter. Future adapters may use ACP, MCP, a CLI/OAuth runtime or another local/hosted agent without rewriting the content engine.
