@@ -114,8 +114,6 @@ def import_conversation_attachment(
         "size_bytes": total,
         "sha256": digest.hexdigest(),
         "source_uri": f"conversation://{conversation_id}/attachments/{asset_id}",
-        "stored_name": target.name,
-        "created_at": _now(),
     }
 
 
