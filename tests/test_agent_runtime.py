@@ -63,6 +63,43 @@ class ProviderInferenceTests(unittest.TestCase):
         self.assertNotIn("secret-test-key", json.dumps(saved))
         self.assertNotIn("secret-test-key", json.dumps(result))
 
+    def test_provider_retries_rate_limit_once_then_returns_response(self):
+        from urllib.error import HTTPError
+        from email.message import Message
+        from engine.agent_runtime import _request_completion
+
+        headers = Message()
+        headers["Retry-After"] = "0"
+        limited = HTTPError("https://provider.invalid", 429, "rate limited", headers, BytesIO(b"{}"))
+        success = self.response({"choices": [{"message": {"content": "Recovered."}}]})
+        with patch("engine.agent_runtime.urlopen", side_effect=[limited, success]) as request, patch(
+            "engine.agent_runtime.time.sleep"
+        ) as sleep:
+            result = _request_completion(
+                "https://provider.invalid/chat/completions", "secret", "model",
+                [{"role": "user", "content": "hello"}], allow_tools=False,
+            )
+        self.assertEqual(result["content"], "Recovered.")
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once_with(0.0)
+
+    def test_provider_does_not_retry_non_transient_client_errors(self):
+        from urllib.error import HTTPError
+        from email.message import Message
+        from engine.agent_runtime import _request_completion
+
+        rejected = HTTPError("https://provider.invalid", 401, "unauthorized", Message(), BytesIO(b"{}"))
+        with patch("engine.agent_runtime.urlopen", side_effect=rejected) as request, patch(
+            "engine.agent_runtime.time.sleep"
+        ) as sleep:
+            with self.assertRaisesRegex(WorkspaceError, "HTTP 401"):
+                _request_completion(
+                    "https://provider.invalid/chat/completions", "secret", "model",
+                    [{"role": "user", "content": "hello"}], allow_tools=False,
+                )
+        request.assert_called_once()
+        sleep.assert_not_called()
+
     def test_model_can_call_allowlisted_research_tool_and_receive_real_result(self):
         tool_call = {
             "id": "call_research_1",
