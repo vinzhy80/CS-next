@@ -110,6 +110,10 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         self.assertFalse(crossref["has_more"])
         self.assertIn("offset=6", get_json.call_args.args[0])
 
+    def test_openalex_offset_must_align_to_page_size(self):
+        with self.assertRaises(WorkspaceError):
+            search_public_sources("topic", provider="openalex", limit=10, offset=5)
+
     def test_public_discovery_rejects_invalid_offset(self):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", offset=-1)
