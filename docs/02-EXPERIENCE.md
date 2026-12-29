@@ -59,4 +59,4 @@ These are conceptual areas, not a mandate for four permanent bottom-navigation t
 
 ## Current implementation status
 
-The current HomeActivity is still Workspace/Project-first and does not satisfy this experience contract. It must be replaced as the launcher experience, not cosmetically restyled. The Conversation-first architecture and migration requirements are specified in [00 — Conversation-first architecture](00-CONVERSATION-FIRST-ARCHITECTURE.md). No claim of a working chat should be made until conversation persistence, provider-backed inference, CS tool execution, and failure recovery are connected.
+The launcher has been replaced with an initial Conversation-first shell backed by local Conversation persistence. It supports creating/selecting threads, loading message history, and saving user messages. This is not yet a functioning AI chat: provider-backed inference, CS tool execution, attachment ingestion, and recovery of in-flight agent jobs remain incomplete. The Conversation-first architecture and migration requirements are specified in [00 — Conversation-first architecture](00-CONVERSATION-FIRST-ARCHITECTURE.md).
