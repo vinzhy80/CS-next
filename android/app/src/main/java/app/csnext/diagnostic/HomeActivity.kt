@@ -111,17 +111,6 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         )
     }
 
-    suspend fun refreshConversations(selectId: String? = active?.optString("id")) {
-        val data = withContext(Dispatchers.IO) {
-            client().execute("conversation.list", JSONObject().put("limit", 100))
-        }
-        conversations = data.optJSONArray("conversations").objects()
-        val target = conversations.firstOrNull { it.optString("id") == selectId }
-        if (target != null) openConversation(target.optString("id"))
-        else if (active == null && conversations.isNotEmpty()) openConversation(conversations.first().optString("id"))
-        else if (active == null && conversations.isEmpty()) createConversation()
-    }
-
     suspend fun openConversation(id: String) {
         val record = withContext(Dispatchers.IO) {
             client().execute("conversation.get", JSONObject().put("conversation_id", id))
@@ -138,6 +127,17 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         conversations = listOf(record) + conversations
         showHistory = false
         error = ""
+    }
+
+    suspend fun refreshConversations(selectId: String? = active?.optString("id")) {
+        val data = withContext(Dispatchers.IO) {
+            client().execute("conversation.list", JSONObject().put("limit", 100))
+        }
+        conversations = data.optJSONArray("conversations").objects()
+        val target = conversations.firstOrNull { it.optString("id") == selectId }
+        if (target != null) openConversation(target.optString("id"))
+        else if (active == null && conversations.isNotEmpty()) openConversation(conversations.first().optString("id"))
+        else if (active == null && conversations.isEmpty()) createConversation()
     }
 
     fun runTask(block: suspend () -> Unit) {
