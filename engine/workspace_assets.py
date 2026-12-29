@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import stat
+import subprocess
 import tempfile
 import uuid
 from pathlib import Path
@@ -49,6 +50,41 @@ def _child(root: Path, name: str, *, create: bool = False) -> Path:
     if not path.exists() or not path.is_dir() or path.resolve(strict=True).parent != root:
         raise WorkspaceError(f"Direktori Media Library {name} tidak ditemukan atau tidak aman")
     return path.resolve(strict=True)
+
+
+def _make_asset_thumbnail(source: Path, target: Path, asset_type: str) -> dict[str, Any] | None:
+    """Create a bounded JPEG preview when the packaged FFmpeg runtime supports it."""
+    if asset_type not in {"image", "video", "audio"}:
+        return None
+    binary = os.environ.get("CSNEXT_FFMPEG", "").strip() or "ffmpeg"
+    command = [binary, "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+    if asset_type == "video":
+        command.extend(["-ss", "0.5"])
+    command.extend(["-i", str(source)])
+    if asset_type == "audio":
+        command.extend(["-filter_complex", "showwavespic=s=640x160:colors=white", "-frames:v", "1"])
+    else:
+        command.extend(["-frames:v", "1", "-vf", "scale=480:480:force_original_aspect_ratio=decrease"])
+    command.extend(["-q:v", "5", str(target)])
+    try:
+        subprocess.run(command, check=True, capture_output=True, timeout=20)
+        if not target.is_file() or target.is_symlink():
+            return None
+        size = target.stat().st_size
+        if size <= 0 or size > 2 * 1024 * 1024:
+            target.unlink(missing_ok=True)
+            return None
+        digest = hashlib.sha256()
+        with target.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(128 * 1024), b""):
+                digest.update(chunk)
+        return {"thumbnail_path": f"files/{target.name}", "thumbnail_size_bytes": size, "thumbnail_sha256": digest.hexdigest(), "thumbnail_state": "available"}
+    except (OSError, subprocess.SubprocessError):
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return {"thumbnail_state": "unavailable"}
 
 
 def _normalize_id(value: str) -> str:
@@ -278,6 +314,9 @@ def import_workspace_asset(
             except OSError:
                 pass
 
+    thumbnail_file = files / f"{asset_id}.thumbnail.jpg"
+    thumbnail_info = _make_asset_thumbnail(final_file, thumbnail_file, asset_type) or {"thumbnail_state": "not_applicable"}
+
     now = _now()
     record = {
         "schema_version": 1, "id": asset_id, "workspace_id": workspace_id,
@@ -285,6 +324,7 @@ def import_workspace_asset(
         "file_name": source.name, "stored_path": f"files/{stored_name}",
         "mime_type": mimetypes.guess_type(source.name)[0] or "application/octet-stream",
         "size_bytes": copied, "sha256": digest.hexdigest(), "tags": clean_tags,
+        **thumbnail_info,
         "rights_state": "unknown", "rights_review": None,
         "created_at": now, "updated_at": now,
     }
@@ -293,6 +333,7 @@ def import_workspace_asset(
     except Exception:
         try:
             final_file.unlink()
+            thumbnail_file.unlink(missing_ok=True)
         except OSError:
             pass
         raise
