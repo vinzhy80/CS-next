@@ -559,6 +559,13 @@ def create_handoff_export(
             "size_bytes": asset.get("size_bytes", 0),
             "sha256": asset.get("sha256", ""),
             "source_scope": asset.get("source_scope", "project"),
+            "rights_state": asset.get("rights_state", "unknown"),
+            "rights_review": asset.get("rights_review") if isinstance(asset.get("rights_review"), dict) else None,
+            "rights_accepted": bool(asset.get("rights_accepted", False)),
+            "source_url": asset.get("source_url", ""),
+            "source_provider": asset.get("source_provider", ""),
+            "creator": asset.get("creator", ""),
+            "attribution": asset.get("attribution", ""),
             "archive_path": f"media/{asset['id']}{suffix}",
         })
 
