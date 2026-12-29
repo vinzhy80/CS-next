@@ -188,8 +188,19 @@ internal object RuntimeSetup {
             link.delete()
             Os.symlink(target, link.absolutePath)
         }
-        prefix.deleteRecursively()
-        check(staging.renameTo(prefix)) { "Tidak dapat mengaktifkan bootstrap" }
+        val backup = File(context.filesDir, "usr-old")
+        backup.deleteRecursively()
+        val hadPreviousPrefix = prefix.exists()
+        if (hadPreviousPrefix) {
+            check(prefix.renameTo(backup)) { "Tidak dapat mempertahankan bootstrap sebelumnya" }
+        }
+        if (!staging.renameTo(prefix)) {
+            if (hadPreviousPrefix && backup.exists() && !backup.renameTo(prefix)) {
+                log("FAIL: bootstrap baru gagal diaktifkan; bootstrap lama masih tersimpan di usr-old.")
+            }
+            throw IllegalStateException("Tidak dapat mengaktifkan bootstrap")
+        }
+        backup.deleteRecursively()
         File(context.filesDir, "home").mkdirs()
         File(prefix, "tmp").mkdirs()
         configureApt(context, prefix)
