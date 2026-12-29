@@ -99,6 +99,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
     var bridge by remember { mutableStateOf(RuntimeStatusStore.readBridge(context)) }
     var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var artifacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var jobs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedArtifact by remember { mutableStateOf<JSONObject?>(null) }
     var active by remember { mutableStateOf<JSONObject?>(null) }
     var draft by remember { mutableStateOf("") }
@@ -128,11 +129,13 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         val loaded = withContext(Dispatchers.IO) {
             val record = client().execute("conversation.get", JSONObject().put("conversation_id", id))
             val saved = client().execute("conversation.artifact.list", JSONObject().put("conversation_id", id))
-            record to saved
+            val work = client().execute("conversation.job.list", JSONObject().put("conversation_id", id))
+            Triple(record, saved, work)
         }
         if (active?.optString("id") != id) pendingAttachments = emptyList()
         active = loaded.first
         artifacts = loaded.second.optJSONArray("artifacts").objects()
+        jobs = loaded.third.optJSONArray("jobs").objects()
         error = ""
     }
 
@@ -142,6 +145,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
         }
         pendingAttachments = emptyList()
         artifacts = emptyList()
+        jobs = emptyList()
         active = record
         conversations = listOf(record) + conversations
         showHistory = false
@@ -425,6 +429,42 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                                 }
                             }
                         }
+                        items(jobs, key = { "job-${it.optString("id")}" }) { job ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFFF0F3F0),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Pekerjaan", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                        Text(job.optString("status").replace('_', ' '), color = if (job.optString("status") == "failed") Color(0xFF9B3838) else Accent, fontSize = 11.sp)
+                                    }
+                                    Text(job.optString("title"), color = Ink, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                    if (job.optString("error").isNotBlank()) {
+                                        Text(job.optString("error"), color = Color(0xFF9B3838), fontSize = 11.sp, maxLines = 3)
+                                    }
+                                    if (job.optString("status") == "failed" && job.optString("type") == "agent.respond") {
+                                        TextButton(
+                                            enabled = !busy && apiKey.isNotBlank() && model.isNotBlank(),
+                                            onClick = {
+                                                runTask {
+                                                    withContext(Dispatchers.IO) {
+                                                        client().execute(
+                                                            "agent.retry",
+                                                            JSONObject().put("conversation_id", active?.optString("id"))
+                                                                .put("job_id", job.optString("id"))
+                                                                .put("api_key", apiKey)
+                                                        )
+                                                    }
+                                                    openConversation(active?.optString("id").orEmpty())
+                                                }
+                                            }
+                                        ) { Text("Coba ulang") }
+                                    }
+                                }
+                            }
+                        }
                         items(artifacts, key = { "artifact-${it.optString("id")}" }) { artifact ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable { selectedArtifact = artifact },
@@ -546,6 +586,7 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
                             if (active?.optString("id") == id) {
                                 active = null
                                 artifacts = emptyList()
+                                jobs = emptyList()
                             }
                             archiveTarget = null
                             refreshConversations(selectId = null)
