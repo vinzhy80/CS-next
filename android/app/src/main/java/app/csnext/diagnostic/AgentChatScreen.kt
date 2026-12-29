@@ -37,6 +37,7 @@ internal fun AgentChatScreen(
     val port = prefs.getInt("gateway_port", 4269)
     val savedGatewayKey = prefs.getString("gateway_api_key", "").orEmpty()
     val sessionKey = remember(workspaceId, projectId) { "agent_session_${workspaceId}_${projectId}" }
+    val draftKey = remember(workspaceId, projectId) { "agent_draft_${workspaceId}_${projectId}" }
     val readyKey = "cybara_agent_configured"
 
     var provider by remember { mutableStateOf(prefs.getString("provider", "kilo").orEmpty().ifBlank { "kilo" }) }
@@ -48,10 +49,17 @@ internal fun AgentChatScreen(
     var showSettings by remember { mutableStateOf(!configured) }
     var sessionId by remember { mutableStateOf(prefs.getString(sessionKey, "").orEmpty()) }
     var messages by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var draft by remember { mutableStateOf(initialPrompt) }
+    var draft by remember { mutableStateOf(initialPrompt.ifBlank { prefs.getString(draftKey, "").orEmpty() }) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+
+    LaunchedEffect(initialPrompt, draftKey) {
+        if (initialPrompt.isNotBlank()) {
+            draft = initialPrompt
+            prefs.edit().putString(draftKey, initialPrompt).apply()
+        }
+    }
 
     fun client(): AgentRuntimeClient = CybaraAgentClient(port, prefs.getString("gateway_api_key", "").orEmpty())
 
@@ -107,6 +115,7 @@ internal fun AgentChatScreen(
         scope.launch {
             busy = true
             error = ""
+            prefs.edit().putString(draftKey, text).apply()
             messages = messages + ("user" to text)
             draft = ""
             try {
@@ -129,6 +138,7 @@ internal fun AgentChatScreen(
                 val reply = response.optJSONObject("message")?.optString("content").orEmpty()
                 check(reply.isNotBlank()) { "Gateway tidak mengembalikan isi jawaban Agent." }
                 messages = messages + ("assistant" to reply)
+                prefs.edit().remove(draftKey).apply()
                 status = "Jawaban diterima dari Agent."
             } catch (e: Exception) {
                 draft = text
@@ -219,7 +229,10 @@ internal fun AgentChatScreen(
         if (configured) {
             OutlinedTextField(
                 value = draft,
-                onValueChange = { draft = it },
+                onValueChange = {
+                    draft = it
+                    prefs.edit().putString(draftKey, it).apply()
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Instruksi untuk Agent") },
                 minLines = 2,
