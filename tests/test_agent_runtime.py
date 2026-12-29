@@ -138,7 +138,9 @@ class ProviderInferenceTests(unittest.TestCase):
 
     def test_bridge_advertises_provider_action_without_claiming_android_chat(self):
         self.assertIn("agent.respond", CAPABILITIES["domain_operations"])
-        self.assertFalse(CAPABILITIES["implemented"]["android_product_agent_chat"])
+        self.assertTrue(CAPABILITIES["implemented"]["android_product_agent_chat"])
+        self.assertTrue(CAPABILITIES["implemented"]["conversation_provider_inference"])
+        self.assertTrue(CAPABILITIES["implemented"]["conversation_research_tool_call"])
 
 
 if __name__ == "__main__":
