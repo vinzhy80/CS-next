@@ -9,7 +9,7 @@ import java.net.URL
 /** Product-facing contract; concrete runtimes must preserve CS session/scope boundaries. */
 internal interface AgentRuntimeClient {
     fun health(): JSONObject
-    fun sendMessage(message: String, sessionId: String? = null): JSONObject
+    fun sendMessage(message: String, sessionId: String? = null, agentId: String? = null): JSONObject
     fun getSession(sessionId: String): JSONObject
     fun sessionMessages(session: JSONObject): List<Pair<String, String>>
 }
@@ -26,10 +26,11 @@ internal class CybaraAgentClient(
 
     override fun health(): JSONObject = request("GET", "/api/health")
 
-    override fun sendMessage(message: String, sessionId: String?): JSONObject {
+    override fun sendMessage(message: String, sessionId: String?, agentId: String?): JSONObject {
         require(message.isNotBlank()) { "Pesan tidak boleh kosong" }
         val body = JSONObject().put("message", message.trim()).put("queueMode", "queue")
         if (!sessionId.isNullOrBlank()) body.put("sessionId", sessionId)
+        if (!agentId.isNullOrBlank()) body.put("agentId", agentId)
         return request("POST", "/api/chat", body)
     }
 
