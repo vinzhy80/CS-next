@@ -241,11 +241,11 @@ CAPABILITIES = {
         "still_carousel_overlay_compositing": True,
         "caption_generation_from_script": True,
         "srt_caption_export": True,
-        "cybara_agent_execution": True,
         "android_document_picker": True,
         "authenticated_workspace_media_upload": True,
     },
     "not_implemented": {
+        "cybara_agent_execution": True,
         "android_product_agent_chat": True,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
