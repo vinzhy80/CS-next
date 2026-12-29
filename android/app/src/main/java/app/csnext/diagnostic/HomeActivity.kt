@@ -152,10 +152,19 @@ private fun ConversationHome(onStartRuntime: () -> Unit, onStartBridge: () -> Un
             if (RuntimeSetup.isRuntimeReady(context) && bridge.first != "running" && !CsBridgeService.isRunning) {
                 onStartBridge()
             }
-            if (bridge.first == "running" && active == null && loading) {
-                runTask { refreshConversations() }
-            }
             delay(1500)
+        }
+    }
+
+    LaunchedEffect(bridge.first) {
+        if (bridge.first == "running" && active == null && loading) {
+            try {
+                refreshConversations()
+                loading = false
+            } catch (e: Exception) {
+                error = e.message ?: "Percakapan belum dapat dimuat"
+                loading = false
+            }
         }
     }
 
