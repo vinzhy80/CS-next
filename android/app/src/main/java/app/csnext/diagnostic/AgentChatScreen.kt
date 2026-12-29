@@ -28,6 +28,7 @@ import java.security.SecureRandom
 internal fun AgentChatScreen(
     workspaceId: String,
     projectId: String,
+    initialPrompt: String = "",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -47,7 +48,7 @@ internal fun AgentChatScreen(
     var showSettings by remember { mutableStateOf(!configured) }
     var sessionId by remember { mutableStateOf(prefs.getString(sessionKey, "").orEmpty()) }
     var messages by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var draft by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf(initialPrompt) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
