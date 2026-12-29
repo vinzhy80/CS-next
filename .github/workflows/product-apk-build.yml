@@ -75,12 +75,12 @@ jobs:
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
           {
-            echo "## CS-next product debug APK"
-            echo "- Source commit: `$(git rev-parse HEAD)`"
-            echo "- Artifact: `cs-next-product-debug.apk`"
-            echo "- Size: `$SIZE` bytes"
-            echo "- SHA-256: `$SHA`"
-            echo "- Build-only workflow: no test tasks were invoked."
+            printf "%s\\n" "## CS-next product debug APK"
+            printf "%s\\n" "- Source commit: `$(git rev-parse HEAD)`"
+            printf "%s\\n" "- Artifact: `cs-next-product-debug.apk`"
+            printf "%s\\n" "- Size: `$SIZE` bytes"
+            printf "%s\\n" "- SHA-256: `$SHA`"
+            printf "%s\\n" "- Build-only workflow: no test tasks were invoked."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload product debug APK
