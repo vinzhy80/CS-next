@@ -45,6 +45,11 @@ class ContentValidationTests(unittest.TestCase):
         check = next(item for item in result["checks"] if item["id"] == "media.rights_review")
         self.assertEqual(check["status"], "warning")
         self.assertIn("bukan clearance hukum", check["detail"])
+        with_evidence = validate_content_payload("media_plan", {
+            "assets": [{"name": "licensed.jpg", "rights_status": "licensed", "license_url": "https://example.org/license"}]
+        })
+        evidenced = next(item for item in with_evidence["checks"] if item["id"] == "media.rights_review")
+        self.assertEqual(evidenced["status"], "pass")
 
     def test_rejects_invalid_and_oversized_payloads(self):
         with self.assertRaises(WorkspaceError):
