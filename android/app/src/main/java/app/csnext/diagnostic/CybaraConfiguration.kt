@@ -62,16 +62,23 @@ internal object CybaraConfiguration {
                     put("CYBARA_CONFIRM_GOOGLE_FREE", "1")
                 }
             }
-            run(context, "run-debian-register-provider.sh", env, log)
-            // Save provider preferences only after Cybara accepted the provider
-            // and agent. A failed registration must not look configured next time.
+            var registeredAgentId = ""
+            run(context, "run-debian-register-provider.sh", env) { line ->
+                if (line.startsWith("agent_id=")) registeredAgentId = line.substringAfter('=').trim()
+                log(line)
+            }
+            require(Regex("^[A-Za-z0-9_-]{1,128}$").matches(registeredAgentId)) {
+                "Cybara tidak mengembalikan ID Agent CS-next yang valid"
+            }
+            // Persist the exact configured agent only after provider/agent registration succeeds.
             check(
                 context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE).edit()
                     .putString("provider", provider).putString("model", model)
+                    .putString("agent_id", registeredAgentId)
                     .putString("gateway_url", gatewayUrl).putString("gateway_api_key", gatewayKey)
                     .putInt("gateway_port", gatewayUrl.substringAfterLast(':').toInt())
                     .commit()
-            ) { "Tidak dapat menyimpan pengaturan provider dan gateway" }
+            ) { "Tidak dapat menyimpan pengaturan provider, Agent, dan gateway" }
             log("PASS: provider '$provider' tersimpan di Cybara.")
         } finally {
             keyFile.delete()
