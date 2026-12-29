@@ -91,6 +91,7 @@ def prepare_manual_publication(
         warnings.append("no_media_attached")
     if not any(selected.get(key) for key in ("body", "caption")):
         warnings.append("no_copy_text")
+    warnings = list(dict.fromkeys(warnings))
     return {
         "kind": "manual_publication_handoff",
         "workspace_id": workspace_id, "project_id": project_id,
