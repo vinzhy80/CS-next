@@ -4,14 +4,33 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -23,8 +42,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.Closeable
-import java.util.UUID
 import java.security.SecureRandom
+import java.util.UUID
 
 @Composable
 internal fun AgentChatScreen(
@@ -32,7 +51,7 @@ internal fun AgentChatScreen(
     projectId: String,
     initialPrompt: String = "",
     onInitialPromptConsumed: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("provider-settings", Context.MODE_PRIVATE) }
@@ -91,7 +110,6 @@ internal fun AgentChatScreen(
                 withContext(Dispatchers.IO) {
                     CybaraConfiguration.prepareGatewayCredentials(context, gatewayKey.trim(), port)
                     ensureCybaraGatewayReady(context, port, gatewayKey.trim())
-
                     CybaraConfiguration.registerProvider(
                         context, provider, model.trim(), providerKey.trim(),
                         "http://127.0.0.1:$port", gatewayKey.trim(), confirmFreeTier
@@ -192,145 +210,205 @@ internal fun AgentChatScreen(
         }
     }
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("AGENT WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold)
-                Text("Asisten Project", fontSize = 20.sp, color = Ink, fontWeight = FontWeight.SemiBold)
-                Text("Konteks dibatasi ke Workspace dan Project aktif melalui MCP.", fontSize = 11.sp, color = Muted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CsDot(if (configured) CsSuccess else CsWarning)
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        if (configured) "Agent terhubung ke Project ini" else "Agent belum aktif",
+                        color = CsInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    )
+                }
+                Text(
+                    "Akses dibatasi ke Workspace dan Project aktif melalui MCP.",
+                    color = CsMuted, fontSize = 11.sp, lineHeight = 16.sp,
+                )
             }
-            if (configured) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Tutup setelan" else "Setelan") }
+            if (configured) CsGhostButton(if (showSettings) "Tutup" else "Setelan", onClick = { showSettings = !showSettings })
         }
 
         if (showSettings) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Hubungkan runtime Agent", color = Ink, fontWeight = FontWeight.SemiBold)
-                    Text("Cybara adalah mesin orkestrasi Agent, bukan model AI. CS-next menyiapkan Kilo Auto Free sebagai pilihan awal tanpa API key. Ketersediaan dan batas gratis mengikuti Kilo.", color = Muted, fontSize = 11.sp)
-                    Text("Provider awal", color = Muted, fontSize = 11.sp)
-                    Text("Kilo Auto Free · tanpa API key atau ID model manual", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    TextButton(onClick = { showAdvancedProvider = !showAdvancedProvider }) {
-                        Text(if (showAdvancedProvider) "Sembunyikan provider lain" else "Provider lain (opsional)")
+            CsCard(containerColor = CsCard) {
+                CsSectionLabel("Hubungkan runtime Agent")
+                Text(
+                    "Cybara adalah mesin orkestrasi Agent, bukan model AI. CS-next menyiapkan Kilo Auto Free sebagai pilihan awal tanpa API key.",
+                    color = CsMuted, fontSize = 11.sp, lineHeight = 16.sp,
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CsCardHigh,
+                    border = BorderStroke(1.dp, CsStroke),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Provider awal", color = CsMuted, fontSize = 10.sp)
+                        Text("Kilo Auto Free · tanpa API key atau ID model manual", color = CsInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    if (showAdvancedProvider) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("kilo", "openrouter", "groq", "google", "z.ai").forEach { value ->
-                                FilterChip(selected = provider == value, onClick = { provider = value }, label = { Text(value, fontSize = 10.sp) })
-                            }
+                }
+                CsTextAction(if (showAdvancedProvider) "Sembunyikan provider lain" else "Provider lain (opsional)", onClick = { showAdvancedProvider = !showAdvancedProvider })
+                if (showAdvancedProvider) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("kilo", "openrouter", "groq", "google", "z.ai").forEach { value ->
+                            CsPill(value, selected = provider == value, onClick = { provider = value })
                         }
                     }
-                    if (provider == "kilo") {
-                        Text("Model awal: Kilo Auto Free (kilo-auto/free). Tidak perlu memasukkan ID model atau API key. Model gratis dapat berubah, dibatasi, dan tidak dijamin selalu tersedia.", color = Muted, fontSize = 11.sp)
-                    } else {
-                        OutlinedTextField(model, { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ID model persis") }, singleLine = true)
-                    }
-                    if (provider != "kilo") {
-                        OutlinedTextField(providerKey, { providerKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API key provider") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    }
-                    Text("Kunci gateway lokal dibuat otomatis dan disimpan di perangkat.", color = Muted, fontSize = 10.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = confirmFreeTier, onCheckedChange = { confirmFreeTier = it })
-                        Text(if (provider == "kilo") "Saya setuju prompt/hasil dapat diteruskan, dicatat, dan digunakan untuk peningkatan layanan oleh penyedia pihak ketiga. Saya tidak akan mengirim rahasia atau data sensitif." else "Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
-                    }
-                    Button(
-                        onClick = { setup() },
-                        enabled = !busy && model.isNotBlank() && gatewayKey.trim().length >= 32 && (if (provider == "kilo") confirmFreeTier else providerKey.isNotBlank()),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Accent)
-                    ) { Text(if (configured) "Simpan dan sambungkan ulang" else if (provider == "kilo") "Aktifkan Agent gratis" else "Siapkan Agent") }
-                    Text("Gateway hanya mendengarkan loopback perangkat. API key provider tidak ditampilkan kembali setelah proses konfigurasi.", color = Muted, fontSize = 10.sp)
                 }
-            }
-        } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFFF5F7F5),
-                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
-            ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Agent terhubung ke Project ini", color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-                    Text("Percakapan menggunakan provider yang dikonfigurasi di runtime Cybara. Biaya, kuota, dan ketersediaan mengikuti provider tersebut.", color = Muted, fontSize = 10.sp)
+                if (provider == "kilo") {
+                    Text(
+                        "Model awal: Kilo Auto Free (kilo-auto/free). Tidak perlu memasukkan ID model atau API key. Ketersediaan dan batas gratis mengikuti penyedia.",
+                        color = CsMuted, fontSize = 11.sp, lineHeight = 16.sp,
+                    )
+                } else {
+                    CsField(model, { model = it }, "ID model persis", singleLine = true)
                 }
+                if (provider != "kilo") {
+                    CsField(providerKey, { providerKey = it }, "API key provider", singleLine = true)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = confirmFreeTier,
+                        onCheckedChange = { confirmFreeTier = it },
+                        colors = CheckboxDefaults.colors(checkedColor = CsAccent, uncheckedColor = CsMuted, checkmarkColor = CsAccentInk),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        if (provider == "kilo") "Saya setuju prompt/hasil dapat diteruskan, dicatat, dan digunakan untuk peningkatan layanan oleh penyedia pihak ketiga. Saya tidak akan mengirim rahasia atau data sensitif."
+                        else "Saya sudah memeriksa syarat dan batas tier gratis provider.",
+                        color = CsMuted, fontSize = 10.sp, lineHeight = 15.sp,
+                    )
+                }
+                CsPrimaryButton(
+                    text = if (configured) "Simpan dan sambungkan ulang" else if (provider == "kilo") "Aktifkan Agent gratis" else "Siapkan Agent",
+                    onClick = { setup() },
+                    enabled = !busy && model.isNotBlank() && gatewayKey.trim().length >= 32 && (if (provider == "kilo") confirmFreeTier else providerKey.isNotBlank()),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Kunci gateway lokal dibuat otomatis dan disimpan di perangkat. Gateway hanya mendengarkan loopback.",
+                    color = CsDim, fontSize = 10.sp, lineHeight = 15.sp,
+                )
             }
         }
 
         if (busy) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(streamStatus.ifBlank { "Agent sedang bekerja…" }, Modifier.weight(1f), color = Muted, fontSize = 11.sp)
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            try {
-                                val result = withContext(Dispatchers.IO) { client().stopSession(sessionId) }
-                                status = if (result.optBoolean("stopped")) "Permintaan penghentian diterima oleh Cybara." else result.optString("error").ifBlank { "Tidak ada proses Agent aktif untuk dihentikan." }
-                            } catch (e: Exception) {
-                                error = e.message ?: "Gagal menghentikan Agent"
+            CsCard(containerColor = CsCard) {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = CsAccent, trackColor = CsCardHigh)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(streamStatus.ifBlank { "Agent sedang bekerja…" }, Modifier.weight(1f), color = CsMuted, fontSize = 11.sp)
+                    CsTextAction(
+                        "Hentikan",
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) { client().stopSession(sessionId) }
+                                    status = if (result.optBoolean("stopped")) "Permintaan penghentian diterima oleh Cybara." else result.optString("error").ifBlank { "Tidak ada proses Agent aktif untuk dihentikan." }
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Gagal menghentikan Agent"
+                                }
                             }
-                        }
-                    },
-                    enabled = sessionId.isNotBlank()
-                ) { Text("Hentikan Agent") }
+                        },
+                        enabled = sessionId.isNotBlank(),
+                    )
+                }
             }
         }
-        if (status.isNotBlank()) Text(status, color = Muted, fontSize = 11.sp)
-        if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 11.sp)
+        if (status.isNotBlank()) Text(status, color = CsMuted, fontSize = 11.sp, lineHeight = 16.sp)
+        if (error.isNotBlank()) Text(error, color = CsDanger, fontSize = 11.sp, lineHeight = 16.sp)
 
-        messages.takeLast(16).forEach { (role, text) ->
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(9.dp),
-                color = if (role == "user") Color(0xFFEAF0EB) else Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+        if (messages.isEmpty() && !streamingReply.isNotBlank() && configured) {
+            CsCard(containerColor = CsCard) {
+                Text("Mulai percakapan", color = CsInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    "Tulis arahan, pertanyaan, atau minta Agent menjalankan riset, menyusun konsep, membuat naskah, dan merencanakan scene. Semua hasil tetap dapat ditinjau di tahap lain.",
+                    color = CsMuted, fontSize = 12.sp, lineHeight = 18.sp,
+                )
+            }
+        }
+
+        messages.takeLast(24).forEach { (role, text) ->
+            val isUser = role == "user"
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
             ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (role == "user") "ANDA" else "AGENT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                    Text(text, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(if (isUser) 0.88f else 0.96f),
+                    shape = RoundedCornerShape(
+                        topStart = 18.dp, topEnd = 18.dp,
+                        bottomStart = if (isUser) 18.dp else 5.dp,
+                        bottomEnd = if (isUser) 5.dp else 18.dp,
+                    ),
+                    color = if (isUser) CsAccent else CsCard,
+                    border = if (isUser) null else BorderStroke(1.dp, CsStrokeSoft),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            if (isUser) "ANDA" else "AGENT",
+                            color = if (isUser) CsAccentInk.copy(alpha = 0.65f) else CsBlue,
+                            fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp,
+                        )
+                        Text(text, color = if (isUser) CsAccentInk else CsInk, fontSize = 13.sp, lineHeight = 19.sp)
+                    }
                 }
             }
         }
 
         if (streamingReply.isNotBlank()) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(9.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
+                modifier = Modifier.fillMaxWidth(0.96f),
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 5.dp, bottomEnd = 18.dp),
+                color = CsCard,
+                border = BorderStroke(1.dp, CsStroke),
             ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("AGENT · LANGSUNG", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                    Text(streamingReply, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("AGENT · LANGSUNG", color = CsBlue, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                    Text(streamingReply, color = CsInk, fontSize = 13.sp, lineHeight = 19.sp)
                 }
             }
         }
 
         if (configured) {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = {
-                    draft = it
-                    prefs.edit().putString(draftKey, it).apply()
-                },
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Instruksi untuk Agent") },
-                minLines = 2,
-                maxLines = 5
-            )
-            Button(
-                onClick = { send() },
-                enabled = !busy && draft.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent)
-            ) { Text(if (busy) "Memproses…" else "Kirim ke Agent") }
-            Text("Agent dapat membaca konteks Project dan menggunakan operasi CS yang terdaftar. Periksa hasil dan perubahan sebelum menyetujuinya.", color = Muted, fontSize = 10.sp)
+                shape = RoundedCornerShape(22.dp),
+                color = CsCardHigh,
+                border = BorderStroke(1.dp, CsStroke),
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CsField(
+                        value = draft,
+                        onValueChange = {
+                            draft = it
+                            prefs.edit().putString(draftKey, it).apply()
+                        },
+                        label = "Instruksi untuk Agent",
+                        minLines = 2,
+                        maxLines = 5,
+                        singleLine = false,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Periksa hasil dan perubahan sebelum menyetujuinya.",
+                            color = CsDim, fontSize = 10.sp, modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (!busy && draft.isNotBlank()) CsAccent else CsStroke)
+                                .clickable(enabled = !busy && draft.isNotBlank()) { send() }
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
+                        ) {
+                            Text(if (busy) "Memproses…" else "Kirim", color = if (!busy && draft.isNotBlank()) CsAccentInk else CsMuted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
         } else {
-            Text("Konfigurasikan gateway dan provider untuk mengaktifkan percakapan Agent. Tanpa provider yang dapat diakses, CS tetap dapat digunakan untuk alur manual.", color = Muted, fontSize = 11.sp)
+            Text(
+                "Konfigurasikan gateway dan provider untuk mengaktifkan percakapan Agent. Tanpa provider, CS tetap dapat digunakan untuk alur manual.",
+                color = CsMuted, fontSize = 11.sp, lineHeight = 16.sp,
+            )
         }
     }
 }
@@ -361,4 +439,3 @@ private fun ensureCybaraGatewayReady(context: Context, port: Int, apiKey: String
     }
     check(healthy) { "Gateway Cybara belum siap setelah 5 menit. Periksa log runtime, jaringan, dan ruang penyimpanan." }
 }
-

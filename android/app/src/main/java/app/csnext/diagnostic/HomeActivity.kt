@@ -6,20 +6,44 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -29,27 +53,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import org.json.JSONArray
 import java.security.SecureRandom
 
-internal val Ink = Color(0xFF202522)
-internal val Muted = Color(0xFF69736D)
-private val Paper = Color(0xFFF7F8F5)
-internal val Accent = Color(0xFF315C4A)
+private enum class RootTab(val label: String, val glyph: String) {
+    HOME("Beranda", "⌂"),
+    STUDIO("Studio", "▶"),
+    LIBRARY("Pustaka", "▤"),
+    SYSTEM("Sistem", "◉"),
+}
 
 class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(247, 248, 245)
-        window.navigationBarColor = android.graphics.Color.rgb(247, 248, 245)
+        window.statusBarColor = android.graphics.Color.rgb(11, 11, 12)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 11, 12)
         @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = 0
         ensureBridgeToken(this)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Accent, onPrimary = Color.White, background = Paper, surface = Color.White, onSurface = Ink, onBackground = Ink)) {
-                ContentStudioHome(
+            CsTheme {
+                CsNextRoot(
                     onStartRuntime = { RuntimeProvisioningService.requestStart(this) },
-                    onStartBridge = { startBridge() }
+                    onStartBridge = { startBridge() },
                 )
             }
         }
@@ -74,69 +99,60 @@ class HomeActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> Unit) {
+private fun CsNextRoot(onStartRuntime: () -> Unit, onStartBridge: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var runtime by remember { mutableStateOf(RuntimeStatusStore.read(context)) }
     var bridge by remember { mutableStateOf(RuntimeStatusStore.readBridge(context)) }
+    var tab by remember { mutableStateOf(RootTab.HOME) }
     var workspaces by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var selected by remember { mutableStateOf<JSONObject?>(null) }
+    var selectedWorkspace by remember { mutableStateOf<JSONObject?>(null) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedProject by remember { mutableStateOf<JSONObject?>(null) }
-    var researchItems by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var contentItems by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var showResearch by remember { mutableStateOf(false) }
-    var showConcept by remember { mutableStateOf(false) }
-    var showContent by remember { mutableStateOf(false) }
-    var researchClaim by remember { mutableStateOf("") }
-    var conceptAngle by remember { mutableStateOf("") }
-    var conceptHook by remember { mutableStateOf("") }
-    var contentTitle by remember { mutableStateOf("") }
-    var contentBody by remember { mutableStateOf("") }
-    var contentType by remember { mutableStateOf("article") }
+    var quickIdea by remember { mutableStateOf("") }
+    var quickPrompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var showWorkspace by remember { mutableStateOf(false) }
-    var showProject by remember { mutableStateOf(false) }
-    var showDna by remember { mutableStateOf(false) }
-    var showWorkspaceTools by remember { mutableStateOf(false) }
+    var showWorkspaceDialog by remember { mutableStateOf(false) }
+    var showProjectDialog by remember { mutableStateOf(false) }
     var workspaceName by remember { mutableStateOf("") }
     var workspaceDescription by remember { mutableStateOf("") }
     var projectTitle by remember { mutableStateOf("") }
     var projectBrief by remember { mutableStateOf("") }
-    var quickIdea by remember { mutableStateOf("") }
-    var quickPrompt by remember { mutableStateOf("") }
 
     fun client(): CsBridgeClient {
         val prefs = context.getSharedPreferences(CsBridgeService.PREFS, Context.MODE_PRIVATE)
-        return CsBridgeClient("http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
+        return CsBridgeClient(
+            "http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}",
+            prefs.getString("bridge_token", "").orEmpty(),
+        )
     }
-    suspend fun loadWorkspaces() {
+
+    suspend fun loadWorkspaces(selectId: String = selectedWorkspace?.optString("id").orEmpty()) {
         val data = withContext(Dispatchers.IO) { client().execute("workspace.list", JSONObject()) }
-        val rows = data.optJSONArray("workspaces").asObjects()
-        val selectedId = selected?.optString("id")
+        val rows = data.optJSONArray("workspaces").objects()
         workspaces = rows
-        selected = rows.firstOrNull { it.optString("id") == selectedId }
+        selectedWorkspace = rows.firstOrNull { it.optString("id") == selectId } ?: rows.firstOrNull()
         error = ""
     }
-    suspend fun loadProjects(id: String) {
-        val data = withContext(Dispatchers.IO) { client().execute("project.list", JSONObject().put("workspace_id", id)) }
-        projects = data.optJSONArray("projects").asObjects()
-        error = ""
+
+    suspend fun loadProjects() {
+        val workspaceId = selectedWorkspace?.optString("id").orEmpty()
+        if (workspaceId.isBlank()) {
+            projects = emptyList()
+            return
+        }
+        val data = withContext(Dispatchers.IO) {
+            client().execute("project.list", JSONObject().put("workspace_id", workspaceId))
+        }
+        projects = data.optJSONArray("projects").objects()
     }
-    suspend fun loadProjectData(workspaceId: String, projectId: String) {
-        val input = JSONObject().put("workspace_id", workspaceId).put("project_id", projectId)
-        val research = withContext(Dispatchers.IO) { client().execute("research.list", input) }
-        val content = withContext(Dispatchers.IO) { client().execute("content.list", input) }
-        researchItems = research.optJSONArray("research").asObjects()
-        contentItems = content.optJSONArray("content").asObjects()
-    }
+
     fun perform(block: suspend () -> Unit) {
         scope.launch {
             busy = true
             error = ""
-            try { block() } catch (e: Exception) { error = e.message ?: "Operasi gagal" }
-            finally { busy = false }
+            try { block() } catch (e: Exception) { error = e.message ?: "Operasi gagal" } finally { busy = false }
         }
     }
 
@@ -152,354 +168,618 @@ private fun ContentStudioHome(onStartRuntime: () -> Unit, onStartBridge: () -> U
     LaunchedEffect(bridge.first) {
         if (bridge.first == "running") {
             repeat(6) {
-                try {
-                    loadWorkspaces()
-                    return@LaunchedEffect
-                } catch (e: Exception) {
+                try { loadWorkspaces(); return@LaunchedEffect } catch (e: Exception) {
                     error = e.message ?: "Bridge belum merespons"
                     delay(1200)
                 }
             }
         }
     }
-    LaunchedEffect(selected?.optString("id"), bridge.first) {
-        val id = selected?.optString("id").orEmpty()
-        if (id.isNotBlank() && bridge.first == "running") {
-            try { loadProjects(id) } catch (e: Exception) { error = e.message ?: "Project tidak dapat dimuat" }
-        } else if (id.isBlank()) projects = emptyList()
-    }
-    LaunchedEffect(selected?.optString("id"), selectedProject?.optString("id"), bridge.first) {
-        val workspaceId = selected?.optString("id").orEmpty()
-        val projectId = selectedProject?.optString("id").orEmpty()
-        if (workspaceId.isNotBlank() && projectId.isNotBlank() && bridge.first == "running") {
-            try { loadProjectData(workspaceId, projectId) }
-            catch (e: Exception) { error = e.message ?: "Data Project tidak dapat dimuat" }
-        } else {
-            researchItems = emptyList()
-            contentItems = emptyList()
-        }
+    LaunchedEffect(selectedWorkspace?.optString("id"), bridge.first) {
+        if (selectedWorkspace?.optString("id").orEmpty().isNotBlank() && bridge.first == "running") {
+            try { loadProjects() } catch (e: Exception) { error = e.message ?: "Project tidak dapat dimuat" }
+        } else projects = emptyList()
     }
 
-    Surface(Modifier.fillMaxSize(), color = Paper) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("CS-next", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text("CONTENT STUDIO", fontSize = 9.sp, letterSpacing = 1.8.sp, color = Muted)
-                }
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (bridge.first == "running") Color(0xFFE7F0E9) else Color(0xFFF0F1EE),
-                    border = BorderStroke(1.dp, if (bridge.first == "running") Color(0xFFD2E1D6) else Color(0xFFE3E5E1))
-                ) {
-                    Text(
-                        if (bridge.first == "running") "MESIN SIAP" else "MENYIAPKAN",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        fontSize = 9.sp, letterSpacing = 0.8.sp,
-                        color = if (bridge.first == "running") Accent else Muted,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-            Text(
-                when {
-                    bridge.first == "running" && selected != null -> selected?.optString("name").orEmpty()
-                    bridge.first == "running" -> "Apa yang ingin kamu buat?"
-                    runtime.phase == RuntimeStatusStore.Phase.FAILED -> "Mesin kerja perlu diperbaiki"
-                    else -> "Menyiapkan ruang kreatif"
-                },
-                fontSize = if (bridge.first == "running") 25.sp else 23.sp,
-                fontWeight = FontWeight.SemiBold, color = Ink
-            )
-            if (bridge.first == "running") {
-                Text(
-                    "Mulai dari ide, lalu kembangkan bersama agent menjadi konten siap ditinjau.",
-                    color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+    fun startFromIdea() {
+        val brief = quickIdea.trim()
+        perform {
+            val workspace = selectedWorkspace ?: workspaces.firstOrNull() ?: withContext(Dispatchers.IO) {
+                client().execute(
+                    "workspace.create",
+                    JSONObject()
+                        .put("name", "Studio Utama")
+                        .put("description", "Workspace utama untuk mengembangkan berbagai jenis konten.")
+                        .put("dna", JSONObject())
                 )
             }
+            val workspaceId = workspace.optString("id")
+            require(workspaceId.isNotBlank()) { "Workspace tidak berhasil disiapkan." }
+            val title = brief.replace(Regex("\\s+"), " ").take(72).ifBlank { "Konten baru" }
+            val project = withContext(Dispatchers.IO) {
+                client().execute(
+                    "project.create",
+                    JSONObject().put("workspace_id", workspaceId).put("title", title).put("brief", brief)
+                )
+            }
+            require(project.optString("id").isNotBlank()) { "Ruang konten tidak berhasil dibuat." }
+            quickPrompt = starterPrompt(brief)
+            loadWorkspaces(workspaceId)
+            loadProjects()
+            selectedProject = project
+            quickIdea = ""
+        }
+    }
 
-            if (bridge.first != "running") {
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        when (runtime.phase) {
-                            RuntimeStatusStore.Phase.FAILED -> runtime.error.ifBlank { "Persiapan mesin kerja belum berhasil." }
-                            RuntimeStatusStore.Phase.READY -> "Lingkungan lokal siap. Menghubungkan layanan data."
-                            else -> runtime.message.ifBlank { bridge.second.ifBlank { "CS sedang menyiapkan mesin kerja lokal." } }
-                        },
-                        color = Muted, fontSize = 14.sp, lineHeight = 21.sp
+    if (selectedProject != null) {
+        CsBackground {
+            Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
+                ProjectWorkspaceScreen(
+                    workspaceId = selectedWorkspace?.optString("id").orEmpty(),
+                    projectId = selectedProject?.optString("id").orEmpty(),
+                    projectTitle = selectedProject?.optString("title").orEmpty().ifBlank { "Project" },
+                    initialPrompt = quickPrompt,
+                    onInitialPromptConsumed = { quickPrompt = "" },
+                    onExit = { selectedProject = null; quickPrompt = ""; tab = RootTab.HOME },
+                )
+            }
+        }
+        return
+    }
+
+    val bridgeRunning = bridge.first == "running"
+
+    CsBackground {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (tab) {
+                    RootTab.HOME -> HomeTabContent(
+                        bridgeRunning = bridgeRunning,
+                        runtime = runtime,
+                        bridge = bridge,
+                        workspaces = workspaces,
+                        selectedWorkspace = selectedWorkspace,
+                        projects = projects,
+                        quickIdea = quickIdea,
+                        onQuickIdeaChange = { quickIdea = it },
+                        busy = busy,
+                        error = error,
+                        onStartIdea = { startFromIdea() },
+                        onSelectWorkspace = { ws -> selectedWorkspace = ws; scope.launch { try { loadProjects() } catch (_: Exception) {} } },
+                        onNewWorkspace = { workspaceName = ""; workspaceDescription = ""; showWorkspaceDialog = true },
+                        onOpenProject = { project -> selectedProject = project; quickPrompt = "" },
+                        onOpenSystem = { tab = RootTab.SYSTEM },
+                        onRetryRuntime = onStartRuntime,
+                        onRetryBridge = onStartBridge,
                     )
-                    Spacer(Modifier.height(18.dp))
-                    if (runtime.phase == RuntimeStatusStore.Phase.FAILED) {
-                        Button(
-                            onClick = onStartRuntime,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Accent),
-                            shape = RoundedCornerShape(10.dp)
-                        ) { Text("Coba lagi") }
-                    } else if (runtime.phase == RuntimeStatusStore.Phase.READY) {
-                        Button(
-                            onClick = onStartBridge,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Accent),
-                            shape = RoundedCornerShape(10.dp)
-                        ) { Text("Hubungkan layanan") }
-                    } else {
-                        LinearProgressIndicator(
-                            Modifier.fillMaxWidth(),
-                            color = Accent,
-                            trackColor = Color(0xFFE6EAE6)
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text("Persiapan berjalan otomatis. Halaman ini akan terbuka saat siap.", color = Muted, fontSize = 11.sp)
-                    }
-                }
-            } else {
-                if (selectedProject == null) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Mulai dari ide", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        OutlinedTextField(
-                            value = quickIdea,
-                            onValueChange = { quickIdea = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Ceritakan konten yang ingin dibuat. Tidak perlu mengisi brief atau DNA satu per satu.") },
-                            minLines = 3,
-                            maxLines = 6
-                        )
-                        Button(
-                            onClick = {
-                                val brief = quickIdea.trim()
-                                perform {
-                                    val workspace = selected ?: workspaces.firstOrNull() ?: withContext(Dispatchers.IO) {
-                                        client().execute("workspace.create", JSONObject()
-                                            .put("name", "Studio Utama")
-                                            .put("description", "Workspace utama untuk mengembangkan berbagai jenis konten.")
-                                            .put("dna", JSONObject()))
-                                    }
-                                    val workspaceId = workspace.optString("id")
-                                    require(workspaceId.isNotBlank()) { "Workspace tidak berhasil disiapkan." }
-                                    val title = brief.replace(Regex("\\s+"), " ").take(72).ifBlank { "Konten baru" }
-                                    val project = withContext(Dispatchers.IO) {
-                                        client().execute("project.create", JSONObject()
-                                            .put("workspace_id", workspaceId)
-                                            .put("title", title)
-                                            .put("brief", brief))
-                                    }
-                                    require(project.optString("id").isNotBlank()) { "Ruang konten tidak berhasil dibuat." }
-                                    loadWorkspaces()
-                                    loadProjects(workspaceId)
-                                    selected = workspace
-                                    selectedProject = project
-                                    quickPrompt = """Bantu saya mulai dan mengembangkan konten ini sampai siap ditinjau. Instruksi dan brief asli pengguna berikut adalah sumber utama: 
-
-$brief
-
-Jangan meminta pengguna mengisi formulir panjang. Mulai dengan cs.get_context untuk membaca konteks Project. Gunakan informasi yang sudah tersedia di brief, Workspace DNA, referensi, riset, dan aset. Simpulkan detail yang wajar sebagai asumsi sementara dan tandai asumsi tersebut. Jika DNA Workspace kosong, susun usulan DNA ringkas dari brief dan gunakan sementara; minta persetujuan sebelum menyimpannya dengan cs.patch_workspace_dna. Ajukan hanya satu pertanyaan jika benar-benar menghambat keputusan penting; jika tidak, lanjutkan. Untuk riset, gunakan cs.search_public_sources (Wikipedia, Crossref, OpenAlex), simpan hanya sumber nyata melalui cs.create_reference, buat klaim melalui cs.create_research_claim, ambil teks sumber dengan cs.capture_research_source, dan lampirkan kutipan persis melalui cs.add_research_evidence. Klaim tetap belum terverifikasi sampai ditinjau manusia. Setelah riset cukup, siapkan dan simpan treatment dengan cs.prepare_creative_treatment dan cs.save_creative_treatment; simpan naskah serta scene plan melalui cs.save_creative_artifact bila format konten membutuhkannya. Mulai dengan memahami tujuan, format, audiens, dan batasan; bedakan fakta, interpretasi, asumsi, dan ide; kemudian tawarkan arah konsep yang berbeda beserta alasan dan rekomendasi. Jangan mengarang sumber, fakta, akses akun, atau hasil produksi. Simpan hasil ke Project melalui operasi CS yang tersedia dan minta persetujuan untuk keputusan kreatif/publikasi yang berdampak. Pengguna tetap memegang persetujuan akhir."""
-                                    quickIdea = ""
-                                }
-                            },
-                            enabled = !busy && quickIdea.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Accent)
-                        ) { Text(if (busy) "Menyiapkan ruang konten…" else "Mulai dengan Agent") }
-                        Text("Workspace dan Project disiapkan otomatis. Detail yang belum diketahui akan ditangani Agent secara bertahap.", color = Muted, fontSize = 11.sp)
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(when { selectedProject != null -> "RUANG PROJECT"; selected == null -> "WORKSPACE"; else -> "PROJECT" }, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (selectedProject != null) TextButton(onClick = { selectedProject = null }) { Text("Daftar Project") }
-                    else if (selected != null) TextButton(onClick = { selected = null; projects = emptyList(); showWorkspaceTools = false }) { Text("Semua Workspace") }
-                    if (selectedProject == null) Button(onClick = {
-                        if (selected == null) { workspaceName = ""; workspaceDescription = ""; showWorkspace = true }
-                        else { projectTitle = ""; projectBrief = ""; showProject = true }
-                    }, enabled = !busy && !showWorkspaceTools, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(if (selected == null) "Workspace baru" else "Project baru") }
-                }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-                if (error.isNotBlank()) Text(error, color = Color(0xFF9B3838), fontSize = 12.sp)
-                if (selectedProject != null) {
-                    ProjectWorkspaceScreen(
-                        workspaceId = selected?.optString("id").orEmpty(),
-                        projectId = selectedProject?.optString("id").orEmpty(),
-                        initialPrompt = quickPrompt,
-                        onInitialPromptConsumed = { quickPrompt = "" },
-                        modifier = Modifier.weight(1f)
+                    RootTab.STUDIO -> StudioTabContent(
+                        bridgeRunning = bridgeRunning,
+                        workspaces = workspaces,
+                        selectedWorkspace = selectedWorkspace,
+                        projects = projects,
+                        busy = busy,
+                        error = error,
+                        onSelectWorkspace = { ws -> selectedWorkspace = ws; scope.launch { try { loadProjects() } catch (_: Exception) {} } },
+                        onNewWorkspace = { workspaceName = ""; workspaceDescription = ""; showWorkspaceDialog = true },
+                        onNewProject = { projectTitle = ""; projectBrief = ""; showProjectDialog = true },
+                        onOpenProject = { project -> selectedProject = project; quickPrompt = "" },
+                        onRefresh = { perform { loadWorkspaces(); loadProjects() } },
                     )
-                } else if (selected == null) {
-                    if (workspaces.isEmpty()) Text("Belum ada Workspace. Buat ruang kerja untuk menyimpan DNA, referensi, pengetahuan, akun, dan hasil konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(workspaces, key = { it.optString("id") }) { ws ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { selected = ws },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
-                            ) {
-                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(ws.optString("name"), fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(ws.optString("description").ifBlank { "DNA dan arahan kreatif belum diisi." }, fontSize = 12.sp, color = Muted, maxLines = 2)
-                                    Text("Buka Workspace", fontSize = 12.sp, color = Accent, fontWeight = FontWeight.Medium)
-                                }
+                    RootTab.LIBRARY -> {
+                        val workspaceId = selectedWorkspace?.optString("id").orEmpty()
+                        if (workspaceId.isBlank()) {
+                            Column(Modifier.fillMaxSize().padding(20.dp)) {
+                                CsScreenHeader("Pustaka", "Pilih atau buat Workspace untuk mengelola DNA, pengetahuan, referensi, dan akun.")
+                                Spacer(Modifier.height(16.dp))
+                                CsGhostButton("Pilih Workspace", onClick = { tab = RootTab.HOME })
                             }
+                        } else {
+                            WorkspaceToolsScreen(workspaceId = workspaceId, onBack = null, modifier = Modifier.fillMaxSize())
                         }
                     }
-                } else if (showWorkspaceTools) {
-                    WorkspaceToolsScreen(
-                        workspaceId = selected?.optString("id").orEmpty(),
-                        onBack = { showWorkspaceTools = false },
-                        modifier = Modifier.weight(1f)
+                    RootTab.SYSTEM -> SystemTabContent(
+                        runtime = runtime,
+                        bridge = bridge,
+                        bridgeRunning = bridgeRunning,
+                        onCreateWorkspace = { workspaceName = ""; workspaceDescription = ""; showWorkspaceDialog = true },
+                        onRetryRuntime = onStartRuntime,
+                        onRetryBridge = onStartBridge,
+                        onRefresh = { perform { loadWorkspaces(); loadProjects() } },
+                        busy = busy,
+                        context = context,
                     )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("WORKSPACE", fontSize = 10.sp, letterSpacing = 1.3.sp, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { showDna = true }) { Text("Atur DNA") }
-                        TextButton(onClick = { showWorkspaceTools = true }) { Text("Kelola") }
-                    }
-                    Text(selected?.optString("description").orEmpty().ifBlank { "Atur identitas Workspace, lalu kelola referensi, pengetahuan, akun, dan provider AI." }, color = Muted, fontSize = 13.sp)
-                    if (projects.isEmpty()) Text("Belum ada Project. Buat Project untuk memulai pekerjaan konten.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(projects, key = { it.optString("id") }) { project ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { selectedProject = project },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, Color(0xFFE5E9E5))
-                            ) {
-                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(project.optString("title"), fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(project.optString("brief").ifBlank { "Brief belum diisi." }, color = Muted, fontSize = 12.sp, maxLines = 3)
-                                    Text("Status: " + project.optString("status", "draft"), color = Muted, fontSize = 11.sp)
-                                    Text("Buka Project", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
                 }
             }
+            CsBottomBar(current = tab, onSelect = { tab = it })
         }
     }
 
-    if (showWorkspace) SimpleDialog("Workspace baru", "Buat Workspace", { showWorkspace = false }, {
-        perform {
-            val created = withContext(Dispatchers.IO) { client().execute("workspace.create", JSONObject().put("name", workspaceName.trim()).put("description", workspaceDescription.trim()).put("dna", JSONObject())) }
-            loadWorkspaces()
-            selected = created
+    if (showWorkspaceDialog) {
+        CsDialog(
+            title = "Workspace baru",
+            action = "Buat Workspace",
+            dismiss = { showWorkspaceDialog = false },
+            confirm = {
+                perform {
+                    val created = withContext(Dispatchers.IO) {
+                        client().execute(
+                            "workspace.create",
+                            JSONObject().put("name", workspaceName.trim())
+                                .put("description", workspaceDescription.trim())
+                                .put("dna", JSONObject())
+                        )
+                    }
+                    loadWorkspaces(created.optString("id"))
+                    loadProjects()
+                }
+                showWorkspaceDialog = false
+            },
+            canConfirm = workspaceName.isNotBlank(),
+        ) {
+            CsField(workspaceName, { workspaceName = it }, "Nama Workspace")
+            CsField(workspaceDescription, { workspaceDescription = it }, "Deskripsi")
         }
-        showWorkspace = false
-    }, canConfirm = workspaceName.isNotBlank()) {
-        OutlinedTextField(workspaceName, { workspaceName = it }, label = { Text("Nama Workspace") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(workspaceDescription, { workspaceDescription = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
     }
 
-    if (showProject) SimpleDialog("Project baru", "Buat Project", { showProject = false }, {
-        val id = selected?.optString("id").orEmpty()
-        perform {
-            withContext(Dispatchers.IO) { client().execute("project.create", JSONObject().put("workspace_id", id).put("title", projectTitle.trim()).put("brief", projectBrief.trim())) }
-            loadProjects(id)
-        }
-        showProject = false
-    }, canConfirm = projectTitle.isNotBlank()) {
-        OutlinedTextField(projectTitle, { projectTitle = it }, label = { Text("Nama Project") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(projectBrief, { projectBrief = it }, label = { Text("Brief awal") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-    }
-
-    if (showResearch && selected != null && selectedProject != null) SimpleDialog("Catat klaim riset", "Simpan klaim", { showResearch = false }, {
-        val w = selected!!.optString("id")
-        val p = selectedProject!!.optString("id")
-        perform {
-            withContext(Dispatchers.IO) { client().execute("research.create", JSONObject().put("workspace_id", w).put("project_id", p).put("claim", researchClaim.trim()).put("verdict", "unverified")) }
-            loadProjectData(w, p)
-        }
-        showResearch = false
-    }, canConfirm = researchClaim.isNotBlank()) {
-        OutlinedTextField(researchClaim, { researchClaim = it }, label = { Text("Klaim atau pertanyaan yang perlu diverifikasi") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-        Text("Klaim baru disimpan sebagai belum terverifikasi. Tambahkan sumber dan bukti sebelum menyatakan fakta didukung.", color = Muted, fontSize = 11.sp)
-    }
-
-    if (showConcept && selected != null && selectedProject != null) SimpleDialog("Kembangkan konsep", "Simpan konsep", { showConcept = false }, {
-        val w = selected!!.optString("id")
-        val p = selectedProject!!.optString("id")
-        perform {
-            withContext(Dispatchers.IO) {
-                client().execute("planning.save", JSONObject().put("workspace_id", w).put("project_id", p)
-                    .put("concept", JSONObject().put("angle", conceptAngle.trim()).put("hook", conceptHook.trim())))
-            }
-        }
-        showConcept = false
-    }, canConfirm = conceptAngle.isNotBlank()) {
-        OutlinedTextField(conceptAngle, { conceptAngle = it }, label = { Text("Sudut pandang / ide utama") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-        OutlinedTextField(conceptHook, { conceptHook = it }, label = { Text("Hook (opsional)") }, modifier = Modifier.fillMaxWidth())
-    }
-
-    if (showContent && selected != null && selectedProject != null) SimpleDialog("Draft konten", "Simpan draft", { showContent = false }, {
-        val w = selected!!.optString("id")
-        val p = selectedProject!!.optString("id")
-        perform {
-            withContext(Dispatchers.IO) {
-                client().execute("content.create", JSONObject().put("workspace_id", w).put("project_id", p)
-                    .put("title", contentTitle.trim()).put("content_type", contentType.trim())
-                    .put("body", contentBody).put("language", "id").put("status", "draft"))
-            }
-            loadProjectData(w, p)
-        }
-        showContent = false
-    }, canConfirm = contentTitle.isNotBlank()) {
-        OutlinedTextField(contentTitle, { contentTitle = it }, label = { Text("Judul konten") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(contentType, { contentType = it }, label = { Text("Jenis (article, video, social_post, dll.)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(contentBody, { contentBody = it }, label = { Text("Isi draft") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-    }
-
-    if (showDna && selected != null) {
-        val original = selected!!.optJSONObject("dna") ?: JSONObject()
-        var purpose by remember(selected?.optString("id")) { mutableStateOf(original.optString("purpose")) }
-        var audience by remember(selected?.optString("id")) { mutableStateOf(original.optString("audience")) }
-        var positioning by remember(selected?.optString("id")) { mutableStateOf(original.optString("positioning")) }
-        var voice by remember(selected?.optString("id")) { mutableStateOf(original.optString("voice")) }
-        var standards by remember(selected?.optString("id")) { mutableStateOf(original.optString("content_standards")) }
-        var constraints by remember(selected?.optString("id")) { mutableStateOf(original.optString("constraints")) }
-        SimpleDialog("DNA Workspace", "Simpan DNA", { showDna = false }, {
-            val id = selected?.optString("id").orEmpty()
-            val dna = JSONObject(original.toString()).put("purpose", purpose.trim()).put("audience", audience.trim())
-                .put("positioning", positioning.trim()).put("voice", voice.trim())
-                .put("content_standards", standards.trim()).put("constraints", constraints.trim())
-            perform {
-                val updated = withContext(Dispatchers.IO) { client().execute("workspace.update_dna", JSONObject().put("workspace_id", id).put("dna", dna)) }
-                selected = updated
-                loadWorkspaces()
-            }
-            showDna = false
-        }) {
-            OutlinedTextField(purpose, { purpose = it }, label = { Text("Tujuan") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(audience, { audience = it }, label = { Text("Audiens") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(positioning, { positioning = it }, label = { Text("Arah / positioning") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(voice, { voice = it }, label = { Text("Karakter dan gaya suara") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(standards, { standards = it }, label = { Text("Standar konten") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(constraints, { constraints = it }, label = { Text("Batasan dan larangan") }, modifier = Modifier.fillMaxWidth())
+    if (showProjectDialog) {
+        CsDialog(
+            title = "Project baru",
+            action = "Buat Project",
+            dismiss = { showProjectDialog = false },
+            confirm = {
+                val id = selectedWorkspace?.optString("id").orEmpty()
+                perform {
+                    withContext(Dispatchers.IO) {
+                        client().execute(
+                            "project.create",
+                            JSONObject().put("workspace_id", id)
+                                .put("title", projectTitle.trim())
+                                .put("brief", projectBrief.trim())
+                        )
+                    }
+                    loadProjects()
+                }
+                showProjectDialog = false
+            },
+            canConfirm = projectTitle.isNotBlank() && selectedWorkspace != null,
+        ) {
+            CsField(projectTitle, { projectTitle = it }, "Nama Project")
+            CsField(projectBrief, { projectBrief = it }, "Brief awal", minLines = 3)
         }
     }
 }
 
 @Composable
-private fun SimpleDialog(
-    title: String,
-    action: String,
-    dismiss: () -> Unit,
-    confirm: () -> Unit,
-    canConfirm: Boolean = true,
-    fields: @Composable () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(title, fontWeight = FontWeight.SemiBold, color = Ink) },
-        text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) { fields() } },
-        confirmButton = { Button(onClick = confirm, enabled = canConfirm, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text(action) } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Batal") } },
-        containerColor = Color.White
-    )
+private fun CsBottomBar(current: RootTab, onSelect: (RootTab) -> Unit) {
+    Surface(color = CsSurface, border = BorderStroke(1.dp, CsStrokeSoft)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RootTab.entries.forEach { item ->
+                val selected = item == current
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelect(item) }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        item.glyph,
+                        fontSize = 17.sp,
+                        color = if (selected) CsAccentInk else CsMuted,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) CsAccent else Color.Transparent)
+                            .padding(horizontal = 13.dp, vertical = 5.dp),
+                    )
+                    Text(
+                        item.label,
+                        fontSize = 10.sp,
+                        color = if (selected) CsInk else CsMuted,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
 }
 
-private fun JSONArray?.asObjects(): List<JSONObject> =
-    if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+@Composable
+private fun BrandRow(bridgeRunning: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(CsAccent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("C", color = CsAccentInk, fontWeight = FontWeight.Black, fontSize = 19.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("cs-next", color = CsInk, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+            Text("CONTENT STUDIO", color = CsMuted, fontSize = 8.sp, letterSpacing = 2.sp)
+        }
+        CsBadge(
+            if (bridgeRunning) "● Mesin siap" else "○ Menyiapkan",
+            color = if (bridgeRunning) CsSuccess else CsMuted,
+        )
+    }
+}
+
+@Composable
+private fun WorkspaceChips(
+    workspaces: List<JSONObject>,
+    selectedWorkspace: JSONObject?,
+    onSelect: (JSONObject) -> Unit,
+    onNew: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        workspaces.forEach { ws ->
+            CsPill(
+                ws.optString("name").ifBlank { "Workspace" },
+                selected = ws.optString("id") == selectedWorkspace?.optString("id"),
+                onClick = { onSelect(ws) },
+            )
+        }
+        CsPill("+ Workspace", onClick = onNew)
+    }
+}
+
+@Composable
+private fun HomeTabContent(
+    bridgeRunning: Boolean,
+    runtime: RuntimeStatusStore.Snapshot,
+    bridge: Pair<String, String>,
+    workspaces: List<JSONObject>,
+    selectedWorkspace: JSONObject?,
+    projects: List<JSONObject>,
+    quickIdea: String,
+    onQuickIdeaChange: (String) -> Unit,
+    busy: Boolean,
+    error: String,
+    onStartIdea: () -> Unit,
+    onSelectWorkspace: (JSONObject) -> Unit,
+    onNewWorkspace: () -> Unit,
+    onOpenProject: (JSONObject) -> Unit,
+    onOpenSystem: () -> Unit,
+    onRetryRuntime: () -> Unit,
+    onRetryBridge: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        BrandRow(bridgeRunning)
+
+        if (!bridgeRunning) {
+            CsCard(containerColor = CsCard) {
+                CsSectionLabel("Ruang kerja lokal")
+                Text(
+                    when (runtime.phase) {
+                        RuntimeStatusStore.Phase.FAILED -> "Mesin kerja perlu diperbaiki."
+                        RuntimeStatusStore.Phase.READY -> "Lingkungan lokal siap. Menghubungkan layanan data."
+                        else -> "Menyiapkan ruang kreatif otomatis."
+                    },
+                    color = CsInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                )
+                val mapped = RuntimeSetupProgressMapper.fromMessage(runtime.message)
+                Text(
+                    when {
+                        runtime.phase == RuntimeStatusStore.Phase.FAILED -> runtime.error.ifBlank { "Persiapan mesin kerja belum berhasil." }
+                        runtime.phase == RuntimeStatusStore.Phase.READY -> "Menjalankan layanan data lokal."
+                        mapped != null -> "${mapped.title} — ${mapped.detail}"
+                        runtime.message.isNotBlank() -> runtime.message
+                        bridge.second.isNotBlank() -> bridge.second
+                        else -> "CS sedang menyiapkan mesin kerja lokal."
+                    },
+                    color = CsMuted, fontSize = 12.sp, lineHeight = 18.sp,
+                )
+                if (runtime.phase == RuntimeStatusStore.Phase.RUNNING || runtime.phase == null) {
+                    LinearProgressIndicator(
+                        Modifier.fillMaxWidth(),
+                        color = CsAccent,
+                        trackColor = CsCardHigh,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (runtime.phase == RuntimeStatusStore.Phase.FAILED) {
+                        CsPrimaryButton("Coba lagi", onClick = onRetryRuntime)
+                    } else if (runtime.phase == RuntimeStatusStore.Phase.READY) {
+                        CsPrimaryButton("Hubungkan layanan", onClick = onRetryBridge)
+                    }
+                    CsGhostButton("Lihat detail", onClick = onOpenSystem)
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Hari ini mau bikin apa?", color = CsInk, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp, lineHeight = 34.sp)
+            Text(
+                "Tulis satu ide. Agent mengembangkan riset, rencana, naskah, media, dan render bersama Workspace aktif.",
+                color = CsMuted, fontSize = 13.sp, lineHeight = 19.sp,
+            )
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = CsCardHigh,
+            border = BorderStroke(1.dp, CsStroke),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).background(CsCard),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+", color = CsAccent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                    BasicTextField(
+                        value = quickIdea,
+                        onValueChange = onQuickIdeaChange,
+                        modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                        textStyle = TextStyle(color = CsInk, fontSize = 15.sp, lineHeight = 22.sp),
+                        cursorBrush = SolidColor(CsAccent),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        decorationBox = { inner ->
+                            Box {
+                                if (quickIdea.isBlank()) {
+                                    Text(
+                                        "Ceritakan konten yang ingin dibuat, misalnya: video penjelasan 60 detik tentang cara memilih kopi lokal.",
+                                        color = CsMuted, fontSize = 15.sp, lineHeight = 22.sp,
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        "Video penjelasan" to "Buat video penjelasan singkat tentang ",
+                        "Iklan produk" to "Buat iklan pendek untuk produk ",
+                        "Artikel" to "Tulis artikel informatif tentang ",
+                        "Cerita pendek" to "Buat cerita pendek untuk media sosial tentang ",
+                    ).forEach { (label, template) ->
+                        CsPill(label, onClick = { onQuickIdeaChange(template) })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (selectedWorkspace != null) "Workspace: ${selectedWorkspace.optString("name")}" else "Workspace dibuat otomatis",
+                        color = CsMuted, fontSize = 11.sp, modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(if (bridgeRunning && quickIdea.isNotBlank() && !busy) CsAccent else CsStroke)
+                            .clickable(enabled = bridgeRunning && quickIdea.isNotBlank() && !busy) { onStartIdea() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (busy) "…" else "→", color = if (bridgeRunning && quickIdea.isNotBlank() && !busy) CsAccentInk else CsMuted, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = CsDanger, fontSize = 12.sp)
+        Text(
+            "Project dibuat dari ide ini dan Agent langsung dibuka dengan instruksi awal. Detail yang belum diketahui ditanyakan bertahap.",
+            color = CsMuted, fontSize = 11.sp, lineHeight = 16.sp,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CsSectionLabel("Workspace")
+            WorkspaceChips(workspaces, selectedWorkspace, onSelectWorkspace, onNewWorkspace)
+        }
+
+        if (projects.isEmpty() && bridgeRunning) {
+            CsEmptyState(
+                "Belum ada Project",
+                "Mulai dari kotak ide di atas, atau buat Project manual dari tab Studio.",
+            )
+        } else if (projects.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CsSectionLabel("Project terbaru")
+                projects.take(8).forEach { project ->
+                    CsCard(onClick = { onOpenProject(project) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CsCardHigh),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("▶", color = CsAccent, fontSize = 13.sp) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(project.optString("title").ifBlank { "Tanpa judul" }, color = CsInk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(
+                                    project.optString("brief").ifBlank { "Brief belum diisi." },
+                                    color = CsMuted, fontSize = 12.sp, maxLines = 2, lineHeight = 17.sp,
+                                )
+                            }
+                            Text("›", color = CsMuted, fontSize = 22.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun StudioTabContent(
+    bridgeRunning: Boolean,
+    workspaces: List<JSONObject>,
+    selectedWorkspace: JSONObject?,
+    projects: List<JSONObject>,
+    busy: Boolean,
+    error: String,
+    onSelectWorkspace: (JSONObject) -> Unit,
+    onNewWorkspace: () -> Unit,
+    onNewProject: () -> Unit,
+    onOpenProject: (JSONObject) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        CsScreenHeader(
+            title = "Studio",
+            subtitle = "Semua Project dalam Workspace aktif.",
+            trailing = {
+                CsGhostButton("Segarkan", onClick = onRefresh, enabled = bridgeRunning && !busy)
+            },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CsSectionLabel("Workspace")
+            WorkspaceChips(workspaces, selectedWorkspace, onSelectWorkspace, onNewWorkspace)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                selectedWorkspace?.optString("description").orEmpty().ifBlank { "Pilih Workspace untuk mulai bekerja." },
+                color = CsMuted, fontSize = 12.sp, modifier = Modifier.weight(1f), lineHeight = 17.sp,
+            )
+            if (selectedWorkspace != null) {
+                Spacer(Modifier.width(8.dp))
+                CsPrimaryButton("+ Project", onClick = onNewProject, enabled = bridgeRunning && !busy)
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = CsDanger, fontSize = 12.sp)
+        if (projects.isEmpty()) {
+            CsEmptyState("Belum ada Project", "Buat Project baru, lalu kembangkan konten dengan Agent atau alur manual.")
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                projects.forEach { project ->
+                    CsCard(onClick = { onOpenProject(project) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(project.optString("title").ifBlank { "Tanpa judul" }, color = CsInk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(project.optString("brief").ifBlank { "Brief belum diisi." }, color = CsMuted, fontSize = 12.sp, maxLines = 3, lineHeight = 17.sp)
+                                CsBadge(project.optString("status", "draft"), color = CsBlue)
+                            }
+                            Text("›", color = CsMuted, fontSize = 22.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemTabContent(
+    runtime: RuntimeStatusStore.Snapshot,
+    bridge: Pair<String, String>,
+    bridgeRunning: Boolean,
+    onCreateWorkspace: () -> Unit,
+    onRetryRuntime: () -> Unit,
+    onRetryBridge: () -> Unit,
+    onRefresh: () -> Unit,
+    busy: Boolean,
+    context: Context,
+) {
+    val checklist = remember(runtime.updatedMs, bridge) { RuntimeRecovery.checklist(context) }
+    val mapped = RuntimeSetupProgressMapper.fromMessage(runtime.message)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        CsScreenHeader(
+            title = "Sistem",
+            subtitle = "Mesin lokal dan layanan data CS-next.",
+            trailing = { CsGhostButton("Segarkan", onClick = onRefresh, enabled = !busy) },
+        )
+        CsCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CsDot(if (bridgeRunning) CsSuccess else CsWarning, 10.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (bridgeRunning) "Mesin siap" else "Mesin belum tersambung", color = CsInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(
+                        when (runtime.phase) {
+                            RuntimeStatusStore.Phase.FAILED -> runtime.error.ifBlank { "Penyiapan gagal." }
+                            RuntimeStatusStore.Phase.READY -> "Runtime lokal siap."
+                            else -> mapped?.detail ?: runtime.message.ifBlank { bridge.second.ifBlank { "Menunggu penyiapan." } }
+                        },
+                        color = CsMuted, fontSize = 12.sp,
+                    )
+                }
+            }
+            if (mapped != null && !bridgeRunning) {
+                LinearProgressIndicator(
+                    progress = { mapped.step.toFloat() / RuntimeSetupProgressMapper.TOTAL_STEPS },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = CsAccent,
+                    trackColor = CsCardHigh,
+                )
+                Text("Tahap ${mapped.step}/${RuntimeSetupProgressMapper.TOTAL_STEPS} · ${mapped.title}", color = CsMuted, fontSize = 11.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (runtime.phase == RuntimeStatusStore.Phase.FAILED) CsPrimaryButton("Coba lagi", onClick = onRetryRuntime)
+                if (runtime.phase == RuntimeStatusStore.Phase.READY && !bridgeRunning) CsPrimaryButton("Hubungkan layanan", onClick = onRetryBridge)
+                if (!bridgeRunning) CsGhostButton("Perbarui layanan", onClick = onRetryBridge)
+            }
+        }
+        CsCard {
+            CsSectionLabel("Komponen runtime")
+            checklist.forEach { component ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CsDot(if (component.ready) CsSuccess else if (component.required) CsDanger else CsDim)
+                    Spacer(Modifier.width(9.dp))
+                    Text(component.name, color = CsInk, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        if (component.ready) "Siap" else if (component.required) "Belum ada" else "Opsional",
+                        color = if (component.ready) CsSuccess else CsMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+        CsCard {
+            CsSectionLabel("Layanan Bridge")
+            Text(
+                when (bridge.first) {
+                    "running" -> "Berjalan di loopback 127.0.0.1."
+                    "failed" -> bridge.second.ifBlank { "Layanan gagal dimulai." }
+                    else -> bridge.second.ifBlank { "Belum berjalan." }
+                },
+                color = CsInk, fontSize = 13.sp, lineHeight = 19.sp,
+            )
+            val logTail = remember(bridge, runtime.updatedMs) { RuntimeRecovery.bridgeLogTail(context, 6) }
+            if (logTail.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CsVoid).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    logTail.forEach { line ->
+                        Text(line, color = CsMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    }
+                }
+            }
+        }
+        CsCard {
+            CsSectionLabel("Akun dan layanan AI")
+            Text(
+                "Koneksi Agent diatur dari tab Agent di dalam Project. Pustaka menyimpan DNA, pengetahuan, referensi, akun sosial, dan catatan provider.",
+                color = CsMuted, fontSize = 12.sp, lineHeight = 18.sp,
+            )
+            CsGhostButton("Buat Workspace", onClick = onCreateWorkspace)
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+private fun starterPrompt(brief: String): String = """Bantu saya mulai dan mengembangkan konten ini sampai siap ditinjau. Instruksi dan brief asli pengguna berikut adalah sumber utama:
+
+$brief
+
+Jangan meminta pengguna mengisi formulir panjang. Mulai dengan cs.get_context untuk membaca konteks Project. Gunakan informasi yang sudah tersedia di brief, Workspace DNA, referensi, riset, dan aset. Simpulkan detail yang wajar sebagai asumsi sementara dan tandai asumsi tersebut. Jika DNA Workspace kosong, susun usulan DNA ringkas dari brief dan gunakan sementara; minta persetujuan sebelum menyimpannya dengan cs.patch_workspace_dna. Ajukan hanya satu pertanyaan jika benar-benar menghambat keputusan penting; jika tidak, lanjutkan. Untuk riset, gunakan cs.search_public_sources (Wikipedia, Crossref, OpenAlex), simpan hanya sumber nyata melalui cs.create_reference, buat klaim melalui cs.create_research_claim, ambil teks sumber dengan cs.capture_research_source, dan lampirkan kutipan persis melalui cs.add_research_evidence. Klaim tetap belum terverifikasi sampai ditinjau manusia. Setelah riset cukup, siapkan dan simpan treatment dengan cs.prepare_creative_treatment dan cs.save_creative_treatment; simpan naskah serta scene plan melalui cs.save_creative_artifact bila format konten membutuhkannya. Mulai dengan memahami tujuan, format, audiens, dan batasan; bedakan fakta, interpretasi, asumsi, dan ide; kemudian tawarkan arah konsep yang berbeda beserta alasan dan rekomendasi. Jangan mengarang sumber, fakta, akses akun, atau hasil produksi. Simpan hasil ke Project melalui operasi CS yang tersedia dan minta persetujuan untuk keputusan kreatif/publikasi yang berdampak. Pengguna tetap memegang persetujuan akhir."""

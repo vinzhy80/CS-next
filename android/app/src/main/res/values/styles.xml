@@ -1,11 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="CSNextTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#E7EAF0</item>
-        <item name="android:colorButtonNormal">#2B313B</item>
-        <item name="android:windowBackground">#0D1117</item>
-        <item name="android:statusBarColor">#0D1117</item>
+        <item name="android:colorAccent">#FEE32D</item>
+        <item name="android:colorButtonNormal">#232327</item>
+        <item name="android:windowBackground">#0B0B0C</item>
+        <item name="android:statusBarColor">#0B0B0C</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">#0D1117</item>
+        <item name="android:navigationBarColor">#0B0B0C</item>
     </style>
 </resources>
