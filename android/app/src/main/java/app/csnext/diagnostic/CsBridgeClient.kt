@@ -83,6 +83,44 @@ class CsBridgeClient(private val baseUrl: String, private val token: String) {
         }
     }
 
+    fun uploadConversationAttachment(conversationId: String, filename: String, mimeType: String, file: File): JSONObject {
+        require(file.isFile && file.length() > 0L) { "File Attachment kosong atau tidak ditemukan" }
+        require(file.length() <= 512L * 1024L * 1024L) { "File Attachment melebihi batas 512 MB" }
+        val query = listOf(
+            "conversation_id" to conversationId,
+            "filename" to filename,
+            "mime_type" to mimeType
+        ).joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, "UTF-8")}"
+        }
+        val connection = (URL("$baseUrl/v1/conversations/attachments?$query").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+            requestMethod = "PUT"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = 10 * 60 * 1000
+            instanceFollowRedirects = false
+            useCaches = false
+            doOutput = true
+            setFixedLengthStreamingMode(file.length())
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/octet-stream")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            FileInputStream(file).use { input ->
+                connection.outputStream.use { output -> input.copyTo(output, 1024 * 1024) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val payload = JSONObject(stream.use { it.readBytes() }.toString(Charsets.UTF_8))
+            check(code in 200..299 && payload.optBoolean("ok")) {
+                payload.optString("error", "Upload Attachment gagal (HTTP $code)")
+            }
+            return payload.optJSONObject("data")?.optJSONObject("attachment") ?: JSONObject()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun download(path: String): ByteArray {
         require(path.startsWith("/v1/export/download?")) { "Only authenticated export downloads are allowed" }
         val connection = (URL(baseUrl + path).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
