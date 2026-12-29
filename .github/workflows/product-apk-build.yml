@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cs-next-product-apk-build
+  group: cs-next-product-apk-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
