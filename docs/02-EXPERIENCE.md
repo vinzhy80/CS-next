@@ -68,6 +68,16 @@ Do not copy OpenCode's Linux setup flow, coding terminology, agent catalogue, di
 
 The first-run screen must not look like a setup console. Start runtime provisioning automatically as it does today, then show a quiet status message and a single next action only when user intervention is required. Keep technical details, provider configuration, and diagnostics in their appropriate settings surfaces. Once the runtime is ready, transition into the normal content workspace without requiring the user to understand Debian, Bridge, ports, or gateway internals.
 
+### One-prompt content start
+
+The primary Home action is a single natural-language brief, not a multi-field setup wizard. When the user submits an idea, CS-next reuses the active Workspace, otherwise reuses the existing primary Workspace, and creates a neutral default Workspace only when none exists. It creates a Project from the submitted brief and opens the Agent with that instruction already drafted. Workspace name, Project title, and initial brief are derived automatically; DNA, audience, format, duration, references, and other missing details are not mandatory form fields before work can begin. The Agent should infer safe provisional values from the brief and existing context, disclose assumptions, and ask at most one blocking question at a time. It must not invent facts, sources, credentials, account access, or completed work.
+
+### Low-friction Agent activation
+
+The initial Agent path defaults to Kilo Auto Free (kilo-auto/free) with no provider API key or manual model ID. The app generates its local gateway credential itself. The user must explicitly acknowledge that prompts and outputs may be processed by Kilo and third-party model providers before activating this route; free-model availability and rate limits are not guaranteed. Other providers remain optional advanced choices. Do not silently send user content to a third-party inference provider without this acknowledgement.
+
+Human decisions remain explicit where they cannot safely be automated: account authentication, legal/media-rights decisions, creative approval, and final publication. These should be requested only at the point they become necessary, not as prerequisites to starting a content brief.
+
 ## Current UI implementation
 
 The Android entry point is `HomeActivity`. It provisions the app-private Debian runtime, starts the authenticated loopback Bridge, and connects to the Python engine. Workspace screens support creating/selecting Workspaces, editing DNA, and creating Projects.
