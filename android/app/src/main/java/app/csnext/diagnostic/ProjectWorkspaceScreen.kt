@@ -438,6 +438,29 @@ fun ProjectWorkspaceScreen(
                             report.optJSONArray("findings").objects().forEach { finding ->
                                 Text("${finding.optString("severity").uppercase()} · ${finding.optString("message")}", color = if (finding.optString("severity") == "error") Color(0xFF9B3838) else Muted, fontSize = 11.sp)
                             }
+                            report.optJSONObject("research")?.let { researchQc ->
+                                Text("RISET · ${researchQc.optInt("verified_with_current_review")} review terkini · ${researchQc.optInt("needs_review")} perlu review · ${researchQc.optInt("without_evidence")} tanpa bukti", color = Muted, fontSize = 10.sp)
+                            }
+                            report.optJSONObject("media_rights")?.let { mediaQc ->
+                                Text("MEDIA · ${mediaQc.optInt("referenced_assets")} aset · ${mediaQc.optInt("restricted")} dibatasi · ${mediaQc.optInt("unknown_or_unresolved")} belum jelas", color = Muted, fontSize = 10.sp)
+                            }
+                            report.optJSONObject("captions")?.let { captionQc ->
+                                Text("CAPTION · ${captionQc.optInt("cue_count")} cue · ${captionQc.optJSONArray("findings")?.length() ?: 0} temuan waktu/teks", color = Muted, fontSize = 10.sp)
+                            }
+                            report.optJSONObject("render")?.let { renderQc ->
+                                val audioQc = renderQc.optJSONObject("qc") ?: JSONObject()
+                                Text(
+                                    "RENDER · ${if (renderQc.optBoolean("verified")) "integritas lulus" else if (renderQc.optBoolean("available")) "verifikasi gagal" else "belum dirender"} · clipping: ${if (audioQc.optBoolean("audio_clipping")) "terdeteksi" else "tidak terdeteksi / belum tersedia"}",
+                                    color = Muted, fontSize = 10.sp
+                                )
+                            }
+                            report.optJSONObject("workspace_dna")?.let { dnaQc ->
+                                Text("DNA · ${dnaQc.optInt("rule_count")} aturan · pemeriksaan manual wajib", color = Muted, fontSize = 10.sp)
+                            }
+                            report.optJSONArray("manual_checks_required").strings().forEach { check ->
+                                Text("TINJAU MANUAL · ${check.replace('_', ' ')}", color = Muted, fontSize = 10.sp)
+                            }
+                            Text("QC Report ID · ${report.optString("id")}", color = Muted, fontSize = 9.sp)
                         }
                     }
                     Text("Revisi disimpan melalui Planning engine dan riwayat revisinya tetap dipertahankan.", color = Muted, fontSize = 12.sp)
@@ -913,7 +936,11 @@ fun ProjectWorkspaceScreen(
                     Text("Review, QC, dan persetujuan", fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("QC rencana", Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                        OutlinedButton(onClick = { perform { qcReport = execute("planning.validate") } }, enabled = plan != null && !loading) { Text("Periksa") }
+                        OutlinedButton(onClick = { perform {
+                            val args = JSONObject()
+                            selectedEdit?.let { args.put("edit_project_id", it.optString("id")) }
+                            qcReport = execute("qc.report", args)
+                        } }, enabled = !loading) { Text("Jalankan QC terpadu") }
                     }
                     qcReport?.let { report ->
                         val summary = report.optJSONObject("summary")
@@ -961,12 +988,12 @@ fun ProjectWorkspaceScreen(
                             Row {
                                 if (content.optString("status") in setOf("draft", "idea")) TextButton(onClick = { perform { execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "in_review")) } }) { Text("Kirim ke review") }
                                 if (content.optString("status") == "in_review") TextButton(onClick = { perform {
-                                    if (plan != null) {
-                                        val report = execute("planning.validate")
-                                        qcReport = report
-                                        val errors = report.optJSONObject("summary")?.optInt("errors") ?: 0
-                                        require(errors == 0) { "Persetujuan ditahan: QC rencana menemukan $errors error. Perbaiki temuan error terlebih dahulu." }
-                                    }
+                                    val qcArgs = JSONObject()
+                                    selectedEdit?.let { qcArgs.put("edit_project_id", it.optString("id")) }
+                                    val report = execute("qc.report", qcArgs)
+                                    qcReport = report
+                                    val errors = report.optJSONObject("summary")?.optInt("errors") ?: 0
+                                    require(errors == 0) { "Persetujuan ditahan: QC terpadu menemukan $errors error. Perbaiki temuan sebelum menyetujui." }
                                     execute("content.update", JSONObject().put("id", content.optString("id")).put("status", "approved"))
                                 } }) { Text("Setujui") }
                                 if (content.optString("status") == "approved") Text("Disetujui", color = Accent, fontSize = 12.sp)
