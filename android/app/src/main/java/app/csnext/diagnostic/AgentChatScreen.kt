@@ -44,6 +44,7 @@ internal fun AgentChatScreen(
     val readyKey = "cybara_agent_configured"
 
     var provider by remember { mutableStateOf(prefs.getString("provider", "kilo").orEmpty().ifBlank { "kilo" }) }
+    var showAdvancedProvider by remember { mutableStateOf(prefs.getString("provider", "kilo").orEmpty() != "kilo") }
     var model by remember { mutableStateOf(prefs.getString("model", "kilo-auto/free").orEmpty().ifBlank { "kilo-auto/free" }) }
     var providerKey by remember { mutableStateOf("") }
     var gatewayKey by remember { mutableStateOf(savedGatewayKey.ifBlank { newGatewayKey() }) }
@@ -211,10 +212,16 @@ internal fun AgentChatScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Hubungkan runtime Agent", color = Ink, fontWeight = FontWeight.SemiBold)
                     Text("Cybara adalah mesin orkestrasi Agent, bukan model AI. CS-next menyiapkan Kilo Auto Free sebagai pilihan awal tanpa API key. Ketersediaan dan batas gratis mengikuti Kilo.", color = Muted, fontSize = 11.sp)
-                    Text("Provider", color = Muted, fontSize = 11.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("kilo", "openrouter", "groq", "google", "z.ai").forEach { value ->
-                            FilterChip(selected = provider == value, onClick = { provider = value }, label = { Text(value, fontSize = 10.sp) })
+                    Text("Provider awal", color = Muted, fontSize = 11.sp)
+                    Text("Kilo Auto Free · tanpa API key atau ID model manual", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    TextButton(onClick = { showAdvancedProvider = !showAdvancedProvider }) {
+                        Text(if (showAdvancedProvider) "Sembunyikan provider lain" else "Provider lain (opsional)")
+                    }
+                    if (showAdvancedProvider) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("kilo", "openrouter", "groq", "google", "z.ai").forEach { value ->
+                                FilterChip(selected = provider == value, onClick = { provider = value }, label = { Text(value, fontSize = 10.sp) })
+                            }
                         }
                     }
                     if (provider == "kilo") {
@@ -225,7 +232,7 @@ internal fun AgentChatScreen(
                     if (provider != "kilo") {
                         OutlinedTextField(providerKey, { providerKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API key provider") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     }
-                    OutlinedTextField(gatewayKey, { gatewayKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kunci gateway lokal") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = savedGatewayKey.isBlank())
+                    Text("Kunci gateway lokal dibuat otomatis dan disimpan di perangkat.", color = Muted, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = confirmFreeTier, onCheckedChange = { confirmFreeTier = it })
                         Text(if (provider == "kilo") "Saya setuju instruksi dan hasil dapat diproses oleh Kilo serta penyedia model pihak ketiga; jangan kirim rahasia atau data sensitif." else "Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
