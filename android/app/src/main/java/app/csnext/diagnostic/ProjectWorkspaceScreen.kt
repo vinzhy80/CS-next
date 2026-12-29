@@ -80,6 +80,7 @@ fun ProjectWorkspaceScreen(
     workspaceId: String,
     projectId: String,
     initialPrompt: String = "",
+    onInitialPromptConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -91,7 +92,7 @@ fun ProjectWorkspaceScreen(
         CsBridgeClient("http://127.0.0.1:${prefs.getInt("bridge_port", 8765)}", prefs.getString("bridge_token", "").orEmpty())
     }
     val scope = rememberCoroutineScope()
-    var tab by remember(workspaceId, projectId, initialPrompt) { mutableStateOf(if (initialPrompt.isNotBlank()) StudioTab.AGENT else StudioTab.RESEARCH) }
+    var tab by remember(workspaceId, projectId) { mutableStateOf(if (initialPrompt.isNotBlank()) StudioTab.AGENT else StudioTab.RESEARCH) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var research by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -402,7 +403,7 @@ fun ProjectWorkspaceScreen(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 StudioTab.AGENT -> {
-                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, initialPrompt = agentPrefill, onInitialPromptConsumed = { agentPrefill = "" }, modifier = Modifier.fillMaxWidth())
+                    AgentChatScreen(workspaceId = workspaceId, projectId = projectId, initialPrompt = agentPrefill, onInitialPromptConsumed = { agentPrefill = ""; onInitialPromptConsumed() }, modifier = Modifier.fillMaxWidth())
                 }
                 StudioTab.RESEARCH -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
