@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from subprocess import CompletedProcess
 
 from engine.assets import get_asset, list_assets
 from engine.content import create_content, get_content, update_content
@@ -12,6 +13,7 @@ from engine.projects import create_project
 from engine.workspace_assets import (
     get_workspace_asset, import_workspace_asset, link_asset_to_project,
     list_workspace_assets, unlink_asset_from_project, update_workspace_asset_tags,
+    open_workspace_asset_stream,
 )
 from engine.workspaces import WorkspaceError, create_workspace
 
@@ -111,6 +113,38 @@ class WorkspaceMediaLibraryTests(unittest.TestCase):
         metadata.write_text(json.dumps(record), encoding="utf-8")
         with self.assertRaises(WorkspaceError):
             get_workspace_asset(self.workspace["id"], asset["id"], verify_file=True)
+
+    def test_import_generates_verified_thumbnail_and_streams_preview(self):
+        def fake_ffmpeg(command, **kwargs):
+            Path(command[-1]).write_bytes(b"generated-thumbnail-jpeg")
+            return CompletedProcess(command, 0)
+        with patch("engine.workspace_assets.subprocess.run", side_effect=fake_ffmpeg):
+            asset = import_workspace_asset(
+                self.workspace["id"], str(self.source), "Preview footage",
+                asset_type="image",
+            )
+        self.assertEqual(asset["thumbnail_state"], "available")
+        self.assertEqual(asset["thumbnail_size_bytes"], len(b"generated-thumbnail-jpeg"))
+        checked = get_workspace_asset(self.workspace["id"], asset["id"], verify_file=True)
+        self.assertEqual(checked["thumbnail_sha256"], asset["thumbnail_sha256"])
+        stream, metadata = open_workspace_asset_stream(
+            self.workspace["id"], asset["id"], variant="thumbnail",
+        )
+        try:
+            self.assertEqual(stream.read(), b"generated-thumbnail-jpeg")
+        finally:
+            stream.close()
+        self.assertEqual(metadata["download_mime_type"], "image/jpeg")
+
+    def test_thumbnail_stream_rejects_unknown_or_missing_variant(self):
+        asset = import_workspace_asset(
+            self.workspace["id"], str(self.source), "Audio no preview",
+            asset_type="document",
+        )
+        with self.assertRaises(WorkspaceError):
+            open_workspace_asset_stream(self.workspace["id"], asset["id"], variant="thumbnail")
+        with self.assertRaises(WorkspaceError):
+            open_workspace_asset_stream(self.workspace["id"], asset["id"], variant="invalid")
 
     def test_workspace_asset_collection_tags_can_be_updated_and_cleared(self):
         asset = import_workspace_asset(
