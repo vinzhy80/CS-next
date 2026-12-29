@@ -93,6 +93,19 @@ Cybara is **not the core agent architecture**. It may remain temporarily as an o
 - Cybara-specific MCP registration and agent IDs must be behind an adapter and removable without changing the domain model.
 - Do not delete the current Cybara integration until the replacement has passed real provider-backed chat, tool-call, persistence, restart, and failure-recovery acceptance checks.
 
+## Current implementation snapshot
+
+The current rebuild branch contains an initial, working Conversation-first path:
+- Android composer can save local messages without provider setup and call the CS-owned provider adapter when configured.
+- Provider/model selection is persisted; API keys are encrypted with Android Keystore and stored as ciphertext in app-private preferences.
+- The standard-library adapter supports Groq, OpenRouter, Google's OpenAI-compatible endpoint, and Z.AI. It has bounded function tools for public source candidate search (Wikipedia/Crossref) and structured Conversation artifact creation.
+- Agent turns create durable Conversation-scoped jobs with lifecycle status, checkpoints, result IDs, and explicit failures.
+- Conversation-scoped artifacts support typed deliverables and version history; the launcher displays saved artifacts.
+- The Android document picker uploads attachments through the authenticated local Bridge. Files are stored in private Conversation storage with SHA-256 and size validation. Text extraction is limited to TXT/Markdown/CSV/TSV/JSON/XML/HTML/subtitles/RTF/DOCX. PDF and image/audio/video content is not semantically inspected.
+- Conversation history supports active search, rename, and archive. Optional Workspace DNA and linked legacy Project context are included in agent prompts when those records are associated.
+
+This is not full acceptance. The current adapter is not PydanticAI. Streaming, UI cancellation/retry/resume, approval flows, background worker recovery, broad CS production tool coverage, full Project-stage migration, attachment reopen/download, PDF extraction, multimodal inspection, and physical-device validation remain outstanding. A provider key and network access are required for AI inference, but not to open the app or store local messages. Do not mark these remaining capabilities complete based on architecture documentation alone.
+
 ## Delivery sequence
 
 1. Replace the Android launcher/Home experience with a conversation-first shell and persistent conversation list/composer. Move setup into Settings; preserve access to legacy records.
