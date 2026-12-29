@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private enum class WorkspaceArea(val label: String) {
-    KNOWLEDGE("Pengetahuan"), REFERENCES("Referensi"), ACCOUNTS("Akun"), PROVIDERS("AI")
+    KNOWLEDGE("Pengetahuan"), REFERENCES("Referensi"), ACCOUNTS("Akun"), PROVIDERS("Info AI")
 }
 
 @Composable
@@ -161,7 +161,7 @@ fun WorkspaceToolsScreen(
                 },
                 enabled = !loading,
                 colors = ButtonDefaults.buttonColors(containerColor = Accent)
-            ) { Text("Tambah") }
+            ) { Text(if (area == WorkspaceArea.PROVIDERS) "Tambah catatan" else "Tambah") }
         }
 
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +200,7 @@ fun WorkspaceToolsScreen(
                     }
                 }
                 WorkspaceArea.PROVIDERS -> {
-                    if (providers.isEmpty()) EmptyWorkspaceMessage("Belum ada konfigurasi AI.", "Tambahkan provider dan model yang memang dapat diakses. Konfigurasi ini tidak membuat akun, OAuth, atau API key secara otomatis.")
+                    if (providers.isEmpty()) EmptyWorkspaceMessage("Tidak perlu diisi untuk memakai Agent.", "Koneksi Agent diatur dari tab Agent dan tersedia pilihan awal Kilo Auto Free. Area ini hanya katalog/catatan model, bukan konfigurasi koneksi.")
                     providers.forEach { item ->
                         WorkspaceEntryCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +214,7 @@ fun WorkspaceToolsScreen(
                             if (item.optString("notes").isNotBlank()) Text(item.optString("notes"), color = Muted, fontSize = 11.sp)
                         }
                     }
-                    Text("Kredensial dan proses autentikasi provider tidak disimpan atau dibuat oleh formulir ini. Pilih konfigurasi yang sudah tersedia di runtime.", color = Muted, fontSize = 11.sp)
+                    Text("Catatan ini tidak mengaktifkan Agent dan tidak diperlukan untuk mulai membuat konten. Koneksi sebenarnya dikelola dari tab Agent; API key dan OAuth tidak dibuat oleh formulir ini.", color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -255,7 +255,7 @@ fun WorkspaceToolsScreen(
         OutlinedTextField(accountUrl, { accountUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL profil") })
         Text("Jangan masukkan kata sandi atau token akun ke sini.", color = Muted, fontSize = 11.sp)
     }
-    if (showProvider) WorkspaceFormDialog("Konfigurasi provider AI", "Simpan konfigurasi", { showProvider = false }, providerId.isNotBlank() && providerModel.isNotBlank() && (providerTier != "free" || freeTierConfirmed), {
+    if (showProvider) WorkspaceFormDialog("Catatan provider AI", "Simpan catatan", { showProvider = false }, providerId.isNotBlank() && providerModel.isNotBlank() && (providerTier != "free" || freeTierConfirmed), {
         perform {
             execute("runtime_settings.create", JSONObject().put("provider", providerId.trim()).put("model", providerModel.trim()).put("label", providerLabel.trim()).put("tier", providerTier).put("free_tier_confirmed", freeTierConfirmed))
             showProvider = false
@@ -275,7 +275,7 @@ fun WorkspaceToolsScreen(
             Checkbox(checked = freeTierConfirmed, onCheckedChange = { freeTierConfirmed = it })
             Text("Saya sudah memastikan batas dan ketentuan tier gratis provider ini.", fontSize = 11.sp, color = Muted)
         }
-        Text("Ini hanya menyimpan metadata konfigurasi. Tidak ada API key, OAuth, autentikasi, atau penggunaan berbayar yang dibuat otomatis.", color = Muted, fontSize = 11.sp)
+        Text("Ini hanya menyimpan catatan metadata; bukan koneksi Agent. Tidak ada API key, OAuth, autentikasi, atau penggunaan berbayar yang dibuat otomatis. Untuk mulai bekerja, gunakan koneksi Agent di tab Agent.", color = Muted, fontSize = 11.sp)
     }
 }
 
