@@ -38,6 +38,36 @@ The product should be organized around meaningful work, not a collection of arbi
 
 These are product domains, not a mandate to implement five permanent bottom-navigation tabs. Navigation must follow actual task context and screen constraints.
 
+## Mobile agent experience research
+
+### Reference
+
+Use [OpenCode Mobile Next](https://github.com/Eslamasabry/opencode-mobile-next) as an interaction and information-architecture reference, not as a product template. Its relevant patterns include:
+
+- Home as the front door to recent conversations and work that needs attention, rather than a technical setup dashboard.
+- A conversation/session as the durable unit of agent work.
+- A readable activity timeline in which agent steps, tool activity, questions, and approvals are distinct and inspectable.
+- Contextual decisions: answer a question or approve an action at the point where it blocks progress.
+- A persistent composer for steering the active agent, with drafts and session context preserved.
+- Technical setup and provider management kept out of the primary creative workflow unless setup is actually required.
+
+### CS-next adaptation
+
+CS-next is a content-production agent, not a coding agent. Keep the interaction patterns above, but replace coding concepts with content work:
+
+- A **content session** owns the brief, active Workspace DNA, references, research, concept, script, scenes, media, edits, review decisions, and deliverables.
+- The Home surface should prioritize recent content sessions, sessions that need the user's input, and a clear **Buat konten** action. Workspace selection and technical runtime status should remain accessible without dominating the page.
+- Agent activity should read as creative-production steps: understanding the brief, researching sources, checking claims, developing concepts, planning scenes, preparing media, editing, and reviewing. Show only steps supported by real engine or agent state.
+- Questions and approval requests should be actionable inline, with the relevant content context visible. Never imply a publish action has happened when the system only prepared a handoff package.
+- Results should be inspectable content artifacts (research evidence, concept options, script sections, scene plans, media/timeline revisions, QC findings, and delivery packages), not code diffs.
+- The active Workspace DNA should remain visible as context and govern recommendations throughout the session; it must not become a repeated onboarding form.
+
+Do not copy OpenCode's Linux setup flow, coding terminology, agent catalogue, diff viewer, or developer-specific controls. Reuse only interaction principles that improve content work on a phone.
+
+### First-run behavior
+
+The first-run screen must not look like a setup console. Start runtime provisioning automatically as it does today, then show a quiet status message and a single next action only when user intervention is required. Keep technical details, provider configuration, and diagnostics in their appropriate settings surfaces. Once the runtime is ready, transition into the normal content workspace without requiring the user to understand Debian, Bridge, ports, or gateway internals.
+
 ## Current UI implementation
 
 The Android entry point is `HomeActivity`. It provisions the app-private Debian runtime, starts the authenticated loopback Bridge, and connects to the Python engine. Workspace screens support creating/selecting Workspaces, editing DNA, and creating Projects.
