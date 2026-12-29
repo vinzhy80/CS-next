@@ -15,7 +15,7 @@ Repository saat ini memiliki:
 - authenticated loopback Bridge untuk komunikasi aplikasi dengan engine;
 - modul domain untuk workspace, DNA, referensi, riset, perencanaan, job, media, editing, render, artifact, dan paket publikasi.
 
-UI Android kini memiliki area Project untuk riset dan referensi, perencanaan konsep/script/scene, impor serta review hak media, editing timeline dan render queue, serta review/QC dan persetujuan konten. Alur ini terhubung ke Bridge dan engine; belum semua fungsi kreatif otomatis atau analisis AI semantik tersedia. Pemeriksaan pada perangkat fisik dan workflow media berukuran besar masih diperlukan.
+UI Android kini memiliki area Project untuk Agent chat (gateway Cybara opsional), riset dan referensi, perencanaan konsep/script/scene, impor serta review hak media, editing timeline dan render queue, serta review/QC dan persetujuan konten. Integrasi Agent baru ditambahkan dan belum dinyatakan terverifikasi sampai build, koneksi provider nyata, serta isolasi scope Project dibuktikan. Belum semua fungsi kreatif otomatis atau analisis AI multimodal tersedia. Pemeriksaan pada perangkat fisik dan workflow media berukuran besar masih diperlukan.
 
 ## Mulai membaca
 
@@ -27,6 +27,7 @@ UI Android kini memiliki area Project untuk riset dan referensi, perencanaan kon
 6. [Kriteria penerimaan](docs/05-ACCEPTANCE.md)
 7. [Aturan delivery](docs/06-DELIVERY.md)
 8. [Daftar seluruh pekerjaan tersisa](docs/07-REMAINING-WORK.md)
+9. [Keputusan dan batas integrasi Agent runtime](docs/08-AGENT-RUNTIME-DECISION.md)
 
 ## Source of truth
 
