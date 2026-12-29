@@ -26,7 +26,7 @@ class CurrentProductUiTests(unittest.TestCase):
     def test_home_is_conversation_first_and_uses_local_bridge(self):
         source = self.HOME.read_text(encoding="utf-8")
         for action in ("conversation.list", "conversation.create", "conversation.get",
-                       "conversation.message.append"):
+                       "conversation.message.append", "agent.respond"):
             self.assertIn(action, source)
         for mandatory_setup in ("workspace.create", "project.create", "workspace.update_dna"):
             self.assertNotIn(mandatory_setup, source)
@@ -34,8 +34,9 @@ class CurrentProductUiTests(unittest.TestCase):
         self.assertIn('putString("bridge_token"', source)
         self.assertIn("CsBridgeService.ACTION_START", source)
         self.assertIn("Dispatchers.IO", source)
-        self.assertIn("Percakapan disimpan lokal", source)
-        self.assertIn("Runtime AI belum terhubung", source)
+        self.assertIn("Jawaban dibuat melalui provider", source)
+        self.assertIn("PasswordVisualTransformation()", source)
+        self.assertIn("Kunci hanya berada di memori selama sesi aplikasi", source)
 
     def test_home_does_not_restore_retired_activities_or_navigation(self):
         source = self.HOME.read_text(encoding="utf-8")
