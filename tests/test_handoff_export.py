@@ -86,6 +86,11 @@ class HandoffExportPackageTests(unittest.TestCase):
         self.assertTrue(manifest["delivery"]["user_approval_required"])
         expected_path = f"media/{asset['id']}.png"
         self.assertEqual(manifest["media"][0]["archive_path"], expected_path)
+        self.assertEqual(manifest["media"][0]["rights_state"], "unknown")
+        self.assertIn("rights_review", manifest["media"][0])
+        self.assertIn("rights_accepted", manifest["media"][0])
+        self.assertIn("source_url", manifest["media"][0])
+        self.assertIn("creator", manifest["media"][0])
 
         archive = self._export_dir(manifest["id"]) / "handoff.zip"
         self.assertTrue(archive.is_file())
