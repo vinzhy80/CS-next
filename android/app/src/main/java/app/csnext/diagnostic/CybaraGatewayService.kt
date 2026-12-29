@@ -68,6 +68,18 @@ class CybaraGatewayService : Service() {
     private fun supervise() {
         val prefix = File(filesDir, "usr")
         val rootfs = File(prefix, "var/lib/proot-distro/containers/cs-debian/rootfs")
+        val initialPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (initialPrefs.getString("gateway_api_key", "").orEmpty().trim().isEmpty()) {
+            log("FAIL: gateway API key is missing; configure the local agent gateway before installation.")
+            stopGateway()
+            return
+        }
+        val initialPort = initialPrefs.getInt("gateway_port", 4269)
+        if (initialPort !in 1024..65535) {
+            log("FAIL: gateway port is invalid: $initialPort")
+            stopGateway()
+            return
+        }
         val packageDir = File(filesDir, "cybara")
         val cybaraBinary = try {
             RuntimeProvisioner.ensureCybaraBinary(this) { log(it) }
