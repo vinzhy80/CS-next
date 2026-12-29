@@ -64,6 +64,9 @@ fun ProjectWorkspaceScreen(
     var editingConceptCandidateId by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf("") }
     var mediaCollectionFilter by remember { mutableStateOf("") }
+    var mediaTagAsset by remember { mutableStateOf<JSONObject?>(null) }
+    var mediaTagsDraft by remember { mutableStateOf("") }
+    var showMediaTags by remember { mutableStateOf(false) }
     var pendingMediaImportPath by remember { mutableStateOf("") }
     var pendingMediaImportTitle by remember { mutableStateOf("") }
     var pendingMediaImportType by remember { mutableStateOf("video") }
@@ -713,6 +716,11 @@ fun ProjectWorkspaceScreen(
                                     rightsAsset = asset; rightsDecision = "unknown"; rightsLicense = ""
                                     rightsUrl = ""; rightsSource = ""; rightsAttribution = ""; rightsEvidence = ""
                                 }) { Text("Review hak") }
+                                TextButton(onClick = {
+                                    mediaTagAsset = asset
+                                    mediaTagsDraft = asset.optJSONArray("tags").strings().joinToString(", ")
+                                    showMediaTags = true
+                                }) { Text("Kelola koleksi") }
                                 val linked = projectAssets.any { it.optString("id") == asset.optString("id") }
                                 if (!linked) TextButton(onClick = { perform { execute("project.media.link", JSONObject().put("id", asset.optString("id"))) } }) { Text("Tautkan ke Project") }
                                 else Text("Tertaut", color = Accent, fontSize = 12.sp)
@@ -1130,6 +1138,28 @@ fun ProjectWorkspaceScreen(
             referenceAnalysisPrompt = ""
             tab = StudioTab.AGENT
         }) { Text("Kirim prompt ke Agent") }
+    }
+
+    if (showMediaTags) StudioDialog(
+        "Kelola koleksi media",
+        "Simpan tag",
+        { showMediaTags = false; mediaTagAsset = null },
+        {
+            val tags = JSONArray().apply {
+                mediaTagsDraft.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.forEach { put(it) }
+            }
+            perform {
+                execute("workspace_media.tags.update", JSONObject()
+                    .put("id", mediaTagAsset?.optString("id").orEmpty())
+                    .put("tags", tags))
+            }
+            showMediaTags = false
+            mediaTagAsset = null
+        },
+        canConfirm = mediaTagAsset != null
+    ) {
+        Text("Pisahkan beberapa tag dengan koma. Tag yang sama menjadi satu koleksi yang dapat difilter di seluruh Workspace.", color = Muted, fontSize = 11.sp)
+        OutlinedTextField(mediaTagsDraft, { mediaTagsDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nama koleksi / tag") }, minLines = 2)
     }
 
     if (showEvidence) StudioDialog("Tambah kutipan bukti", "Simpan kutipan", { showEvidence = false }, {
