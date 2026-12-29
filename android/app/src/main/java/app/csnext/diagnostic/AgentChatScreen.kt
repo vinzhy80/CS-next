@@ -36,7 +36,7 @@ internal fun AgentChatScreen(
     val port = prefs.getInt("gateway_port", 4269)
     val savedGatewayKey = prefs.getString("gateway_api_key", "").orEmpty()
     val sessionKey = remember(workspaceId, projectId) { "agent_session_${workspaceId}_${projectId}" }
-    val readyKey = remember(workspaceId, projectId) { "agent_ready_${workspaceId}_${projectId}" }
+    val readyKey = "cybara_agent_configured"
 
     var provider by remember { mutableStateOf(prefs.getString("provider", "kilo").orEmpty().ifBlank { "kilo" }) }
     var model by remember { mutableStateOf(prefs.getString("model", "").orEmpty()) }
