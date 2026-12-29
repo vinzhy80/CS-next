@@ -129,6 +129,39 @@ class ProviderInferenceTests(unittest.TestCase):
                 "conversation_id": self.thread["id"], "job_id": job["id"], "api_key": "secret",
             })
 
+    def test_agent_media_discovery_tool_keeps_rights_unreviewed(self):
+        from engine.agent_runtime import _execute_tool
+        result = {
+            "provider": "openverse", "results": [{
+                "title": "Candidate", "license": "cc-by", "candidate_state": "unreviewed",
+                "rights_notice": "Check source terms",
+            }],
+        }
+        call = {
+            "id": "call_media_1", "type": "function",
+            "function": {"name": "research_search_media_candidates",
+                         "arguments": json.dumps({"query": "ocean", "media_type": "image", "limit": 3})},
+        }
+        with patch("engine.research_discovery.search_media_sources", return_value=result) as search:
+            output = _execute_tool(call, self.thread["id"])
+        search.assert_called_once_with("ocean", media_type="image", limit=3)
+        self.assertEqual(output["result"]["results"][0]["candidate_state"], "unreviewed")
+
+    def test_agent_reference_analysis_tool_labels_lexical_cues_not_semantics(self):
+        from engine.agent_runtime import _execute_tool
+        call = {
+            "id": "call_reference_1", "type": "function",
+            "function": {"name": "reference_analyze_supplied_text",
+                         "arguments": json.dumps({
+                             "text": "POV: when the plan fails, haha. But the lesson is clear.",
+                             "title": "Supplied transcript",
+                         })},
+        }
+        output = _execute_tool(call, self.thread["id"])
+        self.assertEqual(output["result"]["analysis_state"], "text_signals_only")
+        self.assertIn("visual composition", output["result"]["unobserved_dimensions"])
+        self.assertEqual(output["result"]["text_basis"], "supplied_transcript")
+
     def test_model_can_call_allowlisted_research_tool_and_receive_real_result(self):
         tool_call = {
             "id": "call_research_1",
