@@ -42,7 +42,7 @@ Do not create separate frontend pages for every agent, tool, provider, research 
 - **Artifact**: versioned deliverable (concept, research synthesis, script, scene plan, article, carousel, audio plan, edit timeline, render, publishing package, etc.) linked to a conversation and optionally to a workspace.
 - **Job**: resumable work execution with checkpoints, cancellation, retries, output references, and error state. Jobs are conversation-scoped; a Project ID must not be a prerequisite.
 - **Workspace**: optional reusable context container for brand DNA, knowledge, reference collections, assets, and social accounts. It is context, not a mandatory first-run object.
-- **Provider profile**: optional model connection/configuration. Target credentials storage is Android Keystore-backed encrypted local storage; the current first adapter instead accepts a session-only key in Android memory and does not persist it. Keys never enter conversation history, logs, exports, or model-visible context.
+- **Provider profile**: optional model connection/configuration. Target credentials storage is Android Keystore-backed encrypted local storage; the current adapter encrypts the API key with Android Keystore and stores only ciphertext in app-private preferences. Physical-device recovery and key invalidation still require validation. Keys never enter conversation history, logs, exports, or model-visible context.
 
 Existing Project-scoped records must remain readable during migration. Do not delete or rewrite user data. Add nullable conversation links and a migration/association path; retain legacy Project IDs as provenance until safe conversion is demonstrated.
 
