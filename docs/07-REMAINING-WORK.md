@@ -12,7 +12,7 @@ Status meanings:
 
 | ID | Status | Remaining work | Acceptance evidence |
 |---|---|---|---|
-| R-01 | PARTIAL | Expand discovery beyond the currently exposed Wikipedia and Crossref providers. Add provider adapters only where terms, access method, metadata quality, and rate limits are understood. | Search multiple providers; results show provider, URL, title, date, author and retrieval status. |
+| R-01 | PARTIAL | Add OpenAlex as a third no-key scholarly discovery adapter alongside Wikipedia and Crossref. Remaining: provider-specific pagination/cursors, richer filters and deduplication across repeated searches. | Search Wikipedia, Crossref and OpenAlex; normalized results expose provider, stable provider ID, URL, title, date, author and publisher where available. Remaining pagination/deduplication is tracked in R-02. |
 | R-02 | TODO | Add discovery pagination, query refinement, filters, duplicate detection, and stable result identity. | Repeated searches do not create duplicate reference records; pagination is deterministic. |
 | R-03 | PARTIAL | Improve source capture so canonical URL, title, publisher, author, publication date, retrieval time, content hash, and capture errors are retained where available. | Open a captured source offline and inspect its provenance. |
 | R-04 | TODO | Add source credibility assessment as explicit, explainable dimensions (primary/secondary, expertise, recency, corroboration, conflicts); never label a source absolutely true. | Reviewer can inspect and revise each assessment and its rationale. |
