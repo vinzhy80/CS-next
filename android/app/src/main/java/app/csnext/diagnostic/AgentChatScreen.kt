@@ -72,13 +72,6 @@ internal fun AgentChatScreen(
             status = "Menyiapkan gateway Agent lokal…"
             try {
                 withContext(Dispatchers.IO) {
-                    val previousGatewayKey = prefs.getString("gateway_api_key", "").orEmpty()
-                    if (previousGatewayKey.isNotBlank() && previousGatewayKey != gatewayKey.trim()) {
-                        val stopIntent = Intent(context, CybaraGatewayService::class.java).setAction(CybaraGatewayService.ACTION_STOP)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(stopIntent)
-                        else context.startService(stopIntent)
-                        Thread.sleep(750)
-                    }
                     CybaraConfiguration.prepareGatewayCredentials(context, gatewayKey.trim(), port)
                     ensureCybaraGatewayReady(context, port, gatewayKey.trim())
 
@@ -176,7 +169,7 @@ internal fun AgentChatScreen(
                     if (provider != "kilo") {
                         OutlinedTextField(providerKey, { providerKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API key provider") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     }
-                    OutlinedTextField(gatewayKey, { gatewayKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kunci gateway lokal") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(gatewayKey, { gatewayKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kunci gateway lokal") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = savedGatewayKey.isBlank())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = confirmFreeTier, onCheckedChange = { confirmFreeTier = it })
                         Text("Saya sudah memeriksa syarat dan batas tier gratis provider.", color = Muted, fontSize = 10.sp)
