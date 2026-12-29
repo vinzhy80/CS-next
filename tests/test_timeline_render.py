@@ -1118,7 +1118,7 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
     def _tone(self, name: str, duration: float, frequency: int) -> dict:
         source = self.base / name
         result = subprocess.run(
-            ["/opt/freebuff/ffmpeg/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
              "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration={duration}",
              "-c:a", "pcm_s16le", str(source)],
             capture_output=True, text=True,
